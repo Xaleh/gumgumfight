@@ -43,6 +43,17 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
 }
 
 /**
+ * Fecha o aviso das cartas que o oponente revelou (a busca do bot, por exemplo): ele cobre a mesa até o "Entendi",
+ * e com ele aberto nenhum clique nem arrasto chega às cartas. Depende do deck do bot. Devolve se havia aviso.
+ */
+async function closeReveal(page: Page): Promise<boolean> {
+  const ok = page.locator('.reveal-backdrop').getByRole('button', { name: label('game.revealedOk'), exact: true });
+  if ((await ok.count()) === 0) return false;
+  await ok.click({ timeout: 2000 });
+  return true;
+}
+
+/**
  * Responde ao que o jogo estiver perguntando, para a partida seguir: o botão de confirmar (não bloquear, não usar
  * Counter, usar o efeito, a escolha já marcada); sem ele, a primeira opção de uma pergunta com opções (como pagar
  * um custo); sem ela, marca a primeira carta que a pergunta destaca (o alvo obrigatório de um efeito), e o
@@ -67,6 +78,7 @@ async function answer(page: Page): Promise<boolean> {
 async function untilPlayable(page: Page): Promise<Locator> {
   const playable = page.locator('.hand.bottom .card.hl-playable');
   await expect(async () => {
+    if (await closeReveal(page)) throw new Error('fechou o aviso das cartas reveladas');
     if (await canEndTurn(page)) {
       if ((await playable.count()) > 0) return;
       await endTurn(page).click();
@@ -124,7 +136,8 @@ test.describe('a mesa com o mouse e o teclado', () => {
     await expect(async () => {
       // A carta jogada pode perguntar algo antes (um [Ao Jogar], como pagar um custo, o alvo de um Evento), e o
       // bot ataca no turno dele: responde ao que for (`answer`). Enquanto a pergunta está na tela o "Encerrar
-      // turno" não existe.
+      // turno" não existe. O aviso das cartas que o bot revelou no turno dele cobre a mesa: fecha antes de tudo.
+      if (await closeReveal(page)) throw new Error('fechou o aviso das cartas reveladas');
       if (!(await canEndTurn(page))) {
         await answer(page);
         throw new Error('a vez ainda não está livre');
