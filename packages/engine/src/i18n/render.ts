@@ -570,7 +570,11 @@ function condition(c: Condition, ctx: Ctx): string {
         out.push('uma carta tiver saído da Vida do oponente neste turno');
         break;
       case 'distinctTyped':
-        out.push(`você tiver ${c.distinctTyped!.count} Personagens do tipo {${c.distinctTyped!.type}} com nomes diferentes`);
+        out.push(
+          c.distinctTyped!.alsoType
+            ? `você tiver ${c.distinctTyped!.count} Personagens com nomes diferentes, cada um com os tipos {${c.distinctTyped!.type}} e {${c.distinctTyped!.alsoType}}`
+            : `você tiver ${c.distinctTyped!.count} Personagens do tipo {${c.distinctTyped!.type}} com nomes diferentes`,
+        );
         break;
       case 'haveNamedBasePower':
       case 'haveCharacterOnly':

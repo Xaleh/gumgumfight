@@ -7,8 +7,11 @@ import { label } from './support/i18n';
 
 test.describe('partida contra o bot', () => {
   test('do menu ao fim, com o bot jogando pelos dois lados (Auto) @iphone', async ({ page }) => {
-    // Uma partida inteira com as esperas das animações leva cerca de 2 minutos.
+    // Uma partida inteira com as esperas das animações leva cerca de 2 minutos com estes dois decks. Sem fixá-los, o
+    // menu equipa os dois primeiros decks prontos da lista do servidor, cuja ordem muda de máquina para máquina, e a
+    // duração vai junto: no CI, com a Bonney (ST24) equipada, a partida passou do limite de 5 minutos no iPhone.
     test.setTimeout(6 * 60_000);
+    await page.addInitScript(() => localStorage.setItem('gumgum.lastDecks', JSON.stringify(['st01-luffy', 'st02-kid'])));
     await startBotMatch(page);
     await page.getByRole('button', { name: label('game.auto'), exact: true }).click();
     await expectGameOver(page, 5 * 60_000);

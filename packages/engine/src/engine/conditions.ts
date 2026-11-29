@@ -109,8 +109,9 @@ function evalCondition(state: GameState, controller: PlayerId, source: string, c
   if (cond.opponentCharacterKOThisTurn && !(state.koThisTurn ?? []).includes(opp.id)) return false;
   if (cond.opponentLifeRemovedThisTurn && !(state.lifeRemovedThisTurn ?? []).includes(opp.id)) return false;
   if (cond.distinctTyped) {
-    const names = new Set(ps.characters.filter((c) => hasType(cardDef(state, c.uid), cond.distinctTyped!.type)).map((c) => cardDef(state, c.uid).name));
-    if (names.size < cond.distinctTyped.count) return false;
+    const { type, alsoType, count } = cond.distinctTyped;
+    const typed = ps.characters.map((c) => cardDef(state, c.uid)).filter((d) => hasType(d, type) && (!alsoType || hasType(d, alsoType)));
+    if (new Set(typed.map((d) => d.name)).size < count) return false;
   }
   if (cond.chosenCostEqualsDon) {
     const chosen = currentChosen(state).find((u) => locate(state, u));

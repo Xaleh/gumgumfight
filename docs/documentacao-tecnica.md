@@ -1089,7 +1089,7 @@ compartilhado) ou pelo input `import_sets` do workflow (`remote-deploy.sh` chama
 **Provisórias** (`data/cards`): copiadas de memória antes de a coleção ser importada; entram a cada início
 (`seed`) com `provisional = 1` e são puladas quando a carta já veio da API.
 
-**Spoilers** (coleções ainda não lançadas; hoje EB05 e OP18, `data/spoilers/<set>.json`):
+**Spoilers** (coleções ainda não lançadas; hoje EB06 e OP19, `data/spoilers/<set>.json`):
 
 - Arquivo: `{set, title, release, feed: true, source, url, cards: []}` (`feed: "optcgleaks"` dos arquivos antigos também liga). `cards` aceita cartas escritas à mão
   (mesmo `CardData`), com prioridade sobre o feed; cartas sem id válido (`/^[A-Z]+\d*-\d+$/`), nome ou categoria são
