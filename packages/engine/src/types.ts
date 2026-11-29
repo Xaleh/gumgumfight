@@ -232,8 +232,11 @@ export interface Condition {
   opponentCharacterKOThisTurn?: boolean;
   /** "If a card has been removed from your opponent's Life cards during this turn" */
   opponentLifeRemovedThisTurn?: boolean;
-  /** "If you have 5 {X} type Characters with different card names" */
-  distinctTyped?: { type: string; count: number };
+  /**
+   * "If you have 5 {X} type Characters with different card names"; `alsoType`: cada um precisa ter também
+   * esse tipo ("that each have both the {X} and {Y} types", EB06-001).
+   */
+  distinctTyped?: { type: string; alsoType?: string; count: number };
   /** haveNamed: "… Characters with 6000 base power" */
   haveNamedBasePower?: number;
   /** "If the chosen Character has a cost equal to the number of DON!! cards given to it" */

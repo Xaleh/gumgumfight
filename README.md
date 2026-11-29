@@ -308,7 +308,7 @@ Fora do Livre, "+ spoilers" quer dizer **só a próxima coleção a ser lançada
 de "spoilers" ("Standard + EB05"). A próxima coleção sai sozinha dos arquivos `data/spoilers` (campo `release`): entre as
 coleções que ainda têm cartas de spoiler no banco, a de lançamento mais cedo (starters e promos sem data não contam).
 Quando ela é lançada e a [sincronização](#spoilers-coleções-ainda-não-lançadas) troca as cartas pelas oficiais, a
-seguinte assume (hoje EB05; depois, OP18). As outras coleções de spoiler só valem no Livre (e na fila casual). A sala
+seguinte assume (hoje EB06; depois, OP19). As outras coleções de spoiler só valem no Livre (e na fila casual). A sala
 privada guarda a coleção de quando foi criada, e o torneio grava a dele ao começar (o histórico continua dizendo
 "+ EB05"); antes de começar, vale a próxima de agora. O servidor informa a coleção em `/api/config` (`spoilerSet`).
 
@@ -1595,7 +1595,7 @@ frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card
 
 ### Spoilers (coleções ainda não lançadas)
 
-A optcgapi só publica uma coleção depois do lançamento. As cartas já anunciadas (hoje EB05 e OP18; com o Cardkaizoku na cadeia,
+A optcgapi só publica uma coleção depois do lançamento. As cartas já anunciadas (hoje EB06 e OP19; com o Cardkaizoku na cadeia,
 também ST37, ST38 e promocionais ainda sem versão em inglês) entram no jogo como **spoilers**, com a etiqueta **SPOILER**, e viram cartas oficiais sozinhas
 quando a API publica a coleção ou, no dia do lançamento, pela lista oficial da Bandai (o que vier primeiro).
 
