@@ -1090,8 +1090,8 @@ const ptBR = {
   'tour.format': 'Formato',
   'tour.formatReleasedHint': 'Só valem cartas já lançadas: decks com spoilers não se inscrevem.',
   'tour.spoilersOption': 'Aceitar cartas de spoiler (ainda não lançadas)',
-  'tour.spoilersOptionSet': 'Aceitar spoilers da {set} (a próxima coleção a ser lançada)',
-  'tour.formatSpoilersHint': 'Valem também as cartas de spoiler da próxima coleção a ser lançada (hoje: {set}); as de outras coleções, só no Livre. As banidas continuam proibidas. Torneio com spoilers não entra nas estatísticas nem no meta.',
+  'tour.spoilersOptionSet': 'Aceitar spoilers da {set} (a próxima coleção a ser lançada) e dos Starter Decks ainda não lançados',
+  'tour.formatSpoilersHint': 'Valem também as cartas de spoiler da próxima coleção a ser lançada (hoje: {set}) e dos Starter Decks ainda não lançados; as de outras coleções, só no Livre. As banidas continuam proibidas. Torneio com spoilers não entra nas estatísticas nem no meta.',
   'tour.formatFreeHint': 'Vale tudo: toda carta, inclusive as banidas, as rotacionadas e os spoilers. Só por diversão: não entra nas estatísticas nem no meta.',
   'mode.free': 'Livre (vale tudo)',
   'mode.freeShort': 'Livre',
@@ -2932,7 +2932,7 @@ const ptBR = {
   'errors.deckInvalid': 'Esse deck não é válido para jogar.',
   'errors.deckNotAllowedInFormat': 'Esse deck não é permitido no formato {format}. {issue}',
   'errors.deckHasSpoilers': '{n|Esse deck tem # carta de spoiler, ainda não lançada|Esse deck tem # cartas de spoiler, ainda não lançadas} ({ids}). Spoilers só valem na fila casual e nas salas privadas, treinos contra o bot e torneios com spoilers.',
-  'errors.deckHasOtherSetSpoilers': '{n|Esse deck tem # carta de spoiler de outra coleção|Esse deck tem # cartas de spoiler de outras coleções} ({ids}). Com spoilers, fora do Livre, só vale a próxima coleção a ser lançada ({set}); as demais, só no Livre.',
+  'errors.deckHasOtherSetSpoilers': '{n|Esse deck tem # carta de spoiler de outra coleção|Esse deck tem # cartas de spoiler de outras coleções} ({ids}). Com spoilers, fora do Livre, só valem a próxima coleção a ser lançada ({set}) e os Starter Decks; as demais, só no Livre.',
   'errors.rankedNoManualCards':
     'Na ranqueada o modo manual não é permitido: este deck tem {n} carta(s) com efeito ainda não automatizado (⚙).',
   'errors.botChooseDeck': 'Deck do bot: Escolha um deck.',
@@ -3131,7 +3131,7 @@ const ptBR = {
   'rules.rarity': '{id} é {rarity}: não vale no {format} (só C, UC, R e promo).',
   'rules.rarityUnknown': '{id} não tem raridade conhecida: não vale no {format}.',
   'rules.spoiler': '{n|Carta ainda não lançada (spoiler)|Cartas ainda não lançadas (spoilers)}: {ids}. Spoilers só valem na fila casual e nas salas privadas, treinos contra o bot e torneios com spoilers.',
-  'rules.spoilerNotNext': '{n|Carta de spoiler de outra coleção|Cartas de spoiler de outras coleções}: {ids}. Com spoilers, fora do Livre, só vale a próxima coleção a ser lançada ({set}); as demais, só no Livre.',
+  'rules.spoilerNotNext': '{n|Carta de spoiler de outra coleção|Cartas de spoiler de outras coleções}: {ids}. Com spoilers, fora do Livre, só valem a próxima coleção a ser lançada ({set}) e os Starter Decks; as demais, só no Livre.',
   // ---- lista em texto (parseDeckList) ----
   'rules.listBadLine': 'Linha não reconhecida: "{line}"',
   'rules.listUnknownCard': 'Carta não encontrada no banco: {id}',

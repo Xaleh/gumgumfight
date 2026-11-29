@@ -308,7 +308,9 @@ Fora do Livre, "+ spoilers" quer dizer **só a próxima coleção a ser lançada
 de "spoilers" ("Standard + EB05"). A próxima coleção sai sozinha dos arquivos `data/spoilers` (campo `release`): entre as
 coleções que ainda têm cartas de spoiler no banco, a de lançamento mais cedo (starters e promos sem data não contam).
 Quando ela é lançada e a [sincronização](#spoilers-coleções-ainda-não-lançadas) troca as cartas pelas oficiais, a
-seguinte assume (hoje EB06; depois, OP19). As outras coleções de spoiler só valem no Livre (e na fila casual). A sala
+seguinte assume (hoje EB06; depois, OP19). Os **Starter Decks ainda não lançados** (hoje ST37 e ST38) valem junto com
+ela, mesmo sem aparecer no nome do modo, e continuam valendo quando não há próxima coleção. As outras coleções de
+spoiler e as promocionais anunciadas só valem no Livre (e na fila casual). A sala
 privada guarda a coleção de quando foi criada, e o torneio grava a dele ao começar (o histórico continua dizendo
 "+ EB05"); antes de começar, vale a próxima de agora. O servidor informa a coleção em `/api/config` (`spoilerSet`).
 
@@ -1615,7 +1617,7 @@ Cada coleção futura tem um arquivo `data/spoilers/<coleção>.json`:
 
 `release` (data de lançamento) define a ordem das coleções: a de data mais cedo que ainda tem cartas de spoiler é a
 "próxima coleção" dos modos "+ spoilers" fora do Livre (veja [Formatos](#formatos)). Arquivo sem `release` (starters,
-promos) nunca é a próxima coleção.
+promos) nunca é a próxima coleção; os Starter Decks em spoiler valem junto com ela, sem precisar de data.
 
 - **Busca automática** (`"feed": true`; arquivos antigos com `"feed": "optcgleaks"` também valem): o servidor baixa as
   cartas reveladas das fontes de `SPOILER_SOURCES`, juntadas pela [cadeia](#cadeia-de-fontes):
@@ -1661,8 +1663,8 @@ promos) nunca é a próxima coleção.
 - Uma carta que já veio da API nunca é sobrescrita por um spoiler, então não é preciso limpar os arquivos depois do lançamento.
 - No construtor de decks, o filtro de coleção tem a opção "Só spoilers" e marca as coleções com "(spoilers)".
 - Deck com spoiler não entra na ranqueada nem em torneio, sala privada ou treino sem spoilers (veja [Formatos](#formatos)),
-  e a partida com ele não conta nas estatísticas. Com spoilers, fora do Livre, só vale a próxima coleção a ser
-  lançada (veja [Formatos](#formatos)). Na carta, a etiqueta **SPOILER** fica junto das tags de efeito, abaixo do poder.
+  e a partida com ele não conta nas estatísticas. Com spoilers, fora do Livre, só valem a próxima coleção a ser
+  lançada e os Starter Decks ainda não lançados (veja [Formatos](#formatos)). Na carta, a etiqueta **SPOILER** fica junto das tags de efeito, abaixo do poder.
   Quando a coleção sai e a etiqueta some, o mesmo deck passa a valer em todo lugar.
 - O [cardkaizoku.com](https://www.cardkaizoku.com/spoilers) costuma revelar antes e tem promocionais que as outras fontes não
   têm, mas errou contador, cor e poder em algumas e as imagens dele só abrem no próprio site. Por isso fica desligado por

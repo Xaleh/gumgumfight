@@ -267,7 +267,7 @@ describe('torneios: rotas', () => {
     const [base] = getCards(db, [luffy.cards[0].id]) as CardData[];
     upsertCards(
       db,
-      ['EB05-001', 'OP18-001'].map((id) => ({ ...base, id, spoiler: { source: 'teste' } })),
+      ['EB05-001', 'OP18-001', 'ST37-001'].map((id) => ({ ...base, id, spoiler: { source: 'teste' } })),
       { provisional: true, source: 'spoiler:teste.json' },
     );
     const spoilerDeck = async (id: string) =>
@@ -276,6 +276,7 @@ describe('torneios: rotas', () => {
       ).json();
     const deck = await spoilerDeck('EB05-001');
     const partial = await spoilerDeck('OP18-001');
+    const starter = await spoilerDeck('ST37-001');
 
     // Standard + spoilers também é uma opção.
     const std = await req(app, 'POST', '/api/tournaments', org, { name: 'Copa', format: 'standard', spoilers: true, structure: 'swiss' });
@@ -296,6 +297,9 @@ describe('torneios: rotas', () => {
     const incomplete = await req(app, 'POST', url, a, { deckId: partial.id });
     expect(incomplete.statusCode).toBe(400);
     expect(incomplete.json()).toMatchObject({ errorCode: 'deckHasOtherSetSpoilers', errorParams: { n: 1, ids: 'OP18-001', set: 'EB05' } });
+    // Starter Deck ainda não lançado (ST37): vale junto com a próxima coleção.
+    expect((await req(app, 'POST', url, a, { deckId: starter.id })).statusCode).toBe(200);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}`, a)).json().me.deckIssue).toBeNull();
     expect((await req(app, 'POST', url, a, { deckId: deck.id })).statusCode).toBe(200);
     expect((await req(app, 'GET', `/api/tournaments/${t.id}`, a)).json().me.deckIssue).toBeNull();
     // Tirar os spoilers com um deck de spoiler inscrito é recusado.
