@@ -173,7 +173,7 @@ gumgumfight/
 │   ├── src/push/                webpush.ts (VAPID + RFC 8291), store.ts (SQL), messages.ts (textos), routes.ts (Notifier)
 │   ├── src/friends/             store.ts (código de amigo e amizades), routes.ts (lista, pedidos, status online e convite para sala privada ou mesa do Yonko)
 │   ├── src/crews/               store.ts (bandos, passagens e a mini logo em memória), routes.ts (lista, criar, entrar, capitão, logo)
-│   ├── src/leagues/             store.ts (liga, regras, torneios, ajustes, resultado final e troféus, SQL), points.ts (a classificação refeita dos fatos gravados), clock.ts (avisos e congelamento do fim), routes.ts
+│   ├── src/leagues/             store.ts (liga, regras, torneios, ajustes, resultado final e troféus, SQL), points.ts (a classificação refeita dos fatos gravados), clock.ts (avisos e congelamento do fim), weekly.ts (torneio da semana), routes.ts
 │   ├── src/monitor/             store.ts (erros agrupados e horas dos canais SSE, SQL), sse.ts (SseMetrics), routes.ts (onError, relato do navegador, painel)
 │   └── test/                    9 arquivos de teste + fixtures da optcgapi/optcgleaks
 ├── apps/web/                    React + Vite
@@ -971,10 +971,10 @@ baixadas quando tocam) + `public/`.
 | `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends`, `league` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
 | `friend_codes` | `user_id` | `code` (único: 8 letras do alfabeto das salas, sem 0/O e 1/I), `created_at`. Nasce na primeira vez que a conta abre a lista de amigos | `GET /api/friends` |
 | `friendships` | `(user_low, user_high)` (`user_low < user_high`) | Um par de contas: `requested_by` (quem pediu), `status` (`pending`/`accepted`), `created_at`, `accepted_at`. Recusar, cancelar ou desfazer apaga a linha. Índice por `user_high` | `/api/friends/*` |
-| `crews` | `id` (`c-` + 10 hex) | Bandos (os times dos jogadores): `name`, `name_key` (sem acentos e em minúsculas; índice único só entre os ativos), `description`, `emblem` (símbolo da lista `CREW_EMBLEMS`), `color` (da paleta `CREW_COLORS`), `logo` (BLOB) + `logo_type` + `logo_at` (logo enviada; a versão em ms entra no endereço), `open` (1 = entra pela lista; 0 = só com convite), `code` (único: convite de 8 letras), `captain_id`, `created_at`, `disbanded_at` (NULL = ativo) | `/api/crews/*` |
+| `crews` | `id` (`c-` + 10 hex) | Bandos (os times dos jogadores): `name`, `name_key` (sem acentos e em minúsculas; índice único só entre os ativos), `description`, `emblem` (símbolo da lista `CREW_EMBLEMS`), `color` (da paleta `CREW_COLORS`), `logo` (BLOB) + `logo_type` + `logo_at` (logo enviada; a versão em ms entra no endereço), `open` (1 = entra pela lista; 0 = só com convite), `code` (único: convite de 8 letras), `captain_id`, `created_at`, `disbanded_at` (NULL = ativo), `verified` (selo de bando de loja ou clube, dado pelo admin) e `store_id` (a loja parceira do bando verificado) | `/api/crews/*` |
 | `crew_members` | `id` autoincrement | Passagens pelos bandos: `crew_id`, `user_id`, `joined_at`, `left_at` (NULL = ainda no bando). Índice único parcial `crew_members_active` (`user_id` com `left_at IS NULL`): uma conta, um bando por vez. A liga atribui os pontos ao bando da passagem em que a atividade caiu | `/api/crews/*` (entrar, sair, remover, desfazer) |
-| `leagues` | `id` (`l-` + 10 hex) | Liga por pontos: `name`, `description`, `starts_on` e `ends_on` (AAAA-MM-DD, horário de Brasília, inclusive), `tournaments_planned` (NULL = sem número), **`rules` (JSON `LeagueRules`: pontos de cada atividade, `rankedWinsPerDay`, `crewTop`)**, `published` (0 = rascunho), `created_by`, `created_at`, `updated_at`, **`final` (JSON: o resultado congelado no fim, as 100 primeiras linhas de cada classificação; NULL = não terminou ou foi mexida depois)**. A classificação ao vivo não é gravada | `/api/admin/leagues*` |
-| `league_tournaments` | `(league_id, tournament_id)` `WITHOUT ROWID` | Torneios que contam para a liga (`ON DELETE CASCADE` dos dois lados), `added_at`. Índice por torneio | `POST/DELETE /api/admin/leagues/:id/tournaments` |
+| `leagues` | `id` (`l-` + 10 hex) | Liga por pontos: `name`, `description`, `starts_on` e `ends_on` (AAAA-MM-DD, horário de Brasília, inclusive), `tournaments_planned` (NULL = sem número), **`rules` (JSON `LeagueRules`: pontos de cada atividade, `rankedWinsPerDay`, `crewTop`)**, `published` (0 = rascunho), `created_by`, `created_at`, `updated_at`, **`final` (JSON: o resultado congelado no fim, as 100 primeiras linhas de cada classificação; NULL = não terminou ou foi mexida depois)**, `organizer_id` (a conta Organizador responsável, liga de loja), `sponsor_id` (a loja parceira do cabeçalho) e **`weekly` (JSON `WeeklyTemplate`: o modelo do torneio da semana)**. A classificação ao vivo não é gravada | `/api/admin/leagues*` |
+| `league_tournaments` | `(league_id, tournament_id)` `WITHOUT ROWID` | Torneios que contam para a liga (`ON DELETE CASCADE` dos dois lados), `added_at`, `auto` (1 = criado pelo torneio da semana). Índice por torneio | `POST/DELETE /api/admin/leagues/:id/tournaments` |
 | `league_adjustments` | `id` autoincrement | Ajuste manual de pontos: `league_id`, `user_id` **ou** `crew_id` (`CHECK`: um dos dois), `points` (pode ser negativo), `reason`, `created_by`, `created_at` | `POST/DELETE /api/admin/leagues/:id/adjustments` |
 | `league_trophies` | `(league_id, user_id, kind)` `WITHOUT ROWID` | Troféus do fim da liga: `kind` (`player` = pódio individual; `crew` = pontuou por um bando do pódio), `rank` (1 a 3), `points`, e o bando como era no fim (`crew_id`, `crew_name`, `crew_emblem`, `crew_color`). Índice por conta | `leagues/clock.ts` (congelamento); lido no perfil público |
 | `league_notices` | `(league_id, key)` `WITHOUT ROWID` | Avisos da liga já mandados, cada um uma vez: `started`, `lastWeek`, `final`, `over:<conta>:<dia>`, `crew:<bando>:<dia>`, e `ranks` (as posições já foram anotadas), `sent_at` | relógio da liga |
@@ -1497,6 +1497,20 @@ Plano e fases em [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md).
   gravação de admin na liga (`updateLeague`, torneios, ajustes) apaga o congelamento, que é refeito sem novo aviso.
 - **Convite de amigos para o bando** (`POST /api/crews/:id/invite`): qualquer membro, só amigos aceitos fora do bando,
   20 por hora por conta e o mesmo amigo a cada 6 h (em memória); push da categoria `friends` com `/?bando=<código>`.
+- **Torneio da semana** (fase 3, `leagues/weekly.ts`): `weeklyTick` roda no começo de cada volta do relógio da liga.
+  Em cada liga publicada em andamento ou por começar, com o modelo ligado, sem torneio do modelo aberto e abaixo do
+  número de torneios previsto, calcula o próximo dia e hora (`nextOccurrence`, Brasília, dentro do período e a pelo
+  menos `MIN_LEAD_MS` = 1 h), valida o formulário guardado com `parseInput` (o mesmo de `POST /api/tournaments`),
+  cria o torneio (`createTournament`, com `checkIn` e `autoStart`, a loja da liga como `sponsorId`) em nome do
+  Organizador responsável (ou de quem salvou o modelo, se ainda tiver o perfil) e o marca com `auto = 1`. Salvar o
+  modelo (`PUT /api/leagues/:id/weekly`) roda uma volta na hora.
+- **Liga de loja** (fase 3): o admin define `organizer_id` (precisa de `createsTournaments`) e `sponsor_id`
+  (`PUT /api/admin/leagues/:id/shop`). O responsável passa em `organizing` (admin ou ele) nas rotas do torneio da
+  semana e dos torneios da liga, e nestas só vê, marca e tira os torneios que ele organiza; o resto das rotas de
+  `/api/admin/leagues` continua só para admin. A página da liga traz `sponsor`, `organizer`, `weekly` (a visão
+  pública) e, para quem cuida dele, `weeklyTemplate`.
+- **Bando verificado** (fase 3): `PUT /api/crews/:id/verified` (admin). `badgeOf` acrescenta `verified: true` à mini
+  logo quando é (ausente nos outros), e a página do bando traz `store` (a loja parceira, `publicSponsor`).
 
 ### Eventos SSE (servidor → navegador)
 
@@ -2459,10 +2473,13 @@ Quem chama, na coluna da direita:
 | DELETE · PUT · POST | `/api/crews/:id/members/:userId` · `/api/crews/:id/captain` · `/api/crews/:id/code` | Remove um membro / passa o posto (`{ userId }`) / troca o código de convite | Capitão ou Admin |
 | GET | `/api/leagues` · `/api/leagues/:id` | Ligas publicadas (admins veem os rascunhos) e uma liga: regras, torneios, classificações de jogadores e de bandos; com login, `me` (posição, bando e extrato) | Pública |
 | POST · PUT · DELETE | `/api/admin/leagues` · `/api/admin/leagues/:id` | Cria / edita / apaga a liga (`{ name, description, startsOn, endsOn, tournamentsPlanned, rules, published }`) | Admin |
-| GET · POST · DELETE | `/api/admin/leagues/:id/tournaments[/:tid]` | Torneios que podem entrar / marca (`{ tournamentId }`) / tira um torneio da liga | Admin |
+| GET · POST · DELETE | `/api/admin/leagues/:id/tournaments[/:tid]` | Torneios que podem entrar / marca (`{ tournamentId }`) / tira um torneio da liga | Admin (o Organizador da liga: só os torneios dele) |
 | POST · DELETE | `/api/admin/leagues/:id/adjustments[/:adjId]` | Ajuste de pontos (`{ userId \| playerId \| crewId, points, reason }`) / desfaz | Admin |
 | GET | `/api/crews/:id/league` | O bando nas ligas em andamento: posição, pontos, ajuste e quem pontuou por ele (`member` falso = saiu) | Pública |
 | POST | `/api/crews/:id/invite` | Chama um amigo para o bando (`{ userId }`; push com o link do convite; 20 por hora, o mesmo amigo a cada 6 h) | Sessão (membro) |
+| PUT | `/api/crews/:id/verified` | Selo de bando verificado de loja ou clube (`{ verified, storeId? }`) | Admin |
+| PUT · DELETE | `/api/leagues/:id/weekly` | O modelo do torneio da semana (`{ enabled, weekday, time, name, tournament }`; devolve `nextAt`) / apaga o modelo | Admin ou o Organizador da liga |
+| PUT | `/api/admin/leagues/:id/shop` | Liga de loja: a conta Organizador responsável e a loja parceira (`{ organizerId, sponsorId }`, null = nenhuma) | Admin |
 | POST | `/api/online/rooms` · `/api/online/rooms/join` · `/api/online/queue` | Cria uma sala privada; entra numa; entra na fila (`{ deckId, format, queue }`; ranqueada exige login) | Navegador |
 | GET · DELETE | `/api/online/queue/:ticket` | Consulta a fila / sai dela | Quem tem o ticket |
 | POST | `/api/online/bot` | Treino contra o bot transmitido (`{ deckId, botDeckId \| random, format, first?, level?, personality? }`) | Sessão |

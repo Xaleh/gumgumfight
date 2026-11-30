@@ -219,7 +219,7 @@ const REASON_MAX = 300;
 const CUT_SIZES = [2, 4, 8, 16, 32, 64];
 const PHASE_SIZES = [2, 4, 8, 16, 32, 64, 128, 256];
 
-type Body = TicketBody & {
+export type TournamentBody = TicketBody & {
   name?: unknown;
   description?: unknown;
   /** Standard, EGB ou Livre (vale tudo, inclusive as banidas). */
@@ -254,8 +254,8 @@ type Body = TicketBody & {
 /** Formulário validado; `priority` vira `priorityUntil` na rota (depende do relógio). */
 type ParsedInput = TournamentInput & { priority: boolean };
 
-/** Valida o formulário de criação/edição. */
-function parseInput(b: Body | undefined): ParsedInput | PlayerError {
+/** Valida o formulário de criação/edição (também o modelo do torneio da semana da liga). */
+export function parseInput(b: TournamentBody | undefined): ParsedInput | PlayerError {
   if (!b || typeof b !== 'object') return fail('invalidBody', 'Corpo inválido.');
   const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
   if (name.length < 3) return fail('tourNameTooShort', 'Dê um nome ao torneio (pelo menos 3 letras).');
@@ -1610,7 +1610,7 @@ export function registerTournamentRoutes(
 
   // ---------------------------------------------------------------- organizador
 
-  app.post<{ Body: Body }>('/api/tournaments', async (req, reply) => {
+  app.post<{ Body: TournamentBody }>('/api/tournaments', async (req, reply) => {
     const me = account(req, reply);
     if (!me) return reply;
     const limits = organizeLimits(me);
@@ -1721,7 +1721,7 @@ export function registerTournamentRoutes(
     return reply.code(201).send(detail(t, me));
   });
 
-  app.put<{ Params: { id: string }; Body: Body }>('/api/tournaments/:id', async (req, reply) => {
+  app.put<{ Params: { id: string }; Body: TournamentBody }>('/api/tournaments/:id', async (req, reply) => {
     const found = managed(req, reply);
     if (!found) return reply;
     if (found.t.status !== 'registration') return reply.code(409).send(fail('tourStartedNoEdit', 'O torneio já começou: não dá para mudar as regras.'));

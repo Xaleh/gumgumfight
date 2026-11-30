@@ -3,7 +3,7 @@
 // Tudo é decidido no servidor (`/api/crews`): aqui só se mostra o que ele manda.
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { api, type CrewDetail, type CrewInput, type CrewLeagueStanding, type CrewList, type CrewSummary } from '../api';
+import { type AdminSponsor, api, type CrewDetail, isAdmin, type CrewInput, type CrewLeagueStanding, type CrewList, type CrewSummary } from '../api';
 import { useAuth } from '../auth';
 import { type CrewLink, crewInviteUrl, crewUrl, fmtLeagueDay, fmtPoints } from '../crewLink';
 import { useLocale, useT } from '../i18n';
@@ -336,6 +336,22 @@ function CrewPage({
               <CrewBadge crew={crew} size="large" />
               <div className="crew-head-info">
                 <h3>{crew.name}</h3>
+                {crew.verified && (
+                  <p className="crew-verified">
+                    ✔ {t('crew.verifiedTag')}
+                    {crew.store && (
+                      <span className="muted small">
+                        {crew.store.url ? (
+                          <a href={crew.store.url} target="_blank" rel="noopener noreferrer">
+                            {crew.store.name}
+                          </a>
+                        ) : (
+                          crew.store.name
+                        )}
+                      </span>
+                    )}
+                  </p>
+                )}
                 {crew.description && <p>{crew.description}</p>}
                 <p className="muted small">
                   {t('crew.membersOf', { n: crew.members.length, max: crew.max })} · {crew.open ? t('crew.openTag') : t('crew.closedTag')} · {t('crew.since', { date: fmtDate(crew.createdAt.replace(' ', 'T') + 'Z', locale) })}
@@ -429,6 +445,7 @@ function CrewPage({
             </section>
 
             <CrewLeagueCard crewId={crew.id} onProfile={onProfile} onLeague={onLeague} />
+            {isAdmin(user?.role) && <CrewVerifyAdmin crew={crew} onSaved={setCrew} />}
             {crew.mine && <CrewInviteFriends crew={crew} />}
 
             {crew.canManage && (
@@ -581,6 +598,51 @@ function CrewInviteFriends({ crew }: { crew: CrewDetail }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** Admin: o selo de bando verificado de loja ou clube, com a loja parceira dele. */
+function CrewVerifyAdmin({ crew, onSaved }: { crew: CrewDetail; onSaved: (crew: CrewDetail) => void }) {
+  const t = useT();
+  const [sponsors, setSponsors] = useState<AdminSponsor[] | null>(null);
+  const [storeId, setStoreId] = useState(crew.store?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.admin.sponsors().then(setSponsors, () => setSponsors([]));
+  }, []);
+  const save = (verified: boolean) => {
+    setBusy(true);
+    setError(null);
+    api.crews
+      .setVerified(crew.id, verified, verified && storeId ? storeId : null)
+      .then(onSaved, (e) => setError(message(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <section className="menu-card">
+      <h3>{t('crew.verifyTitle')}</h3>
+      <p className="muted small">{t('crew.verifyHint')}</p>
+      {error && <div className="error">{error}</div>}
+      <div className="league-admin-row">
+        <select className="admin-search" value={storeId} aria-label={t('crew.verifyStore')} onChange={(e) => setStoreId(e.target.value)}>
+          <option value="">{t('crew.verifyNoStore')}</option>
+          {sponsors?.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <button className="btn primary" disabled={busy} onClick={() => save(true)}>
+          {crew.verified ? t('crew.verifyUpdate') : t('crew.verifyGive')}
+        </button>
+        {crew.verified && (
+          <button className="btn danger" disabled={busy} onClick={() => save(false)}>
+            {t('crew.verifyRemove')}
+          </button>
+        )}
+      </div>
     </section>
   );
 }

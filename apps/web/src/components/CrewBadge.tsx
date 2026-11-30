@@ -20,14 +20,15 @@ export function CrewBadge({ crew, size = 'inline', onOpen }: { crew: Crew | null
   /** A logo não abriu (trocada ou tirada depois de um replay gravado): vale o emblema. */
   const [broken, setBroken] = useState<string | null>(null);
   if (!crew) return null;
-  const label = t('crew.badgeTitle', { name: crew.name });
+  // O bando verificado (loja ou clube) ganha um aro azul na mini logo e diz isso no nome acessível.
+  const label = crew.verified ? t('crew.badgeTitleVerified', { name: crew.name }) : t('crew.badgeTitle', { name: crew.name });
   const face =
     crew.logo && broken !== crew.logo ? (
       <img src={crew.logo} alt="" loading="lazy" draggable={false} onError={() => setBroken(crew.logo)} />
     ) : (
       <span aria-hidden="true">{crew.emblem}</span>
     );
-  const className = `crew-badge ${size}`;
+  const className = `crew-badge ${size}${crew.verified ? ' verified' : ''}`;
   const style = { background: crew.color };
   if (onOpen) {
     return (

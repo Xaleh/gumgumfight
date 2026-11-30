@@ -164,4 +164,47 @@ test.describe('Bandos e liga', () => {
     await expect(trophies.first()).toContainText(label('league.trophyPlayer', { rank: 1 }));
     await expect(trophies.nth(1)).toContainText(label('league.trophyCrew', { rank: 1, crew: 'Bando da Fase 2' }));
   });
+
+  test('fase 3: liga de loja com o torneio da semana pelo Organizador, e o selo de bando verificado', async ({ page, newPlayer }) => {
+    // O admin cria a loja parceira e a liga, e entrega a liga a uma conta Organizador.
+    const admin = await newPlayer();
+    await login(admin, 'Admin da Fase 3', 'admin');
+    const { userId: organizerId } = await login(page, 'Organizadora da Loja', 'organizer');
+    const sponsor = (await (await admin.request.post('/api/admin/sponsors', { data: { name: 'Loja da Esquina', url: 'https://loja.example', placements: ['tournaments'] } })).json()) as { id: string };
+    const today = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+    const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const { id } = (await (await admin.request.post('/api/admin/leagues', { data: { name: 'Liga da Esquina', startsOn: today, endsOn: shift(today, 40), published: true, tournamentsPlanned: 4 } })).json()) as { id: string };
+    expect((await admin.request.put(`/api/admin/leagues/${id}/shop`, { data: { organizerId, sponsorId: sponsor.id } })).status()).toBe(200);
+
+    // A Organizadora abre a liga, vê a loja no cabeçalho e salva o torneio da semana na aba Gerenciar.
+    await page.goto(`/?liga=${id}`);
+    await expect(page.locator('.league-shop')).toContainText('Loja da Esquina');
+    await page.getByRole('button', { name: label('league.tabManage'), exact: true }).click();
+    await expect(page.getByText(label('league.organizer.intro'))).toBeVisible();
+    const weekly = page.locator('.league-admin').filter({ has: page.getByRole('heading', { name: label('league.weekly.title'), exact: true }) });
+    await weekly.getByLabel(label('league.weekly.time'), { exact: true }).fill('20:00');
+    await weekly.getByLabel(label('league.weekly.name'), { exact: true }).fill('Quinta da Esquina');
+    await weekly.getByRole('button', { name: label('common.save'), exact: true }).click();
+    await expect(weekly.getByRole('status')).toBeVisible();
+    // O primeiro torneio já foi criado e aparece na liga, com as inscrições abertas.
+    await expect(page.locator('.league-weekly')).toContainText(label('league.weeklyOpen'));
+    await page.locator('.league-weekly').getByRole('button', { name: label('league.weeklyOpen'), exact: true }).click();
+    await expect(page.getByRole('heading', { name: /^Quinta da Esquina #1/ })).toBeVisible();
+    // A Organizadora não vê as regras da liga (só o torneio da semana e os torneios dela).
+    await page.goto(`/?liga=${id}`);
+    await page.getByRole('button', { name: label('league.tabManage'), exact: true }).click();
+    await expect(page.getByRole('heading', { name: label('league.admin.editTitle'), exact: true })).toHaveCount(0);
+
+    // O admin dá o selo de bando verificado na página do bando.
+    const captain = await newPlayer();
+    await login(captain, 'Capitão da Esquina');
+    const crew = (await (await captain.request.post('/api/crews', { data: { name: 'Bando da Esquina' } })).json()) as { id: string };
+    await admin.goto(`/?bando=${crew.id}`);
+    const verify = admin.locator('.menu-card').filter({ has: admin.getByRole('heading', { name: label('crew.verifyTitle'), exact: true }) });
+    await verify.getByLabel(label('crew.verifyStore'), { exact: true }).selectOption({ value: sponsor.id });
+    await verify.getByRole('button', { name: label('crew.verifyGive'), exact: true }).click();
+    await expect(admin.locator('.crew-verified')).toContainText(label('crew.verifiedTag'));
+    await expect(admin.locator('.crew-verified')).toContainText('Loja da Esquina');
+    await expect(admin.locator('.crew-head .crew-badge')).toHaveAttribute('aria-label', label('crew.badgeTitleVerified', { name: 'Bando da Esquina' }));
+  });
 });

@@ -5,11 +5,11 @@
 import { useEffect, useState } from 'react';
 import { api, type LeagueDetail, type LeagueEvent, type LeagueSummary, TOURNAMENT_STATUS_LABEL } from '../api';
 import { useAuth } from '../auth';
-import { daysLeft, fmtLeagueDay, fmtPoints, leagueToday, leagueUrl } from '../crewLink';
+import { daysLeft, fmtLeagueDay, fmtPoints, leagueToday, leagueUrl, weekdayName } from '../crewLink';
 import { type Locale, type MessageKey, useLocale, useT } from '../i18n';
-import { fmtDate } from '../i18n/format';
+import { fmtDate, fmtWeekdayTime } from '../i18n/format';
 import { CrewBadge, CrewName } from './CrewBadge';
-import { LeagueManager } from './LeagueAdmin';
+import { LeagueManager, LeagueOrganizerPanel } from './LeagueAdmin';
 import { LeaguePodium } from './LeaguePodium';
 import { ACTIVITY_LABEL, breakdownLine, LEAGUE_STATUS_LABEL } from './leagueLabels';
 
@@ -96,7 +96,7 @@ export function League({
     ['rules', t('league.tabRules')],
     ['tournaments', t('league.tabTournaments')],
     ...(user ? ([['mine', t('league.tabMine')]] as Array<[Tab, string]>) : []),
-    ...(canManage ? ([['manage', t('league.tabManage')]] as Array<[Tab, string]>) : []),
+    ...(canManage || league?.canOrganize ? ([['manage', t('league.tabManage')]] as Array<[Tab, string]>) : []),
   ];
   const period = (l: Pick<LeagueSummary, 'startsOn' | 'endsOn'>) => t('league.period', { from: fmtLeagueDay(l.startsOn, locale), to: fmtLeagueDay(l.endsOn, locale) });
   const when = (l: LeagueSummary | LeagueDetail) =>
@@ -163,6 +163,41 @@ export function League({
                 league.tournamentsLinked > 0 && <p className="muted small">{t('league.tournamentsDone', { n: league.tournamentsDone })}</p>
               )}
               {league.description && <p className="league-description">{league.description}</p>}
+              {(league.sponsor || league.organizer) && (
+                <div className="league-shop">
+                  {league.sponsor?.logoUrl && <img src={league.sponsor.logoUrl} alt="" loading="lazy" />}
+                  <span className="small">
+                    {league.sponsor &&
+                      (league.sponsor.url ? (
+                        <a href={league.sponsor.url} target="_blank" rel="noopener noreferrer">
+                          <b>{league.sponsor.name}</b>
+                        </a>
+                      ) : (
+                        <b>{league.sponsor.name}</b>
+                      ))}
+                    {league.sponsor && league.organizer && ' · '}
+                    {league.organizer && t('league.organizedBy', { name: league.organizer.name })}
+                  </span>
+                </div>
+              )}
+              {league.weekly?.enabled && league.status !== 'finished' && (
+                <div className="league-weekly">
+                  <p>
+                    <b>{t('league.weeklyLine', { day: weekdayName(league.weekly.weekday, locale), time: league.weekly.time })}</b>
+                  </p>
+                  <p className="small">
+                    {league.weekly.open ? (
+                      <button type="button" className="text-link" onClick={() => onTournament(league.weekly!.open!)}>
+                        {t('league.weeklyOpen')}
+                      </button>
+                    ) : league.weekly.nextAt ? (
+                      t('league.weeklyNext', { date: fmtWeekdayTime(league.weekly.nextAt, locale) })
+                    ) : (
+                      t('league.weeklyNone')
+                    )}
+                  </p>
+                </div>
+              )}
               <div className="btn-row">
                 <button className="btn small" onClick={copy}>
                   {copied ? t('crew.linkCopied') : t('league.copyLink')}
@@ -368,6 +403,8 @@ export function League({
           </>
         )}
 
+        {/* O Organizador da liga (sem ser admin): só o torneio da semana e os torneios dele. */}
+        {tab === 'manage' && !canManage && league?.canOrganize && <LeagueOrganizerPanel league={league} onChanged={() => void load(league.id)} />}
         {tab === 'manage' && canManage && (
           <LeagueManager
             key={league?.id ?? 'new'}

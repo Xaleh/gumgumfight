@@ -14,7 +14,7 @@
 //   DELETE /api/admin/leagues/:id/adjustments/:adjId      desfaz o ajuste
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { accountOwnerKey, getUser, isAdmin, type User } from '../auth/store';
+import { accountOwnerKey, createsTournaments, getUser, isAdmin, type User } from '../auth/store';
 import { CREW_ID, crewBadgeOf, crewMembers, crewOf, crewsVersion, getCrew, sqlTime } from '../crews/store';
 import type { DB } from '../db';
 import { noNotifier, type Notifier } from '../push/routes';
@@ -23,6 +23,9 @@ import { hiddenProfiles, playerById } from '../profiles/store';
 import { ensurePlayer } from '../stats/store';
 import { getTournament, listTournaments } from '../tournaments/store';
 import { ensureFinal, leagueTick } from './clock';
+import { MIN_LEAD_MS, nextOccurrence, parseWeekly } from './weekly';
+import { getSponsor, publicSponsor } from '../support/sponsors';
+import { isPlayerError } from '../errors';
 import { computeLeague, FINAL_MIN_PLAYERS, type LeagueCrewRow, type LeaguePlayerRow, type LeagueTable, TOP4_MIN_PLAYERS } from './points';
 import {
   ACTIVITIES,
@@ -43,7 +46,9 @@ import {
   LEAGUE_NAME_MAX,
   type LeagueInput,
   leaguesVersion,
+  autoTournaments,
   leagueFinal,
+  leagueShop,
   leagueStatus,
   leagueTournamentIds,
   listAdjustments,
@@ -53,6 +58,8 @@ import {
   removeAdjustment,
   removeLeagueTournament,
   roundPoints,
+  setLeagueShop,
+  setWeekly,
   STREAK_DAYS,
   updateLeague,
 } from './store';
@@ -121,6 +128,26 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
   };
 
   const today = () => dayOf(now());
+
+  /** O torneio da semana como a página mostra: o dia, a hora, o nome, o formato e quando sai o próximo. */
+  const weeklyView = (league: League) => {
+    const w = leagueShop(db, league.id).weekly;
+    if (!w) return null;
+    const open = autoTournaments(db, league.id).find((t) => t.status !== 'finished');
+    const nextAt = w.enabled && !open ? nextOccurrence(w, league, now() + MIN_LEAD_MS) : null;
+    return {
+      enabled: w.enabled,
+      weekday: w.weekday,
+      time: w.time,
+      name: w.name,
+      format: typeof w.tournament.format === 'string' ? w.tournament.format : null,
+      structure: typeof w.tournament.structure === 'string' ? w.tournament.structure : null,
+      /** O torneio da semana aberto agora (inscrições ou em andamento). */
+      open: open?.id ?? null,
+      /** Quando sai o próximo, se nenhum estiver aberto (ISO; null = não cabe mais no período ou está desligado). */
+      nextAt: nextAt === null ? null : new Date(nextAt).toISOString(),
+    };
+  };
   const notFound = fail('leagueNotFound', 'Liga não encontrada.');
   /** A liga como quem pede pode vê-la (o rascunho só existe para admins). */
   const visible = (id: string, me: User | null): League | null => {
@@ -150,6 +177,29 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
     }
     return { league, me };
   };
+
+  /**
+   * A liga de uma rota que o Organizador responsável também usa (o torneio da semana e os torneios da liga): admin, ou a
+   * conta Organizador que o admin pôs na liga (enquanto tiver o perfil). `admin` diz qual dos dois.
+   */
+  const organizing = (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): { league: League; me: User; admin: boolean } | null => {
+    const me = user(req);
+    if (!me) {
+      void reply.code(401).send(fail('loginRequired', 'Entre com a conta Google.'));
+      return null;
+    }
+    const league = LEAGUE_ID.test(req.params.id) ? getLeague(db, req.params.id) : null;
+    if (!league) {
+      void reply.code(404).send(notFound);
+      return null;
+    }
+    if (isAdmin(me.role)) return { league, me, admin: true };
+    if (leagueShop(db, league.id).organizerId === me.id && createsTournaments(me.role)) return { league, me, admin: false };
+    void reply.code(403).send(fail('leagueOrganizerOnly', 'Só administradores e o Organizador da liga fazem isso.'));
+    return null;
+  };
+  const canOrganize = (league: League, me: User | null) =>
+    Boolean(me && (isAdmin(me.role) || (leagueShop(db, league.id).organizerId === me.id && createsTournaments(me.role))));
 
   const validDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
@@ -238,6 +288,21 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
       /** Detalhes fixos das regras, para a tela explicar como se pontua. */
       limits: { streakDays: STREAK_DAYS, finalMinPlayers: FINAL_MIN_PLAYERS, top4MinPlayers: TOP4_MIN_PLAYERS },
       tournaments: table.tournaments,
+      /** Liga de loja: a loja parceira do cabeçalho e o Organizador responsável. */
+      sponsor: (() => {
+        const id = leagueShop(db, league.id).sponsorId;
+        const s = id ? getSponsor(db, id) : null;
+        return s ? publicSponsor(s) : null;
+      })(),
+      organizer: (() => {
+        const id = leagueShop(db, league.id).organizerId;
+        return id ? { userId: id, name: nameOf(id) } : null;
+      })(),
+      weekly: weeklyView(league),
+      /** Admin ou o Organizador da liga: cuida do torneio da semana e dos torneios da liga. */
+      canOrganize: canOrganize(league, me),
+      /** O modelo inteiro do torneio da semana, para o formulário de quem cuida dele. */
+      ...(canOrganize(league, me) ? { weeklyTemplate: leagueShop(db, league.id).weekly } : {}),
       standings: { players: ranks.players.slice(0, TOP_ROWS), crews: ranks.crews.slice(0, TOP_ROWS) },
       me: me
         ? {
@@ -330,22 +395,24 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
 
   /** Torneios que ainda podem entrar na liga (os mais recentes; a Sala do Tempo não conta). */
   app.get<{ Params: { id: string } }>('/api/admin/leagues/:id/tournaments', async (req, reply) => {
-    const m = managed(req, reply);
+    const m = organizing(req, reply);
     if (!m) return reply;
     const linked = new Set(leagueTournamentIds(db, m.league.id));
     return {
       tournaments: listTournaments(db, 200)
-        .filter((t) => !t.chamber && !linked.has(t.id))
+        // O Organizador da liga só marca os torneios que ele mesmo organiza.
+        .filter((t) => !t.chamber && !linked.has(t.id) && (m.admin || t.organizerId === m.me.id))
         .slice(0, 60)
         .map((t) => ({ id: t.id, name: t.name, status: t.status, startsAt: t.startsAt, finishedAt: t.finishedAt, players: t.players, official: t.official })),
     };
   });
 
   app.post<{ Params: { id: string }; Body: { tournamentId?: unknown } }>('/api/admin/leagues/:id/tournaments', async (req, reply) => {
-    const m = managed(req, reply);
+    const m = organizing(req, reply);
     if (!m) return reply;
     const t = typeof req.body?.tournamentId === 'string' ? getTournament(db, req.body.tournamentId) : null;
     if (!t) return reply.code(404).send(fail('notFound', 'Torneio não encontrado'));
+    if (!m.admin && t.organizerId !== m.me.id) return reply.code(403).send(fail('leagueOwnTournamentsOnly', 'O Organizador da liga só marca os torneios que ele organiza.'));
     if (t.chamber) return reply.code(400).send(fail('leagueChamberTournament', 'A Sala do Tempo é um evento simulado: não conta para a liga.'));
     if (leagueTournamentIds(db, m.league.id).length >= LEAGUE_MAX_TOURNAMENTS) {
       return reply.code(409).send(fail('leagueTournamentsFull', `A liga já tem ${LEAGUE_MAX_TOURNAMENTS} torneios.`, { max: LEAGUE_MAX_TOURNAMENTS }));
@@ -355,9 +422,48 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
   });
 
   app.delete<{ Params: { id: string; tid: string } }>('/api/admin/leagues/:id/tournaments/:tid', async (req, reply) => {
+    const m = organizing(req, reply);
+    if (!m) return reply;
+    if (!m.admin && getTournament(db, req.params.tid)?.organizerId !== m.me.id) {
+      return reply.code(403).send(fail('leagueOwnTournamentsOnly', 'O Organizador da liga só marca os torneios que ele organiza.'));
+    }
+    if (!removeLeagueTournament(db, m.league.id, req.params.tid)) return reply.code(404).send(fail('notFound', 'Torneio não encontrado'));
+    return reply.code(204).send();
+  });
+
+  /** Liga de loja (só admin): a conta Organizador responsável e a loja parceira do cabeçalho (null = nenhuma). */
+  app.put<{ Params: { id: string }; Body: { organizerId?: unknown; sponsorId?: unknown } }>('/api/admin/leagues/:id/shop', async (req, reply) => {
     const m = managed(req, reply);
     if (!m) return reply;
-    if (!removeLeagueTournament(db, m.league.id, req.params.tid)) return reply.code(404).send(fail('notFound', 'Torneio não encontrado'));
+    const organizerId = typeof req.body?.organizerId === 'string' && req.body.organizerId ? req.body.organizerId : null;
+    const sponsorId = typeof req.body?.sponsorId === 'string' && req.body.sponsorId ? req.body.sponsorId : null;
+    if (organizerId && !createsTournaments(getUser(db, organizerId)?.role)) {
+      return reply.code(400).send(fail('leagueOrganizerRole', 'O responsável pela liga precisa ter o perfil Organizador.'));
+    }
+    if (sponsorId && !getSponsor(db, sponsorId)) return reply.code(404).send(fail('sponsorNotFound', 'Loja não encontrada.'));
+    setLeagueShop(db, m.league.id, { organizerId, sponsorId });
+    return { id: m.league.id };
+  });
+
+  /**
+   * O torneio da semana (admin ou o Organizador da liga): o modelo `{ enabled, weekday, time, name, tournament }`. O
+   * relógio cria o próximo torneio sozinho. Devolve quando seria o próximo.
+   */
+  app.put<{ Params: { id: string }; Body: unknown }>('/api/leagues/:id/weekly', async (req, reply) => {
+    const m = organizing(req, reply);
+    if (!m) return reply;
+    const weekly = parseWeekly(req.body, m.me.id);
+    if (isPlayerError(weekly)) return reply.code(400).send(weekly);
+    setWeekly(db, m.league.id, weekly);
+    // Sem esperar a próxima volta do relógio: o primeiro torneio já sai, se couber.
+    tick();
+    return { id: m.league.id, nextAt: weeklyView(m.league)?.nextAt ?? null };
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/leagues/:id/weekly', async (req, reply) => {
+    const m = organizing(req, reply);
+    if (!m) return reply;
+    setWeekly(db, m.league.id, null);
     return reply.code(204).send();
   });
 

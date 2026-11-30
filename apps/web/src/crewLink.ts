@@ -57,3 +57,8 @@ export function daysLeft(endsOn: string, today: string): number {
 
 /** Hoje no fuso da liga (horário de Brasília, como o desafio do dia). */
 export const leagueToday = (now = Date.now()) => new Date(now - 3 * 3_600_000).toISOString().slice(0, 10);
+
+/** O nome do dia da semana no idioma (0 = domingo … 6 = sábado). */
+export const weekdayName = (weekday: number, locale?: Locale) =>
+  // 4 de janeiro de 2026 é um domingo: soma o dia da semana.
+  new Date(Date.UTC(2026, 0, 4 + weekday, 12)).toLocaleDateString(locale, { weekday: 'long', timeZone: 'UTC' });
