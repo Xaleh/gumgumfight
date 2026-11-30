@@ -66,6 +66,8 @@ const sandbox = {
   'sandbox.lifeExactHint': 'The Life cards, in order. The first one is on top.',
   'sandbox.lifeLoose': 'Draw from the deck',
   'sandbox.lifeLooseHint': 'Forget these cards and take the same amount of Life from the bottom of the deck.',
+  'sandbox.showCards': 'Show cards',
+  'sandbox.hideCards': 'Hide cards',
 };
 
 export default sandbox;

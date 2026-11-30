@@ -54,6 +54,12 @@ test('escolhe um turno de um replay e a mesa daquele turno vai para o editor', a
     const zone = (name: string) => sides.nth(i).locator('.sandbox-zone').filter({ has: page.getByRole('heading', { name: new RegExp(`^${name}`) }) });
     await expect(zone(label('sandbox.hand')).locator('.sandbox-mini')).toHaveCount(ps.hand.length);
     await expect(zone(label('board.area.life')).locator('.sandbox-mini')).toHaveCount(ps.life.length);
+    // O deck inteiro vem no topo do deck, recolhido até a pessoa pedir.
+    const deck = zone(label('sandbox.deckTop'));
+    await expect(deck.getByRole('heading')).toContainText(`(${ps.deck.length})`);
+    await expect(deck.locator('.sandbox-mini')).toHaveCount(0);
+    await deck.getByRole('button', { name: label('sandbox.showCards'), exact: true }).click();
+    await expect(deck.locator('.sandbox-mini')).toHaveCount(ps.deck.length);
   }
 
   await page.getByRole('button', { name: label('sandbox.play'), exact: true }).click();

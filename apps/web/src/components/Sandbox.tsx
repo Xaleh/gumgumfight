@@ -378,11 +378,14 @@ function SideEditor({
   onPick: (zone: Zone) => void;
 }) {
   const t = useT();
+  // O topo do deck começa recolhido: vindo de um replay, é o deck inteiro (dezenas de cartas).
+  const [deckOpen, setDeckOpen] = useState(false);
   const leader = byId.get(side.leader.id);
   const setField = (i: number, patch: Partial<FieldCard>) =>
     onChange((s) => ({ ...s, characters: s.characters.map((c, n) => (n === i ? { ...c, ...patch } : c)) }));
-  const list = (zone: ListZone, hint?: string, extra?: ReactNode) => {
+  const list = (zone: ListZone, hint?: string, extra?: ReactNode, fold?: { open: boolean; toggle: () => void }) => {
     const ids = side[zone] ?? [];
+    const hidden = Boolean(fold && !fold.open && ids.length > 0);
     return (
       <div className="sandbox-zone">
         <div className="sandbox-zone-head">
@@ -391,6 +394,11 @@ function SideEditor({
           </h4>
           <span className="sandbox-zone-tools">
             {extra}
+            {fold && ids.length > 0 && (
+              <button className="btn small" onClick={fold.toggle} aria-expanded={fold.open}>
+                {fold.open ? t('sandbox.hideCards') : t('sandbox.showCards')}
+              </button>
+            )}
             <button className="btn small" onClick={() => onPick(zone)} disabled={ids.length >= zoneMax(zone)}>
               <Icon name="plus" size={14} /> {t('sandbox.add')}
             </button>
@@ -399,7 +407,7 @@ function SideEditor({
         {hint && <p className="muted small">{hint}</p>}
         {ids.length === 0 ? (
           <p className="muted small">{t('sandbox.empty')}</p>
-        ) : (
+        ) : hidden ? null : (
           <div className="sandbox-row">
             {ids.map((id, i) => (
               <MiniCard
@@ -555,7 +563,7 @@ function SideEditor({
         )}
       {list('hand')}
       {list('trash')}
-      {list('deckTop', t('sandbox.deckTopHint'))}
+      {list('deckTop', t('sandbox.deckTopHint'), undefined, { open: deckOpen, toggle: () => setDeckOpen((o) => !o) })}
     </section>
   );
 }

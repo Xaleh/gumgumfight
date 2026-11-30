@@ -66,6 +66,8 @@ const sandboxPtBR = {
   'sandbox.lifeExactHint': 'As cartas da Vida, na ordem. A primeira é a de cima.',
   'sandbox.lifeLoose': 'Sortear do deck',
   'sandbox.lifeLooseHint': 'Esquecer estas cartas e tirar a Vida do fundo do deck, na mesma quantidade.',
+  'sandbox.showCards': 'Mostrar as cartas',
+  'sandbox.hideCards': 'Esconder as cartas',
 } as const;
 
 export default sandboxPtBR;

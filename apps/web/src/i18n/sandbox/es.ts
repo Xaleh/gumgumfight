@@ -66,6 +66,8 @@ const sandbox = {
   'sandbox.lifeExactHint': 'Las cartas de Vida, en orden. La primera es la de arriba.',
   'sandbox.lifeLoose': 'Sacar del mazo',
   'sandbox.lifeLooseHint': 'Olvidar estas cartas y tomar la misma cantidad de Vida del fondo del mazo.',
+  'sandbox.showCards': 'Mostrar las cartas',
+  'sandbox.hideCards': 'Ocultar las cartas',
 };
 
 export default sandbox;

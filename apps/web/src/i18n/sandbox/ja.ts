@@ -66,6 +66,8 @@ const sandbox = {
   'sandbox.lifeExactHint': 'ライフのカード(順番どおり)。最初のカードが一番上です。',
   'sandbox.lifeLoose': 'デッキから置き直す',
   'sandbox.lifeLooseHint': 'これらのカードを外し、同じ枚数のライフをデッキの下から置きます。',
+  'sandbox.showCards': 'カードを表示',
+  'sandbox.hideCards': 'カードを隠す',
 };
 
 export default sandbox;

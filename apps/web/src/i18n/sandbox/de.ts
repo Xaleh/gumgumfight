@@ -66,6 +66,8 @@ const sandbox = {
   'sandbox.lifeExactHint': 'Die Lebenskarten der Reihe nach. Die erste liegt oben.',
   'sandbox.lifeLoose': 'Aus dem Deck ziehen',
   'sandbox.lifeLooseHint': 'Diese Karten vergessen und gleich viele Leben vom Boden des Decks nehmen.',
+  'sandbox.showCards': 'Karten zeigen',
+  'sandbox.hideCards': 'Karten ausblenden',
 };
 
 export default sandbox;
