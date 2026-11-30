@@ -4,7 +4,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { dataVersion } from '../cache';
-import type { DB } from '../db';
+import { type DB, transaction } from '../db';
 
 /** Dia no fuso do jogo (AAAA-MM-DD, horário de Brasília), como no desafio do dia. */
 export const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -135,7 +135,43 @@ export function migrateLeagues(db: DB) {
 
     -- A liga lê as partidas do período.
     CREATE INDEX IF NOT EXISTS seats_played ON match_seats(played_at);
+
+    -- Troféus do fim da liga (fase 2): o pódio individual e quem pontuou pelos bandos do pódio. Aparecem no perfil público.
+    CREATE TABLE IF NOT EXISTS league_trophies (
+      league_id   TEXT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+      user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind        TEXT NOT NULL,                -- player | crew
+      rank        INTEGER NOT NULL,             -- 1 a 3
+      points      REAL NOT NULL,                -- do jogador (player) ou do bando (crew)
+      crew_id     TEXT,                         -- crew: o bando; player: o bando em que estava no fim
+      crew_name   TEXT,                         -- o bando como era no fim da liga (nome e emblema não mudam depois)
+      crew_emblem TEXT,
+      crew_color  TEXT,
+      PRIMARY KEY (league_id, user_id, kind)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS league_trophies_user ON league_trophies(user_id);
+
+    -- Avisos da liga já mandados (cada um uma vez): 'started', 'lastWeek', 'final', 'over:<conta>:<dia>', 'crew:<bando>:<dia>';
+    -- 'ranks' marca que as posições já foram anotadas uma vez (a primeira volta não avisa ninguém).
+    CREATE TABLE IF NOT EXISTS league_notices (
+      league_id TEXT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+      key       TEXT NOT NULL,
+      sent_at   TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (league_id, key)
+    ) WITHOUT ROWID;
+
+    -- A última posição vista de cada jogador e bando (para o aviso de ultrapassagem): kind player | crew.
+    CREATE TABLE IF NOT EXISTS league_ranks (
+      league_id TEXT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+      kind      TEXT NOT NULL,
+      id        TEXT NOT NULL,
+      rank      INTEGER NOT NULL,
+      PRIMARY KEY (league_id, kind, id)
+    ) WITHOUT ROWID;
   `);
+  // O resultado final congelado no encerramento (JSON `LeagueFinal`); NULL = a liga não terminou (ou foi mexida depois).
+  const cols = (db.prepare('PRAGMA table_info(leagues)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
+  if (!cols.includes('final')) db.exec('ALTER TABLE leagues ADD COLUMN final TEXT');
 }
 
 export interface League {
@@ -233,6 +269,7 @@ export function updateLeague(db: DB, id: string, input: LeagueInput) {
   db.prepare(
     "UPDATE leagues SET name = ?, description = ?, starts_on = ?, ends_on = ?, tournaments_planned = ?, rules = ?, published = ?, updated_at = datetime('now') WHERE id = ?",
   ).run(input.name, input.description, input.startsOn, input.endsOn, input.tournamentsPlanned, JSON.stringify(input.rules), input.published ? 1 : 0, id);
+  clearLeagueFinal(db, id);
   changed();
 }
 
@@ -260,11 +297,13 @@ export function leagueTournamentIds(db: DB, leagueId: string): string[] {
 
 export function addLeagueTournament(db: DB, leagueId: string, tournamentId: string) {
   db.prepare('INSERT OR IGNORE INTO league_tournaments (league_id, tournament_id) VALUES (?, ?)').run(leagueId, tournamentId);
+  clearLeagueFinal(db, leagueId);
   changed();
 }
 
 export function removeLeagueTournament(db: DB, leagueId: string, tournamentId: string): boolean {
   const n = Number(db.prepare('DELETE FROM league_tournaments WHERE league_id = ? AND tournament_id = ?').run(leagueId, tournamentId).changes);
+  clearLeagueFinal(db, leagueId);
   changed();
   return n > 0;
 }
@@ -300,12 +339,127 @@ export function addAdjustment(db: DB, leagueId: string, target: { userId: string
       .prepare('INSERT INTO league_adjustments (league_id, user_id, crew_id, points, reason, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(leagueId, 'userId' in target ? target.userId : null, 'crewId' in target ? target.crewId : null, points, reason, createdBy, at).lastInsertRowid,
   );
+  clearLeagueFinal(db, leagueId);
   changed();
   return id;
 }
 
 export function removeAdjustment(db: DB, leagueId: string, id: number): boolean {
   const n = Number(db.prepare('DELETE FROM league_adjustments WHERE league_id = ? AND id = ?').run(leagueId, id).changes);
+  clearLeagueFinal(db, leagueId);
   changed();
   return n > 0;
+}
+
+// ------------------------------------------------------------------ fim da liga e avisos (fase 2)
+
+/** Uma linha do resultado congelado (a mesma forma da classificação ao vivo). */
+export interface LeagueFinal<P = unknown, C = unknown> {
+  /** Quando foi congelado (ISO). */
+  at: string;
+  players: P[];
+  crews: C[];
+  /** Quantos jogadores e bandos pontuaram (as listas guardam só os primeiros). */
+  totals: { players: number; crews: number };
+}
+
+export function leagueFinal<P, C>(db: DB, id: string): LeagueFinal<P, C> | null {
+  const r = db.prepare('SELECT final FROM leagues WHERE id = ?').get(id) as { final: string | null } | undefined;
+  if (!r?.final) return null;
+  try {
+    return JSON.parse(r.final) as LeagueFinal<P, C>;
+  } catch {
+    return null;
+  }
+}
+
+export interface TrophyInput {
+  userId: string;
+  kind: 'player' | 'crew';
+  rank: number;
+  points: number;
+  crew: { id: string; name: string; emblem: string; color: string } | null;
+}
+
+/** Congela o resultado e grava os troféus (substitui um congelamento anterior). */
+export function saveLeagueFinal(db: DB, id: string, final: LeagueFinal, trophies: TrophyInput[]) {
+  transaction(db, () => {
+    db.prepare('UPDATE leagues SET final = ? WHERE id = ?').run(JSON.stringify(final), id);
+    db.prepare('DELETE FROM league_trophies WHERE league_id = ?').run(id);
+    const put = db.prepare(
+      'INSERT OR REPLACE INTO league_trophies (league_id, user_id, kind, rank, points, crew_id, crew_name, crew_emblem, crew_color) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    );
+    for (const t of trophies) put.run(id, t.userId, t.kind, t.rank, t.points, t.crew?.id ?? null, t.crew?.name ?? null, t.crew?.emblem ?? null, t.crew?.color ?? null);
+  });
+  changed();
+}
+
+/**
+ * Desfaz o congelamento: a liga mudou depois do fim (regras, torneios, ajustes, datas). O relógio congela de novo, sem
+ * repetir o aviso do resultado.
+ */
+export function clearLeagueFinal(db: DB, id: string) {
+  db.prepare('UPDATE leagues SET final = NULL WHERE id = ?').run(id);
+  db.prepare('DELETE FROM league_trophies WHERE league_id = ?').run(id);
+}
+
+export interface LeagueTrophy {
+  leagueId: string;
+  leagueName: string;
+  endsOn: string;
+  kind: 'player' | 'crew';
+  rank: number;
+  points: number;
+  crew: { id: string; name: string; emblem: string; color: string } | null;
+}
+
+/** Troféus de uma conta, do mais recente para o mais antigo (só de ligas publicadas). */
+export function trophiesOf(db: DB, userId: string): LeagueTrophy[] {
+  const rows = db
+    .prepare(
+      `SELECT t.league_id, l.name, l.ends_on, t.kind, t.rank, t.points, t.crew_id, t.crew_name, t.crew_emblem, t.crew_color
+       FROM league_trophies t JOIN leagues l ON l.id = t.league_id
+       WHERE t.user_id = ? AND l.published = 1 AND l.final IS NOT NULL
+       ORDER BY l.ends_on DESC, t.kind DESC, t.rank`,
+    )
+    .all(userId) as Array<{
+    league_id: string;
+    name: string;
+    ends_on: string;
+    kind: 'player' | 'crew';
+    rank: number;
+    points: number;
+    crew_id: string | null;
+    crew_name: string | null;
+    crew_emblem: string | null;
+    crew_color: string | null;
+  }>;
+  return rows.map((r) => ({
+    leagueId: r.league_id,
+    leagueName: r.name,
+    endsOn: r.ends_on,
+    kind: r.kind,
+    rank: r.rank,
+    points: r.points,
+    crew: r.crew_id && r.crew_name ? { id: r.crew_id, name: r.crew_name, emblem: r.crew_emblem ?? '🏴‍☠️', color: r.crew_color ?? '#212121' } : null,
+  }));
+}
+
+/** Marca o aviso como mandado; false = já tinha saído (não manda de novo). */
+export function claimNotice(db: DB, leagueId: string, key: string): boolean {
+  return Number(db.prepare('INSERT OR IGNORE INTO league_notices (league_id, key) VALUES (?, ?)').run(leagueId, key).changes) > 0;
+}
+
+/** As posições vistas da última vez (`kind`: player | crew). */
+export function lastRanks(db: DB, leagueId: string, kind: 'player' | 'crew'): Map<string, number> {
+  const rows = db.prepare('SELECT id, rank FROM league_ranks WHERE league_id = ? AND kind = ?').all(leagueId, kind) as Array<{ id: string; rank: number }>;
+  return new Map(rows.map((r) => [r.id, r.rank]));
+}
+
+export function saveRanks(db: DB, leagueId: string, kind: 'player' | 'crew', ranks: Array<[string, number]>) {
+  transaction(db, () => {
+    db.prepare('DELETE FROM league_ranks WHERE league_id = ? AND kind = ?').run(leagueId, kind);
+    const put = db.prepare('INSERT INTO league_ranks (league_id, kind, id, rank) VALUES (?, ?, ?, ?)');
+    for (const [id, rank] of ranks) put.run(leagueId, kind, id, rank);
+  });
 }

@@ -442,7 +442,7 @@ function drawChampion(ctx: CanvasRenderingContext2D, format: RecapFormat, recap:
   const area = frame(ctx, format, recap, tx, assets);
   const ch = recap.champion!;
   const kickerH = 112;
-  const after = 26 + 92 + 50 + 64 + (recap.tournament.earlyFinish ? 48 : 0);
+  const after = 26 + 92 + (ch.crew ? 54 : 0) + 50 + 64 + (recap.tournament.earlyFinish ? 48 : 0);
   const avail = area.bottom - area.top;
   const cardH = Math.max(280, Math.min(format === 'story' ? 820 : 600, avail - kickerH - after - 20));
   const cardW = cardH / CARD_RATIO;
@@ -469,6 +469,11 @@ function drawChampion(ctx: CanvasRenderingContext2D, format: RecapFormat, recap:
 
   text(ctx, ch.name, W / 2, y + 80, { size: 92, family: DISPLAY, color: C.cream, align: 'center', maxW: W - SIDE * 2, min: 48, stroke: { color: 'rgba(0,0,0,0.4)', width: 10 } });
   y += 92;
+  // O bando do campeão: o símbolo do emblema e o nome (a logo enviada não entra: o cartaz é desenhado só com o que é do jogo).
+  if (ch.crew) {
+    text(ctx, `${ch.crew.emblem} ${ch.crew.name}`, W / 2, y + 40, { size: 40, weight: 900, color: C.yellow, align: 'center', maxW: W - SIDE * 2 });
+    y += 54;
+  }
   text(ctx, leaderLabel(ch.leader), W / 2, y + 36, { size: 36, weight: 800, color: C.muted, align: 'center', maxW: W - SIDE * 2 });
   y += 50;
   const record = recordOf(ch, recap.tournament.structure, tx);
@@ -933,4 +938,102 @@ export function recapPieces(
     out.push({ id: 'lideres-todos', label: labels.leadersAll, draw: (ctx, f) => drawLeaders(ctx, f, recap, tx, assets, recap.leadersAll, tx.allPlayers) });
   }
   return out;
+}
+
+// ------------------------------------------------------------------ pódio da liga (roadmap E5, fase 2)
+
+/** O resultado congelado de uma liga, já pronto para desenhar (pontos formatados no idioma). */
+export interface LeaguePodium {
+  name: string;
+  /** "01/12/2026 a 31/12/2026". */
+  period: string;
+  players: Array<{ rank: number; name: string; crew: { name: string; emblem: string } | null; points: string }>;
+  crews: Array<{ rank: number; name: string; emblem: string; color: string; points: string }>;
+}
+
+export interface LeaguePodiumTexts {
+  kicker: string;
+  players: string;
+  crews: string;
+  site: string;
+}
+
+const MEDAL = ['#f2c14e', '#c9d1d9', '#d58b4f'];
+
+/** O pódio de uma liga encerrada: os 3 primeiros jogadores e os 3 primeiros bandos. */
+export function drawLeaguePodium(ctx: CanvasRenderingContext2D, format: RecapFormat, podium: LeaguePodium, tx: LeaguePodiumTexts, assets: Pick<RecapAssets, 'logo'>) {
+  const { width: W, height: H } = FORMAT_SIZE[format];
+  background(ctx, W, H);
+  let y = logoHeader(ctx, format, { image: () => null, logo: assets.logo, sponsorLogo: null });
+  const bottom = footer(ctx, W, H, format, tx.site);
+  text(ctx, tx.kicker.toLocaleUpperCase(), W / 2, y + 46, { size: 46, weight: 900, color: C.yellow, align: 'center', maxW: W - SIDE * 2, stroke: { color: C.brown, width: 9 } });
+  y += 60;
+  text(ctx, podium.name, W / 2, y + 80, { size: 92, family: DISPLAY, color: C.cream, align: 'center', maxW: W - SIDE * 2, min: 44, stroke: { color: 'rgba(0,0,0,0.4)', width: 10 } });
+  y += 100;
+  text(ctx, podium.period, W / 2, y + 32, { size: 32, weight: 800, color: C.muted, align: 'center', maxW: W - SIDE * 2 });
+  y += 64;
+
+  const rows = podium.players.length + podium.crews.length;
+  const heads = (podium.players.length ? 1 : 0) + (podium.crews.length ? 1 : 0);
+  const rowH = Math.max(96, Math.min(150, (bottom - y - heads * 76) / Math.max(1, rows)));
+
+  const section = (label: string) => {
+    text(ctx, label, SIDE, y + 44, { size: 46, family: DISPLAY, color: C.yellow, maxW: W - SIDE * 2 });
+    y += 76;
+  };
+  const medal = (rank: number, cx: number, cy: number, r: number) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = MEDAL[rank - 1] ?? C.neutral;
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = C.brown;
+    ctx.stroke();
+    text(ctx, String(rank), cx, cy + r * 0.38, { size: Math.round(r * 1.05), family: DISPLAY, color: C.brown, align: 'center' });
+  };
+  const panel = (h: number) => {
+    roundRect(ctx, SIDE, y, W - SIDE * 2, h - 14, 22);
+    ctx.fillStyle = C.panel;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = C.panelLine;
+    ctx.stroke();
+  };
+
+  if (podium.players.length) {
+    section(tx.players);
+    for (const p of podium.players) {
+      panel(rowH);
+      const mid = y + (rowH - 14) / 2;
+      const r = Math.min(40, (rowH - 14) * 0.36);
+      medal(p.rank, SIDE + 24 + r, mid, r);
+      const x = SIDE + 48 + r * 2;
+      const pointsW = text(ctx, p.points, W - SIDE - 28, mid + 18, { size: 50, family: DISPLAY, color: C.yellow, align: 'right' });
+      const maxW = W - SIDE - 28 - pointsW - 24 - x;
+      text(ctx, p.name, x, p.crew ? mid - 4 : mid + 16, { size: 50, weight: 900, color: C.cream, maxW, min: 30 });
+      if (p.crew) text(ctx, `${p.crew.emblem} ${p.crew.name}`, x, mid + 38, { size: 30, weight: 800, color: C.muted, maxW });
+      y += rowH;
+    }
+  }
+  if (podium.crews.length) {
+    y += 10;
+    section(tx.crews);
+    for (const c of podium.crews) {
+      panel(rowH);
+      const mid = y + (rowH - 14) / 2;
+      const r = Math.min(40, (rowH - 14) * 0.36);
+      medal(c.rank, SIDE + 24 + r, mid, r);
+      // O emblema do bando: o símbolo sobre a cor dele.
+      const side = r * 2;
+      const ex = SIDE + 48 + r * 2;
+      roundRect(ctx, ex, mid - r, side, side, side * 0.3);
+      ctx.fillStyle = c.color;
+      ctx.fill();
+      text(ctx, c.emblem, ex + side / 2, mid + r * 0.45, { size: Math.round(side * 0.62), align: 'center' });
+      const x = ex + side + 20;
+      const pointsW = text(ctx, c.points, W - SIDE - 28, mid + 18, { size: 50, family: DISPLAY, color: C.yellow, align: 'right' });
+      text(ctx, c.name, x, mid + 16, { size: 50, weight: 900, color: C.cream, maxW: W - SIDE - 28 - pointsW - 24 - x, min: 30 });
+      y += rowH;
+    }
+  }
 }

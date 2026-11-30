@@ -4,7 +4,7 @@ import type { DB } from '../db';
 import { generateVapidKeys, type PushTarget, type VapidKeys } from './webpush';
 
 /** Tipos de aviso que a pessoa pode ligar ou desligar. */
-export type PushCategory = 'matches' | 'tournaments' | 'friends';
+export type PushCategory = 'matches' | 'tournaments' | 'friends' | 'league';
 
 export interface PushSubscriptionRow extends PushTarget {
   ownerHash: string;
@@ -14,6 +14,8 @@ export interface PushSubscriptionRow extends PushTarget {
   tournaments: boolean;
   /** Amigos: pedido de amizade, aceite e convite para partida. */
   friends: boolean;
+  /** Liga por pontos: começo, última semana, ultrapassagens e o resultado final. */
+  league: boolean;
 }
 
 type Row = {
@@ -26,6 +28,7 @@ type Row = {
   matches: number;
   tournaments: number;
   friends: number;
+  league: number;
 };
 
 const toSub = (r: Row): PushSubscriptionRow => ({
@@ -38,17 +41,18 @@ const toSub = (r: Row): PushSubscriptionRow => ({
   matches: Boolean(r.matches),
   tournaments: Boolean(r.tournaments),
   friends: Boolean(r.friends),
+  league: Boolean(r.league),
 });
 
 /** Grava (ou atualiza) a inscrição de um navegador: dono, conta, idioma e avisos escolhidos. */
 export function savePushSubscription(db: DB, s: PushSubscriptionRow) {
   db.prepare(
-    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, owner_hash, user_id, locale, matches, tournaments, friends)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, owner_hash, user_id, locale, matches, tournaments, friends, league)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, owner_hash = excluded.owner_hash,
        user_id = excluded.user_id, locale = excluded.locale, matches = excluded.matches, tournaments = excluded.tournaments, friends = excluded.friends,
-       updated_at = datetime('now')`,
-  ).run(s.endpoint, s.p256dh, s.auth, s.ownerHash, s.userId, s.locale, s.matches ? 1 : 0, s.tournaments ? 1 : 0, s.friends ? 1 : 0);
+       league = excluded.league, updated_at = datetime('now')`,
+  ).run(s.endpoint, s.p256dh, s.auth, s.ownerHash, s.userId, s.locale, s.matches ? 1 : 0, s.tournaments ? 1 : 0, s.friends ? 1 : 0, s.league ? 1 : 0);
 }
 
 export function deletePushSubscription(db: DB, endpoint: string) {
@@ -59,7 +63,13 @@ export function deletePushSubscription(db: DB, endpoint: string) {
  * Inscrições de um navegador ou de uma conta que querem este tipo de aviso. `null`: todas
  * (um aviso que a pessoa pediu na hora, como o da correção de um bug que ela relatou).
  */
-export function pushSubscriptionsFor(db: DB, who: { ownerHash?: string | null; userIds?: string[] }, category: PushCategory | null): PushSubscriptionRow[] {
+export function pushSubscriptionsFor(
+  db: DB,
+  who: { ownerHash?: string | null; userIds?: string[]; everyone?: boolean },
+  category: PushCategory | null,
+): PushSubscriptionRow[] {
+  // Aviso para todos (o começo de uma liga): só com uma categoria, que a pessoa pode desligar.
+  if (who.everyone) return category ? (db.prepare(`SELECT * FROM push_subscriptions WHERE ${category} = 1`).all() as Row[]).map(toSub) : [];
   const users = [...new Set(who.userIds ?? [])];
   const where = [
     ...(who.ownerHash ? ['owner_hash = ?'] : []),

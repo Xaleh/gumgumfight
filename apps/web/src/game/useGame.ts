@@ -18,6 +18,7 @@ import {
   ReplayCursor,
   type SandboxSpec,
 } from '@gumgum/engine';
+import type { CrewBadge } from '../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CoachEntry, PlayFormat } from '../api';
 import { t } from '../i18n';
@@ -51,6 +52,8 @@ export interface GameSetup {
   notice?: string;
   /** Sandbox de regras: a mesa montada (a partida começa dela, não do `createGame`). */
   sandbox?: SandboxSpec;
+  /** Replay de partida online: o bando de cada lado na época (a mini logo na faixa do nome). */
+  crews?: Array<CrewBadge | null>;
 }
 
 export interface ReplayFile {
@@ -89,6 +92,8 @@ export interface ReplayFile {
   /** O vencedor do sorteio escolheu quem começa: `firstPlayer` é só informativo. */
   chooseFirst?: boolean;
   names: [string, string];
+  /** Partidas online: o bando de cada lado no fim da partida (a mini logo na faixa do nome). */
+  crews?: Array<CrewBadge | null>;
   deckIds: [string, string];
   actions: Action[];
   /**

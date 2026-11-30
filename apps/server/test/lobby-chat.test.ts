@@ -73,7 +73,7 @@ describe('chat do lobby do torneio', () => {
     // Quem manda recebe a conversa já com a mensagem.
     const sent = await say(luffy, '  bom   torneio\n a todos  ');
     expect(sent.statusCode).toBe(201);
-    expect(sent.json().messages).toEqual([{ id: expect.any(Number), userId: luffy.id, name: 'Luffy', role: 'player', text: 'bom torneio a todos', at: new Date(now).toISOString() }]);
+    expect(sent.json().messages).toEqual([{ id: expect.any(Number), userId: luffy.id, name: 'Luffy', role: 'player', text: 'bom torneio a todos', at: new Date(now).toISOString(), crew: null }]);
     now += 2000;
     expect((await say(judge, 'qualquer dúvida, chamem o Judge')).statusCode).toBe(201);
     expect((await say(org, 'rodada 1 em 5 minutos')).statusCode).toBe(201);

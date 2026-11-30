@@ -4,6 +4,7 @@
 // (`/events`, com o token do lugar) e POST para cada pedido. O token fica no navegador de quem senta: é ele que
 // permite voltar para a mesa depois de recarregar a página (`/api/yonko/active` lista as mesas da pessoa).
 
+import { crewBadgeOf } from '../crews/store';
 import { randomBytes, randomInt } from 'node:crypto';
 import { type CardData, type DeckList, validateDeck, yonkoBannedIn, yonkoTableDeck } from '@gumgum/engine';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -70,6 +71,7 @@ export class YonkoTables {
       rateLimit,
       save: (t: YonkoTable) => saveYonkoTable(db, t.id, t.data),
       log: (msg: string) => console.warn(msg),
+      crewOf: (userId: string) => crewBadgeOf(db, userId),
     };
   }
 

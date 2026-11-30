@@ -25839,6 +25839,106 @@ div.dk-tile-main {
   }
 }
 
+/* ==== Bandos e liga, fase 2: pódio, troféus, o bando na liga e os convites ==== */
+.banner-name .crew-badge {
+  font-size: 1.05em;
+}
+.yk-name .crew-name,
+.yk-seat-name .crew-name {
+  gap: 0.25em;
+}
+.league-podium-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 10px 0;
+}
+.league-podium-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.league-podium-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.league-podium-medal {
+  font-size: 22px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.league-podium-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.league-podium-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+}
+.league-podium-preview {
+  margin: 10px 0 0;
+}
+.league-podium-preview img {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(var(--shadow-rgb), 0.25);
+}
+.profile-trophies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.profile-trophies li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border-left: 4px solid var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+.profile-trophy-medal {
+  font-size: 26px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.profile-trophy-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.crew-league p {
+  margin: 0 0 6px;
+}
+.crew-league .league-events {
+  margin-bottom: 10px;
+}
+.crew-league .text-link {
+  margin-top: 6px;
+}
+
 /* ==================================================================
    Página do torneio no mesmo estilo do formulário (tf-*): cartões
    sólidos com cabeçalho de ícone, fichas do essencial no topo, regras

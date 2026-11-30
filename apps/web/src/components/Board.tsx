@@ -1,5 +1,6 @@
 import { cardDef, cardImage, type GameState, HIDDEN_REF, MAX_CHARACTERS, type PlayerId } from '@gumgum/engine';
-import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from 'react';
+import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState, useContext } from 'react';
+import { CrewBadge, TableCrews } from './CrewBadge';
 import { useT } from '../i18n';
 import { CardBack, CardView, type Highlight, JollyRoger } from './CardView';
 
@@ -741,6 +742,7 @@ export function PlayerBanner({
   const ps = state.players[player];
   const max = Math.max(cardDef(state, ps.leader.uid).life ?? 0, ps.life.length);
   const isActive = state.activePlayer === player && state.phase === 'main';
+  const crew = useContext(TableCrews)?.[player];
   return (
     <div className={['banner', align, isActive ? 'active' : '', isActive && pulse ? 'pulse' : ''].join(' ')}>
       <div className="banner-life" title={t('board.lifeTitle', { n: ps.life.length })} aria-label={t('board.lifeTitle', { n: ps.life.length })}>
@@ -751,6 +753,7 @@ export function PlayerBanner({
         ))}
       </div>
       <div className="banner-name">
+        <CrewBadge crew={crew} />
         {ps.name}
         {ps.isBot && <span className="tag">{t('board.bot')}</span>}
         <small>{t('board.handCount', { n: ps.hand.length })}</small>

@@ -11,6 +11,7 @@ import { crewBadgeOfOwner } from '../crews/store';
 import { type DB, getCards, getDeck } from '../db';
 import { fail } from '../errors';
 import type { ApiCard } from '../present';
+import { trophiesOf } from '../leagues/store';
 import { matchReplay } from '../reports/store';
 import { tierFor } from '../stats/catalog';
 import { ensurePlayer, findPlayer } from '../stats/store';
@@ -68,6 +69,8 @@ export function registerProfileRoutes(app: FastifyInstance, { db, viewerHash, pr
       name: player.name,
       /** Bando do jogador (a mini logo ao lado do nome e o link para a página do bando). */
       crew: crewBadgeOfOwner(db, player.ownerHash),
+      /** Troféus de liga (pódio individual e do bando), do mais recente para o mais antigo; só contas têm. */
+      trophies: player.ownerHash.startsWith('user:') ? trophiesOf(db, player.ownerHash.slice(5)) : [],
       bounty: player.bounty,
       tier: tierFor(player.bounty).id,
       rankedGames: player.rankedGames,
