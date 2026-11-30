@@ -52,6 +52,22 @@ const sandbox = {
   'sandbox.issue.tooManyCards': '{side}：盤面のカードとライフの合計が{max}枚を超えています。',
   'sandbox.issue.tooManyDon': '{side}：DON!!デッキの{max}枚より多いDON!!があります。',
   'sandbox.issue.life': '{side}：ライフは最大{max}です。',
+  'sandbox.fromReplay': 'リプレイから盤面を作る',
+  'sandbox.replayTitle': 'ターンを選んでリプレイから再開',
+  'sandbox.replayIntro': 'ダウンロードしたリプレイの .json ファイルと、やり直したいターンを選んでください。そのターンの開始時(ドローとドン!!フェイズの後)の盤面が、デッキの順番もそのままでエディターに入ります。プレイ前に編集もできます。',
+  'sandbox.replaySides': '{sideA}は{a}、{sideB}は{b}です。',
+  'sandbox.replayTurns': 'リプレイのターン',
+  'sandbox.replayTurn': 'ターン{n}',
+  'sandbox.replayPlays': '{name}の番',
+  'sandbox.replayStats': 'ライフ {lifeA} × {lifeB} · 手札 {handA} × {handB}',
+  'sandbox.replayNoTurns': 'このリプレイはどのターンの開始時にも届きません。',
+  'sandbox.replayLoaded': 'リプレイのターン{n}開始時の盤面です。サイドAは{a}、サイドBは{b}です。',
+  'sandbox.replayLingering': '継続中だった効果(期間付きのパワー増減、使用済みの「ターン1回」、表向きのライフ)は引き継がれません。',
+  'sandbox.lifeExactHint': 'ライフのカード(順番どおり)。最初のカードが一番上です。',
+  'sandbox.lifeLoose': 'デッキから置き直す',
+  'sandbox.lifeLooseHint': 'これらのカードを外し、同じ枚数のライフをデッキの下から置きます。',
+  'sandbox.showCards': 'カードを表示',
+  'sandbox.hideCards': 'カードを隠す',
 };
 
 export default sandbox;

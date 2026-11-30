@@ -52,6 +52,22 @@ const sandbox = {
   'sandbox.issue.tooManyCards': '{side}: the cards on the table plus Life go over {max}.',
   'sandbox.issue.tooManyDon': '{side}: more DON!! than the {max} in the DON!! deck.',
   'sandbox.issue.life': '{side}: Life goes up to {max}.',
+  'sandbox.fromReplay': 'Table from a replay',
+  'sandbox.replayTitle': 'Replay from a turn',
+  'sandbox.replayIntro': 'Choose the .json file of a downloaded replay and the turn you want to replay from. The table goes into the editor as it was at the start of that turn (after the draw and the DON!!), with the deck in the same order: you can tweak it before playing.',
+  'sandbox.replaySides': '{sideA} is {a}; {sideB} is {b}.',
+  'sandbox.replayTurns': 'Replay turns',
+  'sandbox.replayTurn': 'Turn {n}',
+  'sandbox.replayPlays': '{name} plays',
+  'sandbox.replayStats': 'Life {lifeA} × {lifeB} · Hand {handA} × {handB}',
+  'sandbox.replayNoTurns': 'The replay never reaches the start of a turn.',
+  'sandbox.replayLoaded': 'Table from the start of turn {n} of the replay: Side A is {a}, Side B is {b}.',
+  'sandbox.replayLingering': 'Effects that were still running (timed bonuses, "once per turn" already used, face-up Life) are not carried over.',
+  'sandbox.lifeExactHint': 'The Life cards, in order. The first one is on top.',
+  'sandbox.lifeLoose': 'Draw from the deck',
+  'sandbox.lifeLooseHint': 'Forget these cards and take the same amount of Life from the bottom of the deck.',
+  'sandbox.showCards': 'Show cards',
+  'sandbox.hideCards': 'Hide cards',
 };
 
 export default sandbox;
