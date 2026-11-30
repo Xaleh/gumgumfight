@@ -9853,6 +9853,112 @@ html.queue-pill-open #root::after {
 .tour-my-result {
   font-weight: 800;
 }
+/* Primeira inscrição num torneio: passo a passo (deck, confirmar, check-in), nada travado. */
+.tour-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.tour-step {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+.tour-step.current {
+  border-color: var(--gold);
+}
+.tour-step.todo {
+  opacity: 0.85;
+}
+.tour-step-n {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  color: var(--text);
+}
+.tour-step.current .tour-step-n {
+  background: var(--gold);
+  border-color: var(--brown);
+  color: var(--brown);
+}
+.tour-step.done .tour-step-n {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--cream);
+}
+.tour-step-body {
+  min-width: 0;
+}
+.tour-step-title {
+  display: block;
+  font-weight: 900;
+  margin: 4px 0 8px;
+}
+.tour-step-body .btn-row {
+  margin-top: 4px;
+}
+.tour-step-ready {
+  color: var(--ok);
+  font-weight: 800;
+}
+.tour-me .tour-build-link {
+  margin-top: 8px;
+}
+/* Construtor aberto para montar o deck de um torneio: para que é o deck e o caminho de volta. */
+.tour-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--note-bg);
+  border: 2px solid var(--note-line);
+}
+.tour-goal.ok {
+  border-color: var(--ok);
+}
+.tour-goal-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--gold);
+  border: 2px solid var(--brown);
+  color: var(--brown);
+}
+.tour-goal.ok .tour-goal-icon {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--cream);
+}
+.tour-goal-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.tour-goal-text strong {
+  display: block;
+}
+.tour-goal-text span {
+  color: var(--muted);
+  font-weight: 700;
+  white-space: pre-line;
+}
 .tour-manage .btn-row {
   flex-wrap: wrap;
 }

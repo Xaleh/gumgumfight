@@ -24,7 +24,7 @@ import {
   YONKO_DECK_SIZE,
 } from '@gumgum/engine';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type ApiCard, ApiError, type DeckDuplicate, type DeckSummary, isAdmin, spoilerText } from '../api';
+import { api, type ApiCard, ApiError, canPlay, type DeckDuplicate, type DeckSummary, isAdmin, modeLabel, spoilerText, whyNotPlayable } from '../api';
 import { useAuth } from '../auth';
 import { matchesCardQuery, parseCardQuery } from '../cardSearch';
 import { deckNumbers } from '../deckLibrary';
@@ -42,6 +42,7 @@ import { DeckVersionsPanel } from './DeckVersions';
 import { HandTestPanel } from './HandTest';
 import { Icon } from './Icons';
 import { PageMenu } from './AppShell';
+import { type PendingTour, setPendingDeck } from '../tourPending';
 
 interface Draft {
   id: string | null; // null = ainda não salvo
@@ -107,6 +108,7 @@ export function DeckBuilder({
   linkInvalid,
   openId,
   startYonko,
+  tour,
 }: {
   onExit: () => void;
   link?: DeckLink;
@@ -114,6 +116,8 @@ export function DeckBuilder({
   openId?: string;
   /** Abre direto um deck novo no modo Yonko (60 cartas, uma de cada), vindo da sala do Yonko. */
   startYonko?: boolean;
+  /** Montando um deck para um torneio (a inscrição ficou pendente): aviso no topo e "Voltar ao torneio". */
+  tour?: PendingTour;
 }) {
   const [allCards, setAllCards] = useState<ApiCard[]>([]);
   const [decks, setDecks] = useState<DeckSummary[]>([]);
@@ -139,6 +143,16 @@ export function DeckBuilder({
   /** Visualizador aberto: o rascunho (`draft`) ou um deck da biblioteca (id). */
   const [viewing, setViewing] = useState<'draft' | string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Montando para um torneio: o último deck salvo vale nele (ou por que não). */
+  const [tourCheck, setTourCheck] = useState<{ ok: true; name: string } | { ok: false; why: string | null } | null>(null);
+  /** Confere o deck salvo nas regras do torneio e, se vale, deixa-o escolhido para a volta à inscrição. */
+  const checkForTour = (d: DeckSummary | undefined) => {
+    if (!tour || !d) return;
+    if (canPlay(d, tour.format, tour.spoilers, tour.spoilerSet)) {
+      setPendingDeck(tour.id, d.id);
+      setTourCheck({ ok: true, name: d.name });
+    } else setTourCheck({ ok: false, why: whyNotPlayable(d, tour.format, tour.spoilers, tour.spoilerSet) });
+  };
   const [error, setError] = useState<string | null>(null);
   const [hovered, setHoveredState] = useState<Hovered | null>(null);
   const [textModal, setTextModal] = useState<null | 'import' | 'export'>(null);
@@ -517,6 +531,7 @@ export function DeckBuilder({
       setDupe(null);
       setNotice(yonko ? (saved.yonko?.length === 0 ? t('deck.savedReadyYonko') : t('deck.savedDraft')) : saved.valid ? t('deck.savedReady') : t('deck.savedDraft'));
       setError(null);
+      if (!yonko) checkForTour(saved);
       await refreshDecks();
     } catch (e) {
       if (e instanceof ApiError && e.errorCode === 'deckDuplicate' && e.data.duplicate) {
@@ -536,6 +551,7 @@ export function DeckBuilder({
       return;
     }
     setDecks((ds) => ds.map((x) => (x.id === d.id ? { ...x, favorite: true } : x)));
+    checkForTour(decks.find((x) => x.id === d.id));
     await openDeck(d.id);
     setNotice(t('decks.builder.dupFavorited', { name: d.name }));
   };
@@ -678,6 +694,7 @@ export function DeckBuilder({
   if (view === 'library') {
     return (
       <div className="builder library">
+        {tour && <TourGoal tour={tour} check={tourCheck} onBack={onExit} />}
         <DeckLibrary
           decks={decks}
           staff={staff}
@@ -880,6 +897,7 @@ export function DeckBuilder({
               <b>{report.total}</b>/{target}
             </div>
           </div>
+          {tour && <TourGoal tour={tour} check={tourCheck} onBack={onExit} />}
           {notice && <div className="notice">{notice}</div>}
 
           <div className="dk-deck-summary">
@@ -1430,6 +1448,43 @@ function TextModal({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Aviso de quem veio de uma inscrição de torneio: para que é o deck, se o último salvo já vale nele e o
+ * caminho de volta (a página do torneio, com o deck já escolhido, para confirmar a inscrição).
+ */
+function TourGoal({
+  tour,
+  check,
+  onBack,
+}: {
+  tour: PendingTour;
+  check: { ok: true; name: string } | { ok: false; why: string | null } | null;
+  onBack: () => void;
+}) {
+  const t = useT();
+  const format = modeLabel({ format: tour.format, spoilers: tour.spoilers !== 'none', spoilerSet: tour.spoilerSet });
+  return (
+    <div className={['tour-goal', check?.ok ? 'ok' : ''].join(' ')} role="status">
+      <span className="tour-goal-icon" aria-hidden="true">
+        <Icon name={check?.ok ? 'check' : 'crown'} size={18} />
+      </span>
+      <div className="tour-goal-text">
+        <strong>{t('tour.goal.title', { name: tour.name })}</strong>
+        <span>
+          {check?.ok
+            ? t('tour.goal.ready', { deck: check.name })
+            : check
+              ? t('tour.goal.notYet', { format, why: check.why ?? '' })
+              : t('tour.goal.hint', { format })}
+        </span>
+      </div>
+      <button type="button" className={['btn', 'small', check?.ok ? 'primary' : ''].join(' ')} onClick={onBack}>
+        {t(check?.ok ? 'tour.goal.confirm' : 'tour.goal.back')}
+      </button>
     </div>
   );
 }
