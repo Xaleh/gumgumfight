@@ -24,7 +24,9 @@ export type DB = DatabaseSync;
 export function openDb(path = DB_PATH): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  // busy_timeout: com outro processo escrevendo no mesmo arquivo (as ferramentas de linha de comando, os testes de
+  // ponta a ponta), espera a vez em vez de falhar na hora com "database is locked".
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   migrate(db);
   return db;
 }

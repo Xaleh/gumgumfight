@@ -6,7 +6,7 @@
 // Reconexão: o mesmo lugar (sala + token, ou sala + IP no espectador) abre um canal de novo em até 2 min depois de
 // o anterior fechar. As chaves ficam só em memória e saem depois desse prazo.
 
-import type { DB } from '../db';
+import { type DB, transaction } from '../db';
 import { addSseHour, pruneSseHours, type SseChannel, type SseHour, sseHours } from './store';
 
 export const RECONNECT_WINDOW_MS = 2 * 60_000;
@@ -113,20 +113,49 @@ export class SseMetrics {
     for (const [k, at] of this.recent) if (now - at > this.reconnectMs) this.recent.delete(k);
   }
 
-  /** Grava as contagens pendentes (somando às do banco). */
+  /** Grava as contagens pendentes (somando às do banco). Se a gravação falhar, elas voltam para a próxima. */
   flush() {
     const { db } = this.opts;
     if (!db || !this.pending.size) return;
     const rows = [...this.pending.values()];
     this.pending = new Map();
-    for (const r of rows) addSseHour(db, r);
-    pruneSseHours(db, this.now());
+    try {
+      transaction(db, () => {
+        for (const r of rows) addSseHour(db, r);
+        pruneSseHours(db, this.now());
+      });
+    } catch (err) {
+      for (const r of rows) this.restore(r);
+      throw err;
+    }
   }
 
-  /** Grava a cada `ms` (padrão 1 min). */
-  start(ms = 60_000) {
+  /** Devolve uma contagem não gravada às pendentes (somando ao que chegou desde então). */
+  private restore(r: SseHour) {
+    const k = `${r.hour}|${r.channel}`;
+    const b = this.pending.get(k);
+    if (!b) return void this.pending.set(k, r);
+    b.opened += r.opened;
+    b.clientClosed += r.clientClosed;
+    b.serverClosed += r.serverClosed;
+    b.reconnects += r.reconnects;
+    b.seconds += r.seconds;
+    b.peak = Math.max(b.peak, r.peak);
+  }
+
+  /**
+   * Grava a cada `ms` (padrão 1 min). Uma falha (o banco ocupado por outro processo, por exemplo) vai para
+   * `onError` e não derruba o servidor: as contagens ficam para a próxima vez.
+   */
+  start(ms = 60_000, onError: (err: unknown) => void = () => {}) {
     if (this.timer) return;
-    this.timer = setInterval(() => this.flush(), ms);
+    this.timer = setInterval(() => {
+      try {
+        this.flush();
+      } catch (err) {
+        onError(err);
+      }
+    }, ms);
     this.timer.unref?.();
   }
 
