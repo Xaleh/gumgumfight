@@ -4,7 +4,7 @@
 
 import type { CardDef, GameState, PlayerId } from '@gumgum/engine';
 import { useEffect, useRef, useState } from 'react';
-import { isNotice } from '../components/table/useTableNotices';
+import { isNotice, NOTICE_MS } from '../components/table/useTableNotices';
 import type { TryT } from '../components/table/shared';
 import { logText } from './engineText';
 
@@ -20,9 +20,6 @@ export interface YonkoReveal extends YonkoNotice {
   count: number;
 }
 
-/** Quanto tempo o aviso curto fica na mesa (ms). */
-const NOTICE_MS = 6000;
-
 /**
  * `notice`: a última linha que explica por que algo não aconteceu (a condição que não vale, o [Blocker] que não
  * pode bloquear…) ou para quem valeu um efeito escrito para "o oponente" (`log.effectHits`): some sozinha.
@@ -34,6 +31,8 @@ export function useYonkoNotices(s: GameState, me: PlayerId, tryT: TryT, showy: b
   const [notice, setNotice] = useState<YonkoNotice | null>(null);
   const [reveals, setReveals] = useState<YonkoReveal[]>([]);
   const seen = useRef(s.log.length);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   useEffect(() => {
     // Partida nova na mesma mesa (o registro recomeça): nada de avisos antigos.
@@ -67,9 +66,12 @@ export function useYonkoNotices(s: GameState, me: PlayerId, tryT: TryT, showy: b
 
     const hit = [...fresh].reverse().find((e) => isNotice(e) || e.key === 'log.effectHits');
     if (!hit) return;
-    setNotice({ text: logText(tryT, hit), player: hit.player });
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => clearTimeout(timer);
+    const next = { text: logText(tryT, hit), player: hit.player };
+    setNotice(next);
+    // O prazo fica fora do efeito: as próximas linhas do registro (sem aviso) não podem cancelá-lo, senão o aviso
+    // ficava na mesa até outro aviso ou um clique.
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setNotice((n) => (n === next ? null : n)), NOTICE_MS);
   }, [s.log.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { notice, setNotice, reveals, setReveals };
