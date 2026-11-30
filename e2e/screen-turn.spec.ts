@@ -46,7 +46,7 @@ test.describe('a tela vira como página', () => {
     const turns = await countTurns(page);
     // Pelos links do rodapé: o menu está rolado até o fim quando a página vira.
     const nav = page.getByRole('navigation', { name: label('menu.footerNav') });
-    for (const [i, section] of (['menu.navStats', 'menu.navTournaments', 'menu.navDecks'] as const).entries()) {
+    for (const [i, section] of (['menu.navStats', 'menu.navTournaments', 'menu.navMyDecks'] as const).entries()) {
       await nav.getByRole('button', { name: label(section), exact: true }).click();
       await expect(home(page)).toBeHidden();
       await expect(turning(page)).toHaveCount(0);
