@@ -8,6 +8,7 @@
 // A conversa é consultada a cada `POLL_MS` (o lobby não tem canal aberto com o servidor); sem novidade,
 // a resposta é a mesma (`rev`) e nada é redesenhado. Sem animações: nada aqui se move sozinho.
 
+import { CrewName } from './CrewBadge';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type LobbyChat as Chat, type LobbyChatMessage } from '../api';
 import { useLocale, useT } from '../i18n';
@@ -203,7 +204,9 @@ export function LobbyChat({ id, me }: { id: string; me: string | null }) {
                 <time className="muted" dateTime={m.at}>
                   {fmtTime(m.at, locale)}
                 </time>{' '}
-                <b className="lobby-chat-who">{m.name}</b>
+                <b className="lobby-chat-who">
+                  <CrewName crew={m.crew}>{m.name}</CrewName>
+                </b>
                 {m.role !== 'player' && <span className={['lobby-chat-role', m.role].join(' ')}>{tr(`tour.interventionRole.${m.role}`)}</span>}
                 <span className="lobby-chat-text">{m.text}</span>
               </p>

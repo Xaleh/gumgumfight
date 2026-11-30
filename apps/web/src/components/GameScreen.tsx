@@ -122,6 +122,7 @@ export function GameScreen({
       <GameTable
         game={{ ...game, downloadReplay: () => downloadReplay(game.exportReplay()) }}
         kind={setup.mode}
+        crews={setup.crews}
         matchId={matchId}
         botLevel={setup.botLevel}
         botDeckId={setup.deckIds[1]}

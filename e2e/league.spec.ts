@@ -5,6 +5,7 @@ import { expect, test } from './support/fixtures';
 import { login } from './support/accounts';
 import { openHome } from './support/app';
 import { label } from './support/i18n';
+import { concede, expectResult, joinQueue, playToFirstTurn } from './support/online';
 
 test.describe('Bandos e liga', () => {
   test('capitão cria o bando, o amigo entra pelo convite, o admin cria a liga e a classificação aparece', async ({ page, newPlayer }) => {
@@ -107,5 +108,60 @@ test.describe('Bandos e liga', () => {
       page.getByRole('button', { name: label('league.copyLink'), exact: true }).or(page.getByRole('heading', { name: label('league.noneTitle'), exact: true })),
     ).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  });
+
+  test('fase 2: a mini logo na mesa online, o pódio da liga encerrada, o troféu no perfil e o convite de amigo', async ({ page, newPlayer }) => {
+    // A capitã cria o bando pelas rotas (a tela de criar já tem o teste acima).
+    await login(page, 'Capitã da Fase 2');
+    const crew = (await (await page.request.post('/api/crews', { data: { name: 'Bando da Fase 2' } })).json()) as { id: string; members: Array<{ playerId: string }> };
+    const friend = await newPlayer();
+    const { userId: friendId } = await login(friend, 'Amiga da Fase 2');
+    const { userId: captainId } = { userId: (await (await page.request.get('/api/auth/me')).json()).user.id as string };
+    const { code } = (await (await friend.request.get('/api/friends')).json()) as { code: string };
+    expect((await page.request.post('/api/friends/requests', { data: { code } })).status()).toBe(201);
+    expect((await friend.request.post(`/api/friends/${captainId}/accept`)).status()).toBe(200);
+
+    // A mesa online: a amiga vê a mini logo do bando na faixa do nome da capitã.
+    await page.goto('/');
+    await friend.goto('/');
+    await joinQueue(page, 'casual');
+    await joinQueue(friend, 'casual');
+    await playToFirstTurn(page, friend);
+    const badge = label('crew.badgeTitle', { name: 'Bando da Fase 2' });
+    await expect(friend.locator('.banner-name .crew-badge')).toHaveAttribute('title', badge);
+    await expect(page.locator('.banner-name .crew-badge')).toHaveAttribute('title', badge);
+    await concede(page);
+    await expectResult(page, 'defeat');
+
+    // Página do bando: chamar a amiga com um toque.
+    await page.goto(`/?bando=${crew.id}`);
+    const invite = page.locator('.crew-invite-friends');
+    await expect(invite.getByRole('heading', { name: label('crew.inviteFriendsTitle'), exact: true })).toBeVisible();
+    await invite.getByRole('listitem').filter({ hasText: (await (await friend.request.get('/api/players/me')).json()).name }).getByRole('button', { name: label('crew.inviteFriendsSend'), exact: true }).click();
+    await expect(invite.getByRole('button', { name: label('crew.inviteFriendsSent'), exact: true })).toBeDisabled();
+
+    // Uma liga que já acabou (ontem), com pontos dados pelo admin: o pódio aparece congelado.
+    const admin = await newPlayer();
+    await login(admin, 'Admin da Fase 2', 'admin');
+    const today = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+    const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const created = await admin.request.post('/api/admin/leagues', { data: { name: 'Liga Encerrada', startsOn: shift(today, -8), endsOn: shift(today, -1), published: true } });
+    const { id } = (await created.json()) as { id: string };
+    await admin.request.post(`/api/admin/leagues/${id}/adjustments`, { data: { userId: captainId, points: 4, reason: 'Campeã da loja' } });
+    await admin.request.post(`/api/admin/leagues/${id}/adjustments`, { data: { userId: friendId, points: 2, reason: 'Vice da loja' } });
+
+    await page.goto(`/?liga=${id}`);
+    const podium = page.locator('.league-podium');
+    await expect(podium.getByRole('heading', { name: label('league.podiumTitle'), exact: true })).toBeVisible();
+    await expect(podium.locator('.league-podium-list li').first()).toContainText('4');
+    await expect(podium.getByRole('button', { name: label('league.podiumDownload'), exact: true })).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByText(label('league.myFinalPlace', { rank: 1, points: '4' }))).toBeVisible();
+
+    // O troféu no perfil público da capitã: o pódio individual e o do bando.
+    await page.goto(`/?perfil=${crew.members[0].playerId}`);
+    const trophies = page.locator('.profile-trophies li');
+    await expect(trophies).toHaveCount(2);
+    await expect(trophies.first()).toContainText(label('league.trophyPlayer', { rank: 1 }));
+    await expect(trophies.nth(1)).toContainText(label('league.trophyCrew', { rank: 1, crew: 'Bando da Fase 2' }));
   });
 });

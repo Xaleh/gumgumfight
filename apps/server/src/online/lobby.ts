@@ -2,6 +2,7 @@
 // bot do servidor, partidas de torneio, a lista de partidas para assistir e a
 // gravação das salas no banco (para sobreviver a reinícios e deploys).
 
+import type { CrewBadge } from '../crews/store';
 import { randomBytes, randomInt } from 'node:crypto';
 import { type BotLevel, type BotPersonality, type CardData, cardImage, type DeckGuess, type DeckProfile, type PlayerId, type PlayMode } from '@gumgum/engine';
 import { DataVersion } from '../cache';
@@ -70,6 +71,8 @@ export interface LobbyDeps {
   botProfile?: (deckId: string | null, leader: string | null) => DeckProfile | undefined;
   /** O deck provável do Líder do oponente do bot (`stats/handguess.ts`), sem as partidas dele. */
   botHandGuess?: (leader: string | null, ownerHash: string | null) => DeckGuess | null;
+  /** A mini logo do bando de uma conta (faixa do nome na mesa). */
+  crewOf?: (userId: string) => CrewBadge | null;
 }
 
 /** Partida em andamento na lista "Assistir". */
@@ -254,6 +257,7 @@ export class Lobby {
       onEvent: this.deps.onRoomEvent,
       botProfile: this.deps.botProfile,
       botHandGuess: this.deps.botHandGuess,
+      crewOf: this.deps.crewOf,
     });
     this.rooms.set(room.id, room);
     if (data.code) this.codes.set(data.code, room.id);
