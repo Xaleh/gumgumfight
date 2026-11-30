@@ -93,7 +93,7 @@ describe('Streusen OP17-050: olhar 2 e colocar no topo ou no fundo', () => {
     // Olhou o deck: não dá mais para desfazer a jogada.
     expect(s.cancel?.blocked).toBe('revealed');
     s = applyAction(s, { type: 'option', player: 0, index: 1 });
-    expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0, promptKey: 'engine.arrangeBottomOrder', ordered: true, min: 0, max: 2, options: [first, second] });
+    expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0, promptKey: 'engine.arrangeBottomOrder', ordered: true, arrange: true, min: 0, max: 2, options: [first, second] });
     // A última escolhida fica por baixo de tudo.
     s = applyAction(s, { type: 'choose', player: 0, uids: [second, first] });
     const d = s.players[0].deck;
@@ -110,7 +110,7 @@ describe('Streusen OP17-050: olhar 2 e colocar no topo ou no fundo', () => {
     let { s, uid, first, second } = ready();
     s = applyAction(s, { type: 'playCard', player: 0, uid });
     s = applyAction(s, { type: 'option', player: 0, index: 0 });
-    expect(s.pending).toMatchObject({ kind: 'selectTargets', promptKey: 'engine.arrangeTopOrder', ordered: true, min: 0, max: 2 });
+    expect(s.pending).toMatchObject({ kind: 'selectTargets', promptKey: 'engine.arrangeTopOrder', ordered: true, arrange: true, min: 0, max: 2 });
     s = applyAction(s, { type: 'choose', player: 0, uids: [second] });
     // `second` foi para o topo (e foi comprada); `first` ficou logo abaixo e agora é o topo.
     expect(s.players[0].hand).toContain(second);

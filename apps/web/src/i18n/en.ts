@@ -18,6 +18,7 @@ import monitor from './monitor/en';
 import daily from './daily/en';
 import analysis from './analysis/en';
 import wait from './wait/en';
+import league from './league/en';
 
 export default {
   // ---- general ----
@@ -1962,6 +1963,7 @@ export default {
   'game.skipChoiceArmedSub': 'tap again to confirm',
   'game.optionsCount': '{n} cards to choose from.',
   'game.keepOrder': 'Keep the order',
+  'game.confirmOrder': 'Confirm the order',
   'game.noneMarkedUpTo': 'none marked · up to {max}',
   'game.promptSkip': '{prompt} — continue without choosing',
   'game.confirm': 'Confirm',
@@ -2016,6 +2018,7 @@ export default {
   'game.tapToRead': 'Tap a card to read it.',
   'game.opponentSeesChoice': 'Your opponent sees the same choice, whether or not there is a card to choose.',
   'game.tapInOrder': 'Tap the cards in the order you want. Hold to read.',
+  'game.dragInOrder': 'Drag the cards to change the order, or tap them in the order you want; leave them as they are to keep the order shown. The leftmost one ends up highest. Hold to read.',
   'game.tapOneConfirm': 'Tap a card to mark it (tapping another switches the choice) and confirm. Hold to read.',
   'game.tapOneQuick': 'Tap a card to choose it. Hold to read.',
   'game.tapToChoose': 'Tap the cards to choose. Hold to read.',
@@ -2437,6 +2440,8 @@ export default {
   'engine.chooseAttachedDonReceiver': '{source}: choose who gets the attached DON!!.',
   'engine.chooseDonSources': '{source}: choose which cards the DON!! come from (up to {max} in total).',
   'engine.howManyDonToGive': '{source}: how many DON!! to give to {target}?',
+  'engine.howManyDonToGiveOf': '{source}: how many DON!! to give to {target}? ({left} left to give)',
+  'engine.howToGiveDonToEach': '{source}: each card can get up to {n} DON!! ({cards} cards). How do you give them?',
   'engine.giveDonRestedOrActive': "{source}: give a rested or active DON!! from {owner}'s cost area to {target}?",
   'engine.giveDonHowManyRested': "{source}: how many rested DON!! (the rest active) to give from {owner}'s cost area to {target}?",
   'engine.howManyDonToReturn': '{source}: how many DON!! to return to your DON!! deck?',
@@ -2534,6 +2539,8 @@ export default {
   'engine.optPlaceAtBottom': 'Place at the bottom',
   'engine.optRestedDon': 'Rested DON!!',
   'engine.optActiveDon': 'Active DON!!',
+  'engine.optGiveDonMaxToEach': 'Give the maximum to all',
+  'engine.optGiveDonChooseEach': 'Choose how many each card gets',
   'engine.optNone': 'None',
   'engine.optRestOpponentDon': "Rest 1 of your opponent's active DON!!",
   'engine.optRestOpponentCharacter': "Rest 1 of your opponent's Characters",
@@ -3222,5 +3229,7 @@ export default {
   ...analysis,
   // ==== Espera por oponente: busca minimizada, dicas e mão de teste (i18n/wait) ====
   ...wait,
+  // ==== Bandos (times de jogadores) e liga por pontos (i18n/league) ====
+  ...league,
 } satisfies Messages;
 

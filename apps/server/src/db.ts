@@ -16,6 +16,8 @@ import { migrateDeckVersions, recordDeckVersion } from './decks/versions';
 import { DB_PATH } from './paths';
 import { migrateSealed } from './sealed/store';
 import { migrateMonitor } from './monitor/store';
+import { migrateCrews } from './crews/store';
+import { migrateLeagues } from './leagues/store';
 
 export type DB = DatabaseSync;
 
@@ -70,6 +72,22 @@ function migrate(db: DB) {
       bytes        INTEGER NOT NULL,
       created_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    -- Imagens que vieram por fora (card-cdn/local.ts, --images-from): objeto no bucket -> carta e arte.
+    CREATE TABLE IF NOT EXISTS card_local_images (
+      object_key   TEXT PRIMARY KEY,
+      card_id      TEXT NOT NULL,
+      art_id       TEXT NOT NULL,
+      lang         TEXT NOT NULL,
+      hash         TEXT NOT NULL,
+      main         INTEGER NOT NULL DEFAULT 0,  -- 1 = impressão base (vira a imagem da carta sem imagem)
+      label        TEXT,
+      content_type TEXT NOT NULL,
+      bytes        INTEGER NOT NULL,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS card_local_images_card ON card_local_images(card_id);
 
     -- Impressões vistas nas listas oficiais da Bandai (card-cdn/official.ts) e quando cada coleção foi consultada.
     CREATE TABLE IF NOT EXISTS card_official_images (
@@ -159,6 +177,9 @@ function migrate(db: DB) {
   migrateDecks(db);
   migrateGlobalStats(db);
   migrateTeam(db);
+  // Bandos e liga por pontos (roadmap E5): depois das contas, dos torneios e das estatísticas, que eles referenciam.
+  migrateCrews(db);
+  migrateLeagues(db);
 }
 
 /**

@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeckList } from '@gumgum/engine';
-import { type DB, getDeck, listDecks, type StoredDeck } from '../db';
+import { type DB, getCards, getDeck, listDecks, type StoredDeck } from '../db';
 import { DATA_DIR } from '../paths';
 import { isPlayFormat, type PlayFormat } from '../stats/catalog';
 import { advanceRound, beginTournament, deckIssue } from './clock';
@@ -177,9 +177,15 @@ export function chamberDecks(
   t: Pick<Tournament, 'format' | 'spoilers'> & Partial<Pick<Tournament, 'spoilerSet' | 'status'>>,
   at: Date,
 ): { leaders: ChamberLeaderDeck[]; others: StoredDeck[] } {
+  // Deck com carta que o banco não tem (um deck do meta de uma coleção ainda não importada) não dá para jogar:
+  // a partida contra o virtual nem começaria ("Líder inválido"). As regras do formato não olham para isso.
+  const inBank = (d: StoredDeck) => {
+    const ids = [...new Set([d.leader, ...d.cards.map((c) => c.id)])];
+    return getCards(db, ids).length === ids.length;
+  };
   // Os decks prontos do All Blue só valem como oponente numa Sala do Tempo desse formato.
   const builtin = listDecks(db).filter(
-    (d) => d.kind === 'builtin' && (t.format === 'allblue' || d.group !== 'allblue') && deckIssue(db, d, t, at) === null,
+    (d) => d.kind === 'builtin' && (t.format === 'allblue' || d.group !== 'allblue') && inBank(d) && deckIssue(db, d, t, at) === null,
   );
   const byId = new Map(builtin.map((d) => [d.id, d]));
   const rank = (d: StoredDeck) => (d.group === 'meta' ? 0 : 1);

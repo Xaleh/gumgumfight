@@ -18,6 +18,7 @@ import monitor from './monitor/fr';
 import daily from './daily/fr';
 import analysis from './analysis/fr';
 import wait from './wait/fr';
+import league from './league/fr';
 
 export default {
   // ---- general ----
@@ -1962,6 +1963,7 @@ export default {
   'game.skipChoiceArmedSub': 'touchez encore pour confirmer',
   'game.optionsCount': '{n} cartes au choix.',
   'game.keepOrder': 'Garder l’ordre',
+  'game.confirmOrder': 'Confirmer l’ordre',
   'game.noneMarkedUpTo': 'aucune marquée · jusqu’à {max}',
   'game.promptSkip': '{prompt} — continuer sans choisir',
   'game.confirm': 'Confirmer',
@@ -2016,6 +2018,7 @@ export default {
   'game.tapToRead': 'Touchez une carte pour la lire.',
   'game.opponentSeesChoice': 'Votre adversaire voit le même choix, qu’il y ait ou non une carte à choisir.',
   'game.tapInOrder': 'Touchez les cartes dans l’ordre voulu. Maintenez pour lire.',
+  'game.dragInOrder': 'Faites glisser les cartes pour changer l’ordre, ou touchez-les dans l’ordre voulu ; sans rien changer, l’ordre affiché est gardé. Celle de gauche se retrouve le plus haut. Maintenez pour lire.',
   'game.tapOneConfirm': 'Touchez une carte pour la marquer (en toucher une autre change le choix) et confirmez. Maintenez pour lire.',
   'game.tapOneQuick': 'Touchez une carte pour la choisir. Maintenez pour lire.',
   'game.tapToChoose': 'Touchez les cartes pour choisir. Maintenez pour lire.',
@@ -2437,6 +2440,8 @@ export default {
   'engine.chooseAttachedDonReceiver': '{source}: choisissez qui reçoit les DON!! attachées.',
   'engine.chooseDonSources': '{source}: choisissez de quelles cartes viennent les DON!! (jusqu’à {max} au total).',
   'engine.howManyDonToGive': '{source}: combien de DON!! donner à {target} ?',
+  'engine.howManyDonToGiveOf': '{source}: combien de DON!! donner à {target} ? ({left} restantes à répartir)',
+  'engine.howToGiveDonToEach': "{source}: chaque carte peut recevoir jusqu'à {n} DON!! ({cards} cartes). Comment les donner ?",
   'engine.giveDonRestedOrActive': '{source}: donner une DON!! inclinée ou redressée de la zone de coût de {owner} à {target} ?',
   'engine.giveDonHowManyRested': '{source}: combien de DON!! inclinées (le reste redressées) donner de la zone de coût de {owner} à {target} ?',
   'engine.howManyDonToReturn': '{source}: combien de DON!! renvoyer dans votre deck DON!! ?',
@@ -2534,6 +2539,8 @@ export default {
   'engine.optPlaceAtBottom': 'Placer en dessous',
   'engine.optRestedDon': 'DON!! inclinée',
   'engine.optActiveDon': 'DON!! redressée',
+  'engine.optGiveDonMaxToEach': 'Donner le maximum à toutes',
+  'engine.optGiveDonChooseEach': 'Choisir combien chaque carte reçoit',
   'engine.optNone': 'Aucun',
   'engine.optRestOpponentDon': 'Incliner 1 DON!! redressée adverse',
   'engine.optRestOpponentCharacter': 'Incliner 1 Personnage adverse',
@@ -3222,5 +3229,7 @@ export default {
   ...analysis,
   // ==== Espera por oponente: busca minimizada, dicas e mão de teste (i18n/wait) ====
   ...wait,
+  // ==== Bandos (times de jogadores) e liga por pontos (i18n/league) ====
+  ...league,
 } satisfies Messages;
 

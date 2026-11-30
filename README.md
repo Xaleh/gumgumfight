@@ -52,7 +52,8 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `DATA_DIR`      | `data`                        | Decks prontos, cartas provisórias e traduções |
 | `CARD_IMAGES`   | `on`                          | `off` desliga as imagens oficiais das cartas |
 | `CARD_API_BASE` | `https://optcgapi.com/api`    | API usada pelo importador                   |
-| `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `cardkaizoku,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
+| `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `punkrecords,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
+| `PUNK_RECORDS_BASE`, `PUNK_RECORDS_LANG` | repositório no GitHub, `english` | Espelho e idioma do Punk Records (`english-asia`, `japanese`, `chinese-taiwan`…; veja [Cadeia de fontes](#cadeia-de-fontes)) |
 | `SPOILER_SOURCES` | `optcgleaks`                | Fontes dos spoilers, em ordem de prioridade (ex.: `cardkaizoku,optcgleaks`) |
 | `CARD_CDN_URL`  | (vazio)                       | Endereço público da CDN própria das imagens (ex.: `https://cards.gumgumfight.cloud`); vazio = imagens direto das fontes (veja [CDN própria](#cdn-própria-das-imagens-cloudflare-r2)) |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | (vazio) | Conta (o Account ID ou o endpoint S3 inteiro), bucket e token do Cloudflare R2 da CDN (segredos: só no `deploy.env`) |
@@ -1164,6 +1165,71 @@ achar o produto; se a loja não deixar, serve o número da variante). Detalhes q
   sem dono com o código para repassar, reembolsado).
 - Cada organizador liga as próprias lojas (até 10); a de um não aparece para o outro.
 
+## Bandos e liga por pontos
+
+O plano, as fases e as ideias para movimentar a comunidade estão em
+[`docs/plano-bandos-e-liga.md`](docs/plano-bandos-e-liga.md). O que existe hoje (fase 1):
+
+### Bandos (os times dos jogadores)
+
+"Time", aqui, já é a equipe do projeto (o Bot do Time), então o time dos jogadores se chama **Bando**. Menu →
+**Bandos** (ou `/?bando`):
+
+- **Criar:** qualquer conta cria um bando e vira o **capitão**: nome (3 a 24 letras, único, sem palavrões), descrição,
+  um **emblema** (um símbolo de uma lista sobre uma cor de uma paleta) e se o bando é **aberto** (qualquer um entra
+  pela lista) ou **fechado** (só com convite). Até 3 criações por conta a cada 24 h.
+- **Entrar:** pela lista (com busca) ou pelo convite do capitão: um código de 8 letras e o link `/?bando=CÓDIGO`, que
+  abre a página do bando com o botão **Entrar no bando**. Cada conta fica em um bando por vez, e um bando tem até 50
+  membros.
+- **Mini logo:** quem está num bando ganha a mini logo dele, do tamanho de um emoji, **na frente do nome**: na
+  classificação da liga, na página do bando, nos torneios (inscritos, mesas, classificação e campeão), na lista de
+  amigos, no perfil público e na tela inicial. É o emblema ou, se o capitão enviar, a **logo** do bando (recortada
+  quadrada e reduzida no navegador; PNG, JPEG ou WebP até 128 KB). A logo é pública.
+- **Capitão:** edita o bando, envia e tira a logo, remove membros, passa o posto, troca o código de convite (o link
+  antigo deixa de valer) e desfaz o bando. Se o capitão sai, o membro mais antigo assume; se era o último, o bando é
+  desfeito e o nome fica livre. Admins também gerenciam qualquer bando (moderação).
+- O link `/?bando=<id>` abre a página pública de um bando: membros (pelo nome público de jogador, nunca o da conta
+  Google), cada um com o link do perfil.
+
+### Liga
+
+Menu → **Liga** (ou `/?liga=<id>`). **Só administradores** criam e configuram a liga, na aba **Gerenciar** da própria
+tela ou em **Administração → Liga**:
+
+- **nome, descrição e período** (dia de início e de fim, os dois inclusive, no horário de Brasília; até 366 dias);
+- **quantos torneios** a liga terá (vira a barra "Torneios: 3 de 8") e **quais torneios contam** (o admin marca cada
+  um, antes ou depois de acontecer; a Sala do Tempo não entra);
+- **quantos pontos vale cada atividade** (zero desliga):
+
+  | Atividade | Padrão |
+  |---|---|
+  | Participar de um torneio da liga (W.O. por ausência não conta) | 1 |
+  | Vencer o torneio (soma com a participação) | 2 |
+  | Vice-campeão (torneios com 4 jogadores ou mais) | 1 |
+  | 3º ou 4º lugar (torneios com 8 ou mais) | 0,5 |
+  | Vitória em partida de torneio | 0 |
+  | Resolver o desafio do dia | 0,5 |
+  | Bônus a cada 7 dias seguidos de desafio resolvido | 1 |
+  | Vitória na ranqueada (até 4 por dia; o teto é configurável) | 0,25 |
+  | Primeira partida online do dia contra outro jogador (partida rápida, sala privada ou ranqueada) | 0,25 |
+
+- **ajustes manuais**: bônus ou desconto para um jogador ou para um bando, com o motivo, que aparece no extrato de
+  quem recebeu (um evento presencial, um prêmio de fair play, uma punição);
+- **publicada ou rascunho** (o rascunho só os admins veem). Pode haver mais de uma liga ao mesmo tempo.
+
+A tela tem as abas **Jogadores** e **Bandos** (as duas classificações, com empates dividindo a posição), **Como
+pontuar**, **Torneios** e **Meus pontos**, o extrato de cada atividade que deu ponto. A pontuação do bando é a soma do
+que cada jogador fez **enquanto estava nele** (trocar de bando não leva os pontos junto); o admin pode fazer contar só
+os N membros que mais pontuaram, para bando grande não ganhar pelo tamanho.
+
+Os pontos não são gravados nem vêm do navegador: o servidor refaz a classificação a partir dos torneios, dos desafios
+resolvidos e das partidas que já ficam no banco. Por isso mudar a pontuação no meio da liga vale para o período
+inteiro, e nenhuma atividade conta duas vezes. Só contas (login Google) pontuam. A tela inicial mostra o bloco
+**Liga** enquanto houver uma em andamento ou por começar, e a página de um torneio marcado diz "Vale pontos na liga".
+
+Código: `apps/server/src/crews/`, `apps/server/src/leagues/` (`points.ts` é o cálculo), e no web
+`components/Crews.tsx`, `League.tsx`, `LeagueAdmin.tsx` e `CrewBadge.tsx`.
+
 ## Contas (login com Google)
 
 O único login é com a conta Google, pelo botão oficial do [Google Identity Services](https://developers.google.com/identity/gsi/web).
@@ -1627,12 +1693,12 @@ npm run cards:import -- --file resp.json  # importa uma resposta da optcgapi sal
 Cada carta pode vir de mais de uma fonte, numa ordem de prioridade definida no `deploy.env`:
 
 ```bash
-CARD_SOURCES=cardkaizoku,optcgapi        # cartas lançadas (padrão: optcgapi)
+CARD_SOURCES=punkrecords,optcgapi        # cartas lançadas (padrão: optcgapi)
 SPOILER_SOURCES=cardkaizoku,optcgleaks   # spoilers (padrão: optcgleaks)
 ```
 
-Fontes disponíveis: `optcgapi` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp` entra na
-frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
+Fontes disponíveis: `optcgapi` e `punkrecords` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp`
+entra na frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
 
 - **Por carta:** vale a primeira fonte da cadeia que tem a carta (gravada em `cards.source`, ex.: `api:cardkaizoku.com`).
   Campo **vazio** (atributo `""`, Vida do Líder, tipo cortado) é completado pela fonte seguinte; valor **diferente** não é
@@ -1654,6 +1720,25 @@ frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card
   em "Coleções para importar".
 - **Termos de uso:** os termos do Cardkaizoku pedem autorização por escrito para reproduzir o conteúdo do site. Peça antes
   de ligar a fonte na produção.
+
+**Punk Records** (`card-sources/punkrecords.ts`): [github.com/buhbbl/punk-records](https://github.com/buhbbl/punk-records) é um
+espelho estático, em JSON, da lista oficial de cartas da Bandai (gerado pelo vegapull, atualizado toda semana e no dia de cada
+lançamento), servido pelo GitHub sem API nem chave. Tem as mesmas cartas da optcgapi com o texto oficial, as artes alternativas
+e as imagens nos domínios da Bandai (já aceitos pela CDN própria), em sete idiomas. Recomendado na frente da optcgapi
+(`CARD_SOURCES=punkrecords,optcgapi`): a optcgapi deixa de ser ponto único de falha e completa o que faltar.
+
+- **Como lê:** `<PUNK_RECORDS_BASE>/<idioma>/packs.json` (coleções, com o código "OP-01" em `title_parts.label`) e um arquivo
+  por coleção pedida em `<idioma>/data/<pacote>.json`; `--all` baixa os 62. "P" são os pacotes "Promotion card" e "Other Product
+  Card". Coleção que ainda não existe no repositório simplesmente não vem (sem erro).
+- **Mapeamento:** cada impressão é uma linha; `OP01-016_p1`, `_p2`… viram artes da carta (rótulo "Parallel" na mesma coleção,
+  "SP", "Treasure Rare" ou o produto de origem: "Promo", "Other Product Card", "ONE PIECE CARD THE BEST (PRB-01)"); `_r1` é
+  reimpressão com a mesma ilustração e fica de fora. Impressões de uma carta de outra coleção (a promo de uma carta de coleção,
+  a SP de uma carta antiga) só somam artes à carta já gravada (`artOnly`, como na optcgapi). Nos Líderes o custo é a Vida; raridade por extenso vira sigla (`SuperRare` → `SR`, `SecretRare` → `SEC`,
+  `Promo` → `PR`…); `null` em poder e custo é 0 (poder 0 da Otama, Evento de custo 0). No texto, o custo "➁" vira "②",
+  "<Slash>" vira `"Slash"`, e o `[Trigger]` que vem junto do efeito é separado.
+- Só lista o que a Bandai já publicou: serve em `CARD_SOURCES`, não em `SPOILER_SOURCES`.
+- `PUNK_RECORDS_LANG` troca o idioma dos dados (`english-asia` tem 32 promos a mais, `japanese` 16 promos só japonesas);
+  `PUNK_RECORDS_BASE` aponta para um fork ou espelho.
 
 ### Spoilers (coleções ainda não lançadas)
 
@@ -1771,6 +1856,25 @@ da Ásia (`asia-en.onepiece-cardgame.com`) e japonês (`www.onepiece-cardgame.co
   mesmo com o site de spoilers mandando a foto de novo; o que a lista ainda não tem continua com a do site. No
   lançamento, a importação oficial manda a imagem dela, como sempre. Para trocar na hora: `npm run cards:import -- --images`.
 - Tudo roda junto da cópia para a CDN (importação, sincronização dos spoilers e `--images`).
+
+**Imagens que vêm por fora** (`card-cdn/local.ts`): promos que nenhuma fonte tem (as da China, por exemplo) entram de
+uma pasta de PNG/JPEG/WebP:
+
+```bash
+npm run cards:import -- --images-from ./promos-cn --images-lang cn --images-label "Promo China"
+```
+
+- Nome do arquivo: `<número da carta>[_<sufixo>].png` (ou `.jpg`, `.webp`), ex.: `P-123.png` para a impressão base e
+  `P-123_cn1.png` para uma variante. A carta precisa já existir no banco; arquivo com nome fora do padrão, de carta
+  desconhecida, que não é imagem ou acima de 4 MB é ignorado (com aviso). `--images-lang` é o idioma da chave na CDN
+  (padrão `cn`); `--images-label` é o rótulo das artes (opcional).
+- Chave no bucket: `<coleção>/<idioma>/<nome>.<ext>` (ex.: `/P/cn/P-123.png`), com o mesmo cache de um ano e `?v=`.
+  Rodar de novo com a mesma pasta não sobe nada; um arquivo que mudou sobe e troca o `?v=`.
+- A impressão base vira a imagem da carta quando ela não tem nenhuma (a carta ganha `imageLang`); se a carta já tem
+  imagem (fonte de dados ou lista oficial da Bandai), vira arte alternativa, como as variantes. O id da arte é o nome
+  do arquivo (`P-123_cn1`), e `P-123_cn` para a base.
+- O que entrou fica em `card_local_images` e é reaplicado em toda rodada da CDN: reimportar a carta ou sincronizar os
+  spoilers não desfaz nada. O `index.json` dos parceiros passa a listar essas imagens na mesma rodada.
 
 **Configuração no Cloudflare (uma vez):**
 
@@ -1897,7 +2001,9 @@ com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso re
 carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. O gibi das
 lições sem mesa do tutorial também (`e2e/tutorial.spec.ts`): virar a página pelo botão e puxando a ponta. E a tela
 virando como página ao entrar e sair das seções do menu (`e2e/screen-turn.spec.ts`). E o painel do desafio do dia no
-celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). As
+celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). E os bandos com a liga
+(`e2e/league.spec.ts`): o capitão cria o bando, o amigo entra pelo convite, o admin cria a liga e dá pontos, e a
+classificação aparece com a mini logo na frente do nome. As
 contas de teste são criadas direto no banco temporário, com as funções do servidor (`e2e/support/account-cli.ts`): não
 há rota de login de teste. Os testes marcados com `@iphone` rodam também no iPhone 13 com o WebKit, o motor do Safari
 (onde os boosters abertos já saíram do lugar), entre eles a inscrição num torneio pelo celular.
@@ -1936,6 +2042,8 @@ pode chamar sem login nem token:
 | GET · POST | `/api/yonko/active` · `/api/yonko/tables` · `/api/yonko/tables/join` · `/api/yonko/tables/:id/…` | Mesas online do Yonko: as suas (com o token), criar, entrar pelo código, o canal `events` (SSE) e os pedidos da mesa (`deck`, `ready`, `rules`, `bot`, `clear`, `start`, `action`, `reopen`, `leave`), todos com o token do lugar |
 | GET | `/api/tournaments` · `/api/tournaments/:id` | Torneios e o detalhe de um torneio (o que quem pede pode fazer vem na resposta) |
 | GET | `/api/sponsors` · `/api/support` · `/api/support/supporters` | Lojas parceiras, apoio ao projeto e lista pública de apoiadores |
+| GET | `/api/crews?q=` · `/api/crews/:id` · `/api/crews/code/:code` · `/api/crews/:id/logo` | Bandos: a lista (com busca), a página de um bando, o bando de um convite e a logo |
+| GET | `/api/leagues` · `/api/leagues/:id` | Ligas publicadas e uma liga: regras, torneios e as classificações de jogadores e de bandos (com login, também a posição e o extrato de quem pede) |
 | POST | `/api/monitor/errors` | Relato de erro do navegador para o monitoramento (`{kind, message, stack?, url?, release?}`; 20 por IP a cada 10 min) |
 | GET · POST | `/api/daily[?brief=1]` · `/api/daily/play` | Desafio do dia: enunciado, mesa (visão do jogador), resultado e sequência; e a tentativa (as jogadas), conferida no servidor (com o código do navegador) |
 

@@ -66,6 +66,7 @@ import { type Drag, type Mode, type Panel, promptText, type Sheet, useMediaQuery
 import { AttackArrow, BattleInfo, CenterBand, CoachTipPill, DonBar } from './CenterBand';
 import { CancelButton, DecisionButton, TargetRequest, targetsOnTable, UndoPill } from './decisions';
 import { Prompt } from './Prompt';
+import { useArrange } from './ArrangeCards';
 import { CardDetail, CardZoom, HoverTip, RevealedCards, SheetFrame } from './CardZoom';
 import { LogPanel } from './LogPanel';
 import { TableMenu } from './TableMenu';
@@ -330,6 +331,8 @@ export function Table({
     () => (myPending?.kind === 'selectTargets' && myPending.ordered ? new Map(picked.map((u, i) => [u, i + 1])) : null),
     [myPending, picked],
   );
+  // Escolha só da ordem (as cartas que voltam para o fundo do deck…): a ordem arrastada na janela da pergunta.
+  const arrange = useArrange(myPending, picked, setPicked);
   const legal = useMemo(() => (human !== null ? legalActions(state, human) : []), [state, human]);
   const myTurnIdle =
     human !== null && !game.auto && !pending && state.activePlayer === human && state.phase === 'main' && !state.stack.length;
@@ -1052,6 +1055,7 @@ export function Table({
           state={state}
           human={human}
           picked={picked}
+          arrange={arrange}
           onDispatch={dispatch}
           onCancel={canCancel ? cancelAction : undefined}
           cancelHint={cancelHint}

@@ -86,7 +86,7 @@ export const MAX_PLAYMAT_LOGO_BYTES = 512 * 1024;
  * Imagem enviada como data URL (JPEG, PNG ou WebP; o tipo vem dos primeiros bytes, não do que o
  * navegador diz), ou a resposta de erro (400 imagem inválida, 413 grande demais).
  */
-function readImage(image: unknown, maxBytes: number): { data: Buffer; type: PictureType } | { code: 400 | 413; body: ReturnType<typeof fail> } {
+export function readImage(image: unknown, maxBytes: number): { data: Buffer; type: PictureType } | { code: 400 | 413; body: ReturnType<typeof fail> } {
   const invalid = { code: 400 as const, body: fail('pictureInvalid', 'Imagem inválida. Use JPG, PNG ou WebP.') };
   const m = typeof image === 'string' ? /^data:image\/[a-z+.-]+;base64,([A-Za-z0-9+/]+={0,2})$/.exec(image) : null;
   if (!m) return invalid;

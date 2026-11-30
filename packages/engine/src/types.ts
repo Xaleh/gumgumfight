@@ -1301,6 +1301,13 @@ export type Pending =
       /** A ordem dos cliques importa (ex.: ordem das cartas no topo do deck). */
       ordered?: boolean;
       /**
+       * Com `ordered`: a escolha é só a ordem de todas as opções (as cartas que voltam para o fundo do deck numa
+       * busca, as do topo, a Vida). A interface mostra as opções na ordem em que vieram (a primeira, à esquerda,
+       * fica mais acima), deixa arrastá-las e manda todas, na ordem que ficou. Os cliques valem primeiro; as
+       * cartas não clicadas seguem na ordem mostrada.
+       */
+      arrange?: true;
+      /**
        * Todas as cartas olhadas, na ordem (ex.: topo do deck numa busca). As que não
        * estão em `options` aparecem desabilitadas, para o jogador saber o que vai para o fundo.
        */

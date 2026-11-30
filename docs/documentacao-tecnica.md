@@ -152,7 +152,7 @@ gumgumfight/
 │   ├── src/config.ts, env.ts, paths.ts   variáveis de ambiente e caminhos
 │   ├── src/optcgapi.ts          mapeamento da optcgapi → CardData
 │   ├── src/card-import.ts, import-cards.ts   CLI de importação
-│   ├── src/card-sources/                     cadeia de fontes (optcgapi, optcgleaks, cardkaizoku) e resolução por carta
+│   ├── src/card-sources/                     cadeia de fontes (optcgapi, punkrecords, optcgleaks, cardkaizoku) e resolução por carta
 │   ├── src/card-cdn/                         CDN própria das imagens (Cloudflare R2, SigV4 sem SDK), index.json e
 │   │                                         imagens oficiais da Bandai (official.ts: listas EN, Ásia e JP)
 │   ├── src/spoiler-feed.ts, spoiler-sync.ts  optcgleaks + troca por cartas oficiais
@@ -172,6 +172,8 @@ gumgumfight/
 │   ├── src/tournaments/         pairing.ts (suíço, chave), store.ts (SQL), chat.ts (chat do lobby), routes.ts
 │   ├── src/push/                webpush.ts (VAPID + RFC 8291), store.ts (SQL), messages.ts (textos), routes.ts (Notifier)
 │   ├── src/friends/             store.ts (código de amigo e amizades), routes.ts (lista, pedidos, status online e convite para sala privada ou mesa do Yonko)
+│   ├── src/crews/               store.ts (bandos, passagens e a mini logo em memória), routes.ts (lista, criar, entrar, capitão, logo)
+│   ├── src/leagues/             store.ts (liga, regras, torneios e ajustes, SQL), points.ts (a classificação refeita dos fatos gravados), routes.ts
 │   ├── src/monitor/             store.ts (erros agrupados e horas dos canais SSE, SQL), sse.ts (SseMetrics), routes.ts (onError, relato do navegador, painel)
 │   └── test/                    9 arquivos de teste + fixtures da optcgapi/optcgleaks
 ├── apps/web/                    React + Vite
@@ -600,7 +602,8 @@ de todas as rotas e o `SseMetrics` que vai para as rotas online e do Yonko; ver 
 `registerPushRoutes` (devolve o `Notifier`), `registerStatsRoutes` (que registra também as rotas do meta global,
 `stats/global-routes.ts`), `registerPartnerMatchRoutes`,
 `registerTokenRoutes`, `registerOAuthRoutes`, `registerOnlineRoutes` (devolve o `Lobby`; recebe o
-`Notifier`), `registerTournamentRoutes` (recebe o `Lobby` e o `Notifier`),
+`Notifier`), `registerFriendRoutes`, `registerCrewRoutes` e `registerLeagueRoutes` (bandos e liga por pontos),
+`registerTournamentRoutes` (recebe o `Lobby` e o `Notifier`),
 `/api/matches`, e por fim o static + fallback para `index.html`. A tabela completa de rotas está no
 [Apêndice B](#b-rotas-da-api).
 
@@ -647,12 +650,14 @@ partida, torneio ou nome de jogador) não muda, com TTL de segurança (30 s e 5 
 ### Telas
 
 `App.tsx` mantém `useState<Screen>`: `menu`, `builder`, `coverage` (Dev), `stats`, `admin` (Admin), `watch-list`,
-`watch`, `tournaments`, `game` (contra o bot / replay), `online` e `profile` (perfil público, `PublicProfile.tsx`). As telas `online` e `watch` ficam em
+`watch`, `tournaments`, `game` (contra o bot / replay), `online`, `profile` (perfil público, `PublicProfile.tsx`), `league`
+(liga por pontos, `League.tsx`) e `crews` (bandos, `Crews.tsx`). As telas `online` e `watch` ficam em
 `sessionStorage.gumgum.openMatch` para sobreviver a recarga. Parâmetros de URL, lidos uma vez e removidos com
 `history.replaceState`: `?sala=CÓDIGO` (convite de sala privada), `?partida=<sala>` e `?torneio=<id>` (abertos ao tocar
 numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio), `?perfil=<id>`
-(perfil público de um jogador; `profileLink.ts` só aceita um id `p-` + 12 hex) e `?sandbox=<mesa em base64url>` (abre
-o Sandbox de regras com a mesa do link; `game/sandboxLink.ts`).
+(perfil público de um jogador; `profileLink.ts` só aceita um id `p-` + 12 hex), `?liga=<id>` (a liga; sem id, a que
+está em andamento) e `?bando=<id ou código>` (a página de um bando, o convite de 8 letras ou, sem valor, a lista;
+`crewLink.ts`) e `?sandbox=<mesa em base64url>` (abre o Sandbox de regras com a mesa do link; `game/sandboxLink.ts`).
 
 **A tela vira como página** (`screenTurn.ts`): entrar em Aprender, Montar decks, Torneios e Estatísticas a partir do
 menu, e voltar delas para o menu, troca a tela com a dobra de papel de `pageTurn.ts` (a mesma do gibi das lições, ver
@@ -930,13 +935,14 @@ baixadas quando tocam) + `public/`.
   isso sobrevive a deploys.
 - **Migrações**: não há ferramenta; `db.ts` roda `CREATE TABLE IF NOT EXISTS` e `ALTER TABLE ADD COLUMN` quando a
   coluna não existe (`PRAGMA table_info`). Toda SQL fica em 4 arquivos: `db.ts`, `stats/store.ts`, `auth/store.ts`,
-  `tournaments/store.ts` (o comentário do `db.ts` diz que uma migração para Postgres mexeria só neles).
+  `tournaments/store.ts` (o comentário do `db.ts` diz que uma migração para Postgres mexeria só neles), mais os
+  `store.ts` dos módulos mais novos (`friends/`, `sealed/`, `monitor/`, `crews/`, `leagues/`), que trazem a própria migração.
 - **Backup**: cron diário às 04:15 (`sqlite3 ... ".backup"`, 7 cópias rotativas em `~gumgum/backups/gumgum-<dia>.db`)
   mais o backup semanal da Hostinger. Restaurar = parar o pm2, copiar o arquivo, subir.
 - **Transações**: `transaction(db, fn)` (BEGIN/COMMIT/ROLLBACK) nas gravações compostas (importar cartas, gravar
   partida, iniciar torneio, migrar dados do navegador para a conta).
 
-### Tabelas (44)
+### Tabelas (49)
 
 | Tabela | Chave | Conteúdo | Quem escreve |
 |---|---|---|---|
@@ -946,6 +952,9 @@ baixadas quando tocam) + `public/`.
 | `card_engine_texts` | `card_id` | Texto para o motor: `text`, `trigger`, `base_key` (hash do texto oficial quando foi escrito; diferente = não vale), `author_id`, `author_name`, `updated_at` | `PUT/DELETE /api/dev/engine-texts/:id` |
 | `card_engine_text_history` | `id` | Cada gravação (`action = set`, com o texto) e remoção (`remove`) do texto para o motor, com quem e quando | idem |
 | `card_gaps` | `card_id` | Cartas ⚙ (efeito parcial ou manual): `text_key` (hash do texto quando entrou), `first_seen`, `reviewed_at` (null = nova para o Dev). Na criação da tabela, as ⚙ que o banco já tinha entram como vistas | `recordCardGaps` (ao subir o servidor, na sincronização dos spoilers e no `cards:import`), `POST /api/dev/card-gaps/reviewed` |
+| `card_images` | `source_url` | CDN própria (`card-cdn/`): endereço de origem da imagem → `object_key`, `hash` (o `?v=`), `lang`, `content_type`, `bytes`; `hash = rejected` = não era imagem | `mirrorCardImages` (importação, sincronização dos spoilers, `--images`) |
+| `card_official_images`, `card_official_checks` | `(card_id, variant, region)`, `(region, series)` | Impressões vistas nas listas oficiais da Bandai (`image_url`, `lang`, `label`) e quando cada série foi consultada | `fillOfficialImages` (`card-cdn/official.ts`) |
+| `card_local_images` | `object_key` | Imagens que vieram por fora (`--images-from`): `card_id`, `art_id`, `lang`, `hash`, `main` (1 = impressão base), `label`, `content_type`, `bytes`. Reaplicadas nas cartas em toda rodada da CDN | `importLocalImages` / `applyLocalImages` (`card-cdn/local.ts`) |
 | `decks` | `id` (`st01-luffy`, `u-xxxxxxxx`) | `name`, `leader`, **`cards` (JSON `[{id,count}]`)**, `kind` (`builtin`/`user`), `owner_hash`, `updated_at` | seed (builtin), `POST/PUT /api/decks` |
 | `users` | `id` (`u-` + 12 hex) | `google_sub` (único), `email`, `name`, `picture`, `role` (`player/streamer/organizer/admin/dev`), `playmat_logo` + `playmat_logo_type` + `playmat_logo_at` (logo de quem transmite no playmat; a versão em ms entra no endereço), `created_at`, `last_login_at` | login Google, admin |
 | `sessions` | `token_hash` | `user_id`, `created_at`, `expires_at` (60 dias) | login/logout |
@@ -962,6 +971,11 @@ baixadas quando tocam) + `public/`.
 | `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
 | `friend_codes` | `user_id` | `code` (único: 8 letras do alfabeto das salas, sem 0/O e 1/I), `created_at`. Nasce na primeira vez que a conta abre a lista de amigos | `GET /api/friends` |
 | `friendships` | `(user_low, user_high)` (`user_low < user_high`) | Um par de contas: `requested_by` (quem pediu), `status` (`pending`/`accepted`), `created_at`, `accepted_at`. Recusar, cancelar ou desfazer apaga a linha. Índice por `user_high` | `/api/friends/*` |
+| `crews` | `id` (`c-` + 10 hex) | Bandos (os times dos jogadores): `name`, `name_key` (sem acentos e em minúsculas; índice único só entre os ativos), `description`, `emblem` (símbolo da lista `CREW_EMBLEMS`), `color` (da paleta `CREW_COLORS`), `logo` (BLOB) + `logo_type` + `logo_at` (logo enviada; a versão em ms entra no endereço), `open` (1 = entra pela lista; 0 = só com convite), `code` (único: convite de 8 letras), `captain_id`, `created_at`, `disbanded_at` (NULL = ativo) | `/api/crews/*` |
+| `crew_members` | `id` autoincrement | Passagens pelos bandos: `crew_id`, `user_id`, `joined_at`, `left_at` (NULL = ainda no bando). Índice único parcial `crew_members_active` (`user_id` com `left_at IS NULL`): uma conta, um bando por vez. A liga atribui os pontos ao bando da passagem em que a atividade caiu | `/api/crews/*` (entrar, sair, remover, desfazer) |
+| `leagues` | `id` (`l-` + 10 hex) | Liga por pontos: `name`, `description`, `starts_on` e `ends_on` (AAAA-MM-DD, horário de Brasília, inclusive), `tournaments_planned` (NULL = sem número), **`rules` (JSON `LeagueRules`: pontos de cada atividade, `rankedWinsPerDay`, `crewTop`)**, `published` (0 = rascunho), `created_by`, `created_at`, `updated_at`. A classificação não é gravada | `/api/admin/leagues*` |
+| `league_tournaments` | `(league_id, tournament_id)` `WITHOUT ROWID` | Torneios que contam para a liga (`ON DELETE CASCADE` dos dois lados), `added_at`. Índice por torneio | `POST/DELETE /api/admin/leagues/:id/tournaments` |
+| `league_adjustments` | `id` autoincrement | Ajuste manual de pontos: `league_id`, `user_id` **ou** `crew_id` (`CHECK`: um dos dois), `points` (pode ser negativo), `reason`, `created_by`, `created_at` | `POST/DELETE /api/admin/leagues/:id/adjustments` |
 | `server_keys` | `name` | `value`: par de chaves VAPID gerado na primeira vez (`vapid`), segredo do link do replay (`replay_link`) e dos apelidos de carta do Desafio do dia (`daily`) | servidor |
 | `daily_schedule` | `day` (AAAA-MM-DD, horário de Brasília) | Desafio do dia publicado: `challenge_id` (id em `daily/catalog.ts`), `number` (único: o "#N"), `published_at`. Fixo depois de publicado | `GET /api/daily` (publica o próximo da fila na primeira consulta do dia) |
 | `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `updated_at`. Índice por dia. A sequência de dias seguidos sai daqui | `POST /api/daily/play` |
@@ -992,6 +1006,8 @@ Diagrama das relações principais:
 ```
 users 1──n sessions            users 1──n tournaments (organizer_id)
 users 1──1 friend_codes        users n──n users (friendships: user_low, user_high)
+users 1──n crew_members n──1 crews (captain_id → users)
+leagues 1──n league_tournaments n──1 tournaments      leagues 1──n league_adjustments (user_id | crew_id)
 users 1──n api_tokens ──(client_id)──> oauth_clients 1──n oauth_codes
 users 1──n tournament_players n──1 tournaments 1──n tournament_matches ──(match_id)──> matches
 players (owner_hash = user:<id> | sha256(navegador))
@@ -1431,6 +1447,37 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
   inteira já veio em `GET /api/friends`.
 - Pedido de amizade e aceite também geram push (`friends`, `/?amigos=1` abre a folha). Endereços lidos em
   `apps/web/src/friendLink.ts`; a folha e a faixa em `components/Friends.tsx`.
+
+### Bandos e liga por pontos (`crews/`, `leagues/`)
+
+Plano e fases em [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md).
+
+- **Bando** (`crews`): o time dos jogadores ("Time" já é a equipe do projeto, `users.team`). Só contas: quem cria é o
+  capitão; entra-se pela lista (bando aberto) ou pelo convite (`code`, 8 letras, `/?bando=CÓDIGO`); uma conta, um
+  bando por vez (índice único parcial em `crew_members`); até 50 membros. Capitão e admins editam, removem, passam o
+  posto, trocam o código e desfazem. Se o capitão sai, assume o membro mais antigo; se era o último, o bando é desfeito
+  (`disbanded_at`) e o nome fica livre. Nome com 3 a 24 letras, único sem acentos nem maiúsculas (`name_key`), sem
+  palavrões (`online/profanity.ts`); 3 criações por conta a cada 24 h (em memória).
+- **Mini logo**: `crewBadges(db)` monta em memória o bando atual de cada conta (uma consulta, refeita só quando
+  `crewVersion` muda) e `crewBadgeOf` / `crewBadgeOfOwner` a entregam às rotas que mostram nomes: torneio (inscritos,
+  mesas, classificação), amigos, perfil público e liga. Toda gravação nos bandos também sobe o `dataVersion`, para o
+  cache da página do torneio refletir a troca. A logo enviada (`PUT /api/crews/:id/logo`, data URL conferida pelos
+  primeiros bytes com o `readImage` das fotos, até 128 KB) é **pública** (`GET /api/crews/:id/logo`, `immutable` com
+  `?v=`): ela acompanha o nome em telas sem login.
+- **Liga** (`leagues`): só `isAdmin` cria, edita, publica e apaga (`/api/admin/leagues*`); o rascunho responde 404 para
+  os outros. A situação (`upcoming`/`running`/`finished`) sai das datas no fuso do desafio do dia (UTC−3).
+- **Classificação derivada** (`leagues/points.ts`, `computeLeague`): nada é gravado. As atividades saem de
+  `tournament_players`/`tournament_matches` dos torneios marcados e terminados (`standings` dá o campeão, o vice e o
+  3º/4º; `tournamentParticipants` tira quem só levou W.O.; vice a partir de 4 jogadores, 3º/4º a partir de 8),
+  `daily_results` do período (com o bônus a cada 7 dias seguidos) e `match_seats` do período (humano x humano, filas
+  `ranked` e `casual`, que junta a partida rápida e a sala privada, com o teto de vitórias por dia e a primeira partida do dia; índice `seats_played`), mais os
+  `league_adjustments`. Só donos `user:<id>` pontuam. Cada atividade tem um instante (`at`), e é ele que escolhe a
+  passagem de `crew_members` que recebe os pontos pelo bando; com `crewTop`, contam só os N que mais pontuaram.
+  Empates dividem a posição (1, 1, 3). Bando desfeito sai da classificação de bandos.
+- **Cache**: `registerLeagueRoutes` guarda a tabela de cada liga por 15 s, ou até `leaguesVersion()` ou
+  `crewsVersion()` mudarem. Uma partida ou um desafio novo aparece em até 15 s; uma edição do admin, na hora.
+- **O que cada um vê**: as classificações e as regras são públicas; o extrato de atividades (`me.events`) só vai para
+  a própria conta; os ajustes (com o alvo) só para admins. A classificação mostra o nome público de jogador.
 
 ### Eventos SSE (servidor → navegador)
 
@@ -2383,6 +2430,18 @@ Quem chama, na coluna da direita:
 | POST · DELETE | `/api/friends/:id/accept` · `/api/friends/:id` | Aceita o pedido recebido / recusa, cancela ou desfaz a amizade | Sessão |
 | POST | `/api/friends/:id/invite` | Convida o amigo para a sala privada que acabei de criar (`{ roomId, token }`: lugar de quem criou, sala à espera; push com `/?convite=CÓDIGO`) ou para a mesa do Yonko em que tenho lugar (`{ tableId, token }`: mesa à espera com lugar vago; push com `/?yonko=CÓDIGO&convite=1`). Um convite a cada 15 s por amigo | Sessão + Assento |
 | DELETE | `/api/friends/invites/:code` | Recusa o convite (some da tela inicial; a sala de quem convidou continua) | Sessão |
+| GET | `/api/crews?q=` | Bandos ativos (dos maiores para os menores, com busca pelo nome), o id do meu bando e as listas de símbolos, cores e limites | Pública |
+| POST | `/api/crews` | Cria um bando (`{ name, description, emblem, color, open }`); quem cria é o capitão. 3 por conta a cada 24 h | Sessão |
+| GET | `/api/crews/:id` · `/api/crews/code/:code` | A página do bando (membros pelo nome público; `mine`, `canManage`, `canJoin`; o `code` só para membros) pelo id ou pelo convite | Pública |
+| PUT · DELETE | `/api/crews/:id` | Edita (o que falta no corpo fica como está) / desfaz o bando | Capitão ou Admin |
+| PUT · DELETE | `/api/crews/:id/logo` | Envia a logo (`{ image }` data URL PNG, JPEG ou WebP, até 128 KB) / volta para o emblema | Capitão ou Admin |
+| GET | `/api/crews/:id/logo` | A logo do bando (`immutable`, com `?v=`) | Pública |
+| POST | `/api/crews/:id/join` · `/api/crews/:id/leave` | Entra (`{ code }` só é exigido no bando fechado) / sai (o posto passa ou o bando é desfeito) | Sessão |
+| DELETE · PUT · POST | `/api/crews/:id/members/:userId` · `/api/crews/:id/captain` · `/api/crews/:id/code` | Remove um membro / passa o posto (`{ userId }`) / troca o código de convite | Capitão ou Admin |
+| GET | `/api/leagues` · `/api/leagues/:id` | Ligas publicadas (admins veem os rascunhos) e uma liga: regras, torneios, classificações de jogadores e de bandos; com login, `me` (posição, bando e extrato) | Pública |
+| POST · PUT · DELETE | `/api/admin/leagues` · `/api/admin/leagues/:id` | Cria / edita / apaga a liga (`{ name, description, startsOn, endsOn, tournamentsPlanned, rules, published }`) | Admin |
+| GET · POST · DELETE | `/api/admin/leagues/:id/tournaments[/:tid]` | Torneios que podem entrar / marca (`{ tournamentId }`) / tira um torneio da liga | Admin |
+| POST · DELETE | `/api/admin/leagues/:id/adjustments[/:adjId]` | Ajuste de pontos (`{ userId \| playerId \| crewId, points, reason }`) / desfaz | Admin |
 | POST | `/api/online/rooms` · `/api/online/rooms/join` · `/api/online/queue` | Cria uma sala privada; entra numa; entra na fila (`{ deckId, format, queue }`; ranqueada exige login) | Navegador |
 | GET · DELETE | `/api/online/queue/:ticket` | Consulta a fila / sai dela | Quem tem o ticket |
 | POST | `/api/online/bot` | Treino contra o bot transmitido (`{ deckId, botDeckId \| random, format, first?, level?, personality? }`) | Sessão |
@@ -2437,6 +2496,8 @@ npm run typecheck && npm test              # tipos; testes do motor (com 200 par
 npm run cards:import -- ST-01 OP-01        # importar coleções da optcgapi
 npm run cards:import -- --all              # tudo
 npm run cards:import -- --spoilers         # buscar spoilers e trocar por oficiais
+npm run cards:import -- --images           # copiar para a CDN própria as imagens que ainda estão fora
+npm run cards:import -- --images-from ./promos-cn --images-lang cn   # subir imagens de uma pasta para a CDN própria
 npm run db:seed                            # reaplicar decks prontos / cartas provisórias / traduções
 npm run oauth:client -- add sweetapp "sweetapp" --redirect https://… [--scopes "…"] [--webhook https://…]  # cliente OAuth (parceiros)
 npm run translations:check -w @gumgum/server

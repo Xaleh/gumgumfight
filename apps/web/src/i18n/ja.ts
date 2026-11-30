@@ -18,6 +18,7 @@ import monitor from './monitor/ja';
 import daily from './daily/ja';
 import analysis from './analysis/ja';
 import wait from './wait/ja';
+import league from './league/ja';
 
 export default {
   // ---- 全般 ----
@@ -1960,6 +1961,7 @@ export default {
   'game.skipChoiceArmedSub': 'もう一度タップで確定',
   'game.optionsCount': '選べるカード{n}枚。',
   'game.keepOrder': 'この順番のまま',
+  'game.confirmOrder': 'この順番で決定',
   'game.noneMarkedUpTo': '未選択 · 最大{max}',
   'game.promptSkip': '{prompt} — 選ばずに続ける',
   'game.confirm': '確定',
@@ -2014,6 +2016,7 @@ export default {
   'game.tapToRead': 'カードをタップして確認できます。',
   'game.opponentSeesChoice': '選べるカードがあってもなくても、相手には同じ選択画面が表示されます。',
   'game.tapInOrder': '好きな順にカードをタップしてください。長押しで確認できます。',
+  'game.dragInOrder': 'カードをドラッグして順番を変えるか、好きな順にタップしてください。何もしなければ表示どおりの順番になります。左のカードほど上になります。長押しで確認できます。',
   'game.tapOneConfirm': 'カードをタップして選び（別のカードをタップすると選択が切り替わります）、確定してください。長押しで確認できます。',
   'game.tapOneQuick': 'カードをタップして選びます。長押しで確認できます。',
   'game.tapToChoose': 'カードをタップして選んでください。長押しで確認できます。',
@@ -2435,6 +2438,8 @@ export default {
   'engine.chooseAttachedDonReceiver': '{source}: 付与されているドン!!を受け取る対象を選んでください。',
   'engine.chooseDonSources': '{source}: ドン!!を移すカードを選んでください（合計{max}枚まで）。',
   'engine.howManyDonToGive': '{source}: {target}にドン!!を何枚付与しますか？',
+  'engine.howManyDonToGiveOf': '{source}: {target}にドン!!を何枚付与しますか？（残り{left}枚）',
+  'engine.howToGiveDonToEach': '{source}: 各カードにドン!!を{n}枚まで付与できます（{cards}枚）。どう付与しますか？',
   'engine.giveDonRestedOrActive': '{source}: {owner}のコストエリアから、レストとアクティブのどちらのドン!!を{target}に付与しますか？',
   'engine.giveDonHowManyRested': '{source}: {owner}のコストエリアから{target}に付与するドン!!のうち、レストのものは何枚にしますか（残りはアクティブ）？',
   'engine.howManyDonToReturn': '{source}: ドン!!デッキにドン!!を何枚戻しますか？',
@@ -2532,6 +2537,8 @@ export default {
   'engine.optPlaceAtBottom': '下に置く',
   'engine.optRestedDon': 'レストのドン!!',
   'engine.optActiveDon': 'アクティブのドン!!',
+  'engine.optGiveDonMaxToEach': 'すべてに最大枚数を付与する',
+  'engine.optGiveDonChooseEach': 'カードごとに枚数を選ぶ',
   'engine.optNone': 'なし',
   'engine.optRestOpponentDon': '相手のアクティブのドン!!を1枚レストにする',
   'engine.optRestOpponentCharacter': '相手のキャラを1枚レストにする',
@@ -3220,5 +3227,7 @@ export default {
   ...analysis,
   // ==== Espera por oponente: busca minimizada, dicas e mão de teste (i18n/wait) ====
   ...wait,
+  // ==== Bandos (times de jogadores) e liga por pontos (i18n/league) ====
+  ...league,
 } satisfies Messages;
 

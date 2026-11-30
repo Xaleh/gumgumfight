@@ -557,6 +557,8 @@ export interface FriendPerson {
   /** Nome público (o apelido do jogador, nunca o da conta Google). */
   name: string;
   bounty: number;
+  /** Bando do jogador (a mini logo ao lado do nome); servidores antigos não mandam. */
+  crew?: CrewBadge | null;
   /** A foto que a pessoa enviou no jogo (nunca a do Google); só vem de amigos aceitos. Sem ela, a inicial do nome. */
   picture?: string | null;
 }
@@ -788,6 +790,201 @@ export interface AppConfig {
   spoilerSet?: string | null;
 }
 
+
+// ------------------------------------------------------------------ bandos e liga por pontos (roadmap E5)
+
+/** O bando de um jogador: o que acompanha o nome dele (a mini logo) e abre a página do bando. */
+export interface CrewBadge {
+  id: string;
+  name: string;
+  /** Símbolo do emblema (um emoji da lista do servidor). */
+  emblem: string;
+  /** Cor de fundo do emblema. */
+  color: string;
+  /** Logo enviada pelo capitão (null = vale o emblema). */
+  logo: string | null;
+}
+
+export interface CrewSummary extends CrewBadge {
+  description: string | null;
+  /** Qualquer conta entra pela lista; fechado = só com o convite. */
+  open: boolean;
+  members: number;
+}
+
+export interface CrewList {
+  crews: CrewSummary[];
+  /** Id do meu bando (null = sem bando ou sem login). */
+  mine: string | null;
+  emblems: string[];
+  colors: string[];
+  limits: { nameMin: number; nameMax: number; descriptionMax: number; members: number };
+}
+
+export interface CrewMember {
+  userId: string;
+  /** Id do perfil público (`/?perfil=`); null = o jogador escondeu o perfil. */
+  playerId: string | null;
+  name: string;
+  bounty: number;
+  tier: string;
+  captain: boolean;
+  joinedAt: string;
+}
+
+export interface CrewDetail extends CrewBadge {
+  description: string | null;
+  open: boolean;
+  createdAt: string;
+  captainId: string;
+  members: CrewMember[];
+  max: number;
+  /** Sou deste bando. */
+  mine: boolean;
+  /** Capitão ou admin. */
+  canManage: boolean;
+  canJoin: boolean;
+  /** Código de convite (só para quem é do bando). */
+  code?: string;
+}
+
+export interface CrewInput {
+  name?: string;
+  description?: string | null;
+  emblem?: string;
+  color?: string;
+  open?: boolean;
+}
+
+export const LEAGUE_ACTIVITIES = [
+  'tournamentJoin',
+  'tournamentWin',
+  'tournamentFinal',
+  'tournamentTop4',
+  'tournamentMatchWin',
+  'daily',
+  'dailyStreak',
+  'rankedWin',
+  'firstMatch',
+] as const;
+export type LeagueActivity = (typeof LEAGUE_ACTIVITIES)[number];
+export type LeagueEventKind = LeagueActivity | 'adjustment';
+
+export interface LeagueRules {
+  /** Pontos de cada atividade (0 = não conta). */
+  points: Record<LeagueActivity, number>;
+  /** Vitórias na ranqueada que pontuam por dia (0 = sem teto). */
+  rankedWinsPerDay: number;
+  /** Quantos membros contam para o bando (0 = todos). */
+  crewTop: number;
+}
+
+export type LeagueStatus = 'draft' | 'upcoming' | 'running' | 'finished';
+
+export interface LeagueSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  /** AAAA-MM-DD, horário de Brasília, os dois dias inclusive. */
+  startsOn: string;
+  endsOn: string;
+  status: LeagueStatus;
+  tournamentsPlanned: number | null;
+  tournamentsDone: number;
+  tournamentsLinked: number;
+  players: number;
+  crews: number;
+  leader: { name: string; crew: CrewBadge | null; points: number } | null;
+  leaderCrew: { crew: CrewBadge; points: number } | null;
+  me: { rank: number; points: number } | null;
+}
+
+export interface LeaguePlayerRow {
+  rank: number;
+  userId: string;
+  /** Id do perfil público; null = o jogador escondeu o perfil. */
+  playerId: string | null;
+  name: string;
+  crew: CrewBadge | null;
+  points: number;
+  breakdown: Partial<Record<LeagueEventKind, { count: number; points: number }>>;
+}
+
+export interface LeagueCrewRow {
+  /** null = o bando ainda não pontuou. */
+  rank: number | null;
+  crew: CrewBadge;
+  points: number;
+  scorers: number;
+  top: Array<{ userId: string; name: string; points: number }>;
+  adjustment: number;
+}
+
+export interface LeagueTournament {
+  id: string;
+  name: string;
+  status: TournamentStatus;
+  startsAt: string | null;
+  finishedAt: string | null;
+  players: number;
+  champion: { userId: string; name: string; crew: CrewBadge | null } | null;
+  counted: boolean;
+}
+
+export interface LeagueEvent {
+  kind: LeagueEventKind;
+  points: number;
+  at: string;
+  tournament?: { id: string; name: string };
+  day?: string;
+  reason?: string;
+}
+
+export interface LeagueAdjustment {
+  id: number;
+  userId: string | null;
+  crewId: string | null;
+  /** Nome do jogador ou do bando. */
+  target: string;
+  points: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface LeagueDetail extends Omit<LeagueSummary, 'me'> {
+  rules: LeagueRules;
+  activities: LeagueActivity[];
+  limits: { streakDays: number; finalMinPlayers: number; top4MinPlayers: number };
+  tournaments: LeagueTournament[];
+  standings: { players: LeaguePlayerRow[]; crews: LeagueCrewRow[] };
+  /** Quem pede (null sem login): a linha na classificação, o bando e o extrato de pontos. */
+  me: { userId: string; row: LeaguePlayerRow | null; crew: LeagueCrewRow | null; events: LeagueEvent[] } | null;
+  canManage: boolean;
+  /** Só para admins. */
+  published?: boolean;
+  adjustments?: LeagueAdjustment[];
+}
+
+export interface LeagueInput {
+  name?: string;
+  description?: string | null;
+  startsOn?: string;
+  endsOn?: string;
+  tournamentsPlanned?: number | null;
+  rules?: { points?: Partial<Record<LeagueActivity, number>>; rankedWinsPerDay?: number; crewTop?: number };
+  published?: boolean;
+}
+
+export interface LeagueCandidate {
+  id: string;
+  name: string;
+  status: TournamentStatus;
+  startsAt: string | null;
+  finishedAt: string | null;
+  players: number;
+  official: boolean;
+}
+
 export const api = {
   config: () => get<AppConfig>('/api/config'),
   push: {
@@ -810,6 +1007,39 @@ export const api = {
     inviteYonko: (id: string, seat: Pick<YonkoSeatRef, 'id' | 'token'>) =>
       send<{ ok: true }>('POST', `/api/friends/${encodeURIComponent(id)}/invite`, { tableId: seat.id, token: seat.token }),
     declineInvite: (code: string) => send<void>('DELETE', `/api/friends/invites/${encodeURIComponent(code)}`),
+  },
+  /** Bandos: os times de jogadores (só com login para criar e entrar). */
+  crews: {
+    list: (q = '') => get<CrewList>(`/api/crews${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    get: (id: string) => get<CrewDetail>(`/api/crews/${encodeURIComponent(id)}`),
+    /** O bando de um convite (`/?bando=CÓDIGO`). */
+    byCode: (code: string) => get<CrewDetail>(`/api/crews/code/${encodeURIComponent(code)}`),
+    create: (input: CrewInput) => send<CrewDetail>('POST', '/api/crews', input),
+    update: (id: string, input: CrewInput) => send<CrewDetail>('PUT', `/api/crews/${encodeURIComponent(id)}`, input),
+    disband: (id: string) => send<void>('DELETE', `/api/crews/${encodeURIComponent(id)}`),
+    /** Logo do bando (data URL já recortada e reduzida; ver `picture.ts`). */
+    setLogo: (id: string, image: string) => send<CrewDetail>('PUT', `/api/crews/${encodeURIComponent(id)}/logo`, { image }),
+    removeLogo: (id: string) => send<CrewDetail>('DELETE', `/api/crews/${encodeURIComponent(id)}/logo`),
+    join: (id: string, code?: string) => send<CrewDetail>('POST', `/api/crews/${encodeURIComponent(id)}/join`, code ? { code } : {}),
+    leave: (id: string) => send<{ disbanded: boolean; captainId: string | null }>('POST', `/api/crews/${encodeURIComponent(id)}/leave`),
+    kick: (id: string, userId: string) => send<CrewDetail>('DELETE', `/api/crews/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`),
+    setCaptain: (id: string, userId: string) => send<CrewDetail>('PUT', `/api/crews/${encodeURIComponent(id)}/captain`, { userId }),
+    renewCode: (id: string) => send<{ code: string }>('POST', `/api/crews/${encodeURIComponent(id)}/code`),
+  },
+  /** Liga por pontos: classificação de jogadores e de bandos; só admins criam e configuram. */
+  leagues: {
+    list: () => get<{ leagues: LeagueSummary[]; canManage: boolean; defaults: LeagueRules; activities: LeagueActivity[] }>('/api/leagues'),
+    get: (id: string) => get<LeagueDetail>(`/api/leagues/${encodeURIComponent(id)}`),
+    create: (input: LeagueInput) => send<{ id: string }>('POST', '/api/admin/leagues', input),
+    update: (id: string, input: LeagueInput) => send<{ id: string }>('PUT', `/api/admin/leagues/${encodeURIComponent(id)}`, input),
+    remove: (id: string) => send<void>('DELETE', `/api/admin/leagues/${encodeURIComponent(id)}`),
+    candidates: (id: string) => get<{ tournaments: LeagueCandidate[] }>(`/api/admin/leagues/${encodeURIComponent(id)}/tournaments`),
+    addTournament: (id: string, tournamentId: string) => send<{ id: string }>('POST', `/api/admin/leagues/${encodeURIComponent(id)}/tournaments`, { tournamentId }),
+    removeTournament: (id: string, tournamentId: string) =>
+      send<void>('DELETE', `/api/admin/leagues/${encodeURIComponent(id)}/tournaments/${encodeURIComponent(tournamentId)}`),
+    adjust: (id: string, target: { userId: string } | { playerId: string } | { crewId: string }, points: number, reason: string) =>
+      send<{ id: number }>('POST', `/api/admin/leagues/${encodeURIComponent(id)}/adjustments`, { ...target, points, reason }),
+    removeAdjustment: (id: string, adjustmentId: number) => send<void>('DELETE', `/api/admin/leagues/${encodeURIComponent(id)}/adjustments/${adjustmentId}`),
   },
   me: () => get<{ user: User | null }>('/api/auth/me'),
   /** Troca o ID token do botão do Google por uma sessão (cookie). */
@@ -1976,6 +2206,8 @@ export type JudgeAnswer =
 export interface TournamentPlayerRef {
   userId: string;
   name: string;
+  /** Bando do jogador (a mini logo ao lado do nome). */
+  crew?: CrewBadge | null;
   /** Sala do Tempo: jogador virtual (o bot joga por ele) e o Líder de cada lado (públicos desde o início). */
   virtual?: boolean;
   leader?: string | null;
@@ -2076,6 +2308,7 @@ export interface TournamentStanding {
   rank: number;
   userId: string;
   name: string;
+  crew?: CrewBadge | null;
   points: number;
   wins: number;
   losses: number;
@@ -2196,6 +2429,8 @@ export interface TournamentDetail {
   id: string;
   name: string;
   description: string;
+  /** Ligas por pontos de que o torneio faz parte (servidores antigos não mandam). */
+  leagues?: Array<{ id: string; name: string }>;
   format: PlayFormat;
   /** Aceita cartas de spoiler (servidores antigos não mandam). */
   spoilers?: boolean;
@@ -2322,6 +2557,8 @@ export interface TournamentDetail {
     colors: string[];
     /** Plano de apoio ativo (selo ao lado do nome). */
     supporter: SupporterTier | null;
+    /** Bando do jogador (a mini logo ao lado do nome); servidores antigos não mandam. */
+    crew?: CrewBadge | null;
     /** Lista do deck: só para o organizador, o próprio jogador e, no fim, para todos. */
     deck: { name: string; leader: string; cards: Array<{ id: string; count: number; name: string | null }> } | null;
   }>;
@@ -2428,6 +2665,8 @@ export interface PublicProfileMatch {
 export interface PublicProfile {
   id: string;
   name: string;
+  /** Bando do jogador (a mini logo ao lado do nome e o link para a página do bando). */
+  crew?: CrewBadge | null;
   bounty: number;
   tier: string;
   rankedGames: number;

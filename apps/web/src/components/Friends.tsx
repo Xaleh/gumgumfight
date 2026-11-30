@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type FriendInvite, type FriendList, type FriendPresence } from '../api';
+import { CrewName } from './CrewBadge';
 import { useAuth } from '../auth';
 import { type MessageKey, useLocale, useT } from '../i18n';
 import { fmtBerries } from '../i18n/format';
@@ -413,7 +414,7 @@ export function FriendsSheet({
                         <li key={f.id} className={`friend-${f.status}`}>
                           <FriendAvatar name={f.name} picture={f.picture} status={f.status} />
                           <span className="friend-name">
-                            {f.name}
+                            <CrewName crew={f.crew}>{f.name}</CrewName>
                             <small>
                               <span className={`friend-status ${f.status}`}>{t(STATUS_KEY[f.status])}</span>
                               {f.bounty > 0 && <span className="friend-bounty">{fmtBerries(f.bounty, locale)}</span>}

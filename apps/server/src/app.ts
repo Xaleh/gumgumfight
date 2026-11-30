@@ -53,6 +53,8 @@ import type { LobbyLimits } from './online/lobby';
 import { registerYonkoRoutes } from './yonko/routes';
 import { registerOnlineRoutes } from './online/routes';
 import { registerFriendRoutes } from './friends/routes';
+import { registerCrewRoutes } from './crews/routes';
+import { registerLeagueRoutes } from './leagues/routes';
 import { type PushSender, registerPushRoutes } from './push/routes';
 import { vapidKeys } from './push/store';
 import { deckHash } from './stats/derive';
@@ -536,6 +538,9 @@ export function buildApp(
   app.decorate('yonkoTables', yonkoTables);
   // Amigos e convite direto para partida ou mesa do Yonko (só com login; o status vem do lobby e das mesas).
   registerFriendRoutes(app, { db, user: auth.viewer, lobby, yonko: yonkoTables, notifier, now: opts.now });
+  // Bandos (os times de jogadores) e a liga por pontos, que só admins configuram.
+  registerCrewRoutes(app, { db, user: auth.viewer, now: opts.now });
+  registerLeagueRoutes(app, { db, user: auth.viewer, now: opts.now });
   // Com relógio injetado (testes), o relógio dos torneios não roda sozinho: os testes chamam `app.tournamentTick()`.
   registerTournamentRoutes(app, {
     db,
