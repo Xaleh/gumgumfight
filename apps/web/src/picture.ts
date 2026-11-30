@@ -103,3 +103,37 @@ export async function playmatLogo(file: File, maxBytes = 480 * 1024): Promise<st
     URL.revokeObjectURL(url);
   }
 }
+
+/** Lado da logo do bando, em pixels (ela aparece do tamanho de um emoji; na página do bando, com 72 px). */
+const CREW_LOGO_SIDES = [128, 96, 64];
+
+/**
+ * Data URL da logo do bando: recortada no centro (quadrada), com a transparência mantida e reduzida para caber em
+ * `maxBytes` (o limite do servidor é 128 KB). PNG enquanto couber; se não, WebP e depois um lado menor.
+ */
+export async function crewLogo(file: File, maxBytes = 120 * 1024): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    if (!side) throw new Error('imagem vazia');
+    let last = '';
+    for (const size of CREW_LOGO_SIDES) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = Math.min(size, side);
+      const ctx = canvas.getContext('2d')!;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+      // Onde o navegador não gera WebP (Safari), `toDataURL` devolve PNG de novo.
+      for (const data of [canvas.toDataURL('image/png'), canvas.toDataURL('image/webp', 0.9)]) {
+        if (dataUrlBytes(data) <= maxBytes) return data;
+        last = data;
+      }
+    }
+    return last;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

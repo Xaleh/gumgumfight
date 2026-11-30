@@ -13,9 +13,11 @@ import {
   type TournamentSummary,
   type WatchTarget,
 } from '../api';
+import { daysLeft, fmtLeagueDay, fmtPoints, leagueToday } from '../crewLink';
 import { type Locale, type MessageKey, type Translate, useLocale, useT } from '../i18n';
 import { fmtTime, fmtWeekdayTime } from '../i18n/format';
 import { poll } from '../poll';
+import { CrewBadge, CrewName } from './CrewBadge';
 import { Icon } from './Icons';
 import { LeaderArt } from './LeaderArt';
 
@@ -314,6 +316,55 @@ export function MetaBlock({ onStats }: { onStats: () => void }) {
       ) : (
         <p className="block-empty">{t('home.noMeta')}</p>
       )}
+    </section>
+  );
+}
+
+/**
+ * A liga em andamento (ou a próxima) na tela inicial: a posição de quem está logado, o líder e o melhor bando.
+ * Sem liga publicada, o bloco não aparece.
+ */
+export function LeagueBlock({ onOpen, onCrews }: { onOpen: (id?: string) => void; onCrews: () => void }) {
+  const t = useT();
+  const locale = useLocale();
+  const list = usePoll(() => api.leagues.list(), 5 * 60_000);
+  const league = list?.leagues.find((l) => l.status === 'running') ?? list?.leagues.find((l) => l.status === 'upcoming');
+  if (!league) return null;
+  return (
+    <section className="home-block league-block" aria-labelledby="home-league">
+      <div className="block-head">
+        <h2 id="home-league">{t('league.home.title')}</h2>
+        <button type="button" className="text-link" onClick={() => onOpen(league.id)}>
+          {t('league.home.open')}
+        </button>
+      </div>
+      <p className="block-sub">
+        <b>{league.name}</b> ·{' '}
+        {league.status === 'running' ? t('league.daysLeft', { n: daysLeft(league.endsOn, leagueToday()) }) : t('league.startsOn', { date: fmtLeagueDay(league.startsOn, locale) })}
+        {league.tournamentsPlanned ? ` · ${t('league.tournamentsOf', { done: league.tournamentsDone, planned: league.tournamentsPlanned })}` : ''}
+      </p>
+      {league.status === 'running' && (
+        <>
+          {league.me ? (
+            <p className="league-block-me">{t('league.home.me', { rank: league.me.rank, points: fmtPoints(league.me.points, locale) })}</p>
+          ) : (
+            <p className="block-empty">{league.leader ? t('league.home.meNone') : t('league.home.noPoints')}</p>
+          )}
+          {league.leader && (
+            <p className="league-block-line">
+              <CrewBadge crew={league.leader.crew} /> {t('league.home.leader', { name: league.leader.name, points: fmtPoints(league.leader.points, locale) })}
+            </p>
+          )}
+          {league.leaderCrew && (
+            <p className="league-block-line">
+              <CrewName crew={league.leaderCrew.crew}>{t('league.home.leaderCrew', { name: league.leaderCrew.crew.name, points: fmtPoints(league.leaderCrew.points, locale) })}</CrewName>
+            </p>
+          )}
+        </>
+      )}
+      <button type="button" className="text-link league-block-crews" onClick={onCrews}>
+        {t('league.seeCrews')}
+      </button>
     </section>
   );
 }

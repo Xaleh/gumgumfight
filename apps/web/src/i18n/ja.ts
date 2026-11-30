@@ -16,6 +16,7 @@ import monitor from './monitor/ja';
 import daily from './daily/ja';
 import analysis from './analysis/ja';
 import wait from './wait/ja';
+import league from './league/ja';
 
 export default {
   // ---- 全般 ----
@@ -3222,5 +3223,7 @@ export default {
   ...analysis,
   // ==== Espera por oponente: busca minimizada, dicas e mão de teste (i18n/wait) ====
   ...wait,
+  // ==== Bandos (times de jogadores) e liga por pontos (i18n/league) ====
+  ...league,
 } satisfies Messages;
 

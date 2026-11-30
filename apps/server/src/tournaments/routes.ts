@@ -40,6 +40,8 @@ import { accountOwnerKey, createsTournaments, isAdmin, isTeam, supporterTiers, t
 import { atLeast, DEFAULT_PRIORITY_HOURS, SUPPORTER_MAX_PLAYERS, SUPPORTER_TOURNAMENTS_PER_MONTH } from '../support/tiers';
 import { dataVersion, ResponseCache } from '../cache';
 import { type DB, getCards, getDeck } from '../db';
+import { crewBadgeOf } from '../crews/store';
+import { leaguesOfTournament } from '../leagues/store';
 import { fail, isPlayerError, type PlayerError } from '../errors';
 import type { Lobby } from '../online/lobby';
 import { playableDeck } from '../online/routes';
@@ -841,7 +843,7 @@ export function registerTournamentRoutes(
     return { leader: leader ?? null, leaderName: card?.name ?? null, leaderImage: (cardImages && card && artImage(card, undefined)) || null, colors: card?.colors ?? [] };
   };
   const refIn = (d: DetailData, id: string | null) =>
-    id ? { userId: id, name: d.name.get(id) ?? '?', ...(d.t.chamber ? { virtual: isVirtualId(id), ...leaderRef(d, id) } : {}) } : null;
+    id ? { userId: id, name: d.name.get(id) ?? '?', crew: crewBadgeOf(db, id), ...(d.t.chamber ? { virtual: isVirtualId(id), ...leaderRef(d, id) } : {}) } : null;
   // Nas inscrições, só o organizador e o próprio jogador veem qual deck (Líder) cada
   // um inscreveu: o deck e a lista ficam congelados quando o torneio começa, e é aí
   // que o Líder aparece para todos (ninguém escolhe o deck olhando os dos outros).
@@ -959,6 +961,8 @@ export function registerTournamentRoutes(
     return {
       userId: p.userId,
       name: p.name,
+      /** Bando do jogador (a mini logo ao lado do nome). */
+      crew: crewBadgeOf(db, p.userId),
       /** Plano de apoio ativo (selo ao lado do nome). */
       supporter: d.tiers.get(p.userId) ?? null,
       seed: t.status === 'registration' ? null : p.seed,
@@ -1016,7 +1020,7 @@ export function registerTournamentRoutes(
     const { t, matches, all, name } = d;
     if (t.status === 'registration') return [];
     const table = standings(all, matches);
-    const entry = (s: (typeof table)[number]) => ({ ...s, name: name.get(s.userId) ?? '?', ...(t.chamber ? { virtual: isVirtualId(s.userId), ...leaderRef(d, s.userId) } : {}) });
+    const entry = (s: (typeof table)[number]) => ({ ...s, name: name.get(s.userId) ?? '?', crew: crewBadgeOf(db, s.userId), ...(t.chamber ? { virtual: isVirtualId(s.userId), ...leaderRef(d, s.userId) } : {}) });
     if (!t.chamber) return table.map(entry);
     const keep = new Set<string>();
     const humans = new Set(all.filter((p) => !p.virtual).map((p) => p.userId));
@@ -1090,6 +1094,8 @@ export function registerTournamentRoutes(
       id: t.id,
       name: t.name,
       description: t.description,
+      /** Ligas por pontos de que o torneio faz parte. */
+      leagues: leaguesOfTournament(db, t.id),
       format: t.format,
       spoilers: t.spoilers,
       /** Com spoilers, a coleção aceita ("Standard + EB05"); null = sem spoilers, Livre ou não se sabe. */

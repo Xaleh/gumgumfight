@@ -16,6 +16,8 @@ import { migrateDeckVersions, recordDeckVersion } from './decks/versions';
 import { DB_PATH } from './paths';
 import { migrateSealed } from './sealed/store';
 import { migrateMonitor } from './monitor/store';
+import { migrateCrews } from './crews/store';
+import { migrateLeagues } from './leagues/store';
 
 export type DB = DatabaseSync;
 
@@ -174,6 +176,9 @@ function migrate(db: DB) {
   migrateDecks(db);
   migrateGlobalStats(db);
   migrateTeam(db);
+  // Bandos e liga por pontos (roadmap E5): depois das contas, dos torneios e das estatísticas, que eles referenciam.
+  migrateCrews(db);
+  migrateLeagues(db);
 }
 
 /**

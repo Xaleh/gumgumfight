@@ -5,8 +5,10 @@ import { useAuth } from './auth';
 import { Admin } from './components/Admin';
 import { Broadcast } from './components/Broadcast';
 import { Coverage } from './components/Coverage';
+import { Crews } from './components/Crews';
 import { DeckBuilder } from './components/DeckBuilder';
 import { GameScreen, OnlineGameScreen, WatchGameScreen } from './components/GameScreen';
+import { League } from './components/League';
 import { Learn } from './components/Learn';
 import { DailyChallenge } from './components/DailyChallenge';
 import { DAILY_PARAM } from './game/daily';
@@ -31,6 +33,7 @@ import { type FriendLink, friendLinkFrom } from './friendLink';
 import { DECK_LINK_PARAMS, type DeckLink, parseDeckLink } from './deeplink';
 import { isReplayPath } from './embed';
 import { parseSandboxLink, SANDBOX_PARAM } from './game/sandboxLink';
+import { CREW_PARAM, type CrewLink, LEAGUE_PARAM, parseCrewParam, parseLeagueParam } from './crewLink';
 import { PROFILE_PARAM, parseProfileParam } from './profileLink';
 import { queuePolicy } from './queueScreens';
 import { syncTutorialProgress } from './game/tutorial/progress';
@@ -51,6 +54,10 @@ type Screen =
   | { name: 'stats' }
   /** Perfil público de um jogador (`/?perfil=<id>`); `back`: tela para onde "Voltar" leva. */
   | { name: 'profile'; id: string; back?: Screen }
+  /** Liga por pontos (`/?liga=<id>`; sem id, a liga em andamento). */
+  | { name: 'league'; id?: string }
+  /** Bandos, os times de jogadores (`/?bando=<id ou convite>`): a lista, a página de um bando ou um convite. */
+  | { name: 'crews'; link?: CrewLink; back?: Screen }
   | { name: 'admin' }
   | { name: 'team' }
   | { name: 'watch-list' }
@@ -291,6 +298,19 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
       here.searchParams.delete(PROFILE_PARAM);
       history.replaceState(null, '', here.toString());
     }
+    // Liga por pontos (`/?liga=<id>`) e bandos (`/?bando=<id ou código de convite>`).
+    const leagueLink = parseLeagueParam(here.searchParams);
+    if (leagueLink) {
+      setScreen({ name: 'league', ...leagueLink });
+      here.searchParams.delete(LEAGUE_PARAM);
+      history.replaceState(null, '', here.toString());
+    }
+    const crewLink = parseCrewParam(here.searchParams);
+    if (crewLink) {
+      setScreen({ name: 'crews', link: crewLink });
+      here.searchParams.delete(CREW_PARAM);
+      history.replaceState(null, '', here.toString());
+    }
     // Deep link do construtor (`/?deck=<lista>&name=&format=`): abre o construtor preenchido, sem salvar nada.
     if (here.searchParams.has('deck')) {
       const { link, invalid } = parseDeckLink(here.searchParams);
@@ -385,6 +405,30 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
         onExit={() => setScreen(screen.back ?? { name: 'menu' })}
         onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: screen })}
         onOpenDeck={(link) => setScreen({ name: 'builder', link, back: screen })}
+        onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
+      />
+    );
+  }
+  if (screen.name === 'league') {
+    return (
+      <League
+        initialId={screen.id}
+        onExit={() => flip(-1, { name: 'menu' })}
+        onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
+        onCrews={() => setScreen({ name: 'crews', back: screen })}
+        onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
+        onTournament={(id) => setScreen({ name: 'tournaments', id })}
+      />
+    );
+  }
+  if (screen.name === 'crews') {
+    return (
+      <Crews
+        key={JSON.stringify(screen.link ?? {})}
+        link={screen.link}
+        onExit={() => (screen.back ? setScreen(screen.back) : flip(-1, { name: 'menu' }))}
+        onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
+        onLeague={() => setScreen({ name: 'league' })}
       />
     );
   }
@@ -415,6 +459,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
         onPlay={(seat, tournament, lobby) => setScreen({ name: 'online', seat, tournament, ...(lobby ? { lobby } : {}) })}
         onWatch={(target, tournament, lobby) => setScreen({ name: 'watch', target, tournament, ...(lobby ? { lobby } : {}) })}
         onReplay={(setup, tournament) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'tournaments', id: tournament } })}
+        onLeague={(id) => setScreen({ name: 'league', id })}
       />
     );
   }
@@ -526,6 +571,8 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
       onWatch={() => setScreen({ name: 'watch-list' })}
       onWatchRoom={(target) => setScreen({ name: 'watch', target, home: true })}
       onTournaments={(id) => flip(1, { name: 'tournaments', id })}
+      onLeague={(id) => flip(1, { name: 'league', ...(id ? { id } : {}) })}
+      onCrews={() => flip(1, { name: 'crews' })}
       onTournamentMatch={(seat, tournament) => setScreen({ name: 'online', seat, tournament })}
       onAdmin={isAdmin(role) ? () => setScreen({ name: 'admin' }) : undefined}
       onTeamBot={isTeam(user) ? () => setScreen({ name: 'team' }) : undefined}

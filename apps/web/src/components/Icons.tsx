@@ -238,6 +238,7 @@ const PATHS = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  flag: <path d="M5 22V4m0 0h13l-2.5 4.5L18 13H5" />,
   grid: (
     <>
       <rect x="3" y="3" width="7" height="9" rx="1.5" />

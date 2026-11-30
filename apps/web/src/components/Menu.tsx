@@ -25,7 +25,7 @@ import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
 import { NICKNAME_EVENT, SettingsModal, useSettings } from '../settings';
 import { type NavItem, TopBar } from './AppShell';
-import { LiveNow, MetaBlock, TournamentBanner, TournamentsBlock, usePoll } from './HomeBlocks';
+import { LeagueBlock, LiveNow, MetaBlock, TournamentBanner, TournamentsBlock, usePoll } from './HomeBlocks';
 import { Icon, type IconName } from './Icons';
 import { InstallBanner } from './Install';
 import { LearnBanner } from './LearnBanner';
@@ -422,6 +422,8 @@ export function Menu({
   onWatch,
   onWatchRoom,
   onTournaments,
+  onLeague,
+  onCrews,
   onTournamentMatch,
   onAdmin,
   onTeamBot,
@@ -451,6 +453,10 @@ export function Menu({
   onWatchRoom: (target: WatchTarget) => void;
   /** Torneios (com `id`: a página daquele torneio). */
   onTournaments: (id?: string) => void;
+  /** Liga por pontos (com `id`: abre essa liga). */
+  onLeague: (id?: string) => void;
+  /** Bandos: os times de jogadores. */
+  onCrews: () => void;
   /** Entra na sala da partida de torneio (atalho da tela inicial); ao sair, volta para o torneio. */
   onTournamentMatch: (seat: OnlineSeat, tournamentId: string) => void;
   /** Perfis das contas (só para admin). */
@@ -928,6 +934,7 @@ export function Menu({
     { key: 'daily', label: t('daily.nav'), icon: 'star', onClick: onDaily },
     { key: 'builder', label: t('menu.navDecks'), icon: 'deck', onClick: () => onBuildDecks() },
     { key: 'tournaments', label: t('menu.navTournaments'), icon: 'crown', onClick: () => onTournaments() },
+    { key: 'league', label: t('league.nav'), icon: 'trophy', onClick: () => onLeague() },
     {
       key: 'friends',
       label: friendsBadge(friends.data) ? t('friends.navCount', { n: friendsBadge(friends.data) }) : t('friends.nav'),
@@ -938,6 +945,7 @@ export function Menu({
     { key: 'stats', label: t('menu.navStats'), icon: 'chart', onClick: onStats },
   ];
   const extra: NavItem[] = [
+    { key: 'crews', label: t('crew.nav'), icon: 'flag', onClick: onCrews },
     { key: 'settings', label: t('menu.navSettings'), icon: 'sliders', onClick: () => setShowSettings(true) },
     { key: 'replay', label: t('menu.navReplay'), icon: 'play', onClick: () => setShowReplay(true) },
     { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: onSandbox },
@@ -1333,6 +1341,7 @@ export function Menu({
         <div className="home-blocks">
           <LiveNow onWatch={onWatchRoom} onAll={onWatch} />
           <TournamentsBlock list={tournaments} onOpen={onTournaments} />
+          <LeagueBlock onOpen={onLeague} onCrews={onCrews} />
           <MetaBlock onStats={onStats} />
         </div>
         {supportOn && <SponsorsStrip placement="home" hideEmpty />}
