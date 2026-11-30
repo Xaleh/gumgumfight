@@ -927,6 +927,9 @@ export function Menu({
   const runningTournaments = (tournaments?.tournaments ?? []).filter((t) => t.status === 'running').length;
   const totalPlaying = stats ? Object.values(stats.playing).reduce((a, b) => a + b, 0) : null;
   const totalQueue = stats ? Object.values(stats.queue).reduce((a, q) => a + Object.values(q).reduce((x, y) => x + y, 0), 0) : null;
+  /** Rola até um bloco da Home (suave, ou direto com as animações desligadas). */
+  const scrollToBlock = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: animations === 'off' ? 'auto' : 'smooth', block: 'start' });
 
   const nav: NavItem[] = [
     { key: 'play', label: t('menu.navPlay'), icon: 'swords', current: true, onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
@@ -999,18 +1002,14 @@ export function Menu({
               <b>{stats?.online ?? '–'}</b>
               <span>{t('menu.onlineWord', { n: stats?.online ?? 0 })}</span>
             </div>
-            <button
-              type="button"
-              className="hero-stat hero-stat-link"
-              onClick={() => document.getElementById('home-live-block')?.scrollIntoView({ behavior: animations === 'off' ? 'auto' : 'smooth', block: 'start' })}
-            >
+            <button type="button" className="hero-stat hero-stat-link" onClick={() => scrollToBlock('home-live-block')}>
               <b>{totalPlaying ?? '–'}</b>
               <span>{t('menu.liveMatchesWord', { n: totalPlaying ?? 0 })}</span>
             </button>
-            <div className="hero-stat">
+            <button type="button" className="hero-stat hero-stat-link" onClick={() => scrollToBlock('home-modes-block')}>
               <b>{totalQueue ?? '–'}</b>
               <span>{t('menu.inQueueNow')}</span>
-            </div>
+            </button>
           </div>
         </div>
       </section>
@@ -1123,7 +1122,7 @@ export function Menu({
           </div>
         </section>
 
-        <section className="home-section" aria-labelledby="home-modes">
+        <section id="home-modes-block" className="home-section" aria-labelledby="home-modes">
           <div className="section-head">
             <h2 className="home-h2" id="home-modes">
               {t('menu.modes')}
