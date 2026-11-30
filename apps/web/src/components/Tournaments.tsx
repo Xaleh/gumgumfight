@@ -189,8 +189,11 @@ export function Tournaments({
   onWatch,
   onReplay,
   onLeague,
+  onOpen,
 }: {
   initialId?: string;
+  /** Abriu um torneio (ou voltou para a lista, null): o App põe no endereço e no histórico. */
+  onOpen?: (id: string | null) => void;
   /** Abre direto o lobby do torneio (toque na notificação de chamado de Judge). */
   initialLobby?: boolean;
   /** Abre a liga por pontos de que o torneio faz parte. */
@@ -203,7 +206,13 @@ export function Tournaments({
   onReplay: (setup: GameSetup, tournamentId: string) => void;
 }) {
   const tr = useT();
-  const [openId, setOpenId] = useState<string | null>(initialId ?? null);
+  const [openId, setOpenIdNow] = useState<string | null>(initialId ?? null);
+  const setOpenId = (id: string | null) => {
+    setOpenIdNow(id);
+    onOpen?.(id);
+  };
+  // O endereço mudou por fora (Voltar do navegador, notificação): abre o torneio dele.
+  useEffect(() => setOpenIdNow(initialId ?? null), [initialId]);
   /** Criando um torneio: o limite de jogadores de quem cria (null = não está criando). */
   const [creating, setCreating] = useState<number | null>(null);
   /** Abrindo uma Sala do Tempo (só quem é do Time). */

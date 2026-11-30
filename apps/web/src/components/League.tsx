@@ -26,8 +26,11 @@ export function League({
   onCrews,
   onProfile,
   onTournament,
+  onSelect,
 }: {
   initialId?: string;
+  /** Escolheu outra liga: o App põe no endereço. */
+  onSelect?: (id: string) => void;
   onExit: () => void;
   onCrew: (id: string) => void;
   onCrews: () => void;
@@ -40,6 +43,10 @@ export function League({
   const [leagues, setLeagues] = useState<LeagueSummary[] | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [id, setId] = useState<string | null>(initialId ?? null);
+  // O endereço mudou por fora (Voltar do navegador, notificação): mostra a liga dele.
+  useEffect(() => {
+    if (initialId) setId(initialId);
+  }, [initialId]);
   const [league, setLeague] = useState<LeagueDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [tab, setTab] = useState<Tab>('players');
@@ -120,7 +127,11 @@ export function League({
         {leagues && leagues.length > 1 && (
           <div className="seg tour-tabs league-pick">
             {leagues.map((l) => (
-              <button key={l.id} className={l.id === id ? 'on' : ''} onClick={() => setId(l.id)}>
+              <button key={l.id} className={l.id === id ? 'on' : ''} onClick={() => {
+                  setId(l.id);
+                  onSelect?.(l.id);
+                }}
+              >
                 {l.name}
                 {l.status !== 'running' && <span className="muted small"> · {t(LEAGUE_STATUS_LABEL[l.status])}</span>}
               </button>
