@@ -207,4 +207,18 @@ test.describe('Bandos e liga', () => {
     await expect(admin.locator('.crew-verified')).toContainText('Loja da Esquina');
     await expect(admin.locator('.crew-head .crew-badge')).toHaveAttribute('aria-label', label('crew.badgeTitleVerified', { name: 'Bando da Esquina' }));
   });
+
+  test('o menu do celular leva aos bandos @iphone', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'no desktop as seções ficam na barra de cima');
+    await login(page, 'Marujo do Menu');
+    await openHome(page);
+    await page.getByRole('button', { name: label('topbar.openMenu'), exact: true }).click();
+    // Os bandos ficam na lista principal do menu, logo depois da liga (não no fim, junto das configurações).
+    const main = page.getByRole('navigation', { name: label('topbar.menu'), exact: true }).locator('.nav-list').first();
+    const items = (await main.locator('.nav-item').allInnerTexts()).map((s) => s.trim());
+    expect(items.indexOf(label('crew.nav'))).toBe(items.indexOf(label('league.nav')) + 1);
+    await main.getByRole('button', { name: label('crew.nav'), exact: true }).click();
+    // No celular o título da tela fica escondido: a página dos bandos se reconhece pelo texto de abertura.
+    await expect(page.getByText(label('crew.intro'), { exact: true })).toBeVisible();
+  });
 });
