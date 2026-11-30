@@ -56,6 +56,7 @@ export function migrateCrews(db: DB) {
     );
     CREATE UNIQUE INDEX IF NOT EXISTS crews_name ON crews(name_key) WHERE disbanded_at IS NULL;
 
+
     -- Passagens pelos bandos: uma linha por entrada, fechada na saída (left_at). Uma conta só tem uma aberta.
     CREATE TABLE IF NOT EXISTS crew_members (
       id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,6 +69,10 @@ export function migrateCrews(db: DB) {
     CREATE INDEX IF NOT EXISTS crew_members_crew ON crew_members(crew_id, left_at);
     CREATE INDEX IF NOT EXISTS crew_members_user ON crew_members(user_id);
   `);
+  // Fase 3: bando verificado de loja ou clube (selo dado pelo admin), com a loja parceira dele (opcional).
+  const cols = (db.prepare('PRAGMA table_info(crews)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
+  if (!cols.includes('verified')) db.exec('ALTER TABLE crews ADD COLUMN verified INTEGER NOT NULL DEFAULT 0');
+  if (!cols.includes('store_id')) db.exec('ALTER TABLE crews ADD COLUMN store_id TEXT');
 }
 
 export interface Crew {
@@ -83,6 +88,10 @@ export interface Crew {
   captainId: string;
   createdAt: string;
   disbandedAt: string | null;
+  /** Bando verificado de loja ou clube (selo dado pelo admin). */
+  verified: boolean;
+  /** A loja parceira do bando verificado (`sponsors`), se houver. */
+  storeId: string | null;
 }
 
 /** O que acompanha o nome de um jogador: o bastante para desenhar a mini logo e abrir a página do bando. */
@@ -92,6 +101,8 @@ export interface CrewBadge {
   emblem: string;
   color: string;
   logo: string | null;
+  /** Bando verificado de loja ou clube (só aparece quando é). */
+  verified?: true;
 }
 
 type CrewRow = {
@@ -106,9 +117,11 @@ type CrewRow = {
   captain_id: string;
   created_at: string;
   disbanded_at: string | null;
+  verified: number;
+  store_id: string | null;
 };
 
-const CREW_COLS = 'id, name, description, emblem, color, logo_at, open, code, captain_id, created_at, disbanded_at';
+const CREW_COLS = 'id, name, description, emblem, color, logo_at, open, code, captain_id, created_at, disbanded_at, verified, store_id';
 
 export const crewLogoUrl = (id: string, version: number) => `/api/crews/${encodeURIComponent(id)}/logo?v=${version}`;
 
@@ -124,9 +137,18 @@ const toCrew = (r: CrewRow): Crew => ({
   captainId: r.captain_id,
   createdAt: r.created_at,
   disbandedAt: r.disbanded_at,
+  verified: Boolean(r.verified),
+  storeId: r.store_id,
 });
 
-export const badgeOf = (c: Pick<Crew, 'id' | 'name' | 'emblem' | 'color' | 'logo'>): CrewBadge => ({ id: c.id, name: c.name, emblem: c.emblem, color: c.color, logo: c.logo });
+export const badgeOf = (c: Pick<Crew, 'id' | 'name' | 'emblem' | 'color' | 'logo'> & { verified?: boolean }): CrewBadge => ({
+  id: c.id,
+  name: c.name,
+  emblem: c.emblem,
+  color: c.color,
+  logo: c.logo,
+  ...(c.verified ? { verified: true as const } : {}),
+});
 
 /** Chave do nome para a unicidade: sem acentos, minúsculas e um espaço só. */
 export const crewNameKey = (name: string) =>
@@ -156,12 +178,14 @@ export function crewBadges(db: DB): Map<string, CrewBadge> {
   if (hit && hit.version === crewVersion) return hit.byUser;
   const rows = db
     .prepare(
-      `SELECT m.user_id, c.id, c.name, c.emblem, c.color, c.logo_at FROM crew_members m JOIN crews c ON c.id = m.crew_id
+      `SELECT m.user_id, c.id, c.name, c.emblem, c.color, c.logo_at, c.verified FROM crew_members m JOIN crews c ON c.id = m.crew_id
        WHERE m.left_at IS NULL AND c.disbanded_at IS NULL`,
     )
-    .all() as Array<{ user_id: string; id: string; name: string; emblem: string; color: string; logo_at: number | null }>;
+    .all() as Array<{ user_id: string; id: string; name: string; emblem: string; color: string; logo_at: number | null; verified: number }>;
   const byUser = new Map(
-    rows.map((r) => [r.user_id, { id: r.id, name: r.name, emblem: r.emblem, color: r.color, logo: r.logo_at ? crewLogoUrl(r.id, r.logo_at) : null }] as const),
+    rows.map(
+      (r) => [r.user_id, badgeOf({ id: r.id, name: r.name, emblem: r.emblem, color: r.color, logo: r.logo_at ? crewLogoUrl(r.id, r.logo_at) : null, verified: Boolean(r.verified) })] as const,
+    ),
   );
   badgeCache.set(db, { version: crewVersion, byUser });
   return byUser;
@@ -360,5 +384,11 @@ export function disbandCrew(db: DB, id: string, at: number) {
     db.prepare('UPDATE crew_members SET left_at = ? WHERE crew_id = ? AND left_at IS NULL').run(sqlTime(at), id);
     db.prepare('UPDATE crews SET disbanded_at = ? WHERE id = ?').run(sqlTime(at), id);
   });
+  changed();
+}
+
+/** Dá (ou tira) o selo de bando verificado de loja ou clube; `storeId`: a loja parceira dele (opcional). */
+export function setCrewVerified(db: DB, id: string, verified: boolean, storeId: string | null) {
+  db.prepare('UPDATE crews SET verified = ?, store_id = ? WHERE id = ?').run(verified ? 1 : 0, verified ? storeId : null, id);
   changed();
 }

@@ -1,10 +1,11 @@
 # Plano: Bandos e liga por pontos (roadmap E5)
 
-> Status: **fases 1 e 2 de 3 entregues** (30/11/2026). Fase 1: bandos, mini logo ao lado do nome e liga por pontos
+> Status: **as 3 fases entregues** (30/11/2026). Fase 1: bandos, mini logo ao lado do nome e liga por pontos
 > configurada pelo admin. Fase 2: a mini logo na mesa, no replay, no Yonko, no chat do lobby e no kit; os avisos da liga;
 > o resultado congelado no fim, com a arte do pódio e os troféus no perfil; a liga na página do bando e o convite de
-> amigos para o bando. A fase 3 está na seção 6. O README ("Bandos e liga por pontos") e a documentação técnica (seções 7,
-> 11 e Apêndice B) descrevem o que existe; este arquivo é o desenho e a lista do que falta.
+> amigos para o bando. Fase 3: o torneio da semana criado sozinho, a liga de loja (com o Organizador responsável e a
+> loja parceira) e o bando verificado. O README ("Bandos e liga por pontos") e a documentação técnica (seções 7, 11 e
+> Apêndice B) descrevem o que existe; este arquivo é o desenho.
 
 ## 1. O que é
 
@@ -139,6 +140,9 @@ Nada existente muda de forma. Detalhes na seção 7 da [documentação técnica]
   ultrapassagem e bando que sobe; a liga na página do bando; o convite de amigos).
 - Web: `apps/web/test/crewLink.test.ts` (links, pontos, datas, a linha de origem dos pontos e as mesmas chaves
   nos seis idiomas).
+- Fase 3, servidor: `apps/server/test/league-phase3.test.ts` (o próximo dia e hora do modelo, a criação de um
+  torneio de cada vez com check-in e início automático, o limite de torneios, o período, as permissões do Organizador
+  responsável e da liga de loja, o selo de bando verificado).
 - Ponta a ponta: `e2e/league.spec.ts` (capitão cria o bando, amigo entra pelo convite, admin cria a liga e dá
   ajustes, classificação com a mini logo; e a criação de bando no iPhone).
 
@@ -178,16 +182,23 @@ O que está nas seções 2 a 5.
   Até 20 convites por hora por conta, e o mesmo amigo de novo só depois de 6 horas. A decisão de abrir para qualquer
   membro, e não só para o capitão, é porque o código de convite já está à vista de todos eles.
 
-### Fase 3 — Torneio da semana e clubes de loja
+### Fase 3 — Torneio da semana e clubes de loja (entregue)
 
-É o resto do E5 original:
-
-- **Torneio da semana criado sozinho**: a liga guarda um modelo (formato, estrutura, dia e hora) e o servidor cria
-  e marca o próximo torneio quando o anterior termina, com check-in e início automático (o relógio de
-  `tournaments/clock.ts` já faz as duas coisas).
-- **Ligas de loja**: um Organizador cria a liga do clube dele (hoje só admin), restrita aos torneios dele, com a
-  loja parceira (`sponsors`) no cabeçalho.
-- **Bando verificado de loja**: selo dado pelo admin a um bando que representa uma loja ou clube local.
+- **Torneio da semana criado sozinho** (`leagues/weekly.ts`): a liga guarda um modelo (`leagues.weekly`: dia da
+  semana, hora de Brasília, nome e o formulário do torneio, validado pelas mesmas regras de `POST /api/tournaments`).
+  O relógio da liga cria o próximo torneio, já marcado na liga (`league_tournaments.auto = 1`), com check-in e início
+  automático, quando o anterior criado pelo modelo termina. Ele cai no próximo dia e hora dentro do período da liga e
+  a pelo menos 1 hora de agora; o nome vira "<nome> #3"; a loja parceira da liga vai também para a página do torneio.
+  O relógio para quando a liga chega ao número de torneios previsto, ou quando não cabe mais nenhum no período. O
+  check-in, o início e o W.O. são os do relógio dos torneios (`tournaments/clock.ts`).
+- **Liga de loja**: o pedido original foi que só o admin crie a liga, e isso ficou. Em vez de o Organizador criar a
+  liga dele, o admin cria a liga e a **entrega** a uma conta Organizador (`leagues.organizer_id`) e a uma **loja
+  parceira** (`leagues.sponsor_id`, das lojas de `sponsors`), que aparece no cabeçalho. O Organizador responsável
+  cuida do torneio da semana e marca na liga os torneios que ele organiza (só os dele); a pontuação, as datas, a
+  publicação e os ajustes continuam com o admin.
+- **Bando verificado de loja ou clube**: selo dado pelo admin na página do bando (`crews.verified`), com a loja
+  parceira dele (opcional, `crews.store_id`). A mini logo ganha um aro azul em toda parte e o nome acessível diz
+  "verificado"; a página do bando mostra o selo e a loja.
 
 ## 7. Ideias para movimentar a comunidade
 

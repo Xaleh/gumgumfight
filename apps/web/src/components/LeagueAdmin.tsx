@@ -2,8 +2,11 @@
 // os pontos de cada atividade), marcar os torneios que contam e dar ajustes manuais de pontos.
 // Aparece na aba "Gerenciar" da tela da Liga e na aba "Liga" da Administração.
 
+import { formatLabel } from '@gumgum/engine';
 import { type FormEvent, useEffect, useState } from 'react';
 import {
+  type AdminSponsor,
+  type AdminUser,
   api,
   type CrewSummary,
   LEAGUE_ACTIVITIES,
@@ -15,8 +18,9 @@ import {
   type LeagueSummary,
   TOURNAMENT_STATUS_LABEL,
 } from '../api';
-import { fmtPoints, leagueToday } from '../crewLink';
+import { fmtPoints, leagueToday, weekdayName } from '../crewLink';
 import { type MessageKey, useLocale, useT } from '../i18n';
+import { fmtWeekdayTime } from '../i18n/format';
 import { ACTIVITY_LABEL, LEAGUE_STATUS_LABEL } from './leagueLabels';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -221,6 +225,8 @@ export function LeagueManager({ league, onSaved, onDeleted }: { league: LeagueDe
           </div>
         </form>
       </section>
+      {editing && <LeagueShopAdmin league={editing} onChanged={() => onSaved(editing.id)} />}
+      {editing && <LeagueWeeklyAdmin league={editing} onChanged={() => onSaved(editing.id)} />}
       {editing && <LeagueTournamentsAdmin league={editing} onChanged={() => onSaved(editing.id)} />}
       {editing && <LeagueAdjustmentsAdmin league={editing} onChanged={() => onSaved(editing.id)} />}
     </>
@@ -471,5 +477,245 @@ export function LeagueAdminPanel() {
         />
       )}
     </>
+  );
+}
+
+/** O painel do Organizador da liga (sem ser admin): o torneio da semana e os torneios dele na liga. */
+export function LeagueOrganizerPanel({ league, onChanged }: { league: LeagueDetail; onChanged: () => void }) {
+  const t = useT();
+  return (
+    <>
+      <p className="muted small">{t('league.organizer.intro')}</p>
+      <LeagueWeeklyAdmin league={league} onChanged={onChanged} />
+      <LeagueTournamentsAdmin league={league} onChanged={onChanged} />
+    </>
+  );
+}
+
+/** Liga de loja (só admin): a conta Organizador responsável e a loja parceira do cabeçalho. */
+function LeagueShopAdmin({ league, onChanged }: { league: LeagueDetail; onChanged: () => void }) {
+  const t = useT();
+  const [sponsors, setSponsors] = useState<AdminSponsor[] | null>(null);
+  const [organizers, setOrganizers] = useState<AdminUser[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [organizerId, setOrganizerId] = useState(league.organizer?.userId ?? '');
+  const [sponsorId, setSponsorId] = useState(league.sponsor?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    api.admin.sponsors().then(setSponsors, () => setSponsors([]));
+  }, []);
+  // Só contas com o perfil Organizador (ou Admin/Dev) podem cuidar da liga; a busca é a da tela de perfis.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      api.admin.users(query).then((list) => setOrganizers(list.filter((u) => u.role === 'organizer' || u.role === 'admin' || u.role === 'dev')), () => setOrganizers([]));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const save = () => {
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    api.leagues
+      .setShop(league.id, { organizerId: organizerId || null, sponsorId: sponsorId || null })
+      .then(() => {
+        setSaved(true);
+        onChanged();
+      }, (e) => setError(message(e)))
+      .finally(() => setBusy(false));
+  };
+  const current = league.organizer && !organizers?.some((u) => u.id === league.organizer!.userId) ? league.organizer : null;
+  return (
+    <section className="menu-card league-admin">
+      <h3>{t('league.shop.title')}</h3>
+      <p className="small muted">{t('league.shop.hint')}</p>
+      {error && <div className="error">{error}</div>}
+      <div className="tour-form">
+        <div className="tour-form-row">
+          <div className="field">
+            <label htmlFor="league-shop-search">{t('league.shop.organizer')}</label>
+            <input id="league-shop-search" className="admin-search" value={query} placeholder={t('league.shop.search')} onChange={(e) => setQuery(e.target.value)} />
+            <select className="admin-search" value={organizerId} aria-label={t('league.shop.organizer')} onChange={(e) => setOrganizerId(e.target.value)}>
+              <option value="">{t('league.shop.noOrganizer')}</option>
+              {current && <option value={current.userId}>{current.name}</option>}
+              {organizers?.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name ?? u.email ?? u.id}
+                  {u.email && u.name ? ` (${u.email})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="league-shop-sponsor">{t('league.shop.sponsor')}</label>
+            <select id="league-shop-sponsor" className="admin-search" value={sponsorId} onChange={(e) => setSponsorId(e.target.value)}>
+              <option value="">{t('league.shop.noSponsor')}</option>
+              {sponsors?.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {saved && <div className="notice" role="status">{t('league.admin.saved')}</div>}
+        <div className="btn-row">
+          <button type="button" className="btn primary" disabled={busy} onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+const FORMATS = ['standard', 'egb', 'free'] as const;
+
+/** O torneio da semana: dia, hora, nome e as regras do torneio que o servidor cria sozinho. */
+function LeagueWeeklyAdmin({ league, onChanged }: { league: LeagueDetail; onChanged: () => void }) {
+  const t = useT();
+  const locale = useLocale();
+  const tpl = league.weeklyTemplate;
+  const [draft, setDraft] = useState({
+    enabled: tpl?.enabled ?? true,
+    weekday: tpl?.weekday ?? 6,
+    time: tpl?.time ?? '15:00',
+    name: tpl?.name ?? league.name,
+    format: tpl?.tournament.format ?? 'standard',
+    structure: tpl?.tournament.structure ?? 'swiss',
+    swissBestOf: tpl?.tournament.swissBestOf ?? 1,
+    maxPlayers: tpl?.tournament.maxPlayers ? String(tpl.tournament.maxPlayers) : '',
+    description: tpl?.tournament.description ?? '',
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    api.leagues
+      .setWeekly(league.id, {
+        enabled: draft.enabled,
+        weekday: draft.weekday,
+        time: draft.time,
+        name: draft.name,
+        tournament: {
+          format: draft.format,
+          structure: draft.structure,
+          swissBestOf: draft.structure === 'swiss' ? draft.swissBestOf : 1,
+          maxPlayers: draft.maxPlayers.trim() ? Number(draft.maxPlayers) : null,
+          description: draft.description,
+        },
+      })
+      .then((r) => {
+        setNotice(r.nextAt ? t('league.weekly.savedNext', { date: fmtWeekdayTime(r.nextAt, locale) }) : t('league.weekly.saved'));
+        onChanged();
+      }, (err) => setError(message(err)))
+      .finally(() => setBusy(false));
+  };
+  const remove = () => {
+    if (!window.confirm(t('league.weekly.removeConfirm'))) return;
+    setBusy(true);
+    api.leagues
+      .removeWeekly(league.id)
+      .then(onChanged, (err) => setError(message(err)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <section className="menu-card league-admin">
+      <h3>{t('league.weekly.title')}</h3>
+      <p className="small muted">{t('league.weekly.hint')}</p>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice" role="status">{notice}</div>}
+      <form className="tour-form" onSubmit={save}>
+        <div className="tour-form-row">
+          <div className="field">
+            <label htmlFor="league-weekly-day">{t('league.weekly.day')}</label>
+            <select id="league-weekly-day" className="admin-search" value={draft.weekday} onChange={(e) => set('weekday', Number(e.target.value))}>
+              {WEEKDAYS.map((d) => (
+                <option key={d} value={d}>
+                  {weekdayName(d, locale)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="league-weekly-time">{t('league.weekly.time')}</label>
+            <input id="league-weekly-time" type="time" className="admin-search" value={draft.time} onChange={(e) => set('time', e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="league-weekly-name">{t('league.weekly.name')}</label>
+            <input id="league-weekly-name" className="admin-search" value={draft.name} maxLength={60} onChange={(e) => set('name', e.target.value)} />
+          </div>
+        </div>
+        <div className="tour-form-row">
+          <div className="field">
+            <label htmlFor="league-weekly-format">{t('league.weekly.format')}</label>
+            <select id="league-weekly-format" className="admin-search" value={draft.format} onChange={(e) => set('format', e.target.value)}>
+              {FORMATS.map((f) => (
+                <option key={f} value={f}>
+                  {formatLabel(f)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="league-weekly-structure">{t('league.weekly.structure')}</label>
+            <select id="league-weekly-structure" className="admin-search" value={draft.structure} onChange={(e) => set('structure', e.target.value as 'swiss' | 'single')}>
+              <option value="swiss">{t('league.weekly.swiss')}</option>
+              <option value="single">{t('league.weekly.single')}</option>
+            </select>
+          </div>
+          {draft.structure === 'swiss' && (
+            <div className="field">
+              <label htmlFor="league-weekly-bo">{t('league.weekly.bestOf')}</label>
+              <select id="league-weekly-bo" className="admin-search" value={draft.swissBestOf} onChange={(e) => set('swissBestOf', Number(e.target.value))}>
+                <option value={1}>{t('league.weekly.bo1')}</option>
+                <option value={3}>{t('league.weekly.bo3')}</option>
+              </select>
+            </div>
+          )}
+          <div className="field">
+            <label htmlFor="league-weekly-max">{t('league.weekly.maxPlayers')}</label>
+            <input
+              id="league-weekly-max"
+              type="number"
+              inputMode="numeric"
+              min={2}
+              max={256}
+              className="admin-search"
+              value={draft.maxPlayers}
+              placeholder="—"
+              onChange={(e) => set('maxPlayers', e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="league-weekly-desc">{t('league.weekly.description')}</label>
+          <textarea id="league-weekly-desc" rows={2} maxLength={2000} value={draft.description} onChange={(e) => set('description', e.target.value)} />
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={draft.enabled} onChange={(e) => set('enabled', e.target.checked)} />
+          <span>
+            {t('league.weekly.enabled')} <span className="muted small">{t('league.weekly.enabledHint')}</span>
+          </span>
+        </label>
+        <div className="btn-row">
+          <button type="submit" className="btn primary" disabled={busy || draft.name.trim().length < 3}>
+            {t('common.save')}
+          </button>
+          {tpl && (
+            <button type="button" className="btn danger" disabled={busy} onClick={remove}>
+              {t('league.weekly.remove')}
+            </button>
+          )}
+        </div>
+      </form>
+    </section>
   );
 }

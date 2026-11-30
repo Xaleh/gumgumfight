@@ -22,6 +22,7 @@
 //   PUT    /api/crews/:id/captain          passa o posto { userId }
 //   POST   /api/crews/:id/code             troca o código de convite
 //   POST   /api/crews/:id/invite           { userId } chama um amigo para o bando (push com o link do convite)
+//   PUT    /api/crews/:id/verified         { verified, storeId? } selo de bando de loja ou clube (só admin)
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readImage } from '../auth/routes';
@@ -34,6 +35,7 @@ import { pushText } from '../push/messages';
 import { noNotifier, type Notifier } from '../push/routes';
 import { hiddenProfiles } from '../profiles/store';
 import { tierFor } from '../stats/catalog';
+import { getSponsor, publicSponsor } from '../support/sponsors';
 import { ensurePlayer } from '../stats/store';
 import {
   badgeOf,
@@ -63,6 +65,7 @@ import {
   renewCrewCode,
   setCaptain,
   setCrewLogo,
+  setCrewVerified,
   updateCrew,
 } from './store';
 
@@ -143,6 +146,11 @@ export function registerCrewRoutes(app: FastifyInstance, { db, user, now = () =>
   };
 
   const summary = (c: Crew & { members: number }) => ({ ...badgeOf(c), description: c.description, open: c.open, members: c.members });
+  /** A loja parceira de um bando verificado, como o site mostra as lojas (null = nenhuma ou fora do ar). */
+  const storeOf = (c: Crew) => {
+    const s = c.verified && c.storeId ? getSponsor(db, c.storeId) : null;
+    return s ? publicSponsor(s) : null;
+  };
 
   /** A página do bando como quem pede a vê. */
   const detail = (crew: Crew, me: User | null) => {
@@ -157,6 +165,7 @@ export function registerCrewRoutes(app: FastifyInstance, { db, user, now = () =>
       ...badgeOf(crew),
       description: crew.description,
       open: crew.open,
+      store: storeOf(crew),
       createdAt: crew.createdAt,
       captainId: crew.captainId,
       members,
@@ -336,5 +345,19 @@ export function registerCrewRoutes(app: FastifyInstance, { db, user, now = () =>
       },
     );
     return { ok: true };
+  });
+
+  /** Selo de bando verificado de loja ou clube (só admin), com a loja parceira dele (opcional). */
+  app.put<{ Params: { id: string }; Body: { verified?: unknown; storeId?: unknown } }>('/api/crews/:id/verified', async (req, reply) => {
+    const me = needUser(req, reply);
+    if (!me) return reply;
+    if (!isAdmin(me.role)) return reply.code(403).send(fail('crewVerifyAdminOnly', 'Só administradores dão o selo de bando verificado.'));
+    const crew = active(req.params.id);
+    if (!crew) return reply.code(404).send(notFound);
+    const verified = req.body?.verified === true;
+    const storeId = typeof req.body?.storeId === 'string' && req.body.storeId ? req.body.storeId : null;
+    if (storeId && !getSponsor(db, storeId)) return reply.code(404).send(fail('sponsorNotFound', 'Loja não encontrada.'));
+    setCrewVerified(db, crew.id, verified, storeId);
+    return detail(getCrew(db, crew.id)!, me);
   });
 }

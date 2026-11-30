@@ -1251,8 +1251,22 @@ inteiro, e nenhuma atividade conta duas vezes. Só contas (login Google) pontuam
   lista: os pontos ficam com o bando), e **Chamar amigos**: qualquer membro chama um amigo com um toque, e ele recebe a
   notificação com o convite (que vale mesmo num bando fechado).
 
+### Torneio da semana, liga de loja e bando verificado
+
+- **Torneio da semana:** na aba **Gerenciar** da liga, o modelo do torneio da semana: dia, hora (de Brasília), nome,
+  formato, estrutura, melhor de 1 ou de 3, limite de jogadores e descrição. O servidor cria o próximo torneio sozinho,
+  já marcado na liga, com check-in e início automático, quando o anterior termina ("Quinta da Loja #3"). Ele para
+  quando a liga chega ao número de torneios previsto ou ao fim do período. O cabeçalho da liga mostra o dia e a hora,
+  o torneio com as inscrições abertas e quando sai o próximo.
+- **Liga de loja:** só o admin cria a liga, e pode entregá-la a uma conta **Organizador** e ligá-la a uma **loja
+  parceira** (que aparece no cabeçalho e na página dos torneios da semana). O Organizador responsável vê a aba
+  Gerenciar só com o torneio da semana e os torneios que ele organiza; a pontuação, as datas e os ajustes continuam
+  com o admin.
+- **Bando verificado:** o admin dá o selo de bando de loja ou clube na página do bando, com a loja parceira dele. A
+  mini logo do bando verificado ganha um aro azul, e a página mostra o selo e a loja.
+
 Código: `apps/server/src/crews/`, `apps/server/src/leagues/` (`points.ts` é o cálculo; `clock.ts`, os avisos e o
-congelamento do fim), e no web `components/Crews.tsx`, `League.tsx`, `LeagueAdmin.tsx`, `LeaguePodium.tsx` e
+congelamento do fim; `weekly.ts`, o torneio da semana), e no web `components/Crews.tsx`, `League.tsx`, `LeagueAdmin.tsx`, `LeaguePodium.tsx` e
 `CrewBadge.tsx`.
 
 ## Contas (login com Google)
@@ -2031,7 +2045,8 @@ virando como página ao entrar e sair das seções do menu (`e2e/screen-turn.spe
 celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). E os bandos com a liga
 (`e2e/league.spec.ts`): o capitão cria o bando, o amigo entra pelo convite, o admin cria a liga e dá pontos, e a
 classificação aparece com a mini logo na frente do nome; a mini logo na faixa do nome numa partida online, o convite de
-amigo para o bando, o pódio de uma liga encerrada e o troféu no perfil. As
+amigo para o bando, o pódio de uma liga encerrada e o troféu no perfil; a liga de loja com o torneio da semana salvo
+pelo Organizador e o selo de bando verificado. As
 contas de teste são criadas direto no banco temporário, com as funções do servidor (`e2e/support/account-cli.ts`): não
 há rota de login de teste. Os testes marcados com `@iphone` rodam também no iPhone 13 com o WebKit, o motor do Safari
 (onde os boosters abertos já saíram do lugar), entre eles a inscrição num torneio pelo celular.
