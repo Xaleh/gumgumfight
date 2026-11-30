@@ -348,6 +348,47 @@ describe('Liga: pontuação por bando', () => {
     expect(row(after, a)).toMatchObject({ points: 0.75, crew: null });
   });
 
+  it('vitória na ranqueada contra alguém do mesmo bando não pontua nem gasta o teto do dia', async () => {
+    const { app, db, set } = setup();
+    const real = Date.now();
+    const admin = login(db, 'admin');
+    const [a, b, c, d] = [login(db), login(db), login(db), login(db)];
+    const id = await newLeague(app, admin);
+
+    // a e b no Bando 1 antes das partidas; c no Bando 2; d sem bando.
+    set(real - HOUR);
+    const one = (await call(app, 'POST', '/api/crews', a, { name: 'Bando 1' })).json();
+    await call(app, 'POST', `/api/crews/${one.id}/join`, b);
+    await call(app, 'POST', '/api/crews', c, { name: 'Bando 2' });
+    // a ganha 4 vezes do colega de bando (o teto do dia) e depois de c e de d.
+    for (let i = 0; i < 4; i++) await record(db, app, a, b);
+    await record(db, app, a, c);
+    await record(db, app, a, d);
+    // Na partida casual a vitória já não conta; a primeira partida do dia contra o colega segue valendo.
+    await record(db, app, b, a, 'casual');
+
+    let l = await league(app, id);
+    // a: só as 2 vitórias contra outros bandos/sem bando + a primeira partida = 0,75.
+    expect(row(l, a)).toMatchObject({ points: 0.75, breakdown: { rankedWin: { count: 2, points: 0.5 }, firstMatch: { count: 1 } } });
+    expect(row(l, b)).toMatchObject({ points: 0.25, breakdown: { firstMatch: { count: 1 } } });
+
+    // Sair do bando ou desfazê-lo depois não libera os pontos: vale o bando da hora da partida.
+    set(real + HOUR);
+    await call(app, 'DELETE', `/api/crews/${one.id}`, a);
+    l = await league(app, id);
+    expect(row(l, a)!.breakdown.rankedWin).toMatchObject({ count: 2 });
+
+    // Quem só entrou no bando depois da partida não trava nada.
+    const [e, f] = [login(db), login(db)];
+    set(real - HOUR);
+    await record(db, app, e, f);
+    set(real + 2 * HOUR);
+    const three = (await call(app, 'POST', '/api/crews', e, { name: 'Bando 3' })).json();
+    await call(app, 'POST', `/api/crews/${three.id}/join`, f);
+    l = await league(app, id);
+    expect(row(l, e)!.breakdown.rankedWin).toMatchObject({ count: 1 });
+  });
+
   it('a classificação fica em memória por alguns segundos e refaz quando a liga ou um bando muda', async () => {
     const { app, db, set } = setup();
     const start = Date.now();

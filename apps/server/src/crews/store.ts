@@ -268,13 +268,16 @@ export interface CrewStint {
   to: number | null;
 }
 
-/** Todas as passagens por bandos ainda ativos (a liga atribui os pontos de cada jogador ao bando da época). */
-export function crewStints(db: DB): CrewStint[] {
+/**
+ * Todas as passagens por bandos ainda ativos (a liga atribui os pontos de cada jogador ao bando da época).
+ * Com `includeDisbanded`, entram também as dos bandos já desfeitos (para saber quem era do mesmo bando na época).
+ */
+export function crewStints(db: DB, opts: { includeDisbanded?: boolean } = {}): CrewStint[] {
   return (
     db
       .prepare(
         `SELECT m.crew_id, m.user_id, m.joined_at, m.left_at FROM crew_members m JOIN crews c ON c.id = m.crew_id
-         WHERE c.disbanded_at IS NULL ORDER BY m.joined_at, m.id`,
+         ${opts.includeDisbanded ? '' : 'WHERE c.disbanded_at IS NULL'} ORDER BY m.joined_at, m.id`,
       )
       .all() as Array<{ crew_id: string; user_id: string; joined_at: string; left_at: string | null }>
   ).map((r) => ({ crewId: r.crew_id, userId: r.user_id, from: timeMs(r.joined_at), to: r.left_at ? timeMs(r.left_at) : null }));
