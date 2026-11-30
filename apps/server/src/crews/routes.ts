@@ -21,13 +21,17 @@
 //   DELETE /api/crews/:id/members/:userId  remove um membro (capitã ou admin)
 //   PUT    /api/crews/:id/captain          passa o posto { userId }
 //   POST   /api/crews/:id/code             troca o código de convite
+//   POST   /api/crews/:id/invite           { userId } chama um amigo para o bando (push com o link do convite)
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readImage } from '../auth/routes';
 import { accountOwnerKey, isAdmin, type User } from '../auth/store';
 import type { DB } from '../db';
 import { fail } from '../errors';
+import { areFriends } from '../friends/store';
 import { censor, hasProfanity } from '../online/profanity';
+import { pushText } from '../push/messages';
+import { noNotifier, type Notifier } from '../push/routes';
 import { hiddenProfiles } from '../profiles/store';
 import { tierFor } from '../stats/catalog';
 import { ensurePlayer } from '../stats/store';
@@ -65,16 +69,25 @@ import {
 /** Bandos criados por conta numa janela (quem desfaz e cria de novo não ocupa os nomes à vontade). */
 export const CREATE_LIMIT = 3;
 export const CREATE_WINDOW_MS = 24 * 60 * 60_000;
+/** Convites de amigos para o bando: por conta numa janela, e o mesmo amigo de novo só depois de um tempo. */
+export const INVITE_LIMIT = 20;
+export const INVITE_WINDOW_MS = 60 * 60_000;
+export const INVITE_SAME_FRIEND_MS = 6 * 60 * 60_000;
 
 interface Deps {
   db: DB;
   user: (req: FastifyRequest) => User | null;
   now?: () => number;
+  /** O convite para o bando sai por notificação (categoria dos amigos). */
+  notifier?: Notifier;
 }
 
-export function registerCrewRoutes(app: FastifyInstance, { db, user, now = () => Date.now() }: Deps) {
+export function registerCrewRoutes(app: FastifyInstance, { db, user, now = () => Date.now(), notifier = noNotifier }: Deps) {
   /** Criações recentes por conta (em memória). */
   const created = new Map<string, number[]>();
+  /** Convites recentes por conta, e o último convite de A para B (`A>B`), em memória. */
+  const invites = new Map<string, number[]>();
+  const lastInvite = new Map<string, number>();
 
   const needUser = (req: FastifyRequest, reply: FastifyReply): User | null => {
     const me = user(req);
@@ -286,5 +299,42 @@ export function registerCrewRoutes(app: FastifyInstance, { db, user, now = () =>
     const m = managed(req, reply);
     if (!m) return reply;
     return { code: renewCrewCode(db, m.crew.id) };
+  });
+
+  /**
+   * Chama um amigo para o bando: qualquer membro pode (o código de convite já está à vista de todos eles). O amigo
+   * recebe a notificação com o link do convite, que entra mesmo num bando fechado. Só amigos aceitos, e só quem ainda
+   * não está neste bando.
+   */
+  app.post<{ Params: { id: string }; Body: { userId?: unknown } }>('/api/crews/:id/invite', async (req, reply) => {
+    const me = needUser(req, reply);
+    if (!me) return reply;
+    const crew = active(req.params.id);
+    if (!crew) return reply.code(404).send(notFound);
+    if (crewOf(db, me.id)?.id !== crew.id) return reply.code(403).send(fail('crewNotMember', 'Você não está neste bando.'));
+    const friendId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+    if (!areFriends(db, me.id, friendId)) return reply.code(403).send(fail('notFriends', 'Vocês não são amigos.'));
+    if (crewOf(db, friendId)?.id === crew.id) return reply.code(409).send(fail('crewInviteAlreadyIn', 'Essa pessoa já está no bando.'));
+    const at = now();
+    const pair = `${me.id}>${friendId}`;
+    const recent = (invites.get(me.id) ?? []).filter((t) => at - t < INVITE_WINDOW_MS);
+    if (recent.length >= INVITE_LIMIT || at - (lastInvite.get(pair) ?? -Infinity) < INVITE_SAME_FRIEND_MS) {
+      return reply.code(429).send(fail('crewInviteTooSoon', 'Você já chamou essa pessoa há pouco. Tente de novo mais tarde.'));
+    }
+    invites.set(me.id, [...recent, at]);
+    lastInvite.set(pair, at);
+    const name = ensurePlayer(db, accountOwnerKey(me.id)).name;
+    void notifier.notify(
+      { userIds: [friendId] },
+      {
+        category: 'friends',
+        text: (locale) => ({ title: pushText(locale, 'crewInviteTitle'), body: pushText(locale, 'crewInviteBody', { name, crew: crew.name }) }),
+        tag: `crew-invite-${crew.id}`,
+        url: `/?bando=${crew.code}`,
+        ttl: 86_400,
+        urgency: 'normal',
+      },
+    );
+    return { ok: true };
   });
 }

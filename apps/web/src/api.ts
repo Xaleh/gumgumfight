@@ -100,6 +100,8 @@ export interface YonkoSeatRef {
 /** Um lugar da sala de espera do Yonko como o servidor descreve (null = vazio). */
 export interface YonkoSeatInfo {
   name: string;
+  /** Bando de quem senta (a mini logo); servidores antigos não mandam. */
+  crew?: CrewBadge | null;
   bot: boolean;
   ready: boolean;
   connected: boolean;
@@ -126,7 +128,7 @@ export interface YonkoRoomInfo {
   problem: { code: string; text: string; params?: Params } | null;
   /** Na partida: o jogador do motor de quem recebe. */
   player: number | null;
-  players: Array<{ seat: number; name: string; bot: boolean; connected: boolean; leader: string; test: boolean }> | null;
+  players: Array<{ seat: number; name: string; crew?: CrewBadge | null; bot: boolean; connected: boolean; leader: string; test: boolean }> | null;
   clock: { remaining: number[]; running: number | null; total: number; awaySince: number | null; abandonMs: number } | null;
 }
 
@@ -848,6 +850,23 @@ export interface CrewDetail extends CrewBadge {
   code?: string;
 }
 
+/** O bando numa liga em andamento (a página do bando). */
+export interface CrewLeagueStanding {
+  id: string;
+  name: string;
+  endsOn: string;
+  /** null = o bando ainda não pontuou nesta liga. */
+  rank: number | null;
+  points: number;
+  /** Quantos bandos pontuaram. */
+  crews: number;
+  adjustment: number;
+  /** Quantos membros contam para o bando (0 = todos). */
+  crewTop: number;
+  /** Quem pontuou pelo bando, do que mais trouxe para o que menos; `member` falso = saiu do bando (os pontos ficam). */
+  scorers: Array<{ userId: string; playerId: string | null; name: string; points: number; member: boolean }>;
+}
+
 export interface CrewInput {
   name?: string;
   description?: string | null;
@@ -897,6 +916,23 @@ export interface LeagueSummary {
   leader: { name: string; crew: CrewBadge | null; points: number } | null;
   leaderCrew: { crew: CrewBadge; points: number } | null;
   me: { rank: number; points: number } | null;
+  /** A liga acabou e o resultado foi congelado: a classificação e o pódio não mudam mais (servidores antigos não mandam). */
+  final?: boolean;
+}
+
+/** Troféu de liga no perfil público: pódio individual (`player`) ou de quem pontuou por um bando do pódio (`crew`). */
+export interface LeagueTrophy {
+  leagueId: string;
+  leagueName: string;
+  /** Último dia da liga (AAAA-MM-DD). */
+  endsOn: string;
+  kind: 'player' | 'crew';
+  /** 1 a 3. */
+  rank: number;
+  /** Do jogador (player) ou do bando (crew). */
+  points: number;
+  /** O bando como era no fim da liga. */
+  crew: { id: string; name: string; emblem: string; color: string } | null;
 }
 
 export interface LeaguePlayerRow {
@@ -989,7 +1025,7 @@ export const api = {
   config: () => get<AppConfig>('/api/config'),
   push: {
     /** Grava a inscrição deste navegador nas notificações, com o idioma e os avisos escolhidos. */
-    save: (subscription: PushSubscriptionJSON, prefs: { locale: string; matches: boolean; tournaments: boolean; friends: boolean }) =>
+    save: (subscription: PushSubscriptionJSON, prefs: { locale: string; matches: boolean; tournaments: boolean; friends: boolean; league: boolean }) =>
       send<void>('PUT', '/api/push/subscription', { subscription, ...prefs }),
     remove: (endpoint: string) => send<void>('DELETE', '/api/push/subscription', { endpoint }),
   },
@@ -1025,6 +1061,10 @@ export const api = {
     kick: (id: string, userId: string) => send<CrewDetail>('DELETE', `/api/crews/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`),
     setCaptain: (id: string, userId: string) => send<CrewDetail>('PUT', `/api/crews/${encodeURIComponent(id)}/captain`, { userId }),
     renewCode: (id: string) => send<{ code: string }>('POST', `/api/crews/${encodeURIComponent(id)}/code`),
+    /** Chama um amigo para o bando (notificação com o link do convite). */
+    invite: (id: string, userId: string) => send<{ ok: true }>('POST', `/api/crews/${encodeURIComponent(id)}/invite`, { userId }),
+    /** O bando nas ligas em andamento: posição, pontos e quanto cada um trouxe. */
+    league: (id: string) => get<{ leagues: CrewLeagueStanding[] }>(`/api/crews/${encodeURIComponent(id)}/league`),
   },
   /** Liga por pontos: classificação de jogadores e de bandos; só admins criam e configuram. */
   leagues: {
@@ -1626,7 +1666,19 @@ export interface OnlineRoomInfo {
   /** De quem é a visão: o seu assento, ou o do streamer que transmite a própria partida (null = pública). */
   pov?: PlayerId | null;
   /** `awayMs`: há quanto tempo o jogador está sem conexão (ms, na hora em que o estado saiu do servidor); null ou ausente = conectado. */
-  players: Array<{ name: string; userId?: string | null; bounty: number; tier: string; leader: string; connected: boolean; awayMs?: number | null; bot: boolean; apprentice?: boolean }>;
+  players: Array<{
+    name: string;
+    userId?: string | null;
+    /** Bando do jogador (a mini logo na faixa do nome); servidores antigos não mandam. */
+    crew?: CrewBadge | null;
+    bounty: number;
+    tier: string;
+    leader: string;
+    connected: boolean;
+    awayMs?: number | null;
+    bot: boolean;
+    apprentice?: boolean;
+  }>;
   spectators: number;
   /** `hold`: por quantos ms (a partir deste estado) o tempo do jogador da vez ainda fica parado pela animação da última jogada. */
   clock: { remaining: [number, number]; running: PlayerId | null; total: number; awaySince: number | null; paused?: boolean; hold?: number };
@@ -2066,6 +2118,8 @@ export interface LobbyChatMessage {
   name: string;
   /** O papel de quem escreveu, na hora da mensagem. */
   role: 'organizer' | 'judge' | 'player';
+  /** Bando de quem escreveu (a mini logo); servidores antigos não mandam. */
+  crew?: CrewBadge | null;
   text: string;
   at: string;
 }
@@ -2351,6 +2405,8 @@ export interface RecapPlayer {
   rank: number;
   userId: string;
   name: string;
+  /** Bando do jogador (o emblema e o nome no cartaz do campeão); servidores antigos não mandam. */
+  crew?: CrewBadge | null;
   dropped: boolean;
   deckName: string;
   leader: RecapCard;
@@ -2667,6 +2723,8 @@ export interface PublicProfile {
   name: string;
   /** Bando do jogador (a mini logo ao lado do nome e o link para a página do bando). */
   crew?: CrewBadge | null;
+  /** Troféus de liga (servidores antigos não mandam). */
+  trophies?: LeagueTrophy[];
   bounty: number;
   tier: string;
   rankedGames: number;

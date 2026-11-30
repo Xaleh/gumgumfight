@@ -3,13 +3,14 @@
 // Tudo é decidido no servidor (`/api/crews`): aqui só se mostra o que ele manda.
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { api, type CrewDetail, type CrewInput, type CrewList, type CrewSummary } from '../api';
+import { api, type CrewDetail, type CrewInput, type CrewLeagueStanding, type CrewList, type CrewSummary } from '../api';
 import { useAuth } from '../auth';
-import { type CrewLink, crewInviteUrl, crewUrl } from '../crewLink';
+import { type CrewLink, crewInviteUrl, crewUrl, fmtLeagueDay, fmtPoints } from '../crewLink';
 import { useLocale, useT } from '../i18n';
 import { fmtBerries, fmtDate } from '../i18n/format';
 import { crewLogo } from '../picture';
-import { CrewBadge } from './CrewBadge';
+import { CrewBadge, CrewName } from './CrewBadge';
+import { useFriends } from './Friends';
 import { tierName } from './Online';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -24,7 +25,8 @@ export function Crews({
   link?: CrewLink;
   onExit: () => void;
   onProfile: (playerId: string) => void;
-  onLeague: () => void;
+  /** Abre a liga (com `id`: aquela liga; sem: a em andamento). */
+  onLeague: (id?: string) => void;
 }) {
   const t = useT();
   const { user } = useAuth();
@@ -51,6 +53,7 @@ export function Crews({
         }}
         onExit={onExit}
         onProfile={onProfile}
+        onLeague={onLeague}
       />
     );
   }
@@ -67,7 +70,7 @@ export function Crews({
       <div className="coverage-body">
         <section className="menu-card crew-intro">
           <p>{t('crew.intro')}</p>
-          <button type="button" className="text-link" onClick={onLeague}>
+          <button type="button" className="text-link" onClick={() => onLeague()}>
             {t('crew.seeLeague')}
           </button>
         </section>
@@ -249,11 +252,13 @@ function CrewPage({
   onBack,
   onExit,
   onProfile,
+  onLeague,
 }: {
   target: { id: string } | { code: string };
   onBack: () => void;
   onExit: () => void;
   onProfile: (playerId: string) => void;
+  onLeague: (id: string) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -423,6 +428,9 @@ function CrewPage({
               </ul>
             </section>
 
+            <CrewLeagueCard crewId={crew.id} onProfile={onProfile} onLeague={onLeague} />
+            {crew.mine && <CrewInviteFriends crew={crew} />}
+
             {crew.canManage && (
               <section className="menu-card crew-manage">
                 <h3>{t('crew.manageTitle')}</h3>
@@ -480,5 +488,99 @@ function CrewPage({
         )}
       </div>
     </div>
+  );
+}
+
+/** O bando nas ligas em andamento: a posição, os pontos e quanto cada um trouxe (some se não houver liga). */
+function CrewLeagueCard({ crewId, onProfile, onLeague }: { crewId: string; onProfile: (playerId: string) => void; onLeague: (id: string) => void }) {
+  const t = useT();
+  const locale = useLocale();
+  const [leagues, setLeagues] = useState<CrewLeagueStanding[] | null>(null);
+  useEffect(() => {
+    api.crews.league(crewId).then((r) => setLeagues(r.leagues), () => setLeagues([]));
+  }, [crewId]);
+  if (!leagues?.length) return null;
+  return (
+    <>
+      {leagues.map((l) => (
+        <section key={l.id} className="menu-card crew-league">
+          <h3>{t('crew.leagueTitle', { name: l.name })}</h3>
+          <p>
+            {l.rank !== null ? t('crew.leaguePlace', { rank: l.rank, n: l.crews, points: fmtPoints(l.points, locale) }) : t('crew.leagueNone')}{' '}
+            <span className="muted small">{t('crew.leagueUntil', { date: fmtLeagueDay(l.endsOn, locale) })}</span>
+          </p>
+          {l.scorers.length > 0 && (
+            <ul className="league-events">
+              {l.scorers.map((s) => (
+                <li key={s.userId}>
+                  <span className="league-event-info">
+                    {s.playerId ? (
+                      <button type="button" className="league-name" onClick={() => onProfile(s.playerId!)}>
+                        {s.name}
+                      </button>
+                    ) : (
+                      <b>{s.name}</b>
+                    )}
+                    {!s.member && <span className="muted small">{t('crew.leagueFormer')}</span>}
+                  </span>
+                  <span className="league-event-points gain">{fmtPoints(s.points, locale)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="muted small">
+            {l.crewTop ? t('league.crewRuleTop', { n: l.crewTop }) : t('league.crewRuleAll')}
+            {l.adjustment !== 0 && ` ${t('crew.leagueAdjustment', { points: fmtPoints(l.adjustment, locale) })}`}
+          </p>
+          <button type="button" className="text-link" onClick={() => onLeague(l.id)}>
+            {t('league.home.open')}
+          </button>
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** Chamar amigos para o bando: a lista de amigos aceitos que ainda não estão nele, com um botão cada. */
+function CrewInviteFriends({ crew }: { crew: CrewDetail }) {
+  const t = useT();
+  const { data } = useFriends(true);
+  const [sent, setSent] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const friends = (data?.friends ?? []).filter((f) => f.crew?.id !== crew.id);
+  const invite = (id: string) => {
+    setError(null);
+    api.crews.invite(crew.id, id).then(
+      () => setSent((s) => new Set(s).add(id)),
+      (e) => setError(message(e)),
+    );
+  };
+  return (
+    <section className="menu-card crew-invite-friends">
+      <h3>{t('crew.inviteFriendsTitle')}</h3>
+      <p className="muted small">{t('crew.inviteFriendsHint')}</p>
+      {error && <div className="error">{error}</div>}
+      {data === null ? (
+        <p className="muted small">{t('common.loading')}</p>
+      ) : friends.length === 0 ? (
+        <p className="muted small">{t('crew.inviteFriendsNone')}</p>
+      ) : (
+        <ul className="league-events">
+          {friends.map((f) => (
+            <li key={f.id}>
+              <span className="league-event-info">
+                <CrewName crew={f.crew}>
+                  <b>{f.name}</b>
+                </CrewName>
+                {f.crew && <span className="muted small">{t('crew.inviteFriendsOther', { crew: f.crew.name })}</span>}
+              </span>
+              <button className="btn small" disabled={sent.has(f.id)} onClick={() => invite(f.id)}>
+                {sent.has(f.id) ? t('crew.inviteFriendsSent') : t('crew.inviteFriendsSend')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

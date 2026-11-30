@@ -1164,6 +1164,8 @@ function migratePush(db: DB) {
   // Avisos dos amigos (pedido de amizade, aceite e convite para partida).
   const pushCols = (db.prepare('PRAGMA table_info(push_subscriptions)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   if (!pushCols.includes('friends')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN friends INTEGER NOT NULL DEFAULT 1');
+  // Liga por pontos (roadmap E5): começo, última semana, ultrapassagens e o resultado final.
+  if (!pushCols.includes('league')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN league INTEGER NOT NULL DEFAULT 1');
 }
 
 /**

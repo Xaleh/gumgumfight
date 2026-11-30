@@ -15,13 +15,15 @@
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { accountOwnerKey, getUser, isAdmin, type User } from '../auth/store';
-import { CREW_ID, crewBadgeOf, crewOf, crewsVersion, getCrew, sqlTime } from '../crews/store';
+import { CREW_ID, crewBadgeOf, crewMembers, crewOf, crewsVersion, getCrew, sqlTime } from '../crews/store';
 import type { DB } from '../db';
+import { noNotifier, type Notifier } from '../push/routes';
 import { fail } from '../errors';
-import { playerById } from '../profiles/store';
+import { hiddenProfiles, playerById } from '../profiles/store';
 import { ensurePlayer } from '../stats/store';
 import { getTournament, listTournaments } from '../tournaments/store';
-import { computeLeague, FINAL_MIN_PLAYERS, type LeagueTable, TOP4_MIN_PLAYERS } from './points';
+import { ensureFinal, leagueTick } from './clock';
+import { computeLeague, FINAL_MIN_PLAYERS, type LeagueCrewRow, type LeaguePlayerRow, type LeagueTable, TOP4_MIN_PLAYERS } from './points';
 import {
   ACTIVITIES,
   addAdjustment,
@@ -41,6 +43,7 @@ import {
   LEAGUE_NAME_MAX,
   type LeagueInput,
   leaguesVersion,
+  leagueFinal,
   leagueStatus,
   leagueTournamentIds,
   listAdjustments,
@@ -67,9 +70,32 @@ interface Deps {
   db: DB;
   user: (req: FastifyRequest) => User | null;
   now?: () => number;
+  /** Avisos da liga (começo, última semana, ultrapassagens, resultado). */
+  notifier?: Notifier;
+  /** Intervalo do relógio da liga (0 = não liga; os testes chamam `leagueTick` à mão). */
+  tickMs?: number;
 }
 
-export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () => Date.now() }: Deps) {
+/** O relógio da liga passa a cada 10 min: os avisos não precisam de mais que isso, e cada volta refaz as classificações. */
+export const LEAGUE_TICK_MS = 10 * 60_000;
+
+export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () => Date.now(), notifier = noNotifier, tickMs = LEAGUE_TICK_MS }: Deps) {
+  const tick = () => {
+    try {
+      return leagueTick(db, now(), notifier);
+    } catch (err) {
+      app.log.error(err, 'relógio da liga');
+      return null;
+    }
+  };
+  if (tickMs > 0) {
+    const timer = setInterval(tick, tickMs);
+    timer.unref?.();
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
+  // Exposto para os testes.
+  app.decorate('leagueTick', tick);
+
   const tables = new Map<string, { key: string; at: number; table: LeagueTable }>();
   const tableOf = (league: League): LeagueTable => {
     const key = `${leaguesVersion()}:${crewsVersion()}`;
@@ -80,6 +106,18 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
     const table = computeLeague(db, league);
     tables.set(league.id, { key, at, table });
     return table;
+  };
+  /**
+   * As classificações que a página mostra: as congeladas no fim da liga (o pódio não muda mais) ou, antes disso, as de
+   * agora. `final`: o resultado já está congelado.
+   */
+  const standingsOf = (league: League): { players: LeaguePlayerRow[]; crews: LeagueCrewRow[]; totals: { players: number; crews: number }; final: boolean } => {
+    // Liga que acabou e o relógio ainda não congelou: congela agora (o aviso do resultado continua com o relógio).
+    if (league.published) ensureFinal(db, league, now());
+    const frozen = leagueFinal<LeaguePlayerRow, LeagueCrewRow>(db, league.id);
+    if (frozen) return { players: frozen.players, crews: frozen.crews, totals: frozen.totals, final: true };
+    const table = tableOf(league);
+    return { players: table.players, crews: table.crews, totals: { players: table.players.length, crews: table.crews.length }, final: false };
   };
 
   const today = () => dayOf(now());
@@ -146,7 +184,8 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
   /** O cartão da liga (lista e cabeçalho da página). */
   const summary = (league: League, me: User | null) => {
     const table = tableOf(league);
-    const mine = me ? table.players.find((p) => p.userId === me.id) : undefined;
+    const ranks = standingsOf(league);
+    const mine = me ? (ranks.players.find((p) => p.userId === me.id) ?? table.players.find((p) => p.userId === me.id)) : undefined;
     const done = table.tournaments.filter((t) => t.counted).length;
     return {
       id: league.id,
@@ -159,10 +198,12 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
       /** Torneios da liga já terminados e os marcados (terminados ou não). */
       tournamentsDone: done,
       tournamentsLinked: table.tournaments.length,
-      players: table.players.length,
-      crews: table.crews.length,
-      leader: table.players[0] ? { name: table.players[0].name, crew: table.players[0].crew, points: table.players[0].points } : null,
-      leaderCrew: table.crews[0] ? { crew: table.crews[0].crew, points: table.crews[0].points } : null,
+      players: ranks.totals.players,
+      crews: ranks.totals.crews,
+      leader: ranks.players[0] ? { name: ranks.players[0].name, crew: ranks.players[0].crew, points: ranks.players[0].points } : null,
+      leaderCrew: ranks.crews[0] ? { crew: ranks.crews[0].crew, points: ranks.crews[0].points } : null,
+      /** O resultado está congelado (a liga acabou): a classificação e o pódio não mudam mais. */
+      final: ranks.final,
       me: mine ? { rank: mine.rank, points: mine.points } : null,
     };
   };
@@ -185,8 +226,9 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
     const league = visible(req.params.id, me);
     if (!league) return reply.code(404).send(notFound);
     const table = tableOf(league);
+    const ranks = standingsOf(league);
     const canManage = isAdmin(me?.role);
-    const myRow = me ? table.players.find((p) => p.userId === me.id) : undefined;
+    const myRow = me ? (ranks.players.find((p) => p.userId === me.id) ?? table.players.find((p) => p.userId === me.id)) : undefined;
     const myCrew = me ? crewOf(db, me.id) : null;
     const nameOf = (userId: string) => ensurePlayer(db, accountOwnerKey(userId)).name;
     return {
@@ -196,12 +238,12 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
       /** Detalhes fixos das regras, para a tela explicar como se pontua. */
       limits: { streakDays: STREAK_DAYS, finalMinPlayers: FINAL_MIN_PLAYERS, top4MinPlayers: TOP4_MIN_PLAYERS },
       tournaments: table.tournaments,
-      standings: { players: table.players.slice(0, TOP_ROWS), crews: table.crews.slice(0, TOP_ROWS) },
+      standings: { players: ranks.players.slice(0, TOP_ROWS), crews: ranks.crews.slice(0, TOP_ROWS) },
       me: me
         ? {
             userId: me.id,
             row: myRow ?? null,
-            crew: myCrew ? (table.crews.find((c) => c.crew.id === myCrew.id) ?? { rank: null, crew: crewBadgeOf(db, me.id), points: 0, scorers: 0, top: [], adjustment: 0 }) : null,
+            crew: myCrew ? (ranks.crews.find((c) => c.crew.id === myCrew.id) ?? { rank: null, crew: crewBadgeOf(db, me.id), points: 0, scorers: 0, top: [], adjustment: 0 }) : null,
             /** O extrato: as atividades que deram pontos, da mais recente para a mais antiga. */
             events: (table.events.get(me.id) ?? []).slice(0, MY_EVENTS).map(({ userId: _u, at, ...e }) => ({ ...e, at: new Date(at).toISOString() })),
           }
@@ -222,6 +264,40 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
           }
         : {}),
     };
+  });
+
+  /**
+   * O bando nas ligas em andamento (a página do bando): a posição, os pontos e quanto cada um trouxe. Quem pontuou e
+   * saiu do bando continua na lista (os pontos ficam com o bando), marcado como ex-membro.
+   */
+  app.get<{ Params: { crewId: string } }>('/api/crews/:crewId/league', async (req, reply) => {
+    const crew = CREW_ID.test(req.params.crewId) ? getCrew(db, req.params.crewId) : null;
+    if (!crew || crew.disbandedAt) return reply.code(404).send(fail('crewNotFound', 'Bando não encontrado.'));
+    const day = today();
+    const members = new Set(crewMembers(db, crew.id).map((m) => m.userId));
+    const hidden = hiddenProfiles(db);
+    const leagues = listLeagues(db)
+      .filter((l) => l.published && leagueStatus(l, day) === 'running')
+      .map((l) => {
+        const table = tableOf(l);
+        const row = table.crews.find((c) => c.crew.id === crew.id);
+        const scorers = (table.crewScorers.get(crew.id) ?? []).map((s) => {
+          const p = ensurePlayer(db, accountOwnerKey(s.userId));
+          return { userId: s.userId, playerId: hidden.has(p.id) ? null : p.id, name: p.name, points: s.points, member: members.has(s.userId) };
+        });
+        return {
+          id: l.id,
+          name: l.name,
+          endsOn: l.endsOn,
+          rank: row?.rank ?? null,
+          points: row?.points ?? 0,
+          crews: table.crews.length,
+          adjustment: row?.adjustment ?? 0,
+          crewTop: l.rules.crewTop,
+          scorers,
+        };
+      });
+    return { leagues };
   });
 
   // ---------------------------------------------------------------- administração

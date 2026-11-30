@@ -2,6 +2,7 @@
 // "Chamar amigos", que avisa os amigos do GGF sem sair da mesa) e,
 // quando a partida começa, a mesa (`YonkoTable`) ligada ao servidor, com o relógio de cada jogador.
 
+import { CrewName, TableCrews } from './CrewBadge';
 import { type PlayerId, type TableRules, yonkoBannedIn } from '@gumgum/engine';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type DeckSummary, type YonkoRoomInfo, type YonkoSeatRef } from '../api';
@@ -101,6 +102,7 @@ function OnlineTable({ online, room, seat, onExit }: { online: Online; room: Yon
   };
 
   return (
+    <TableCrews.Provider value={room.players?.map((p) => p.crew ?? null) ?? null}>
     <YonkoTable
       game={{ state, dispatch: online.dispatch, error: online.error }}
       me={me}
@@ -113,6 +115,7 @@ function OnlineTable({ online, room, seat, onExit }: { online: Online; room: Yon
         rematchNote: host ? undefined : t('yonko.rematchWait'),
       }}
     />
+    </TableCrews.Provider>
   );
 }
 
@@ -152,7 +155,9 @@ function SeatCard({
       <span className={['yk-avatar', s.bot ? 'bot' : ''].join(' ')} data-c={s.colors[0] ?? 'red'}>
         {s.bot ? <Icon name="bot" size={30} /> : s.name.slice(0, 1).toUpperCase()}
       </span>
-      <b className="yk-seat-name">{s.you ? t('yonko.you') : s.name}</b>
+      <b className="yk-seat-name">
+        <CrewName crew={s.crew}>{s.you ? t('yonko.you') : s.name}</CrewName>
+      </b>
       <span className="muted small">
         {index === room.host ? t('yonko.seatHost') : s.bot ? t('yonko.seatBot') : s.connected ? t('yonko.seatConnected') : t('yonko.seatOffline')}
       </span>

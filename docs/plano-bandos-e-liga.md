@@ -1,7 +1,9 @@
 # Plano: Bandos e liga por pontos (roadmap E5)
 
-> Status: **fase 1 de 3 entregue** (30/11/2026): bandos, mini logo ao lado do nome e liga por pontos configurada pelo
-> admin. As fases 2 e 3 estão na seção 6. O README ("Bandos e liga por pontos") e a documentação técnica (seções 7,
+> Status: **fases 1 e 2 de 3 entregues** (30/11/2026). Fase 1: bandos, mini logo ao lado do nome e liga por pontos
+> configurada pelo admin. Fase 2: a mini logo na mesa, no replay, no Yonko, no chat do lobby e no kit; os avisos da liga;
+> o resultado congelado no fim, com a arte do pódio e os troféus no perfil; a liga na página do bando e o convite de
+> amigos para o bando. A fase 3 está na seção 6. O README ("Bandos e liga por pontos") e a documentação técnica (seções 7,
 > 11 e Apêndice B) descrevem o que existe; este arquivo é o desenho e a lista do que falta.
 
 ## 1. O que é
@@ -132,6 +134,9 @@ Nada existente muda de forma. Detalhes na seção 7 da [documentação técnica]
   sucessão, limite de criação, logo, mini logo no perfil, amigos e torneio) e `apps/server/test/leagues.test.ts`
   (só admin, validações, rascunho, situação pelas datas, torneio com participação/vitória/vice, W.O., desafio do
   dia e sequência, ranqueada com teto, primeira partida, ajustes, bando da época, top N, cache).
+- Fase 2, servidor: `apps/server/test/league-phase2.test.ts` (o bando no resumo da sala, no replay gravado, no
+  Yonko, no chat do lobby e no kit; o relógio: congelamento, troféus, aviso final uma vez, começo, última semana,
+  ultrapassagem e bando que sobe; a liga na página do bando; o convite de amigos).
 - Web: `apps/web/test/crewLink.test.ts` (links, pontos, datas, a linha de origem dos pontos e as mesmas chaves
   nos seis idiomas).
 - Ponta a ponta: `e2e/league.spec.ts` (capitão cria o bando, amigo entra pelo convite, admin cria a liga e dá
@@ -143,17 +148,35 @@ Nada existente muda de forma. Detalhes na seção 7 da [documentação técnica]
 
 O que está nas seções 2 a 5.
 
-### Fase 2 — A mini logo em toda parte e a liga chamando o jogador
+### Fase 2 — A mini logo em toda parte e a liga chamando o jogador (entregue)
 
-- **Mini logo na mesa**: partida online, espectador, replay e Yonko. O nome do jogador vem do estado do motor
-  (`state.players[i].name`); a mini logo deve chegar pelo resumo da sala (`Room.info().players[i].crew`) e pelo
-  replay, sem entrar no motor. Também no chat do lobby do torneio e no kit de divulgação (campeão com o bando).
-- **Avisos push da liga** (categoria nova nas notificações): "a liga começou", "última semana", "seu bando subiu
-  para o 2º lugar", "você foi ultrapassado", resultado final.
-- **Fim de liga**: pódio de jogadores e de bandos congelado no encerramento, com arte para compartilhar (no
-  esquema do `recap/draw.ts`) e um **troféu no perfil público** de quem ficou no pódio.
-- **Página do bando com a liga**: os pontos do bando na liga em andamento e quanto cada membro trouxe.
-- **Capitão convida amigos** direto da lista de amigos (o convite já existe como link; falta o botão e o push).
+- **Mini logo na mesa**: o resumo da sala online (`Room.info().players[i].crew`, por `RoomDeps.crewOf`) e o das mesas
+  do Yonko (`YonkoDeps.crewOf`) trazem o bando de cada lugar; o navegador o passa à faixa do nome por um contexto do
+  React (`TableCrews`), sem nada no motor. Vale para quem joga e para quem assiste. O **replay** guarda o bando de cada
+  lado no fim da partida (`crews`, no replay gravado e no de `Room.replay()`): ele mostra o bando da época, e uma logo
+  trocada depois cai para o emblema. O **chat do lobby** mostra o bando de agora de quem escreveu, e o **kit de
+  divulgação** põe o emblema e o nome do bando embaixo do nome do campeão (a logo enviada não entra no cartaz).
+- **Avisos da liga** (categoria nova **Liga** nas notificações, `push_subscriptions.league`), pelo relógio da liga
+  (`leagues/clock.ts`, a cada 10 min):
+  - "a liga começou", a todos que querem esses avisos, só nos 2 primeiros dias (uma liga antiga não é anunciada);
+  - "última semana", a 7 dias do fim, só em ligas de 14 dias ou mais;
+  - "você foi ultrapassado", para quem estava entre os 10 primeiros e caiu de posição;
+  - "seu bando subiu", para os membros de um bando que subiu e chegou ao pódio;
+  - o resultado final de cada um (para os que estão no resultado congelado).
+  Cada aviso sai uma vez (`league_notices`); os de posição, no máximo um por pessoa ou bando por dia e liga. A
+  primeira volta numa liga em andamento só anota as posições (`league_ranks`).
+- **Fim de liga**: no primeiro passo do relógio (ou na primeira leitura da página) depois do último dia, o resultado é
+  congelado em `leagues.final` (as 100 primeiras linhas de cada classificação) e o pódio vira troféu
+  (`league_trophies`): os 3 primeiros jogadores e, nos 3 primeiros bandos, quem pontuou por eles. Se o admin mexer na
+  liga depois (regras, datas, torneios, ajustes), o resultado é refeito, sem repetir o aviso. A tela da liga mostra o
+  **pódio final** e a **arte para compartilhar** (feed ou stories, `drawLeaguePodium` em `recap/draw.ts`), e o
+  **perfil público** mostra os troféus.
+- **A liga na página do bando** (`GET /api/crews/:id/league`): a posição do bando em cada liga em andamento e quanto
+  cada um trouxe, inclusive quem saiu (os pontos ficam com o bando).
+- **Chamar amigos para o bando** (`POST /api/crews/:id/invite`): qualquer membro chama um amigo aceito que ainda não está
+  no bando; o amigo recebe a notificação (categoria Amigos) com o link do convite, que entra mesmo num bando fechado.
+  Até 20 convites por hora por conta, e o mesmo amigo de novo só depois de 6 horas. A decisão de abrir para qualquer
+  membro, e não só para o capitão, é porque o código de convite já está à vista de todos eles.
 
 ### Fase 3 — Torneio da semana e clubes de loja
 
