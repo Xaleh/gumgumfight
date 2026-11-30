@@ -72,6 +72,12 @@ export interface CardArt {
    * quando a fonte oficial traz as artes novas da carta (a mesma arte chega com outro identificador).
    */
   spoiler?: string;
+  /**
+   * Identificadores antigos da mesma imagem: a cópia repetida que a importação tirou (a optcgapi grava
+   * "OP05-067_p1" e a lista oficial "OP05-067_P1", com o mesmo arquivo). Escolha gravada num deck com
+   * um deles continua valendo (ver `findArt`).
+   */
+  aliases?: string[];
 }
 
 export interface CardSpoiler {

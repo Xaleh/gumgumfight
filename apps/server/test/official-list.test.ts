@@ -258,8 +258,10 @@ describe('coleção oficial pela lista da Bandai no dia do lançamento', () => {
     const [jugon, franky] = getCards(db, ['OP18-005', 'OP18-021']);
     expect(jugon).toMatchObject({ text: 'Texto da API.', imageUrl: 'https://optcgapi.test/OP18-005.jpg' });
     expect(db.prepare('SELECT source FROM cards WHERE id = ?').get('OP18-005')).toEqual({ source: 'api:api.test' });
-    // A mesma impressão não fica repetida (a da lista sai, a da API fica).
-    expect(franky.arts).toEqual([{ id: 'OP18-021_p1_AbCdEfG', imageUrl: 'https://optcgapi.test/OP18-021_p1_AbCdEfG.jpg', label: 'Alternate Art' }]);
+    // A mesma impressão não fica repetida (a da lista sai, a da API fica, com o id da outra como apelido).
+    expect(franky.arts).toEqual([
+      { id: 'OP18-021_p1_AbCdEfG', imageUrl: 'https://optcgapi.test/OP18-021_p1_AbCdEfG.jpg', label: 'Alternate Art', aliases: ['OP18-021_p1'] },
+    ]);
     // Nas rodadas seguintes só a carta que ficou em spoiler é procurada na API, e a lista não passa por cima dela.
     const later = fakeApi();
     const after = await syncSpoilers(db, { base: BASE, fetchJson: later.fetchJson, officialList: list(net, true) });
