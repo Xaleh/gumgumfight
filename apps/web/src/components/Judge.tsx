@@ -1,7 +1,8 @@
 // Judge na mesa: a faixa de "partida pausada" (para todos) e o painel do Judge (quem entrou
 // na sala como Judge do torneio ou organizador): pausar, retomar com o relato, conferir as jogadas
-// e o que cada jogador escolheu, dar warnings e o modo manual (corrigir a mesa e responder no lugar
-// do jogador quando uma carta não fez o que devia). Não há desfazer: jogada feita não volta.
+// e o que cada jogador escolheu, dar warnings, aplicar a derrota no jogo a um jogador (com o motivo, que fica
+// nas ocorrências) e o modo manual (corrigir a mesa e responder no lugar do jogador quando uma carta não fez
+// o que devia). Não há desfazer: jogada feita não volta.
 
 import { cardDef, type ManualOp, type ManualZone, type PlayerId } from '@gumgum/engine';
 import { useEffect, useRef, useState } from 'react';
@@ -35,8 +36,11 @@ const CALL_TURNS = 3;
  * desfazer do Judge: os dois continuam só como rótulo dos chamados antigos, nas ocorrências do torneio.
  */
 const OFFERED_REASONS = CALL_REASONS.filter((r) => r !== 'misclick');
-/** "Derrota aplicada ao desconectado" (`disconnect_loss`) também não se escolhe: o chamado fecha com ele quando o Judge aplica a derrota. */
-const OFFERED_OUTCOMES = CALL_OUTCOMES.filter((o) => o !== 'misclick' && o !== 'disconnect_loss');
+/**
+ * As derrotas (`disconnect_loss`, ao desconectado; `game_loss`, por decisão do Judge) também não se escolhem: o
+ * chamado fecha com elas quando o Judge aplica a derrota.
+ */
+const OFFERED_OUTCOMES = CALL_OUTCOMES.filter((o) => o !== 'misclick' && o !== 'disconnect_loss' && o !== 'game_loss');
 
 /**
  * "Chamar o Judge" do jogador: o que aconteceu (um toque), a jogada do problema (uma linha do próprio
@@ -259,6 +263,8 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
   const room = online.room;
   const [note, setNote] = useState('');
   const [warning, setWarning] = useState<{ seat: PlayerId; reason: string } | null>(null);
+  /** Derrota neste jogo por decisão do Judge: o jogador escolhido e o motivo (obrigatório). */
+  const [loss, setLoss] = useState<{ seat: PlayerId; reason: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -431,6 +437,19 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
               </button>
             </form>
           )}
+          {playing && (
+            <GameLoss
+              players={room.players}
+              loss={loss}
+              setLoss={setLoss}
+              busy={busy}
+              onApply={(seat, why) => {
+                const p = room.players[seat];
+                if (!p?.userId || !window.confirm(t('judge.gameLossAsk', { name: p.name }))) return;
+                void run(() => api.tournaments.gameLoss(tour.id, tour.matchId, p.userId!, why).then(() => setLoss(null)), t('judge.lossDone', { name: p.name }));
+              }}
+            />
+          )}
           {error && <div className="error small">{error}</div>}
           {done && <div className="judge-done small">{done}</div>}
           <p className="muted small">{t('judge.panelHint')}</p>
@@ -450,6 +469,68 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Derrota neste jogo por decisão do Judge (ou do organizador): o jogador perde o jogo na hora, esteja na mesa ou
+ * não, e o oponente vence. O motivo é obrigatório: vai para as ocorrências do torneio, para o organizador ter o
+ * rastro da decisão, e para o aviso ao jogador. Não há desfazer.
+ */
+function GameLoss({
+  players,
+  loss,
+  setLoss,
+  busy,
+  onApply,
+}: {
+  players: Array<{ name: string; userId?: string | null }>;
+  loss: { seat: PlayerId; reason: string } | null;
+  setLoss: (l: { seat: PlayerId; reason: string } | null) => void;
+  busy: boolean;
+  onApply: (seat: PlayerId, reason: string) => void;
+}) {
+  const t = useT();
+  const target = loss ? players[loss.seat] : null;
+  return (
+    <>
+      <div className="judge-warn-row">
+        {players.map((p, i) =>
+          p.userId ? (
+            <button
+              key={i}
+              className={['btn', 'small', loss?.seat === i ? 'on' : ''].join(' ')}
+              disabled={busy}
+              aria-pressed={loss?.seat === i}
+              onClick={() => setLoss(loss?.seat === i ? null : { seat: i as PlayerId, reason: '' })}
+            >
+              {t('judge.gameLossBtn', { name: p.name })}
+            </button>
+          ) : null,
+        )}
+      </div>
+      {loss && target && (
+        <form
+          className="judge-warn-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (loss.reason.trim().length >= 3) onApply(loss.seat, loss.reason.trim());
+          }}
+        >
+          <p className="muted small">{t('judge.gameLossHint', { name: target.name })}</p>
+          <input
+            className="admin-search"
+            maxLength={300}
+            placeholder={t('judge.gameLossPlaceholder')}
+            value={loss.reason}
+            onChange={(e) => setLoss({ ...loss, reason: e.target.value })}
+          />
+          <button className="btn small danger" type="submit" disabled={busy || loss.reason.trim().length < 3}>
+            {t('judge.gameLossConfirm', { name: target.name })}
+          </button>
+        </form>
+      )}
+    </>
   );
 }
 
@@ -476,7 +557,17 @@ function CallBox({ call, onSeePlay }: { call: JudgeCall; onSeePlay: () => void }
   );
 }
 
-const HELP: MessageKey[] = ['judge.helpPause', 'judge.helpPlays', 'judge.helpManual', 'judge.helpFix', 'judge.helpBehalf', 'judge.helpAway', 'judge.helpResume', 'judge.helpWarnings'];
+const HELP: MessageKey[] = [
+  'judge.helpPause',
+  'judge.helpPlays',
+  'judge.helpManual',
+  'judge.helpFix',
+  'judge.helpBehalf',
+  'judge.helpAway',
+  'judge.helpResume',
+  'judge.helpGameLoss',
+  'judge.helpWarnings',
+];
 
 /** O que o Judge e o organizador podem fazer na mesa, na ordem em que costuma acontecer. */
 function JudgeHelp() {

@@ -885,17 +885,19 @@ export class Room {
   }
 
   /**
-   * O Judge (ou o organizador) aplica a derrota neste jogo a um jogador que desconectou e não voltou: o
-   * jogo termina como abandono dele (o mesmo fim da derrota automática), com a partida pausada ou não.
-   * Só em partida de torneio e só enquanto o jogador está sem conexão: se ele voltou, a partida segue.
+   * O Judge (ou o organizador) aplica a derrota neste jogo a um jogador, com a partida pausada ou não.
+   * Sem `judge`: derrota por desconexão, só enquanto o jogador está sem conexão (se ele voltou, a partida
+   * segue); o jogo termina como abandono dele (o mesmo fim da derrota automática). Com `judge` (o nome de
+   * quem decidiu): derrota por decisão do Judge (uma penalidade, por exemplo), conectado ou não; o histórico
+   * diz quem aplicou. Só em partida de torneio.
    */
-  judgeLoss(seat: unknown): ActResult {
+  judgeLoss(seat: unknown, judge?: string): ActResult {
     if (this.data.queue !== 'tournament') return { ok: false, code: 409, ...fail('judgeLossTournamentOnly', 'A derrota aplicada pelo Judge só existe nas partidas de torneio.') };
     if (!this.state || this.state.phase === 'gameover') return { ok: false, code: 409, ...fail('matchNotStarted', 'A partida ainda não começou.') };
     if (seat !== 0 && seat !== 1) return { ok: false, code: 400, ...fail('invalidAction', 'Ação inválida.') };
-    if (this.connected(seat)) return { ok: false, code: 409, ...fail('playerBackOnline', 'Este jogador está conectado: a derrota por desconexão só vale para quem está fora da mesa.') };
+    if (!judge && this.connected(seat)) return { ok: false, code: 409, ...fail('playerBackOnline', 'Este jogador está conectado: a derrota por desconexão só vale para quem está fora da mesa.') };
     try {
-      this.commit({ type: 'timeout', player: seat, abandoned: true });
+      this.commit(judge ? { type: 'timeout', player: seat, judge } : { type: 'timeout', player: seat, abandoned: true });
     } catch (e) {
       this.deps.log(`Partida online ${this.id}: falha na derrota aplicada pelo Judge: ${e instanceof Error ? e.message : e}`);
       return { ok: false, code: 422, ...fail('invalidAction', 'Ação inválida.') };

@@ -1730,6 +1730,61 @@ describe('torneios: Judge, chamados, warnings e início das rodadas', () => {
     await app.close();
   });
 
+  it('derrota por decisão do Judge: com o motivo, a qualquer jogador (conectado ou não); fica nas ocorrências e fecha o chamado', async () => {
+    const { db, app } = setup();
+    const { org, t, who, lobby } = await arena(app, db);
+    const judge = login(db);
+    await req(app, 'PUT', '/api/players/me', judge, { name: 'Robin' });
+    await req(app, 'PUT', `/api/tournaments/${t.id}/judges`, org, { player: 'Robin' });
+    const view = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
+    const m = view.rounds[0].matches[0];
+    const a = who(m.p1.userId);
+    const b = who(m.p2.userId);
+    const seatA = (await play(app, t.id, a, m)).json();
+    await play(app, t.id, b, m);
+    const room = lobby.get(seatA.roomId)!;
+    while (room.state!.phase !== 'main') {
+      const p = actingPlayer(room.state!)!;
+      expect(room.act(p, room.state!.actionCount, legalActions(room.state!, p)[0]).ok).toBe(true);
+    }
+    // A está na mesa: a derrota por decisão do Judge vale mesmo assim (a por desconexão, não).
+    const sa = room.data.seats.findIndex((s) => s.userId === a.id) as PlayerId;
+    const here = spectator(false);
+    here.conn.seat = sa;
+    room.attach(here.conn);
+    const base = `/api/tournaments/${t.id}/matches/${m.id}`;
+    expect((await req(app, 'POST', `${base}/call`, b, { reason: 'conduct', details: 'ofendeu no chat' })).statusCode).toBe(200);
+    // Só Judge e organizador; o motivo é obrigatório; o jogador precisa estar na partida.
+    expect((await req(app, 'POST', `${base}/game-loss`, b, { userId: a.id, note: 'conduta' })).statusCode).toBe(403);
+    expect((await req(app, 'POST', `${base}/game-loss`, judge, { userId: a.id })).json()).toMatchObject({ errorCode: 'gameLossReasonRequired' });
+    expect((await req(app, 'POST', `${base}/game-loss`, judge, { userId: a.id, note: ' x ' })).json()).toMatchObject({ errorCode: 'gameLossReasonRequired' });
+    expect((await req(app, 'POST', `${base}/game-loss`, judge, { userId: 'ninguem', note: 'conduta' })).json()).toMatchObject({ errorCode: 'playerNotInMatch' });
+    expect(room.status).toBe('playing');
+    expect((await req(app, 'POST', `${base}/game-loss`, judge, { userId: a.id, note: '  ofensas   no chat ' })).statusCode).toBe(204);
+    // O jogo acabou com a vitória de B, o resultado entrou na partida e o histórico diz quem aplicou.
+    expect(room.state!.phase).toBe('gameover');
+    expect(room.state!.winner).toBe(1 - sa);
+    expect(room.state!.winReason).toBe(`Robin (Judge) aplicou a derrota a ${m.p1.name}.`);
+    expect(room.isPaused).toBe(false);
+    const after = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json();
+    expect(after.rounds[0].matches.find((x: { id: number }) => x.id === m.id)).toMatchObject({ result: 'p2', wins: [0, 1] });
+    expect(after.openCalls).toEqual([]);
+    // O organizador tem o rastro: o chamado fechado com o desfecho e a intervenção com quem, o jogo e o motivo.
+    const inc = (await req(app, 'GET', `/api/tournaments/${t.id}/incidents`, org)).json();
+    expect(inc.calls[0]).toMatchObject({ reason: 'conduct', outcome: 'game_loss', resolvedByName: 'Robin', note: 'ofensas no chat' });
+    expect(inc.interventions[0]).toMatchObject({
+      kind: 'game_loss',
+      role: 'judge',
+      byName: 'Robin',
+      game: 1,
+      payload: { userId: a.id, name: m.p1.name, opponent: m.p2.name },
+      note: 'ofensas no chat',
+    });
+    // Com o jogo encerrado não há mais o que decidir.
+    expect((await req(app, 'POST', `${base}/game-loss`, judge, { userId: a.id, note: 'de novo' })).statusCode).toBe(409);
+    await app.close();
+  });
+
   it('warnings: Judge e organizador dão (com motivo); ao atingir o limite, a próxima rodada trava até o organizador manter ou eliminar', async () => {
     const { db, app } = setup();
     const { org, ps, t, who } = await arena(app, db, { maxWarnings: 2 });
