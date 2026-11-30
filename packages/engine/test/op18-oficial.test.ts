@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { automationStatus, buildCardDef } from '../src/cards';
 import { validateDeck } from '../src/deck';
+import { legalActions } from '../src/actions';
 import { applyAction, createGame, getCost, getPower, hasKeyword } from '../src/engine';
 import { fixCard } from '../src/errata';
 import { translateCardPt } from '../src/i18n/render';
@@ -112,6 +113,39 @@ describe('OP18 com o texto da carta impressa', () => {
     expect(keywords(s, karoo)).toEqual(['rush', 'banish']);
     fc(s, 0, karoo).don = 3;
     expect(keywords(s, karoo)).toEqual(['rush', 'banish', 'unblockable']);
+  });
+
+  it('Super Spot-Billed Duck Troops (OP18-009): descarta-se e, com 9 ou mais DON!! no campo, joga [Karoo] da mão', () => {
+    const play = (setup: (s: GameState, duck: string) => void) => {
+      let s = toTurn(game(), 21);
+      const duck = field(s, 0, 'OP18-009');
+      const karoo = hand(s, 0, 'OP18-004');
+      hand(s, 0, 'OP18-005');
+      setup(s, duck);
+      expect(legalActions(s, 0)).toContainEqual({ type: 'activate', player: 0, uid: duck, ability: 0 });
+      s = applyAction(s, { type: 'activate', player: 0, uid: duck, ability: 0 });
+      expect(s.players[0].trash).toContain(duck);
+      return { s, karoo };
+    };
+    // 10 DON!!, contando os descansados e os que estavam no próprio Duck (voltam descansados).
+    for (const setup of [
+      () => {},
+      (s: GameState) => Object.assign(s.players[0], { donActive: 0, donRested: 10 }),
+      (s: GameState, duck: string) => {
+        s.players[0].donActive = 1;
+        fc(s, 0, duck).don = 9;
+      },
+    ]) {
+      const { karoo, s: started } = play(setup);
+      let s = started;
+      expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0, options: [karoo] });
+      s = applyAction(s, { type: 'choose', player: 0, uids: [karoo] });
+      expect(s.players[0].characters.map((c) => c.uid)).toEqual([karoo]);
+    }
+    // Com 8, o Duck vai para o descarte (o custo é pago) e o Karoo fica na mão.
+    const { s, karoo } = play((st) => (st.players[0].donActive = 8));
+    expect(s.pending).toBeFalsy();
+    expect(s.players[0].hand).toContain(karoo);
   });
 
   it('Kung Fu Jugon (OP18-005): +1000 por [Kung Fu Jugon] seu (ele incluído), só no seu turno', () => {
