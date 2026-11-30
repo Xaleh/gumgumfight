@@ -9854,6 +9854,10 @@ html.queue-pill-open #root::after {
 .tour-form .field > .admin-search + .admin-search {
   margin-top: 8px;
 }
+/* Seletor (ex.: Jogador / Bando) no topo do formulário: respiro antes dos rótulos dos campos. */
+.tour-form > .seg {
+  margin-bottom: 16px;
+}
 .tour-form-row {
   display: grid;
   /* 180px: o seletor "Jogo único / Melhor de 3" cabe sem cortar no celular. */
