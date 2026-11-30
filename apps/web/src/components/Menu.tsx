@@ -525,7 +525,7 @@ export function Menu({
   const [picking, setPicking] = useState<null | 0 | 1>(null);
   /** Modo esperando a confirmação do deck. */
   const [confirming, setConfirming] = useState<StartKind | null>(null);
-  const { confirmDeck } = useSettings();
+  const { confirmDeck, animations } = useSettings();
   /** Casual: Líder do oponente escolhido (null = qualquer um) e a folha de escolha. */
   const [casualLeader, setCasualLeader] = useState<QueueLeader | null>(null);
   const [pickingLeader, setPickingLeader] = useState(false);
@@ -999,10 +999,14 @@ export function Menu({
               <b>{stats?.online ?? '–'}</b>
               <span>{t('menu.onlineWord', { n: stats?.online ?? 0 })}</span>
             </div>
-            <div className="hero-stat">
+            <button
+              type="button"
+              className="hero-stat hero-stat-link"
+              onClick={() => document.getElementById('home-live-block')?.scrollIntoView({ behavior: animations === 'off' ? 'auto' : 'smooth', block: 'start' })}
+            >
               <b>{totalPlaying ?? '–'}</b>
               <span>{t('menu.liveMatchesWord', { n: totalPlaying ?? 0 })}</span>
-            </div>
+            </button>
             <div className="hero-stat">
               <b>{totalQueue ?? '–'}</b>
               <span>{t('menu.inQueueNow')}</span>

@@ -94,7 +94,7 @@ export function LiveNow({ onWatch, onAll }: { onWatch: (t: WatchTarget) => void;
   const live = usePoll(() => api.online.live(), 15_000);
   const rooms = (live?.rooms ?? []).filter((r) => !r.mine && r.players.length === 2).slice(0, 3);
   return (
-    <section className="home-block" aria-labelledby="home-live">
+    <section id="home-live-block" className="home-block" aria-labelledby="home-live">
       <div className="block-head">
         <h2 id="home-live">
           <span className="rec-dot" />

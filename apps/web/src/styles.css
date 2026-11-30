@@ -1200,6 +1200,25 @@ input[type='number'] {
   font-weight: 800;
   color: #e6d6b4;
 }
+/* "partidas ao vivo": leva até o bloco "Ao vivo agora" da Home */
+.hero-stat-link {
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.hero-stat-link:hover {
+  background: rgba(253, 245, 224, 0.1);
+  border-color: rgba(253, 245, 224, 0.3);
+}
+.hero-stat-link:focus-visible {
+  outline: 2px solid var(--brand-yellow);
+  outline-offset: 2px;
+}
+#home-live-block {
+  scroll-margin-top: calc(84px + env(safe-area-inset-top));
+}
 @media (max-width: 640px) {
   .home-watermark {
     width: 220px;
