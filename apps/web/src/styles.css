@@ -24717,3 +24717,230 @@ div.dk-tile-main {
     font-size: 12px;
   }
 }
+
+/* ==================================================================
+   Ingressos dos torneios (TournamentTickets.tsx): painel do ingresso,
+   campos do formulário, lojas de ingressos e visão do organizador.
+   ================================================================== */
+.tour-badge.tix-badge {
+  background: color-mix(in srgb, var(--gold) 18%, var(--panel));
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line));
+}
+.tix-panel a.btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.tix-panel .btn-row,
+.tix-admin .btn-row {
+  justify-content: flex-start;
+}
+.tix-panel .tix-more {
+  margin-top: 10px;
+}
+.tix-panel .btn.on {
+  border-color: var(--brown);
+  background: var(--panel2);
+}
+.tix-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: var(--panel2);
+}
+.tix-form > .tour-form-row,
+.tix-form > .field {
+  width: 100%;
+}
+.tix-form p {
+  margin: 0;
+}
+.tix-form .admin-search {
+  margin-bottom: 0;
+}
+.tix-code-input {
+  max-width: 220px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.tix-spare {
+  margin-top: 8px;
+  border: 1px dashed color-mix(in srgb, var(--gold) 60%, var(--line));
+  border-radius: 14px;
+  padding: 8px 12px;
+}
+.tix-codes {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tix-codes li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 4px 3px 12px;
+  background: var(--panel2);
+}
+.tix-codes code,
+.tix-url code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 800;
+}
+.tix-codes code {
+  letter-spacing: 0.1em;
+}
+.tix-status {
+  font-size: 12px;
+  font-weight: 800;
+}
+.tix-status.ok {
+  color: var(--ok);
+}
+.tix-status.warn {
+  color: var(--danger);
+}
+.tix-form-fields {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+}
+.tix-form-fields .tour-form-row {
+  align-items: flex-end;
+  margin-top: 10px;
+}
+.tix-form-manage {
+  flex: 0 0 auto;
+  padding-bottom: 6px;
+}
+.tix-stores {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: var(--panel2);
+}
+.tix-stores p {
+  margin: 0;
+}
+.tix-stores-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tix-store-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tix-store-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 10px;
+  background: var(--panel);
+}
+.tix-store-list li.on {
+  border-color: var(--brown);
+}
+.tix-store-name {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tix-store-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+.tix-steps ol {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tix-steps ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.tix-url {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.tix-url code {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: var(--panel);
+}
+.tix-admin h3 + p {
+  margin-top: 0;
+}
+.tix-admin h3:not(:first-child) {
+  margin-top: 10px;
+}
+.tix-table-wrap {
+  overflow-x: auto;
+}
+.tix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tix-table th,
+.tix-table td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.tix-table tr.muted td {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tix-guests li span {
+  overflow-wrap: anywhere;
+}
+.tix-admin .tix-guest-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.tix-admin .tix-guest-form textarea {
+  flex: 0 0 auto;
+  width: 100%;
+  margin-bottom: 0;
+  resize: vertical;
+}

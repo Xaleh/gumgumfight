@@ -51,6 +51,10 @@ import { ensurePlayer, findPlayer } from '../stats/store';
 import { listReports } from '../reports/store';
 import { getSponsor, imageType, publicSponsor } from '../support/sponsors';
 import { pushText, roundName } from '../push/messages';
+import { resolveTicketConfig, type TicketBody, ticketProductText } from '../tickets/config';
+import { myTicket, publicTicket } from '../tickets/routes';
+import type { ProductLookup } from '../tickets/shopify';
+import { releaseTicket, releaseTournamentTickets, ticketAccess, useTicket } from '../tickets/store';
 import { noNotifier, type Notifier } from '../push/routes';
 import {
   absentSides,
@@ -119,6 +123,7 @@ import {
   listPrizes,
   listTournaments,
   listWarnings,
+  managesTournament,
   markEntered,
   MAX_PRIZE_IMAGE_BYTES,
   MAX_PRIZES,
@@ -138,6 +143,7 @@ import {
   seriesResult,
   setDoubleLoss,
   setLateEntry,
+  setTournamentTicket,
   setMatchRoom,
   setMatchScore,
   setPrizeImage,
@@ -194,6 +200,8 @@ interface Deps {
   botRooms?: boolean;
   /** Sala do Tempo: os presets dos eventos (`data/chamber`; os testes passam outra pasta). */
   chamberPresets?: ChamberPresets;
+  /** Ingressos: como consultar o produto na loja do organizador (os testes passam o fetch e o DNS). */
+  productLookup?: ProductLookup;
 }
 
 export const MAX_PLAYERS = 256;
@@ -209,7 +217,7 @@ const REASON_MAX = 300;
 const CUT_SIZES = [2, 4, 8, 16, 32, 64];
 const PHASE_SIZES = [2, 4, 8, 16, 32, 64, 128, 256];
 
-type Body = {
+type Body = TicketBody & {
   name?: unknown;
   description?: unknown;
   /** Standard, EGB ou Livre (vale tudo, inclusive as banidas). */
@@ -453,7 +461,7 @@ const META_TTL_MS = 60_000;
 
 export function registerTournamentRoutes(
   app: FastifyInstance,
-  { db, user, present, lobby, cardImages, now = Date.now, tickMs = 5_000, notifier = noNotifier, botRooms = true, chamberPresets = new ChamberPresets() }: Deps,
+  { db, user, present, lobby, cardImages, now = Date.now, tickMs = 5_000, notifier = noNotifier, botRooms = true, chamberPresets = new ChamberPresets(), productLookup }: Deps,
 ) {
   const cache = new ResponseCache();
   const nowIso = () => new Date(now()).toISOString();
@@ -583,6 +591,8 @@ export function registerTournamentRoutes(
         app.log.info(`torneio ${tournamentId}: inscrição cancelada no início (deck não vale mais no formato): ${userIds.join(', ')}`);
         const t = getTournament(db, tournamentId);
         if (t) for (const id of userIds) tournamentNotice(t, id, (locale) => pushText(locale, 'deckRemovedBody'), 3_600);
+        // Quem saiu por causa do deck não chegou a jogar: o ingresso volta a ficar livre.
+        for (const id of userIds) releaseTicket(db, tournamentId, id);
       }
       for (const id of r.started) {
         app.log.info(`torneio ${id}: começou sozinho na hora marcada`);
@@ -622,11 +632,23 @@ export function registerTournamentRoutes(
   };
   // O criador gerencia o próprio torneio se é Organizador ou se o criou pela cota de apoiador
   // (mesmo que o plano vença depois, para não deixar o torneio sem dono). A Sala do Tempo é de quem a abriu.
-  const canManage = (t: Tournament, u: User | null) =>
-    Boolean(u && (isAdmin(u.role) || (u.id === t.organizerId && (createsTournaments(u.role) || t.quota || t.chamber !== null))));
+  const canManage = (t: Tournament, u: User | null) => managesTournament(t, u);
 
   /** Judge do torneio: a lista do organizador, o próprio organizador e quem administra. */
   const isJudge = (t: Tournament, u: User | null) => Boolean(u && (canManage(t, u) || actsAsJudge(db, t, u)));
+
+  const isRegistered = (tournamentId: string, userId: string) =>
+    Boolean(db.prepare('SELECT 1 FROM tournament_players WHERE tournament_id = ? AND user_id = ?').get(tournamentId, userId));
+  /**
+   * Torneio com ingresso: o lobby (as mesas e o chat) é só de quem tem ingresso ou está na lista de convidados,
+   * de quem já está inscrito, dos Judges e do organizador. Nos outros torneios, de qualquer pessoa.
+   */
+  const lobbyAllowed = (t: Tournament, u: User | null, registered?: boolean) =>
+    !t.ticketed || isJudge(t, u) || Boolean(u && ((registered ?? isRegistered(t.id, u.id)) || ticketAccess(db, t, u.id).has));
+  const lobbyForbidden = (u: User | null) =>
+    u
+      ? { code: 403, ...fail('ticketLobbyOnly', 'O lobby deste torneio é só para quem tem ingresso.') }
+      : { code: 401, ...fail('loginRequired', 'Entre com a conta Google.') };
 
   const organizeLimits = (u: User | null): OrganizeLimits | null => {
     if (!u) return null;
@@ -742,6 +764,8 @@ export function registerTournamentRoutes(
       checkInOpensAt: checkInOpensAt(t),
       organizerName: t.organizerName,
       registered: mine.has(t.id),
+      /** A inscrição e o lobby são só para quem tem ingresso. */
+      ticketed: t.ticketed,
       official: t.official,
       prize: t.prize,
       sponsor: sponsorOf(t.sponsorId),
@@ -990,6 +1014,10 @@ export function registerTournamentRoutes(
       canRegister: canRegisterNow(t, u) || Boolean(u && t.status === 'registration' && players.some((p) => p.userId === u.id) && !judges.some((j) => j.userId === u.id)),
       /** Inscrição atrasada liberada para quem pede (entra na rodada 2 com uma derrota). */
       canLateRegister: !me && lateAllowed(t, u),
+      /** Torneio com ingresso: o que a conta tem para entrar (null = torneio sem ingresso). */
+      myTicket: myTicket(db, t, u),
+      /** Quem pede pode abrir o lobby (no torneio com ingresso, só quem tem ingresso, os inscritos, os Judges e o organizador). */
+      lobbyAllowed: lobbyAllowed(t, u, Boolean(me)),
       me: me
         ? {
             deckId: me.deckId,
@@ -1148,6 +1176,11 @@ export function registerTournamentRoutes(
       /** Inscrição antecipada: até esta hora só Almirantes se inscrevem. */
       priorityUntil: t.priorityUntil,
       priorityOpen: priorityOpen(t),
+      /** Torneio com ingresso: o produto na loja do organizador (null = torneio sem ingresso). */
+      ticket: publicTicket(db, t),
+      /** Para quem gerencia: a loja e o produto do ingresso, como estão no formulário. */
+      ticketStoreId: manage ? t.ticketStoreId : null,
+      ticketProduct: manage ? ticketProductText(t) : null,
       canManage: manage,
       /** Quem pede é Judge deste torneio (ou organizador/admin): entra nas salas vendo as mãos, retoma partidas e dá warnings. */
       isJudge: judge,
@@ -1332,6 +1365,10 @@ export function registerTournamentRoutes(
     const manage = canManage(t, u);
     const judge = isJudge(t, u);
     const players = listPlayers(db, t.id);
+    if (!lobbyAllowed(t, u, Boolean(u && players.some((p) => p.userId === u.id)))) {
+      const no = lobbyForbidden(u);
+      return reply.code(no.code).send(fail(no.errorCode, no.error));
+    }
     const all = entrantsOf(t, players);
     const matches = listMatches(db, t.id);
     const warnings = listWarnings(db, t.id);
@@ -1458,21 +1495,25 @@ export function registerTournamentRoutes(
     return { rev: feed.rev, post, moderate, max: LOBBY_CHAT_MAX_LENGTH, messages: feed.messages };
   };
   /** O torneio do chat, ou responde 404 (torneio inexistente ou sem chat, como a Sala do Tempo). */
-  const chatTournament = (id: string, reply: FastifyReply): Tournament | null => {
+  const chatTournament = (id: string, req: FastifyRequest, reply: FastifyReply): Tournament | null => {
     const t = getTournament(db, id);
     if (!t) void reply.code(404).send(fail('tourNotFound', 'Torneio não encontrado.'));
     else if (!hasLobbyChat(t)) void reply.code(404).send(fail('lobbyChatOff', 'Este torneio não tem chat.'));
-    else return t;
+    else if (!lobbyAllowed(t, user(req))) {
+      // Torneio com ingresso: o chat é do lobby, e o lobby é de quem tem ingresso.
+      const no = lobbyForbidden(user(req));
+      void reply.code(no.code).send(fail(no.errorCode, no.error));
+    } else return t;
     return null;
   };
 
   /**
-   * Chat do lobby: as últimas mensagens, para qualquer pessoa que abra o lobby. O lobby consulta de
+   * Chat do lobby: as últimas mensagens, para qualquer pessoa que abra o lobby (no torneio com ingresso, quem pode abri-lo). O lobby consulta de
    * poucos em poucos segundos; a conversa fica pronta em memória (ver chat.ts) e, com o ETag, a
    * consulta sem novidade sai como 304.
    */
   app.get<{ Params: { id: string } }>('/api/tournaments/:id/chat', async (req, reply) => {
-    const t = chatTournament(req.params.id, reply);
+    const t = chatTournament(req.params.id, req, reply);
     if (!t) return reply;
     const view = chatView(t, user(req));
     const etag = `"${view.rev}:${view.post}:${view.moderate ? 1 : 0}"`;
@@ -1483,7 +1524,7 @@ export function registerTournamentRoutes(
 
   /** Mensagem no chat do lobby: inscritos, Judges e o organizador. Devolve a conversa já com ela. */
   app.post<{ Params: { id: string }; Body: { text?: unknown } }>('/api/tournaments/:id/chat', async (req, reply) => {
-    const t = chatTournament(req.params.id, reply);
+    const t = chatTournament(req.params.id, req, reply);
     if (!t) return reply;
     const me = account(req, reply);
     if (!me) return reply;
@@ -1498,7 +1539,7 @@ export function registerTournamentRoutes(
 
   /** Apaga uma mensagem do chat do lobby: quem escreveu, um Judge ou o organizador. */
   app.delete<{ Params: { id: string; messageId: string } }>('/api/tournaments/:id/chat/:messageId', async (req, reply) => {
-    const t = chatTournament(req.params.id, reply);
+    const t = chatTournament(req.params.id, req, reply);
     if (!t) return reply;
     const me = account(req, reply);
     if (!me) return reply;
@@ -1581,10 +1622,13 @@ export function registerTournamentRoutes(
     if (isPlayerError(input)) return reply.code(400).send(input);
     const cap = capPlayers(input, limits.maxPlayers);
     if (cap) return reply.code(400).send(cap);
+    const ticket = await resolveTicketConfig(db, req.body, me, null, productLookup);
+    if (isPlayerError(ticket)) return reply.code(400).send(ticket);
     // O nome público do organizador vem do perfil de estatísticas.
     ensurePlayer(db, accountOwnerKey(me.id));
     const t = createTournament(db, input, me.id, limits.kind === 'supporter' ? { at: nowIso() } : null);
-    return reply.code(201).send(detail(t, me));
+    if (ticket.ticketed) setTournamentTicket(db, t.id, ticket);
+    return reply.code(201).send(detail(getTournament(db, t.id)!, me));
   });
 
   // ---------------------------------------------------------------- Sala do Tempo
@@ -1697,7 +1741,10 @@ export function registerTournamentRoutes(
           .send(fail('tourDecksNotAllowed', `${bad.length} inscrito(s) usam decks que não valem no formato ${format}.`, { n: bad.length, format }));
       }
     }
+    const ticket = await resolveTicketConfig(db, req.body, found.me, found.t, productLookup);
+    if (isPlayerError(ticket)) return reply.code(400).send(ticket);
     updateTournament(db, found.t.id, input);
+    setTournamentTicket(db, found.t.id, ticket);
     return detail(getTournament(db, found.t.id)!, found.me);
   });
 
@@ -1705,7 +1752,11 @@ export function registerTournamentRoutes(
     const found = managed(req, reply);
     if (!found) return reply;
     // Apagar antes de começar devolve a vaga da cota de apoiador.
-    if (found.t.status === 'registration') releaseQuota(db, found.t.id);
+    if (found.t.status === 'registration') {
+      releaseQuota(db, found.t.id);
+      // Ninguém chegou a jogar: os ingressos usados nas inscrições voltam a ficar livres.
+      releaseTournamentTickets(db, found.t.id);
+    }
     deleteTournament(db, found.t.id);
     return reply.code(204).send();
   });
@@ -2445,8 +2496,11 @@ export function registerTournamentRoutes(
   const removePlayer = (t: Tournament, userId: string): ({ code: number } & PlayerError) | null => {
     const p = listPlayers(db, t.id).find((x) => x.userId === userId);
     if (!p) return { code: 404, ...fail('playerNotRegistered', 'Jogador não inscrito.') };
-    if (t.status === 'registration') unregisterPlayer(db, t.id, userId);
-    else if (t.status === 'running') {
+    if (t.status === 'registration') {
+      unregisterPlayer(db, t.id, userId);
+      // Saiu antes do início: o ingresso volta a ficar livre (para outra inscrição, ou outro torneio do mesmo produto).
+      releaseTicket(db, t.id, userId);
+    } else if (t.status === 'running') {
       if (p.dropped) return { code: 409, ...fail('playerAlreadyDropped', 'Este jogador já saiu do torneio.') };
       const pending = listMatches(db, t.id).find((m) => m.round === t.round && !m.result && m.p2 && (m.p1 === userId || m.p2 === userId));
       dropPlayer(db, t, userId);
@@ -2481,6 +2535,11 @@ export function registerTournamentRoutes(
     if (!already && t.maxPlayers !== null && countPlayers(db, t.id) >= t.maxPlayers) {
       return reply.code(409).send(fail('tourFull', 'O torneio está lotado.'));
     }
+    // Torneio com ingresso: só barra inscrições novas (quem já está inscrito troca de deck à vontade).
+    const access = t.ticketed && !already ? ticketAccess(db, t, me.id) : null;
+    if (access && !access.has) {
+      return reply.code(403).send(fail('ticketRequired', 'Este torneio é só para quem tem ingresso. Compre o seu ou resgate o que já comprou.'));
+    }
     const deck = playableDeck(db, req.body?.deckId, t.format, { spoilers: spoilerRule(t), spoilerSet: tournamentSpoilerSet(db, t), at: new Date(now()) });
     if ('error' in deck) return reply.code(deck.code).send(fail(deck.errorCode, deck.error, deck.errorParams));
     // O deck precisa valer também no dia do torneio (banimento com data antes do início).
@@ -2499,6 +2558,8 @@ export function registerTournamentRoutes(
       );
     }
     const profile = ensurePlayer(db, accountOwnerKey(me.id));
+    // A inscrição prende o ingresso a este torneio (o convidado da lista não gasta ingresso).
+    if (access?.ticket && !access.guest) useTicket(db, access.ticket.id, t.id);
     if (late) {
       lateRegister(db, t, me.id, profile.name, deck.id ?? null, deck, nowIso());
       app.log.info(`torneio ${t.id}: inscrição atrasada de ${me.id} (derrota na rodada 1)`);

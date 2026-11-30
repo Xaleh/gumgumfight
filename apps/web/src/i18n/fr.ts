@@ -7,6 +7,7 @@ import recap from './recap/fr';
 import decks from './decks/fr';
 import team from './team/fr';
 import chamber from './chamber/fr';
+import tickets from './tickets/fr';
 import profile from './profile/fr';
 import sealed from './sealed/fr';
 import yonko from './yonko/fr';
@@ -3206,6 +3207,7 @@ export default {
   ...decks,
   ...team,
   ...chamber,
+  ...tickets,
   ...profile,
   ...sealed,
   ...yonko,

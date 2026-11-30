@@ -1707,6 +1707,42 @@ tem, e `lastAction`.
   quem abriu o chamado (`call.byName`), `calls` (salas pedindo presença) e `warningsPending`. Jogadores recebem `null`
   nesses campos: nunca veem o relógio dos outros.
 
+### Ingressos (`tickets/`)
+
+Torneio com ingresso (`tournaments.ticketed`): a inscrição e o lobby são só de quem tem ingresso ou está na lista de
+convidados. O ingresso é um produto da loja Shopify do organizador; o site só recebe os avisos (webhooks) que a loja
+manda, assinados. Fluxo para o usuário: README, "Torneio com ingresso (Shopify)".
+
+- **Arquivos**: `tickets/shopify.ts` (assinatura do aviso, leitura do pedido e do reembolso, link de compra, consulta do
+  produto), `tickets/store.ts` (SQL e regras: de quem é cada ingresso), `tickets/config.ts` (o ingresso no formulário do
+  torneio), `tickets/routes.ts` (rotas). A trava fica em `tournaments/routes.ts` (`ticketAccess` na inscrição,
+  `lobbyAllowed` no lobby e no chat). No web, `TournamentTickets.tsx` e `i18n/tickets/`.
+- **Tabelas**: `ticket_stores` (`owner_id`, `name`, `domain`, `secret` = segredo dos webhooks colado pelo organizador,
+  `link_key` = chave do servidor para o código da conta, `last_event_at`/`last_topic` = último aviso válido);
+  `tickets`, uma linha por unidade comprada (`code` único, `store_id`, `order_id`, `order_name`, `line_item_id`, `unit`,
+  `product_id`, `variant_id`, `email`, `buyer_id` = quem comprou, `holder_id` = quem joga com ele, `tournament_id` = onde
+  foi usado, `revoked_at`; `UNIQUE (store_id, line_item_id, unit)` torna o reenvio do aviso inócuo);
+  `tournament_guests` (`tournament_id`, `email`). Em `tournaments`: `ticketed`, `ticket_store_id`, `ticket_product_id`,
+  `ticket_variant_id`, `ticket_url`, `ticket_title`.
+- **Aviso da loja**: `POST /api/tickets/shopify/:storeId`, num escopo do Fastify que recebe o corpo cru (a assinatura é
+  `X-Shopify-Hmac-Sha256` = HMAC-SHA256 do corpo, em base64, com o segredo da loja). Assinatura errada: 401; certa:
+  sempre 200. `orders/paid` cria os ingressos das linhas cujo produto é o ingresso de algum torneio da loja
+  (`isTicketLine`: o resto do pedido não é guardado); `orders/cancelled` e `refunds/create` os revogam (a inscrição feita
+  com eles cai se o torneio está em `registration`). Outros tópicos só marcam a loja como ligada.
+- **De quem é o ingresso**: o link de compra é `https://<loja>/cart/<variante>:1?attributes[gumgumfight]=<conta>.<hmac>`
+  (cart permalink do Shopify; o atributo volta em `note_attributes`). Sem o código, vale o e-mail do pedido contra o
+  e-mail verificado de uma conta, na hora ou no login seguinte (`afterLogin` → `claimByEmail`). `claimByOrder` (número
+  do pedido + e-mail da compra) e `redeemCode` cobrem o resto, com 8 tentativas a cada 10 min por conta. O comprador
+  fica com uma unidade (`settleBuyer`); as outras ficam sem `holder_id` e o código delas aparece para ele.
+- **Uso**: a inscrição nova marca `tickets.tournament_id` (`useTicket`; o convidado da lista não gasta ingresso);
+  cancelar a inscrição ou apagar o torneio antes do início solta (`releaseTicket`, `releaseTournamentTickets`).
+- **Produto**: o organizador cola o link da página; o servidor lê `https://<loja>/products/<handle>.js` para achar o id
+  do produto e a variante. O endereço vem do usuário: só https, domínio público (o DNS é resolvido e endereços
+  internos são recusados, `isPrivateAddress`), sem seguir redirecionamentos, e da resposta só saem os ids e o título.
+  O número da variante, informado direto, dispensa a consulta.
+- **Resposta do torneio**: `ticket` (`{ title, url, store, online }` ou null), `myTicket` (`{ has, guest, spare, buyUrl }`),
+  `lobbyAllowed` e, para quem gerencia, `ticketStoreId`/`ticketProduct`.
+
 ### Chat do lobby (`tournaments/chat.ts`)
 
 Uma conversa por torneio, mostrada no lobby (`LobbyChat.tsx`; a resposta do lobby traz `chat: true`). A Sala do Tempo
@@ -2360,7 +2396,13 @@ Quem chama, na coluna da direita:
 | GET | `/api/broadcast/:key` | O que a tela de transmissão mostra (a chave faz as vezes do login) | Chave |
 | GET | `/api/tournaments` · `/api/tournaments/:id` · `/api/tournaments/:id/lobby` | Torneios, detalhe e lobby (o que quem pede pode fazer vem na resposta) | Pública |
 | GET | `/api/tournaments/me` | Torneios em que a conta está em jogo agora | Sessão |
-| GET · POST · DELETE | `/api/tournaments/:id/chat` · `/chat/:messageId` | Chat do lobby: lê (qualquer pessoa); escreve `{ text }` (inscrito, Judge ou organizador); apaga (o autor, um Judge ou o organizador) | Pública · Sessão |
+| GET · POST · DELETE | `/api/tournaments/:id/chat` · `/chat/:messageId` | Chat do lobby: lê (qualquer pessoa; no torneio com ingresso, quem abre o lobby); escreve `{ text }` (inscrito, Judge ou organizador); apaga (o autor, um Judge ou o organizador) | Pública · Sessão |
+| GET · POST · PUT · DELETE | `/api/ticket-stores` · `/api/ticket-stores/:id` | Lojas de ingressos de quem organiza (`{ name, domain, secret }`; o segredo nunca volta) | Organizador ou apoiador Capitão/Almirante |
+| POST | `/api/tickets/shopify/:storeId` | Aviso da loja (webhook do Shopify): pedido pago, cancelado ou reembolsado | Assinatura HMAC da loja |
+| GET | `/api/tournaments/:id/ticket` | O ingresso do torneio e o de quem pede (`{ ticket, myTicket }`) | Pública |
+| POST | `/api/tournaments/:id/ticket/claim` · `/ticket/redeem` | Resgata pelo pedido (`{ order, email }`) ou por código (`{ code }`) | Sessão |
+| GET | `/api/tournaments/:id/tickets` | Ingressos vendidos e lista de convidados | Organizador |
+| PUT · DELETE | `/api/tournaments/:id/guests` | Inclui (`{ emails }`) ou tira (`?email=`) convidados | Organizador |
 | POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou apoiador Capitão/Almirante (cota) |
 | PUT · DELETE | `/api/tournaments/:id` | Edita (só com inscrições abertas) / apaga | Organizador |
 | POST · DELETE | `/api/tournaments/:id/register` · POST `/checkin` | Inscreve ou troca o deck (`{ deckId }`); cancela ou desiste; check-in | Sessão |

@@ -147,6 +147,7 @@ function migrate(db: DB) {
   migratePush(db);
   migrateFriends(db);
   migrateTournaments(db);
+  migrateTickets(db);
   migrateCardIds(db);
   migrateSupport(db);
   migrateTutorial(db);
@@ -641,6 +642,72 @@ function migrateCardIds(db: DB) {
  * Torneios criados pelos organizadores. A lista de cada inscrito fica congelada na
  * inscrição (mudar o deck salvo depois não muda o deck do torneio).
  */
+/**
+ * Ingressos dos torneios (ver tickets/store.ts): as lojas de ingressos de cada organizador (Shopify), os ingressos
+ * que chegam pelo webhook da loja e a lista de convidados de cada torneio.
+ */
+function migrateTickets(db: DB) {
+  db.exec(`
+    -- Loja de ingressos de um organizador. secret: o segredo com que o Shopify assina os avisos (colado pelo
+    -- organizador); link_key: chave do servidor que assina o código da conta levado no link de compra.
+    CREATE TABLE IF NOT EXISTS ticket_stores (
+      id            TEXT PRIMARY KEY,
+      owner_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name          TEXT NOT NULL,
+      domain        TEXT NOT NULL,
+      secret        TEXT,
+      link_key      TEXT NOT NULL,
+      last_event_at TEXT,
+      last_topic    TEXT,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS ticket_stores_owner ON ticket_stores(owner_id);
+
+    -- Um ingresso por unidade comprada. buyer_id: a conta de quem comprou (pelo código do link, pelo e-mail do
+    -- pedido ou pelo resgate); holder_id: a conta que joga com ele (null = ainda sem dono: o comprador repassa o
+    -- código); tournament_id: o torneio em que foi usado (null = livre); revoked_at: reembolso ou cancelamento.
+    CREATE TABLE IF NOT EXISTS tickets (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      code          TEXT NOT NULL UNIQUE,
+      store_id      TEXT NOT NULL REFERENCES ticket_stores(id) ON DELETE CASCADE,
+      order_id      TEXT NOT NULL,
+      order_name    TEXT NOT NULL,
+      line_item_id  TEXT NOT NULL,
+      unit          INTEGER NOT NULL,
+      product_id    TEXT,
+      variant_id    TEXT,
+      email         TEXT,
+      buyer_id      TEXT,
+      holder_id     TEXT,
+      tournament_id TEXT,
+      revoked_at    TEXT,
+      created_at    TEXT NOT NULL,
+      UNIQUE (store_id, line_item_id, unit)
+    );
+    CREATE INDEX IF NOT EXISTS tickets_holder ON tickets(holder_id);
+    CREATE INDEX IF NOT EXISTS tickets_buyer ON tickets(buyer_id);
+    CREATE INDEX IF NOT EXISTS tickets_email ON tickets(email);
+    CREATE INDEX IF NOT EXISTS tickets_order ON tickets(store_id, order_id);
+
+    -- Convidados do torneio (cortesias e correções feitas à mão pelo organizador): entram sem ingresso.
+    CREATE TABLE IF NOT EXISTS tournament_guests (
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      email         TEXT NOT NULL,
+      added_by      TEXT NOT NULL,
+      added_at      TEXT NOT NULL,
+      PRIMARY KEY (tournament_id, email)
+    );
+  `);
+  // ticketed: a inscrição e o lobby são só para quem tem ingresso (ou está na lista de convidados).
+  // ticket_store_id / ticket_product_id / ticket_variant_id: a loja e o produto que valem como ingresso
+  // (sem loja, só a lista de convidados); ticket_url e ticket_title: a página e o nome do produto na loja.
+  const tCols = (db.prepare('PRAGMA table_info(tournaments)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
+  if (!tCols.includes('ticketed')) db.exec('ALTER TABLE tournaments ADD COLUMN ticketed INTEGER NOT NULL DEFAULT 0');
+  for (const col of ['ticket_store_id', 'ticket_product_id', 'ticket_variant_id', 'ticket_url', 'ticket_title']) {
+    if (!tCols.includes(col)) db.exec(`ALTER TABLE tournaments ADD COLUMN ${col} TEXT`);
+  }
+}
+
 function migrateTournaments(db: DB) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS tournaments (

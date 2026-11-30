@@ -67,6 +67,8 @@ import { ChamberPresets } from './tournaments/chamber';
 
 import { registerTeamRoutes } from './team/routes';
 import { apoiaseSyncHours, registerSupportRoutes, supportEnabled } from './support/routes';
+import { registerTicketRoutes } from './tickets/routes';
+import type { ResolveHost } from './tickets/shopify';
 import { registerTournamentRoutes } from './tournaments/routes';
 import { registerEngineTextRoutes } from './card-engine-texts';
 import { registerCardGapRoutes } from './card-gaps';
@@ -112,6 +114,8 @@ export function buildApp(
     chamberDir?: string;
     /** Testes: versão mostrada no monitoramento (sem ela, `currentRelease()`). */
     release?: string;
+    /** Testes: os endereços do domínio de uma loja de ingressos (sem ele, o DNS). */
+    resolveHost?: ResolveHost;
   } = {},
 ) {
   // trustProxy: em produção o servidor fica atrás do Nginx.
@@ -544,7 +548,10 @@ export function buildApp(
     notifier,
     botRooms: server.onlineBotRooms ?? true,
     ...(opts.chamberDir ? { chamberPresets: new ChamberPresets(opts.chamberDir) } : {}),
+    productLookup: { fetchImpl: opts.fetchImpl, resolveHost: opts.resolveHost },
   });
+  // Ingressos dos torneios: lojas dos organizadores (Shopify), aviso de pedido pago e lista de convidados.
+  registerTicketRoutes(app, { db, user: auth.viewer, afterLogin, now: opts.now });
 
   // Imagens das cartas pelo mesmo domínio (kit de divulgação; em produção o Nginx atende antes).
   // A CDN própria entra como origem "cdn" do /card-img/ (e das URLs reescritas do kit de divulgação).

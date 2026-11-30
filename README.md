@@ -994,7 +994,8 @@ O desenho e os limites estão em [`docs/plano-sala-do-tempo.md`](docs/plano-sala
 
 
 Em **Torneios** (no menu), contas com perfil **Organizador** ou **Admin** criam torneios; qualquer conta Google se
-inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia qualquer um.
+inscreve (no [torneio com ingresso](#torneio-com-ingresso-shopify), só quem tem ingresso). O organizador que criou o
+torneio gerencia o dele; um Admin gerencia qualquer um.
 
 - **Criação:** nome, descrição e regras, formato (Standard, Extra Grand Battle, All Blue ou Livre) e se aceita spoilers (veja
   [Formatos](#formatos); o Livre sempre aceita), estrutura, limite de jogadores e
@@ -1047,7 +1048,7 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
   estatísticas na fila **Torneio**.
 - **Chat do torneio:** o **🏟 Lobby do torneio** (na página do torneio) tem um chat para o torneio inteiro, ao lado das
   mesas (no celular, uma barra embaixo com a última mensagem e a contagem das que chegaram com ele fechado). **Qualquer
-  pessoa lê**; **escrevem** os inscritos (mesmo quem já foi eliminado), os Judges e o organizador, que aparecem com o
+  pessoa lê** (no torneio com ingresso, quem pode abrir o lobby); **escrevem** os inscritos (mesmo quem já foi eliminado), os Judges e o organizador, que aparecem com o
   papel ao lado do nome. As mensagens têm até 240 caracteres, com palavrões censurados e o mesmo ritmo do chat da
   partida (uma a cada 1,5 s, 10 por minuto). Quem escreveu **apaga** a própria mensagem; o Judge e o organizador
   apagam qualquer uma. O chat aparece com as 100 últimas mensagens, aceita mensagens até **2 horas depois** do fim do
@@ -1115,6 +1116,53 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
   cada torneio já mostra depois do fim; as vitórias contam séries, sem bye, derrota dupla e espelho.
 - **Desistência:** o jogador (ou o organizador) pode tirá-lo do torneio; a partida pendente dele na rodada atual vai
   para o oponente e ele não é mais pareado.
+
+### Torneio com ingresso (Shopify)
+
+O organizador pode marcar **Exigir ingresso para se inscrever** ao criar ou editar o torneio. Aí a **inscrição** e o
+**lobby** (as mesas e o chat) ficam só para quem tem ingresso ou está na lista de convidados, além dos Judges e do
+organizador; a página do torneio (inscritos, rodadas, classificação) continua aberta a todos, com o selo
+**🎟 Com ingresso** na lista. O ingresso é um produto da **loja Shopify do organizador**: o site não vende nada nem tem
+acesso à loja, só recebe o aviso de pedido pago que ela manda.
+
+**Para o jogador**, na página do torneio:
+
+- **Comprar ingresso** abre o checkout da loja com o ingresso no carrinho. O link leva a conta de quem está logado, e
+  o ingresso cai nela assim que o pagamento é confirmado (a página avisa sozinha; Pix e boleto podem levar mais),
+  mesmo que o e-mail usado na compra seja outro.
+- **Comprou direto na loja?** Vale o e-mail do pedido: se é o mesmo da conta Google, o ingresso já está lá (ou entra
+  no próximo login, para quem ainda não tinha conta). Com outro e-mail, **Já comprei** pede o número do pedido e o
+  e-mail usado na compra.
+- **Mais de um ingresso no pedido:** quem compra fica com um, e os outros viram códigos (`ABCD-EFGH`) para repassar. A
+  outra pessoa abre o torneio e usa **Tenho um código**.
+- Cada ingresso vale **uma inscrição**. Cancelar a inscrição antes do início solta o ingresso; depois que o torneio
+  começa, ele fica usado. Reembolso ou cancelamento do pedido tira o ingresso, e a inscrição feita com ele cai se o
+  torneio ainda não começou (depois do início, o organizador decide).
+
+**Para o organizador**, uma vez por loja (no formulário do torneio, em **Lojas de ingressos…**):
+
+1. Cadastre a loja: nome e endereço (ex.: `sualoja.com.br`). O site mostra o **endereço do webhook** dela.
+2. No admin do Shopify, em **Configurações → Notificações → Webhooks**, crie três webhooks em JSON com esse endereço:
+   **Pagamento do pedido**, **Cancelamento do pedido** e **Criação de reembolso**.
+3. Copie o segredo que o Shopify mostra nessa página ("Seus webhooks serão assinados com…") e cole-o no campo
+   **Segredo dos webhooks** da loja. O segredo fica só no servidor e não volta para a tela.
+4. Use **Enviar notificação de teste** no Shopify: a loja passa a aparecer como **ligada**.
+
+Depois, em cada torneio: escolha a loja e cole o **link da página do produto** do ingresso (o site consulta a loja para
+achar o produto; se a loja não deixar, serve o número da variante). Detalhes que evitam surpresa:
+
+- **Configure o ingresso antes de abrir as vendas.** Só são guardados os pedidos de produtos que já são o ingresso de
+  algum torneio: o resto do que a loja vende não fica no site, e uma venda feita antes da configuração não entra
+  sozinha (ela vai pela lista de convidados).
+- **Limite de vagas:** deixe o estoque do produto igual ao limite de jogadores do torneio.
+- **O mesmo produto em vários torneios** funciona, e um ingresso não usado serve para o seguinte; para não misturar,
+  use um produto (ou uma variante) por evento.
+- **Lista de convidados** (na página do torneio, em Organização → Ingressos): e-mails que entram sem ingresso, para
+  cortesias e correções. Vale o e-mail da conta Google de cada pessoa. Sem loja escolhida, o torneio com ingresso vale
+  só por essa lista (um torneio fechado por convite).
+- Na mesma área ficam os **ingressos vendidos**: pedido, e-mail da compra e a situação de cada um (inscrito, com dono,
+  sem dono com o código para repassar, reembolsado).
+- Cada organizador liga as próprias lojas (até 10); a de um não aparece para o outro.
 
 ## Contas (login com Google)
 
@@ -1842,7 +1890,9 @@ e voltar para a mesma sala, desistência), na **espera pela fila** (o cartão de
 minimizada que segue para as estatísticas, a pergunta "Sair da fila?" ao abrir o construtor e a partida que chega
 com o jogador em outra tela, e os spoilers novos alternando com as dicas e abrindo ampliados) e na **Ranqueada** com duas contas de teste (o bounty de quem vence sobe), e
 um **torneio** do começo ao fim (o organizador cria, os jogadores se inscrevem pelo link de convite, a rodada abre, a
-partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação). A mesa também
+partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação) e um **torneio
+com ingresso** (`e2e/tickets.spec.ts`: a loja cadastrada pelo organizador, o aviso de pedido pago mandado pelo teste
+com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso repassado por código). A mesa também
 é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa
 carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. O gibi das
 lições sem mesa do tutorial também (`e2e/tutorial.spec.ts`): virar a página pelo botão e puxando a ponta. E a tela

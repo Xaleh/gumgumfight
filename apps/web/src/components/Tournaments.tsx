@@ -46,6 +46,7 @@ import { PlaysSheet } from './JudgePlays';
 import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
 import { SupportModal } from './Support';
+import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
 
 /** Kit de divulgação: carregado só quando aberto (desenho em canvas e geradores de ZIP/PDF). */
 const TournamentRecap = lazy(() => import('./TournamentRecap'));
@@ -449,6 +450,7 @@ function TournamentList({
                     <strong>
                       {t.name}
                       {t.chamber && <span className="tour-badge chamber">⏳ {tr('chamber.badge')}</span>}
+                      {t.ticketed && <TicketBadge />}
                     </strong>
                     <span className={['tour-status', t.status].join(' ')}>{tr(TOURNAMENT_STATUS_LABEL[t.status])}</span>
                   </div>
@@ -530,6 +532,9 @@ function TournamentForm({
     prize: initial?.prize ?? null,
     sponsorId: initial?.sponsor?.id ?? null,
     priority: Boolean(initial?.priorityUntil),
+    ticketed: Boolean(initial?.ticket),
+    ticketStoreId: initial?.ticketStoreId ?? null,
+    ticketProduct: initial?.ticketProduct ?? '',
   }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -783,6 +788,7 @@ function TournamentForm({
             <p className="muted small">{tr('tour.liveHandsHint')}</p>
           </div>
           {form.structure === 'swiss' && <p className="muted small">{tr('tour.roundsAutoHint')}</p>}
+          <TicketFormFields form={form} patch={(fields) => setForm((f) => ({ ...f, ...fields }))} initial={initial} />
           {admin && (
             <div className="field tour-official-form">
               <label className="check">
@@ -943,7 +949,8 @@ function TournamentPage({
     }
   };
 
-  if (lobbyOpen && t) {
+  // No torneio com ingresso o lobby é de quem tem ingresso: sem ele, fica a página (com o aviso no botão).
+  if (lobbyOpen && t && t.lobbyAllowed !== false) {
     return (
       <Suspense fallback={<p className="muted">{tr('common.loading')}</p>}>
         <TournamentLobby
@@ -1084,11 +1091,17 @@ function TournamentPage({
               {t.status !== 'finished' && <ShareTournament text={invite(t)} created={justCreated} />}
               {t.status !== 'finished' && (
                 <div className="btn-row tour-lobby-row">
-                  <button className="btn primary small" onClick={() => setLobbyOpen(true)}>
+                  <button
+                    className="btn primary small"
+                    disabled={t.lobbyAllowed === false}
+                    title={t.lobbyAllowed === false ? tr('tix.lobbyLocked') : undefined}
+                    onClick={() => setLobbyOpen(true)}
+                  >
                     {t.openCalls.length ? tr('tour.openLobbyCalls', { n: t.openCalls.length }) : tr('tour.openLobby')}
                   </button>
                 </div>
               )}
+              {t.ticket && <p className="muted small">{tr('tix.line')}</p>}
               {(t.bo3From || t.bo5From) && (
                 <p className="muted small">
                   {tr('tour.elimLine', {
@@ -1122,6 +1135,8 @@ function TournamentPage({
             )}
 
             {!t.chamber && <Prizes t={t} busy={busy} run={run} onSaved={setT} />}
+
+            <TicketPanel t={t} onChanged={load} />
 
             <MyArea t={t} busy={busy} run={run} onPlay={onPlay} setError={setError} />
 
@@ -1216,6 +1231,7 @@ function TournamentPage({
                 )}
                 {t.lateWindow && <LateEntry t={t} busy={busy} run={run} />}
                 {t.status !== 'finished' && <Judges t={t} busy={busy} run={run} />}
+                {t.ticket && <TicketAdminPanel t={t} />}
                 {t.status === 'registration' && t.checkIn && (
                   <p className="muted small">
                     {t.autoStart
@@ -1389,6 +1405,9 @@ function MyArea({
       stop = true;
     };
   }, [t.status, late, user, setError]);
+
+  // Torneio com ingresso: quem ainda não tem ingresso vê o painel do ingresso (TicketPanel) no lugar da inscrição.
+  if (t.myTicket && !t.myTicket.has && !t.me) return null;
 
   if (!user) {
     return t.status === 'registration' ? (
