@@ -1106,6 +1106,13 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   organizador decide** (o padrão) e uma **derrota automática** com 2, 3, 5, 10 ou 15 minutos fora na própria vez; com
   o tempo marcado, o aviso e a decisão do Judge continuam valendo antes dele. A [Sala do Tempo](#sala-do-tempo), que é
   contra o bot, segue com os 2 minutos.
+- **Derrota por decisão do Judge:** no painel do Judge, **🏳 Derrota: {jogador}** encerra o jogo em andamento a favor
+  do oponente (uma penalidade, conduta, o que o Judge decidir), com o jogador conectado ou não. O Judge e o organizador
+  podem aplicar; o **motivo é obrigatório** e não há desfazer. Numa série (melhor de 3 ou de 5), o Judge escolhe se
+  vale **só este jogo** (game loss: a série segue) ou **a partida inteira** (match loss: a série fecha na hora a favor
+  do oponente, com os jogos que faltavam para ele). Fica registrada nas **Ocorrências** do torneio (quem decidiu, com
+  que papel, a quem, se foi o jogo ou a partida, em qual jogo e o motivo), fecha o chamado aberto, aparece no histórico
+  e no replay da partida ("Fulano (Judge) aplicou a derrota a Beltrano") e o jogador recebe o aviso com o motivo.
 - **Correção de resultados:** um placar lançado errado pode ser corrigido em qualquer rodada, inclusive passadas (a
   classificação é recalculada). Na chave, corrigir quem venceu troca o jogador da partida seguinte, desde que ela
   ainda não tenha começado (senão, corrija ou zere antes a partida seguinte). Resultados do suíço não mudam depois

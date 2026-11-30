@@ -976,9 +976,11 @@ export type CallReason = (typeof CALL_REASONS)[number];
  * `app_fixed`/`app_unfixed` = erro do app, com ou sem correção na mesa (os dois abrem o chamado de ajuste
  * da plataforma, `APP_OUTCOMES`), `rules` = dúvida de regra, `conduct` = conduta, `other` = outro (com o relato).
  * Oponente desconectado: `disconnect_back` = o Judge esperou e a partida seguiu; `disconnect_loss` = o Judge
- * aplicou a derrota no jogo a quem não voltou (o chamado fecha sozinho com ele).
+ * aplicou a derrota no jogo a quem não voltou (o chamado fecha sozinho com ele). `game_loss` = o Judge aplicou a
+ * derrota no jogo a um jogador por decisão dele (também fecha sozinho, com o motivo na nota); `match_loss` = o
+ * mesmo, na partida inteira.
  */
-export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'other'] as const;
+export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'game_loss', 'match_loss', 'other'] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 export const APP_OUTCOMES: readonly CallOutcome[] = ['app_fixed', 'app_unfixed'];
 
@@ -1136,8 +1138,13 @@ export function fileFixReports(db: DB, tournamentId: string, matchId: number) {
 
 // ------------------------------------------------------------------ modo manual do Judge (auditoria)
 
-/** `loss` = derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`); `undo` só existe nos registros antigos. */
-export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss';
+/**
+ * `loss` = derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`); `game_loss` = derrota
+ * no jogo por decisão do Judge (`payload`: `{ userId, name, opponent }`, `note`: o motivo, sempre); `undo` só existe
+ * nos registros antigos. `match_loss` = o mesmo, na partida inteira (`payload` também com `wins`, o placar final
+ * da série na ordem p1, p2).
+ */
+export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss' | 'game_loss' | 'match_loss';
 /** Papel de quem interveio naquele momento (o Judge da lista perde o modo manual quando o torneio termina). */
 export type InterventionRole = 'admin' | 'dev' | 'organizer' | 'judge';
 

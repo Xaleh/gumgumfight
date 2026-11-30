@@ -27,6 +27,8 @@ const OUTCOME_TEXT: Record<CallOutcome, string> = {
   conduct: 'conduta',
   disconnect_back: 'oponente desconectado: o Judge esperou e a partida seguiu',
   disconnect_loss: 'oponente desconectado: derrota aplicada pelo Judge',
+  game_loss: 'derrota no jogo aplicada pelo Judge',
+  match_loss: 'derrota na partida aplicada pelo Judge',
   other: 'outro',
 };
 

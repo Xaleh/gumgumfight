@@ -1746,6 +1746,25 @@ tem, e `lastAction`.
   minutos; 400 `invalidDisconnectMin`): com um tempo marcado, a sala leva `disconnectMs` e o jogador que ficar esse
   tempo desconectado **na própria vez** perde o jogo sozinho (o mesmo mecanismo do abandono das outras filas); o aviso
   e a decisão do Judge continuam valendo antes disso.
+- **Derrota por decisão do Judge** (`POST …/matches/:m/game-loss {userId, note}`, Judge ou organizador; `note` com 3+
+  letras, senão 400 `gameLossReasonRequired`): o jogador perde o jogo em andamento esteja ele conectado ou não.
+  `Room.judgeLoss(seat, judge)` (com o nome público de quem decidiu) não confere a conexão e encerra o jogo com
+  `{ type: 'timeout', player, judge }`: o motor escreve `log.winJudgeLoss` ("{judge} (Judge) aplicou a derrota a
+  {player}.") e o replay mostra "Derrota aplicada pelo Judge" (`replay.judgeLoss`/`replay.judgeDecision`). A auditoria
+  ganha a intervenção `game_loss` (`payload`: `{ userId, name, opponent }`, `note`: o motivo, `game`: o jogo da
+  série), que as Ocorrências mostram como "aplicou a derrota a X no jogo N (decisão do Judge)" com o motivo embaixo; o
+  chamado aberto fecha com o desfecho `game_loss` (como `disconnect_loss`, não se escolhe ao retomar) e o jogador
+  recebe `judgeGameLossBody` com o motivo. Web: botões **🏳 Derrota: {nome}** no painel (`GameLoss` em `Judge.tsx`),
+  com o campo do motivo, a confirmação e o aviso de que não há volta. É a derrota **no jogo**: a série segue.
+  **Match loss** (`POST …/matches/:m/match-loss {userId, note}`, mesmo handler `judgeDecisionLoss`, mesmas regras):
+  `Room.judgeLoss(seat, judge, true)` anota `tournament.matchLoss = seat` na sala (exposto em `info().tournament.matchLoss`
+  só com o jogo encerrado, para a mesa atrasada não adiantar o fim) e encerra com `{ type: 'timeout', player, judge,
+  match: true }` (`log.winJudgeMatchLoss`, `replay.judgeMatchLoss`). O fim do jogo passa por `reportFromGame` (síncrono,
+  soma a vitória); se a série ainda não fechou, a rota grava o placar com o oponente nos jogos que faltavam
+  (`setMatchScore`, o placar do jogador fica como estava). Intervenção `match_loss` (`payload` com `wins`, o placar final
+  p1/p2), desfecho `match_loss` no chamado, aviso `judgeMatchLossBody`. Web: numa série (`bestOf > 1`) o formulário da
+  derrota mostra "A derrota vale: só este jogo / a partida inteira"; `seriesAfter` (`Online.tsx`) dá a série por
+  decidida com `matchLoss`, então a tela de fim não oferece o próximo jogo.
 - **Modo manual** (enquanto nem toda carta faz exatamente o que deveria): quem responde pela partida corrige a mesa e
   responde no lugar do jogador, para ele não perder por falta de automação. **Não há desfazer**: a rota `…/undo` e
   `Room.judgeUndo` saíram (pedido dos organizadores: jogada feita não volta). **Quem**: Admin e Dev em qualquer torneio, o

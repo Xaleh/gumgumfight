@@ -1,7 +1,8 @@
 // Judge na mesa: a faixa de "partida pausada" (para todos) e o painel do Judge (quem entrou
 // na sala como Judge do torneio ou organizador): pausar, retomar com o relato, conferir as jogadas
-// e o que cada jogador escolheu, dar warnings e o modo manual (corrigir a mesa e responder no lugar
-// do jogador quando uma carta não fez o que devia). Não há desfazer: jogada feita não volta.
+// e o que cada jogador escolheu, dar warnings, aplicar a derrota no jogo a um jogador (com o motivo, que fica
+// nas ocorrências) e o modo manual (corrigir a mesa e responder no lugar do jogador quando uma carta não fez
+// o que devia). Não há desfazer: jogada feita não volta.
 
 import { cardDef, type ManualOp, type ManualZone, type PlayerId } from '@gumgum/engine';
 import { useEffect, useRef, useState } from 'react';
@@ -35,8 +36,16 @@ const CALL_TURNS = 3;
  * desfazer do Judge: os dois continuam só como rótulo dos chamados antigos, nas ocorrências do torneio.
  */
 const OFFERED_REASONS = CALL_REASONS.filter((r) => r !== 'misclick');
-/** "Derrota aplicada ao desconectado" (`disconnect_loss`) também não se escolhe: o chamado fecha com ele quando o Judge aplica a derrota. */
-const OFFERED_OUTCOMES = CALL_OUTCOMES.filter((o) => o !== 'misclick' && o !== 'disconnect_loss');
+/**
+ * As derrotas (`disconnect_loss`, ao desconectado; `game_loss` e `match_loss`, por decisão do Judge) também não se
+ * escolhem: o chamado fecha com elas quando o Judge aplica a derrota.
+ */
+const LOSS_OUTCOMES: readonly CallOutcome[] = ['disconnect_loss', 'game_loss', 'match_loss'];
+const OFFERED_OUTCOMES = CALL_OUTCOMES.filter((o) => o !== 'misclick' && !LOSS_OUTCOMES.includes(o));
+
+/** Derrota por decisão do Judge: neste jogo (`game`) ou na partida inteira, a série (`match`). */
+type LossScope = 'game' | 'match';
+type LossDraft = { seat: PlayerId; reason: string; scope: LossScope };
 
 /**
  * "Chamar o Judge" do jogador: o que aconteceu (um toque), a jogada do problema (uma linha do próprio
@@ -259,6 +268,8 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
   const room = online.room;
   const [note, setNote] = useState('');
   const [warning, setWarning] = useState<{ seat: PlayerId; reason: string } | null>(null);
+  /** Derrota por decisão do Judge: o jogador escolhido, o motivo (obrigatório) e se vale o jogo ou a partida. */
+  const [loss, setLoss] = useState<LossDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -431,6 +442,22 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
               </button>
             </form>
           )}
+          {playing && (
+            <GameLoss
+              players={room.players}
+              bestOf={tour.bestOf}
+              loss={loss}
+              setLoss={setLoss}
+              busy={busy}
+              onApply={({ seat, reason: why, scope }) => {
+                const p = room.players[seat];
+                const match = scope === 'match' && tour.bestOf > 1;
+                if (!p?.userId || !window.confirm(t(match ? 'judge.matchLossAsk' : 'judge.gameLossAsk', { name: p.name }))) return;
+                const apply = match ? api.tournaments.matchLoss : api.tournaments.gameLoss;
+                void run(() => apply(tour.id, tour.matchId, p.userId!, why).then(() => setLoss(null)), t(match ? 'judge.matchLossDone' : 'judge.lossDone', { name: p.name }));
+              }}
+            />
+          )}
           {error && <div className="error small">{error}</div>}
           {done && <div className="judge-done small">{done}</div>}
           <p className="muted small">{t('judge.panelHint')}</p>
@@ -450,6 +477,84 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Derrota por decisão do Judge (ou do organizador): o jogador perde na hora, esteja na mesa ou não, e o oponente
+ * vence. Numa série (melhor de 3 ou de 5), o Judge escolhe se vale só este jogo (game loss) ou a partida inteira
+ * (match loss: a série fecha a favor do oponente). O motivo é obrigatório: vai para as ocorrências do torneio,
+ * para o organizador ter o rastro da decisão, e para o aviso ao jogador. Não há desfazer.
+ */
+function GameLoss({
+  players,
+  bestOf,
+  loss,
+  setLoss,
+  busy,
+  onApply,
+}: {
+  players: Array<{ name: string; userId?: string | null }>;
+  bestOf: number;
+  loss: LossDraft | null;
+  setLoss: (l: LossDraft | null) => void;
+  busy: boolean;
+  onApply: (l: LossDraft) => void;
+}) {
+  const t = useT();
+  const target = loss ? players[loss.seat] : null;
+  const series = bestOf > 1;
+  const match = series && loss?.scope === 'match';
+  return (
+    <>
+      <div className="judge-warn-row">
+        {players.map((p, i) =>
+          p.userId ? (
+            <button
+              key={i}
+              className={['btn', 'small', loss?.seat === i ? 'on' : ''].join(' ')}
+              disabled={busy}
+              aria-pressed={loss?.seat === i}
+              onClick={() => setLoss(loss?.seat === i ? null : { seat: i as PlayerId, reason: loss?.reason ?? '', scope: loss?.scope ?? 'game' })}
+            >
+              {t('judge.gameLossBtn', { name: p.name })}
+            </button>
+          ) : null,
+        )}
+      </div>
+      {loss && target && (
+        <form
+          className="judge-warn-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (loss.reason.trim().length >= 3) onApply({ ...loss, reason: loss.reason.trim() });
+          }}
+        >
+          {series && (
+            <fieldset className="judge-outcomes">
+              <legend className="small judge-label">{t('judge.lossScopeTitle')}</legend>
+              {(['game', 'match'] as const).map((scope) => (
+                <label key={scope} className={['judge-outcome', 'small', loss.scope === scope ? 'on' : ''].join(' ')}>
+                  <input type="radio" name="judge-loss-scope" checked={loss.scope === scope} onChange={() => setLoss({ ...loss, scope })} />
+                  {t(scope === 'match' ? 'judge.lossScopeMatch' : 'judge.lossScopeGame', { n: bestOf })}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <p className="muted small">{t(match ? 'judge.matchLossHint' : 'judge.gameLossHint', { name: target.name })}</p>
+          <input
+            className="admin-search"
+            maxLength={300}
+            placeholder={t('judge.gameLossPlaceholder')}
+            value={loss.reason}
+            onChange={(e) => setLoss({ ...loss, reason: e.target.value })}
+          />
+          <button className="btn small danger" type="submit" disabled={busy || loss.reason.trim().length < 3}>
+            {t(match ? 'judge.matchLossConfirm' : 'judge.gameLossConfirm', { name: target.name })}
+          </button>
+        </form>
+      )}
+    </>
   );
 }
 
@@ -476,7 +581,17 @@ function CallBox({ call, onSeePlay }: { call: JudgeCall; onSeePlay: () => void }
   );
 }
 
-const HELP: MessageKey[] = ['judge.helpPause', 'judge.helpPlays', 'judge.helpManual', 'judge.helpFix', 'judge.helpBehalf', 'judge.helpAway', 'judge.helpResume', 'judge.helpWarnings'];
+const HELP: MessageKey[] = [
+  'judge.helpPause',
+  'judge.helpPlays',
+  'judge.helpManual',
+  'judge.helpFix',
+  'judge.helpBehalf',
+  'judge.helpAway',
+  'judge.helpResume',
+  'judge.helpGameLoss',
+  'judge.helpWarnings',
+];
 
 /** O que o Judge e o organizador podem fazer na mesa, na ordem em que costuma acontecer. */
 function JudgeHelp() {

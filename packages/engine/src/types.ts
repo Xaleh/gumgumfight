@@ -1690,8 +1690,12 @@ export type Action =
   | { type: 'counter'; player: PlayerId; uid: string; target?: string }
   | { type: 'pass'; player: PlayerId }
   | { type: 'concede'; player: PlayerId }
-  /** O jogador ficou sem tempo (só o servidor das partidas online envia). */
-  | { type: 'timeout'; player: PlayerId; abandoned?: boolean }
+  /**
+   * O jogador ficou sem tempo (só o servidor das partidas online envia). `abandoned`: saiu da mesa e não
+   * voltou. `judge`: o nome do Judge (ou do organizador) que aplicou a derrota por decisão dele; com `match`,
+   * a derrota vale a partida inteira (a série de torneio), não só este jogo.
+   */
+  | { type: 'timeout'; player: PlayerId; abandoned?: boolean; judge?: string; match?: boolean }
   | { type: 'manual'; player: PlayerId; op: ManualOp }
   /**
    * Correção do Judge no modo manual de torneio (só o servidor envia, pela rota do Judge): `op` feita

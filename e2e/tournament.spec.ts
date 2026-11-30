@@ -97,6 +97,58 @@ test('torneio no desktop: quem assiste vê as mãos de verso; oponente desconect
   await expect(stay.locator('.tour-my-result')).toHaveText(`${label('tour.resultWin')} ${label('tour.waitNextRound')}`, { timeout: 20_000 });
 });
 
+test('torneio em melhor de 3: o Judge aplica a derrota na partida inteira a um jogador na mesa, com o motivo, e o organizador vê nas Ocorrências', async ({
+  page: organizer,
+  newPlayer,
+}) => {
+  test.setTimeout(3 * 60_000);
+  const ana = await newPlayer();
+  const bia = await newPlayer();
+  await login(organizer, 'Org Decisão', 'organizer');
+  await login(ana, 'Ana Decisão');
+  await login(bia, 'Bia Decisão');
+  // O apelido é o nome que a mesa mostra (sem ele, o jogador aparece como "Pirata …").
+  for (const [p, name] of [
+    [ana, 'Ana Decisão'],
+    [bia, 'Bia Decisão'],
+  ] as const) {
+    expect((await p.request.put('/api/players/me', { data: { name } })).ok()).toBe(true);
+  }
+  await openHome(organizer);
+  const id = await createTournament(organizer, `Torneio Decisão ${Date.now()}`, { bestOf3: true });
+  await seatFirstRound(organizer, [ana, bia], id, { bestOf3: true });
+  const [first, second] = await playToFirstTurn(ana, bia);
+  const loser = first === ana ? 'Ana Decisão' : 'Bia Decisão';
+
+  // O organizador entra na mesa como Judge: com os dois conectados, a derrota pede o motivo antes de valer. Numa
+  // série, o Judge escolhe se vale só o jogo (o padrão) ou a partida inteira.
+  await organizer.goto('/');
+  await openLiveMatch(organizer);
+  await organizer.getByRole('button', { name: label('tour.watchAsJudge'), exact: true }).click();
+  await organizer.getByRole('button', { name: t('judge.gameLossBtn', { name: loser }), exact: true }).click();
+  await expect(organizer.getByRole('button', { name: t('judge.gameLossConfirm', { name: loser }), exact: true })).toBeVisible();
+  await organizer.getByRole('radio', { name: t('judge.lossScopeMatch', { n: 3 }), exact: true }).check();
+  const apply = organizer.getByRole('button', { name: t('judge.matchLossConfirm', { name: loser }), exact: true });
+  await expect(apply).toBeDisabled();
+  await organizer.getByPlaceholder(label('judge.gameLossPlaceholder'), { exact: true }).fill('Ofensas no chat');
+  await organizer.locator('.judge-panel').screenshot({ path: test.info().outputPath('painel-derrota.png') });
+  organizer.once('dialog', (d) => d.accept());
+  await apply.click();
+
+  // O jogo termina na hora, a favor do oponente, e a série acaba: sem "próximo jogo", só a volta ao torneio.
+  await expectResult(second, 'victory', 'game.backToTournament');
+  await expectResult(first, 'defeat', 'game.backToTournament');
+  await expect(first.getByText(label('online.seriesOver'))).toBeVisible();
+
+  // O rastro para o organizador: quem decidiu, a quem, em qual jogo e o motivo.
+  await organizer.goto(inviteUrl(id));
+  await organizer.getByRole('button', { name: label('tour.tabIncidents'), exact: true }).click();
+  const row = organizer.locator('.tour-incident-list li').filter({ hasText: t('tour.intervention.match_loss', { name: loser, game: 1 }) });
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(row).toContainText('Ofensas no chat');
+  await organizer.locator('.tour-incidents').screenshot({ path: test.info().outputPath('ocorrencias.png') });
+});
+
 test('inscrição pelo link de convite no celular @iphone', async ({ page: organizer, newPlayer }) => {
   const player = await newPlayer();
   await login(organizer, 'Org Celular', 'organizer');

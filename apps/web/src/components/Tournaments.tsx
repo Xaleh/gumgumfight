@@ -2687,7 +2687,7 @@ function Incidents({
               <li key={i.id}>
                 <b>{dots(where(i.match), tr('tour.interventionBy', { name: i.byName, role: tr(`tour.interventionRole.${i.role}`) }))}</b>
                 <span className="small">
-                  {dots(tr(`tour.intervention.${i.kind}`, { n: i.removedCount, name: (i.payload as { name?: string } | null)?.name ?? '?' }), time(i.at, locale))}
+                  {dots(tr(`tour.intervention.${i.kind}`, { n: i.removedCount, game: i.game, name: (i.payload as { name?: string } | null)?.name ?? '?' }), time(i.at, locale))}
                 </span>
                 {i.note && <span className="small tour-incident-note">{i.note}</span>}
               </li>

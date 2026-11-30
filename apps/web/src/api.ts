@@ -1358,6 +1358,18 @@ export const api = {
     /** O Judge (ou o organizador) aplica a derrota neste jogo ao jogador que desconectou e não voltou. */
     loss: (id: string, matchId: number, userId: string, note?: string) =>
       send<void>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/loss`, { userId, ...(note ? { note } : {}) }),
+    /**
+     * O Judge (ou o organizador) aplica a derrota neste jogo a um jogador por decisão dele, conectado ou não. O motivo
+     * é obrigatório e fica nas ocorrências do torneio.
+     */
+    gameLoss: (id: string, matchId: number, userId: string, note: string) =>
+      send<void>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/game-loss`, { userId, note }),
+    /**
+     * Derrota na partida inteira (match loss): o jogo em andamento termina e a série fecha a favor do oponente, com
+     * os jogos que faltavam para ele. Motivo obrigatório, como em `gameLoss`.
+     */
+    matchLoss: (id: string, matchId: number, userId: string, note: string) =>
+      send<void>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/match-loss`, { userId, note }),
     /** O chamado aberto da partida, para o painel do Judge (null = nenhum). */
     callInfo: (id: string, matchId: number) => get<{ call: JudgeCall | null }>(`/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/call`),
     /** O Judge (ou o organizador) retoma a partida, com o desfecho do chamado e o relato ao organizador. */
@@ -1706,6 +1718,8 @@ export interface OnlineRoomInfo {
     game: number;
     bestOf: number;
     score: number[];
+    /** O assento que levou a derrota na partida inteira pelo Judge (match loss): a série acabou com este jogo. */
+    matchLoss?: PlayerId;
     /** Oponente desconectado há tanto tempo (ms): a mesa avisa quem ficou para chamar o Judge (servidores antigos não mandam). */
     awayNoticeMs?: number;
     /** Derrota automática do desconectado, na própria vez, marcada pelo organizador (ms); null = só o Judge ou o organizador decide. */
@@ -2198,8 +2212,11 @@ export interface LobbyChat {
 export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'disconnect', 'other'] as const;
 export type CallReason = (typeof CALL_REASONS)[number];
 /** O desfecho com que o Judge fecha o chamado; os de erro do app abrem o chamado de ajuste da plataforma. */
-/** `disconnect_back`: o Judge esperou o desconectado e a partida seguiu; `disconnect_loss`: aplicou a derrota no jogo (o chamado fecha sozinho). */
-export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'other'] as const;
+/**
+ * `disconnect_back`: o Judge esperou o desconectado e a partida seguiu; `disconnect_loss`: aplicou a derrota no jogo (o chamado fecha sozinho);
+ * `game_loss`/`match_loss`: aplicou a derrota no jogo ou na partida inteira por decisão dele (também fecham sozinhos).
+ */
+export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'game_loss', 'match_loss', 'other'] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 export const APP_OUTCOMES: readonly CallOutcome[] = ['app_fixed', 'app_unfixed'];
 
@@ -2257,8 +2274,12 @@ export interface TournamentIncidents {
     matchId: number;
     game: number;
     role: 'admin' | 'dev' | 'organizer' | 'judge';
-    /** `loss`: derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`). */
-    kind: 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss';
+    /**
+     * `loss`: derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`); `game_loss`: derrota no
+     * jogo por decisão do Judge (`payload`: `{ userId, name, opponent }`, o motivo em `note`); `match_loss`: o mesmo, na
+     * partida inteira (`payload` também com `wins`, o placar final da série na ordem p1, p2).
+     */
+    kind: 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss' | 'game_loss' | 'match_loss';
     payload: unknown;
     removedCount: number;
     note: string | null;

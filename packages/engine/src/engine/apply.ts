@@ -63,9 +63,13 @@ export function applyAction(prev: GameState, action: Action): GameState {
     const reason =
       action.type === 'concede'
         ? lg('winConcede', `${name} desistiu.`, { player: name })
-        : action.abandoned
-          ? lg('winAbandoned', `${name} abandonou a partida.`, { player: name })
-          : lg('winTimeout', `${name} ficou sem tempo.`, { player: name });
+        : action.judge
+          ? action.match
+            ? lg('winJudgeMatchLoss', `${action.judge} (Judge) aplicou a derrota na partida a ${name}.`, { player: name, judge: action.judge })
+            : lg('winJudgeLoss', `${action.judge} (Judge) aplicou a derrota a ${name}.`, { player: name, judge: action.judge })
+          : action.abandoned
+            ? lg('winAbandoned', `${name} abandonou a partida.`, { player: name })
+            : lg('winTimeout', `${name} ficou sem tempo.`, { player: name });
     // Com dois jogadores a partida acaba; numa mesa maior ele é eliminado e a mesa segue.
     eliminate(state, [p], () => reason, reason);
     if (state.phase !== 'gameover') {
