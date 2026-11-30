@@ -49,7 +49,7 @@ const tickets: Record<keyof typeof ticketsPtBR, string> = {
   'tix.storeNew': '新しいストア',
   'tix.storeEditTitle': 'ストアを編集',
   'tix.storeName': 'ストア名',
-  'tix.storeNamePlaceholder': 'Café com One Piece',
+  'tix.storeNamePlaceholder': 'Loja GumGum',
   'tix.storeDomain': 'ストアのアドレス',
   'tix.storeDomainPlaceholder': 'yourstore.com',
   'tix.storeSecret': 'Webhookのシークレット',

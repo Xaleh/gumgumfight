@@ -60,7 +60,7 @@ const ticketsPtBR = {
   'tix.storeNew': 'Nova loja',
   'tix.storeEditTitle': 'Editar loja',
   'tix.storeName': 'Nome da loja',
-  'tix.storeNamePlaceholder': 'Café com One Piece',
+  'tix.storeNamePlaceholder': 'Loja GumGum',
   'tix.storeDomain': 'Endereço da loja',
   'tix.storeDomainPlaceholder': 'sualoja.com.br',
   'tix.storeSecret': 'Segredo dos webhooks',
