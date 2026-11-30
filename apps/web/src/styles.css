@@ -1407,6 +1407,25 @@ input[type='number'] {
   line-height: 1.25;
   color: #e6d6b4;
 }
+/* "partidas ao vivo" e "na fila agora": levam aos blocos "Ao vivo agora" e "Modos de jogo" da Home */
+.hero-stat-link {
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.hero-stat-link:hover {
+  background: rgba(253, 245, 224, 0.1);
+  border-color: rgba(253, 245, 224, 0.3);
+}
+.hero-stat-link:focus-visible {
+  outline: 2px solid var(--brand-yellow);
+  outline-offset: 2px;
+}
+#home-live-block {
+  scroll-margin-top: 84px;
+}
 /* Desafio do dia (DailyChallenge.tsx: DailyCard) */
 .daily-card {
   flex: 1 1 auto;
