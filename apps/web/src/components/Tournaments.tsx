@@ -48,7 +48,7 @@ import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
 import { SupportModal } from './Support';
 import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
-import { ChoiceCards, Field, FormSection, Note, ToggleRow } from './TourFormParts';
+import { ChoiceCards, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
 
 /** Kit de divulgação: carregado só quando aberto (desenho em canvas e geradores de ZIP/PDF). */
@@ -536,6 +536,7 @@ function TournamentForm({
     maxWarnings: initial?.maxWarnings ?? null,
     disconnectMin: initial?.disconnectMin ?? null,
     toleranceMin: initial?.toleranceMin ?? 5,
+    clockMin: initial?.clockMin ?? DEFAULT_CLOCK_MIN,
     official: initial?.official ?? false,
     prize: initial?.prize ?? null,
     sponsorId: initial?.sponsor?.id ?? null,
@@ -753,6 +754,9 @@ function TournamentForm({
 
           <FormSection id="tf-table" icon="⚖️" title={tr('tf.sectionTable')} hint={tr('tf.sectionTableHint')}>
             <div className="tf-grid">
+              <Field id="tour-clock" label={tr('tour.clockLabel')} hint={tr('tour.clockHint')}>
+                <ClockSelect id="tour-clock" value={form.clockMin ?? DEFAULT_CLOCK_MIN} onChange={(n) => set('clockMin', n)} />
+              </Field>
               <Field id="tour-warnings" label={tr('tour.maxWarnings')} hint={tr('tour.maxWarningsHint')}>
                 <select id="tour-warnings" className="admin-search" value={form.maxWarnings ?? ''} onChange={(e) => set('maxWarnings', e.target.value ? Number(e.target.value) : null)}>
                   <option value="">{tr('tour.maxWarningsNone')}</option>

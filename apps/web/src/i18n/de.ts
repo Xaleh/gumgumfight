@@ -1305,6 +1305,10 @@ export default {
   'tour.maxWarningsNone': 'Kein Limit (der Veranstalter entscheidet von Fall zu Fall)',
   'tour.maxWarningsN': '{n|# Verwarnung|# Verwarnungen}',
   'tour.maxWarningsHint': 'Der Judge gibt Spielern Verwarnungen. Wird das Limit erreicht, wird der Veranstalter benachrichtigt und entscheidet, ob der Spieler ausgeschlossen wird; die nächste Runde wird erst nach der Entscheidung erstellt.',
+  'tour.clockLabel': 'Zeit pro Spieler und Spiel',
+  'tour.clockOption': '{n|# Minute|# Minuten}',
+  'tour.clockDefault': '{n|# Minute|# Minuten} (Standard)',
+  'tour.clockHint': 'Die Uhr läuft nur im Zug des Spielers; wer keine Zeit mehr hat, verliert das Spiel. Jedes Spiel eines Best-of-3 beginnt mit voller Zeit.',
   'tour.disconnect': 'Verbindungsabbruch während der Partie',
   'tour.disconnectJudge': 'Nur der Judge oder der Veranstalter entscheidet',
   'tour.disconnectAuto': 'Automatische Niederlage nach {n|# Minute|# Minuten} Abwesenheit',
@@ -3058,6 +3062,7 @@ export default {
   'errors.invalidStartDate': 'Ungültiges Startdatum.',
   'errors.checkInNeedsStart': 'Check-in und automatischer Start brauchen Startdatum und -uhrzeit.',
   'errors.invalidTolerance': 'Ungültige Frist ({min} bis {max} Minuten).',
+  'errors.invalidClockMin': 'Ungültige Zeit pro Spieler ({min} bis {max} Minuten).',
   // ---- Turniere: Veranstalter ----
   'errors.tourNotFound': 'Turnier nicht gefunden.',
   'errors.tourManageForbidden': 'Nur der Turnierveranstalter (oder ein Admin) kann das tun.',

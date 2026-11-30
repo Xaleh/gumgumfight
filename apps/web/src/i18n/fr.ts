@@ -1305,6 +1305,10 @@ export default {
   'tour.maxWarningsNone': 'Sans limite (l’organisateur décide au cas par cas)',
   'tour.maxWarningsN': '{n|# avertissement|# avertissements}',
   'tour.maxWarningsHint': 'Le Judge donne des avertissements aux joueurs. Quand la limite est atteinte, l’organisateur est prévenu et décide s’il élimine le joueur ; la ronde suivante n’est générée qu’après la décision.',
+  'tour.clockLabel': 'Temps de chaque joueur par manche',
+  'tour.clockOption': '{n|# minute|# minutes}',
+  'tour.clockDefault': '{n|# minute|# minutes} (par défaut)',
+  'tour.clockHint': 'L’horloge ne tourne que pendant le tour du joueur ; celui qui n’a plus de temps perd la manche. Chaque manche d’un best of 3 commence avec le temps complet.',
   'tour.disconnect': 'Joueur déconnecté pendant la partie',
   'tour.disconnectJudge': 'Seul le Judge ou l’organisateur décide',
   'tour.disconnectAuto': 'Défaite automatique après {n|# minute|# minutes} d’absence',
@@ -3058,6 +3062,7 @@ export default {
   'errors.invalidStartDate': 'Date de début invalide.',
   'errors.checkInNeedsStart': 'Le check-in et le démarrage automatique nécessitent une date et une heure de début.',
   'errors.invalidTolerance': 'Délai de tolérance invalide ({min} à {max} minutes).',
+  'errors.invalidClockMin': 'Temps par joueur invalide ({min} à {max} minutes).',
   // ---- torneios: organizador ----
   'errors.tourNotFound': 'Tournoi introuvable.',
   'errors.tourManageForbidden': 'Seul l’organisateur du tournoi (ou un admin) peut faire cela.',

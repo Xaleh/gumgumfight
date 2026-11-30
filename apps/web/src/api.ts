@@ -1043,6 +1043,7 @@ export interface LeagueWeeklyInput {
     topCut?: number | null;
     maxPlayers?: number | null;
     toleranceMin?: number;
+    clockMin?: number;
     description?: string;
   };
 }
@@ -1821,6 +1822,8 @@ export interface TournamentInput {
   disconnectMin: number | null;
   /** Minutos para entrar na sala em cada rodada (1 a 60). */
   toleranceMin: number;
+  /** Relógio de cada jogador em cada jogo, em minutos (5 a 60; padrão 20). */
+  clockMin?: number;
   /** Só admin: torneio do time (Torneio da Tripulação), prêmio, loja patrocinadora e inscrição antecipada de 48 h para Almirantes. */
   official?: boolean;
   prize?: string | null;
@@ -2586,6 +2589,8 @@ export interface TournamentDetail {
   roundsAuto: boolean;
   /** Relógio de cada jogador em cada jogo (ms): quem zera o tempo perde. */
   clockMs: number;
+  /** O mesmo relógio em minutos, como o organizador escolheu (servidores antigos não mandam). */
+  clockMin?: number;
   maxPlayers: number | null;
   startsAt: string | null;
   /** Torneio com hora marcada: check-in, início automático (opção) e W.O. por ausência. */

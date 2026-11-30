@@ -20,6 +20,8 @@ test('torneio suíço: criar, inscrever, jogar a rodada e encerrar @iphone', asy
   // O organizador cria o torneio (suíço, Standard, sem data: começa à mão).
   await openHome(organizer);
   const id = await createTournament(organizer, `Torneio E2E ${Date.now()}`);
+  // A página do torneio diz o tempo de cada jogador (o ⏱ do texto fica na coluna do ícone).
+  await expect(organizer.getByText(t('tour.clockInfo', { clock: t('tour.clockMin', { m: 20 }) }).replace(/^⏱\uFE0F?\s*/u, ''), { exact: true })).toBeVisible();
 
   // Os jogadores entram pelo link de convite e se inscrevem, o organizador começa e abre a rodada, e cada um entra
   // na sala da mesa. Eles jogam; quem não começou desiste.
