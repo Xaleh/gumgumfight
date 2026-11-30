@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { createSession, type Role, setUserRole, upsertGoogleUser } from '../src/auth/store';
@@ -186,5 +190,30 @@ describe('SseMetrics', () => {
     const m2 = new SseMetrics({ db, now: () => t });
     m2.track('online', 'r2:c');
     expect(m2.snapshot().hours[0]).toMatchObject({ opened: 4, peak: 2 });
+  });
+
+  it('banco ocupado por outro processo: o relógio não derruba o servidor e as contagens ficam para a próxima', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gg-sse-'));
+    const db = openDb(join(dir, 'm.db'));
+    db.exec('PRAGMA busy_timeout = 0'); // falha na hora, sem esperar a vez
+    const other = new DatabaseSync(join(dir, 'm.db'));
+    const t = Date.UTC(2026, 10, 25, 10, 0, 0);
+    const m = new SseMetrics({ db, now: () => t });
+    m.track('online', 'r1:a').close();
+    other.exec('BEGIN IMMEDIATE'); // outro processo segura a escrita
+    expect(() => m.flush()).toThrow(/locked/);
+    const errors: unknown[] = [];
+    m.track('online', 'r1:b');
+    m.start(5, (err) => errors.push(err));
+    await new Promise((r) => setTimeout(r, 40));
+    expect(errors.length).toBeGreaterThan(0);
+    other.exec('ROLLBACK');
+    m.stop(); // ao parar, grava o que ficou
+    expect(new SseMetrics({ db, now: () => t }).snapshot().hours).toEqual([
+      { hour: '2026-11-25T10', opened: 2, clientClosed: 1, serverClosed: 0, reconnects: 0, peak: 1, seconds: 0 },
+    ]);
+    other.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

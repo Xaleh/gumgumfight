@@ -64,7 +64,7 @@ export function registerMonitorRoutes(app: FastifyInstance, deps: MonitorDeps) {
   const now = deps.now ?? Date.now;
   const release = deps.release ?? currentRelease();
   const startedAt = now();
-  sse.start();
+  sse.start(undefined, (err) => app.log.error(err, 'métricas dos canais SSE'));
   app.addHook('onClose', async () => sse.stop());
 
   // Erro lançado numa rota: grava os 5xx (os 4xx lançados, como corpo inválido, são do cliente).
