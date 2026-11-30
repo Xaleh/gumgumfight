@@ -40,8 +40,29 @@ export function execDonStep(state: GameState, frame: EffectFrame, step: DonStep,
       let qty = step.count;
       /** Quantos dos DON!! dados saem virados (o resto, ativos); só com `anyState` e os dois estados disponíveis. */
       let fromRested: number | undefined;
+      /** Vários alvos, quantidade escolhida carta a carta: quanto cada um recebe, na ordem de `t`. */
+      let each: number[] | undefined;
+      /** Quanto ainda dá para dar ao alvo `i`, descontado o que os alvos anteriores do mesmo dono já levam. */
+      const maxFor = (i: number): number => {
+        const g = giverOf(t[i]);
+        const taken = (each ?? []).reduce((sum, n, j) => (j < i && giverOf(t[j]) === g ? sum + n : sum), 0);
+        return Math.max(0, Math.min(step.count, poolOf(g) - taken));
+      };
       const stage = frame.memo?.[0];
-      if (frame.memo && (stage === 'qty' || stage?.startsWith('state:'))) {
+      if (frame.memo && stage === 'all') {
+        // Resposta de "dar o máximo a todos ou escolher?": a 2ª opção abre a pergunta carta a carta.
+        t = frame.memo.slice(1);
+        if (Number(frame.choice?.[0] ?? 0) === 1) each = [];
+        frame.choice = undefined;
+        frame.memo = undefined;
+      } else if (frame.memo && stage === 'each') {
+        // Resposta de "quantos DON!! dar a esta carta?" (do máximo para 0); as anteriores vêm em memo[1].
+        t = frame.memo.slice(2);
+        each = frame.memo[1] ? frame.memo[1].split(',').map(Number) : [];
+        each.push(Math.max(0, maxFor(each.length) - Number(frame.choice?.[0] ?? 0)));
+        frame.choice = undefined;
+        frame.memo = undefined;
+      } else if (frame.memo && (stage === 'qty' || stage?.startsWith('state:'))) {
         t = frame.memo.slice(1);
         if (stage === 'qty') {
           qty = Math.min(step.count, poolOf(giverOf(t[0]))) - Number(frame.choice?.[0] ?? 0);
@@ -82,6 +103,56 @@ export function execDonStep(state: GameState, frame: EffectFrame, step: DonStep,
           );
           return false;
         }
+        // Vários alvos ("give your Leader and all of your Characters up to 2 rested DON!! cards each", OP18-046;
+        // "give up to 2 of your Characters … up to 2 rested DON!! cards each", ST30): quem ativa decide quanto cada
+        // carta recebe. Com 1 DON!! por carta, alvos escolhidos e DON!! para todos, escolher os alvos já foi a decisão.
+        if (t.length > 1) {
+          const chose = typeof step.target === 'object' && !step.target.all;
+          const enough = t.every((_, i) => {
+            const g = giverOf(t[i]);
+            return poolOf(g) >= step.count * t.filter((u) => giverOf(u) === g).length;
+          });
+          if (!enough) each = [];
+          else if (step.count > 1 || !chose) {
+            // DON!! de sobra para o máximo em todas: uma pergunta só resolve o caso comum.
+            frame.memo = ['all', ...t];
+            askOption(
+              state,
+              frame,
+              frame.controller,
+              pr('howToGiveDonToEach', `${srcName}: cada carta pode receber até ${step.count} DON!! (${t.length} cartas). Como dar?`, { source: srcName, n: step.count, cards: t.length }),
+              ['Dar o máximo a todas', 'Escolher quanto cada carta recebe'],
+              ['engine.optGiveDonMaxToEach', 'engine.optGiveDonChooseEach'],
+            );
+            return false;
+          }
+        }
+      }
+      // Carta a carta, na ordem do campo: do máximo que ainda cabe para 0. Quem não tem mais o que receber é pulado.
+      if (each) {
+        while (each.length < t.length) {
+          const i = each.length;
+          const max = maxFor(i);
+          if (max === 0) {
+            each.push(0);
+            continue;
+          }
+          const g = giverOf(t[i]);
+          const left = poolOf(g) - each.reduce((sum, n, j) => (giverOf(t[j]) === g ? sum + n : sum), 0);
+          const name = cardDef(state, t[i]).name;
+          frame.memo = ['each', each.join(','), ...t];
+          askOption(
+            state,
+            frame,
+            frame.controller,
+            pr('howManyDonToGiveOf', `${srcName}: quantos DON!! dar a ${name}? (restam ${left} para distribuir)`, { source: srcName, target: name, left }),
+            Array.from({ length: max + 1 }, (_, k) => String(max - k)),
+            undefined,
+            undefined,
+            [t[i]],
+          );
+          return false;
+        }
       }
       // Virado ou ativo ("from its owner's cost area" aceita DON!! ativo, Q&A OP15): quem ativa escolhe
       // quantos saem virados, do máximo de virados para o mínimo.
@@ -110,10 +181,10 @@ export function execDonStep(state: GameState, frame: EffectFrame, step: DonStep,
           return false;
         }
       }
-      for (const uid of t) {
+      for (const [i, uid] of t.entries()) {
         const loc = locate(state, uid);
         const giver = giverOf(uid);
-        const n = Math.min(qty, poolOf(giver));
+        const n = Math.min(each ? each[i] : qty, poolOf(giver));
         if (loc && n > 0) {
           const rested = fromRested === undefined ? Math.min(n, giver.donRested) : Math.min(fromRested, giver.donRested, n);
           giver.donRested -= rested;
