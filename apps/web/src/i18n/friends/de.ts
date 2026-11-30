@@ -61,6 +61,8 @@ const friends = {
   'errors.tooManyFriendRequests': 'Zu viele Freundschaftsanfragen in kurzer Zeit. Versuche es später erneut.',
   'errors.friendNotFound': 'Kein Spieler mit diesem Freundescode.',
   'errors.ownFriendCode': 'Das ist dein eigener Freundescode.',
+  'errors.friendProfileNotFound': 'Dieser Spieler kann keine Freundschaftsanfragen erhalten.',
+  'errors.ownFriendProfile': 'Das ist dein eigenes Profil.',
   'errors.friendLimit': 'Du hast das Limit von {max} Freunden erreicht.',
   'errors.friendLimitOther': 'Dieser Spieler hat das Freundeslimit erreicht.',
   'errors.friendRequestNotFound': 'Freundschaftsanfrage nicht gefunden.',

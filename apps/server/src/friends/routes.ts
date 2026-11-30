@@ -30,6 +30,7 @@ import { fail } from '../errors';
 import type { Lobby } from '../online/lobby';
 import { type PushKey, pushText } from '../push/messages';
 import type { Notifier } from '../push/routes';
+import { profileAccount } from '../profiles/store';
 import { ensurePlayer } from '../stats/store';
 import type { YonkoTables } from '../yonko/routes';
 import { acceptFriend, areFriends, friendCode, friendship, friendSlots, isFriendCode, listFriendships, MAX_FRIENDS, removeFriend, requestFriend, userByFriendCode } from './store';
@@ -149,11 +150,17 @@ export function registerFriendRoutes(app: FastifyInstance, { db, user, lobby, yo
     };
   });
 
-  app.post<{ Body: { code?: unknown } }>('/api/friends/requests', async (req, reply) => {
+  /**
+   * Pedido de amizade pelo código (`{code}`) ou pela página do jogador (`{profile}`: o id do perfil público,
+   * que precisa estar visível e ser de uma conta Google).
+   */
+  app.post<{ Body: { code?: unknown; profile?: unknown } }>('/api/friends/requests', async (req, reply) => {
     const me = needUser(req, reply);
     if (!me) return reply;
     const code = req.body?.code;
-    if (!isFriendCode(code)) return reply.code(400).send(fail('invalidFriendCode', 'Código de amigo inválido.'));
+    const profile = req.body?.profile;
+    const byProfile = typeof profile === 'string';
+    if (!byProfile && !isFriendCode(code)) return reply.code(400).send(fail('invalidFriendCode', 'Código de amigo inválido.'));
     const at = now();
     const recent = (requests.get(me.id) ?? []).filter((t) => at - t < REQUEST_WINDOW_MS);
     if (recent.length >= REQUEST_LIMIT) {
@@ -161,9 +168,13 @@ export function registerFriendRoutes(app: FastifyInstance, { db, user, lobby, yo
     }
     recent.push(at);
     requests.set(me.id, recent);
-    const other = userByFriendCode(db, code);
-    if (!other) return reply.code(404).send(fail('friendNotFound', 'Nenhum jogador com esse código de amigo.'));
-    if (other === me.id) return reply.code(400).send(fail('ownFriendCode', 'Esse é o seu próprio código de amigo.'));
+    const other = byProfile ? profileAccount(db, profile) : userByFriendCode(db, code as string);
+    if (!other) {
+      return reply
+        .code(404)
+        .send(byProfile ? fail('friendProfileNotFound', 'Esse jogador não pode receber pedidos de amizade.') : fail('friendNotFound', 'Nenhum jogador com esse código de amigo.'));
+    }
+    if (other === me.id) return reply.code(400).send(fail(byProfile ? 'ownFriendProfile' : 'ownFriendCode', byProfile ? 'Esse é o seu próprio perfil.' : 'Esse é o seu próprio código de amigo.'));
     const before = friendship(db, me.id, other);
     // Aceitar um pedido recebido não ocupa vaga nova do outro lado: só o pedido novo é conferido.
     if (!before) {

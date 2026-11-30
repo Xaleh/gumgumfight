@@ -3,8 +3,9 @@
 // no navegador. A sala de espera e a mesa online estão em YonkoOnline.tsx.
 
 import { type CardData, type DeckList, type GameConfig, type TableRules, yonkoTableDeck } from '@gumgum/engine';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type DeckSummary, type YonkoSeatRef } from '../api';
+import { useDeckSync } from '../deckSync';
 import { useAuth } from '../auth';
 import { rememberDeck, yonkoLegal } from '../deckLibrary';
 import type { YonkoSetup } from '../game/useYonkoGame';
@@ -119,6 +120,8 @@ export function Yonko({
       .catch(() => undefined);
   }, []);
 
+  const reloadDecks = useCallback(() => api.decks().then(setDecks), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined));
   const mine = useMemo(() => yonkoDeckOf(decks, deckId), [decks, deckId]);
   // Os decks dos bots da mesa local: sorteados ao abrir e quando o Líder de quem joga muda.
   useEffect(() => {
@@ -368,6 +371,7 @@ export function Yonko({
           }}
           onClose={() => setPicking(false)}
           onFavorite={() => undefined}
+          onRefresh={reloadDecks}
         />
       )}
     </div>

@@ -61,6 +61,8 @@ const friends = {
   'errors.tooManyFriendRequests': 'Demasiadas solicitudes de amistad en poco tiempo. Inténtalo más tarde.',
   'errors.friendNotFound': 'Ningún jugador con ese código de amigo.',
   'errors.ownFriendCode': 'Ese es tu propio código de amigo.',
+  'errors.friendProfileNotFound': 'Este jugador no puede recibir solicitudes de amistad.',
+  'errors.ownFriendProfile': 'Ese es tu propio perfil.',
   'errors.friendLimit': 'Llegaste al límite de {max} amigos.',
   'errors.friendLimitOther': 'Ese jugador llegó al límite de amigos.',
   'errors.friendRequestNotFound': 'Solicitud de amistad no encontrada.',

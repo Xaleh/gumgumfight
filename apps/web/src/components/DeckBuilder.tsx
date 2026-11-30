@@ -41,6 +41,7 @@ import { DeckSuggestionsPanel } from './DeckSuggestions';
 import { DeckVersionsPanel } from './DeckVersions';
 import { HandTestPanel } from './HandTest';
 import { Icon } from './Icons';
+import { PageMenu } from './AppShell';
 
 interface Draft {
   id: string | null; // null = ainda não salvo
@@ -725,6 +726,7 @@ export function DeckBuilder({
             {renaming ? t('deck.saveName') : draft.id && draft.kind === 'user' ? t('common.save') : t('deck.saveDeck')}
           </button>
         </div>
+        <PageMenu confirmLeave={confirmDiscard} />
       </header>
 
       {error && (

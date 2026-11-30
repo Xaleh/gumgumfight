@@ -16,11 +16,38 @@ import { profileUrl } from '../profileLink';
 import { CrewBadge } from './CrewBadge';
 import { LeaderArt } from './LeaderArt';
 import { QUEUE_LABEL, tierName } from './Online';
+import { PageMenu } from './AppShell';
 
 /** Máximo de decks no perfil (o mesmo limite do servidor). */
 const MAX_DECKS = 6;
 
 const pct = (wins: number, games: number) => (games ? `${Math.round((wins / games) * 100)}%` : '—');
+
+/** Pedir amizade pela página do jogador (ou aceitar o pedido que ele já mandou). */
+function FriendButton({ status, onAdd }: { status: 'none' | 'sent' | 'received' | 'friends'; onAdd: () => Promise<unknown> }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  if (status === 'friends' || status === 'sent') {
+    return (
+      <span className="tour-badge" role="status">
+        {t(status === 'friends' ? 'profile.friends' : 'profile.friendSent')}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="btn small primary"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void onAdd().finally(() => setBusy(false));
+      }}
+    >
+      {t(status === 'received' ? 'profile.friendAccept' : 'profile.friendAdd')}
+    </button>
+  );
+}
 
 export function PublicProfile({
   id,
@@ -95,6 +122,7 @@ export function PublicProfile({
           {t('watch.menu')}
         </button>
         <h2>{t('profile.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         {error && <div className="error">{error}</div>}
@@ -139,7 +167,19 @@ export function PublicProfile({
                   <button className="btn small" onClick={copy}>
                     {copied ? t('profile.copied') : t('profile.copyLink')}
                   </button>
+                  {profile.friend && profile.friend !== 'signin' && (
+                    <FriendButton
+                      status={profile.friend}
+                      onAdd={() =>
+                        api.friends.requestByProfile(id).then(
+                          (r) => setProfile((p) => (p ? { ...p, friend: r.status === 'accepted' ? 'friends' : 'sent' } : p)),
+                          (e: unknown) => fail(e),
+                        )
+                      }
+                    />
+                  )}
                 </div>
+                {profile.friend === 'signin' && <p className="muted small">{t('profile.friendSignIn')}</p>}
               </div>
             </section>
 

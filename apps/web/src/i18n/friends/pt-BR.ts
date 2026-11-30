@@ -59,6 +59,8 @@ const friendsPtBR = {
   'errors.tooManyFriendRequests': 'Muitos pedidos de amizade em pouco tempo. Tente de novo mais tarde.',
   'errors.friendNotFound': 'Nenhum jogador com esse código de amigo.',
   'errors.ownFriendCode': 'Esse é o seu próprio código de amigo.',
+  'errors.friendProfileNotFound': 'Esse jogador não pode receber pedidos de amizade.',
+  'errors.ownFriendProfile': 'Esse é o seu próprio perfil.',
   'errors.friendLimit': 'Você chegou ao limite de {max} amigos.',
   'errors.friendLimitOther': 'Esse jogador chegou ao limite de amigos.',
   'errors.friendRequestNotFound': 'Pedido de amizade não encontrado.',

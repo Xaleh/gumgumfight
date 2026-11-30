@@ -66,6 +66,8 @@ export default {
   'decks.leaderLine': '{colors} · ライフ{life|#}',
   'decks.loading': 'デッキを読み込み中…',
   'decks.pickHint': 'デッキをタップするとプレビュー、ダブルクリックで使用します。',
+  'decks.refresh': '更新',
+  'decks.refreshTitle': '一覧を読み込み直します（別のタブや端末で作ったデッキもここに表示されます）',
 
   // ---- デッキの表示 ----
   'decks.viewer.copy': 'リストをコピー',
