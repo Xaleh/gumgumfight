@@ -1,5 +1,5 @@
-// Textos do formulário de criação e edição de torneio (português do Brasil, referência das chaves): os títulos
-// das seções e o "opcional" dos campos (TourFormParts.tsx).
+// Textos do formulário de criação e edição de torneio e do topo da página do torneio (português do Brasil,
+// referência das chaves): os títulos das seções, o "opcional" dos campos (TourFormParts.tsx) e as fichas do topo.
 
 const tourformPtBR = {
   'tf.optional': 'opcional',
@@ -17,6 +17,12 @@ const tourformPtBR = {
   'tf.sectionTicketHint': 'Quem pode se inscrever e abrir o lobby.',
   'tf.sectionOfficial': 'Torneio do time',
   'tf.sectionOfficialHint': 'Só quem administra o site vê esta parte.',
+  // página do torneio: as fichas do topo
+  'tp.factFormat': 'Formato',
+  'tp.factStructure': 'Estrutura',
+  'tp.factPlayers': 'Inscritos',
+  'tp.factOrganizer': 'Organização',
+  'tp.factStart': 'Início',
 } as const;
 
 export default tourformPtBR;
