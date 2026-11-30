@@ -117,6 +117,10 @@ export function dailyEvents(db: DB, league: League): PointEvent[] {
 /**
  * Partidas online do período contra outro jogador: a primeira do dia e as vitórias na ranqueada (até o teto do dia).
  * A fila `casual` das estatísticas junta a partida rápida e a sala privada; a partida de torneio pontua pelo torneio.
+ *
+ * Vitória na ranqueada contra alguém do mesmo bando (na hora da partida) não pontua nem gasta o teto do dia: senão
+ * daria para combinar com o colega de bando de entregar a partida só para somar na liga. Vale também para bandos
+ * que já foram desfeitos, para que desfazer o bando depois não libere os pontos.
  */
 export function matchEvents(db: DB, league: League): PointEvent[] {
   const { rankedWin, firstMatch } = league.rules.points;
@@ -125,15 +129,22 @@ export function matchEvents(db: DB, league: League): PointEvent[] {
   const to = sqlTime(dayStart(shiftDay(league.endsOn, 1)));
   const rows = db
     .prepare(
-      `SELECT p.owner_hash, s.played_at, s.queue, s.won FROM match_seats s
+      `SELECT p.owner_hash, op.owner_hash AS opp_owner_hash, s.played_at, s.queue, s.won FROM match_seats s
        JOIN players p ON p.id = s.player_id
        JOIN match_seats o ON o.match_id = s.match_id AND o.seat = 1 - s.seat
+       LEFT JOIN players op ON op.id = o.player_id
        WHERE s.played_at >= ? AND s.played_at < ? AND s.controller = 'human' AND s.opp_controller = 'human'
          AND s.queue IN ('ranked', 'casual') AND p.owner_hash LIKE 'user:%' AND o.player_id IS NOT s.player_id
        ORDER BY s.played_at, s.match_id`,
     )
-    .all(from, to) as Array<{ owner_hash: string; played_at: string; queue: string; won: number }>;
+    .all(from, to) as Array<{ owner_hash: string; opp_owner_hash: string | null; played_at: string; queue: string; won: number }>;
   const cap = league.rules.rankedWinsPerDay;
+  const stints = rankedWin ? stintsByUser(crewStints(db, { includeDisbanded: true })) : new Map<string, CrewStint[]>();
+  const sameCrew = (a: string, b: string | null, at: number) => {
+    if (!b?.startsWith('user:')) return false;
+    const crew = crewAt(stints.get(a), at);
+    return crew !== null && crew === crewAt(stints.get(userOf(b)), at);
+  };
   const first = new Set<string>();
   const wins = new Map<string, number>();
   const out: PointEvent[] = [];
@@ -146,7 +157,7 @@ export function matchEvents(db: DB, league: League): PointEvent[] {
       first.add(key);
       out.push({ userId, at, kind: 'firstMatch', points: firstMatch, day });
     }
-    if (rankedWin && r.queue === 'ranked' && r.won) {
+    if (rankedWin && r.queue === 'ranked' && r.won && !sameCrew(userId, r.opp_owner_hash, at)) {
       const n = (wins.get(key) ?? 0) + 1;
       wins.set(key, n);
       if (!cap || n <= cap) out.push({ userId, at, kind: 'rankedWin', points: rankedWin, day });
@@ -233,6 +244,17 @@ function crewAt(stints: CrewStint[] | undefined, at: number): string | null {
   return null;
 }
 
+/** As passagens por bandos agrupadas por conta. */
+function stintsByUser(list: CrewStint[]): Map<string, CrewStint[]> {
+  const out = new Map<string, CrewStint[]>();
+  for (const s of list) {
+    const mine = out.get(s.userId);
+    if (mine) mine.push(s);
+    else out.set(s.userId, [s]);
+  }
+  return out;
+}
+
 /** Posições com empate: quem tem os mesmos pontos divide a posição (1, 1, 3). */
 function ranked<T extends { points: number }>(rows: T[]): Array<T & { rank: number }> {
   let rank = 0;
@@ -265,12 +287,7 @@ export function computeLeague(db: DB, league: League): LeagueTable {
     return p;
   };
 
-  const stints = new Map<string, CrewStint[]>();
-  for (const s of crewStints(db)) {
-    const list = stints.get(s.userId);
-    if (list) list.push(s);
-    else stints.set(s.userId, [s]);
-  }
+  const stints = stintsByUser(crewStints(db));
 
   const byUser = new Map<string, { points: number; breakdown: LeaguePlayerRow['breakdown']; events: PointEvent[] }>();
   /** Pontos de cada jogador pelo bando da época: bando → conta → pontos. */
