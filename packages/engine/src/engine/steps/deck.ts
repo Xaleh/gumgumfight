@@ -61,7 +61,7 @@ export function execDeckStep(state: GameState, frame: EffectFrame, step: DeckSte
             rest,
             rest.length,
             pr('orderBottomCards', `${srcName}: escolha a ordem das cartas que vão para o fundo do deck (a primeira fica mais acima; a última, no fundo).`, { source: srcName }),
-            { min: rest.length, ordered: true },
+            { min: rest.length, ordered: true, arrange: true },
           );
           return false;
         }
@@ -333,7 +333,7 @@ export function execDeckStep(state: GameState, frame: EffectFrame, step: DeckSte
               : pr('arrangeBottomOrder', `${srcName}: clique nas cartas na ordem em que irão para o fundo (a última escolhida fica por baixo de tudo; as que não escolher mantêm a ordem).`, {
                   source: srcName,
                 }),
-            { ordered: true },
+            { ordered: true, arrange: true },
           );
           return false;
         }

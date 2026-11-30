@@ -302,3 +302,20 @@ describe('Busca sem "reveal" não mostra a carta ao oponente (OP16-021, OP16-119
     expect(s.log.some((l) => l.revealed)).toBe(false);
   });
 });
+
+describe('Busca com o resto no fundo do deck: a ordem é de todas as cartas (`arrange`)', () => {
+  it('pede a ordem de todas as que sobraram, na ordem do topo; a primeira da resposta fica mais acima no fundo', () => {
+    let s = toTurn(started(), 3);
+    const seeker = toHand(s, 0, 'DR-007');
+    const top = s.players[0].deck.slice(0, 3);
+    s = applyAction(s, { type: 'playCard', player: 0, uid: seeker });
+    expect(s.pending).toMatchObject({ kind: 'selectTargets', promptKey: 'engine.searchToHand' });
+    s = applyAction(s, { type: 'choose', player: 0, uids: [] });
+    // A interface mostra as cartas nesta ordem e, sem mexer, manda todas assim.
+    expect(s.pending).toMatchObject({ kind: 'selectTargets', promptKey: 'engine.orderBottomCards', ordered: true, arrange: true, min: 3, max: 3, options: top });
+    const order = [top[2], top[0], top[1]];
+    s = applyAction(s, { type: 'choose', player: 0, uids: order });
+    expect(s.pending).toBeNull();
+    expect(s.players[0].deck.slice(-3)).toEqual(order);
+  });
+});

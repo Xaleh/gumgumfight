@@ -274,7 +274,7 @@ export function askCards(
   options: string[],
   max: number,
   prompt: Prompt,
-  extra: { min?: number; intent?: 'help' | 'harm' | 'discard'; ordered?: boolean; hidden?: string } = {},
+  extra: { min?: number; intent?: 'help' | 'harm' | 'discard'; ordered?: boolean; arrange?: boolean; hidden?: string } = {},
 ) {
   const none = extra.hidden && !options.length;
   const noneKey =
@@ -302,6 +302,7 @@ export function askCards(
     intent: extra.intent ?? 'help',
     source: frame.source,
     ...(extra.ordered ? { ordered: true } : {}),
+    ...(extra.ordered && extra.arrange ? { arrange: true as const } : {}),
     ...(extra.hidden ? { hidden: true } : {}),
   };
 }
