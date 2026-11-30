@@ -6,7 +6,6 @@ export default {
   'menu.navLearn': 'Aprender',
   'menu.learnLink': '¿Nuevo en el juego? Haz el tutorial',
   'menu.learnKicker': '¿Primera vez aquí?',
-  'menu.learnTitle': 'Aprende One Piece Card Game desde cero',
   'menu.learnSub': '{n} lecciones cortas en una mesa de verdad, con un mazo listo. No hace falta iniciar sesión.',
   'menu.learnStart': 'Empezar el tutorial',
   'menu.learnContinue': 'Seguir el tutorial',
