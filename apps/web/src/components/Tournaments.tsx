@@ -47,6 +47,8 @@ import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
 import { SupportModal } from './Support';
 import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
+import { ChoiceCards, Field, FormSection, Note, ToggleRow } from './TourFormParts';
+import { useSettings } from '../settings';
 
 /** Kit de divulgação: carregado só quando aberto (desenho em canvas e geradores de ZIP/PDF). */
 const TournamentRecap = lazy(() => import('./TournamentRecap'));
@@ -502,6 +504,7 @@ function TournamentForm({
 }) {
   const tr = useT();
   const { user } = useAuth();
+  const settings = useSettings();
   const admin = isAdmin(user?.role);
   /** Com spoilers, só vale a próxima coleção a ser lançada. */
   const spoilerSetNow = currentSpoilerSet();
@@ -556,6 +559,13 @@ function TournamentForm({
     }
   };
 
+  const swiss = form.structure === 'swiss';
+  const elim = form.structure === 'single' || form.topCut !== null;
+  const hasStart = Boolean(form.startsAt);
+  const formatHint = tr(form.format === 'free' ? 'tour.formatFreeHint' : form.spoilers ? 'tour.formatSpoilersHint' : 'tour.formatReleasedHint', {
+    set: spoilerSetNow ?? '—',
+  });
+
   return (
     <div className="coverage tournaments">
       <header className="builder-header">
@@ -565,287 +575,251 @@ function TournamentForm({
         <h2>{tr(initial ? 'tour.editTitle' : 'tour.newTitle')}</h2>
       </header>
       <div className="coverage-body">
-        <section className="menu-card tour-form">
-          <div className="field">
-            <label htmlFor="tour-name">{tr('tour.name')}</label>
-            <input id="tour-name" className="admin-search" value={form.name} maxLength={80} onChange={(e) => set('name', e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="tour-desc">{tr('tour.description')}</label>
-            <textarea
-              id="tour-desc"
-              className="admin-search"
-              rows={4}
-              maxLength={2000}
-              placeholder={tr('tour.descriptionPlaceholder')}
-              value={form.description}
-              onChange={(e) => set('description', e.target.value)}
+        <form
+          className={['tf-form', `anim-${settings.animations}`].join(' ')}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!saving && form.name.trim().length >= 3) void save();
+          }}
+        >
+          <FormSection id="tf-info" icon="📝" title={tr('tf.sectionInfo')} hint={tr('tf.sectionInfoHint')}>
+            <Field id="tour-name" label={tr('tour.name')}>
+              <input id="tour-name" className="admin-search" value={form.name} maxLength={80} autoComplete="off" onChange={(e) => set('name', e.target.value)} />
+            </Field>
+            <Field id="tour-desc" label={tr('tour.description')} optional>
+              <textarea
+                id="tour-desc"
+                className="admin-search"
+                rows={3}
+                maxLength={2000}
+                placeholder={tr('tour.descriptionPlaceholder')}
+                value={form.description}
+                onChange={(e) => set('description', e.target.value)}
+              />
+            </Field>
+          </FormSection>
+
+          <FormSection id="tf-format" icon="🃏" title={tr('tf.sectionFormat')} hint={tr('tf.sectionFormatHint')}>
+            <ChoiceCards
+              compact
+              label={tr('tour.format')}
+              value={form.format}
+              options={PLAY_FORMATS.map((f) => ({ value: f, title: f === 'free' ? tr('mode.freeShort') : formatLabel(f) }))}
+              onChange={(f) => setForm((x) => ({ ...x, ...playMode(f, x.spoilers) }))}
             />
-          </div>
-          <div className="field">
-            <label>{tr('tour.format')}</label>
-            <div className="seg small tour-format">
-              {PLAY_FORMATS.map((f) => (
-                <button key={f} className={form.format === f ? 'on' : ''} onClick={() => setForm((x) => ({ ...x, ...playMode(f, x.spoilers) }))}>
-                  {f === 'free' ? tr('mode.freeShort') : formatLabel(f)}
-                </button>
-              ))}
-            </div>
-            {/* O Livre sempre aceita spoilers: a opção fica marcada e travada. */}
-            <label className="check">
-              <input type="checkbox" checked={form.spoilers} disabled={form.format === 'free'} onChange={(e) => set('spoilers', e.target.checked)} />
-              {spoilerSetNow ? tr('tour.spoilersOptionSet', { set: spoilerSetNow }) : tr('tour.spoilersOption')}
-            </label>
-            <p className="muted small">
-              {tr(form.format === 'free' ? 'tour.formatFreeHint' : form.spoilers ? 'tour.formatSpoilersHint' : 'tour.formatReleasedHint', {
-                set: spoilerSetNow ?? '—',
-              })}
-            </p>
-          </div>
-          <div className="field">
-            <label>{tr('tour.structure')}</label>
-            <div className="seg small">
-              {(['swiss', 'single'] as const).map((s) => (
-                <button key={s} className={form.structure === s ? 'on' : ''} onClick={() => set('structure', s)}>
-                  {tr(STRUCTURE_LABEL[s])}
-                </button>
-              ))}
-            </div>
-            <p className="muted small">{tr(form.structure === 'swiss' ? 'tour.swissHint' : 'tour.singleHint')}</p>
-          </div>
-          {form.structure === 'swiss' && (
-            <div className="tour-form-row">
-              <div className="field">
-                <label htmlFor="tour-rounds">{tr('tour.rounds')}</label>
-                <input
-                  id="tour-rounds"
-                  className="admin-search"
-                  type="number"
-                  min={1}
-                  max={15}
-                  placeholder={tr('tour.auto')}
-                  value={form.rounds ?? ''}
-                  onChange={(e) => set('rounds', num(e.target.value))}
-                />
+            {/* O Livre sempre aceita spoilers: a opção fica ligada e travada. */}
+            <ToggleRow
+              id="tour-spoilers"
+              label={spoilerSetNow ? tr('tour.spoilersOptionSet', { set: spoilerSetNow }) : tr('tour.spoilersOption')}
+              checked={form.spoilers}
+              disabled={form.format === 'free'}
+              onChange={(on) => set('spoilers', on)}
+            />
+            <Note tone={form.format === 'free' ? 'warn' : undefined}>{formatHint}</Note>
+          </FormSection>
+
+          <FormSection id="tf-structure" icon="🧭" title={tr('tf.sectionStructure')} hint={tr('tf.sectionStructureHint')}>
+            <ChoiceCards
+              label={tr('tour.structure')}
+              value={form.structure}
+              options={[
+                { value: 'swiss', icon: '🔁', title: tr(STRUCTURE_LABEL.swiss), hint: tr('tour.swissHint') },
+                { value: 'single', icon: '🏆', title: tr(STRUCTURE_LABEL.single), hint: tr('tour.singleHint') },
+              ]}
+              onChange={(s) => set('structure', s)}
+            />
+            {swiss && (
+              <div className="tf-grid">
+                <Field id="tour-rounds" label={tr('tour.rounds')} hint={tr('tour.roundsAutoHint')}>
+                  <input
+                    id="tour-rounds"
+                    className="admin-search"
+                    type="number"
+                    min={1}
+                    max={15}
+                    placeholder={tr('tour.auto')}
+                    value={form.rounds ?? ''}
+                    onChange={(e) => set('rounds', num(e.target.value))}
+                  />
+                </Field>
+                <Field label={tr('tour.swissMatches')}>
+                  <ChoiceCards
+                    compact
+                    label={tr('tour.swissMatches')}
+                    value={form.swissBestOf}
+                    options={[1, 3].map((n) => ({ value: n, title: bestOfLabel(tr, n) }))}
+                    onChange={(n) => set('swissBestOf', n)}
+                  />
+                </Field>
+                <Field id="tour-cut" label={tr('tour.topCut')}>
+                  <select id="tour-cut" className="admin-search" value={form.topCut ?? ''} onChange={(e) => set('topCut', e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">{tr('tour.noTopCut')}</option>
+                    {TOP_CUTS.map((n) => (
+                      <option key={n} value={n}>
+                        {tr('tour.topCutOption', { n, phase: phaseLower(tr, n) })}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
               </div>
-              <div className="field">
-                <label>{tr('tour.swissMatches')}</label>
-                <div className="seg small">
-                  {[1, 3].map((n) => (
-                    <button key={n} className={form.swissBestOf === n ? 'on' : ''} onClick={() => set('swissBestOf', n)}>
-                      {bestOfLabel(tr, n)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="tour-cut">{tr('tour.topCut')}</label>
-                <select
-                  id="tour-cut"
-                  className="admin-search"
-                  value={form.topCut ?? ''}
-                  onChange={(e) => set('topCut', e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">{tr('tour.noTopCut')}</option>
-                  {TOP_CUTS.map((n) => (
-                    <option key={n} value={n}>
-                      {tr('tour.topCutOption', { n, phase: phaseLower(tr, n) })}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-          {(form.structure === 'single' || form.topCut !== null) && (
-            <>
-              <div className="tour-form-row">
-                {(
-                  [
-                    ['bo3From', 'tour.bo3From', 'tour-bo3'],
-                    ['bo5From', 'tour.bo5From', 'tour-bo5'],
-                  ] as const
-                ).map(([key, label, id]) => (
-                  <div className="field" key={key}>
-                    <label htmlFor={id}>{tr(label)}</label>
-                    <select
-                      id={id}
-                      className="admin-search"
-                      value={form[key] ?? ''}
-                      onChange={(e) => set(key, e.target.value ? Number(e.target.value) : null)}
-                    >
-                      <option value="">{tr('tour.never')}</option>
-                      {PHASES.map((size) => (
-                        <option key={size} value={size}>
-                          {size >= 256 ? tr('tour.phase.all') : phaseName(tr, size)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </div>
-              <p className="muted small">{tr('tour.bestOfHint')}</p>
-            </>
-          )}
-          <div className="tour-form-row">
-            <div className="field">
-              <label htmlFor="tour-max">{tr('tour.maxPlayers')}</label>
-              <input
-                id="tour-max"
-                className="admin-search"
-                type="number"
-                min={2}
-                max={cap}
-                placeholder={cap < 256 ? tr('tour.capPlaceholder', { max: cap }) : tr('tour.noLimit')}
-                value={form.maxPlayers ?? ''}
-                onChange={(e) => set('maxPlayers', num(e.target.value))}
-              />
-              {cap < 256 && <p className="muted small">{tr('tour.capHint', { max: cap })}</p>}
-            </div>
-            <div className="field">
-              <label htmlFor="tour-start">{tr('tour.startsAtLabel')}</label>
-              <input
-                id="tour-start"
-                className="admin-search"
-                type="datetime-local"
-                value={toLocalInput(form.startsAt)}
-                onChange={(e) => set('startsAt', e.target.value ? new Date(e.target.value).toISOString() : null)}
-              />
-            </div>
-          </div>
-          {form.startsAt ? (
-            <div className="field">
-              <label className="check">
-                <input type="checkbox" checked={form.checkIn} onChange={(e) => set('checkIn', e.target.checked)} />
-                {tr('tour.checkInOption')}
-              </label>
-              <p className="muted small">{tr('tour.checkInHint')}</p>
-              {form.checkIn && (
-                <>
-                  <div className="tour-form-row">
-                    <div className="field">
-                      <label htmlFor="tour-tolerance">{tr('tour.tolerance')}</label>
-                      <input
-                        id="tour-tolerance"
-                        className="admin-search"
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={form.toleranceMin}
-                        onChange={(e) => set('toleranceMin', Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
-                      />
-                    </div>
-                  </div>
-                  <label className="check">
-                    <input type="checkbox" checked={form.autoStart} onChange={(e) => set('autoStart', e.target.checked)} />
-                    {tr('tour.autoStartOption')}
-                  </label>
-                  <p className="muted small">{tr(form.autoStart ? 'tour.autoStartOnHint' : 'tour.autoStartOffHint')}</p>
-                </>
-              )}
-            </div>
-          ) : (
-            <p className="muted small">{tr('tour.noStartHint')}</p>
-          )}
-          <div className="field">
-            <label htmlFor="tour-warnings">{tr('tour.maxWarnings')}</label>
-            <select
-              id="tour-warnings"
-              className="admin-search"
-              value={form.maxWarnings ?? ''}
-              onChange={(e) => set('maxWarnings', e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">{tr('tour.maxWarningsNone')}</option>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {tr('tour.maxWarningsN', { n })}
-                </option>
-              ))}
-            </select>
-            <p className="muted small">{tr('tour.maxWarningsHint')}</p>
-          </div>
-          <div className="field">
-            <label htmlFor="tour-disconnect">{tr('tour.disconnect')}</label>
-            <select
-              id="tour-disconnect"
-              className="admin-search"
-              value={form.disconnectMin ?? ''}
-              onChange={(e) => set('disconnectMin', e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">{tr('tour.disconnectJudge')}</option>
-              {DISCONNECT_MINUTES.map((n) => (
-                <option key={n} value={n}>
-                  {tr('tour.disconnectAuto', { n })}
-                </option>
-              ))}
-            </select>
-            <p className="muted small">{tr('tour.disconnectHint')}</p>
-          </div>
-          <div className="field">
-            <label className="check">
-              <input type="checkbox" checked={form.liveHands} onChange={(e) => set('liveHands', e.target.checked)} />
-              {tr('tour.liveHandsOption')}
-            </label>
-            <p className="muted small">{tr('tour.liveHandsHint')}</p>
-          </div>
-          {form.structure === 'swiss' && <p className="muted small">{tr('tour.roundsAutoHint')}</p>}
-          <TicketFormFields form={form} patch={(fields) => setForm((f) => ({ ...f, ...fields }))} initial={initial} />
-          {admin && (
-            <div className="field tour-official-form">
-              <label className="check">
-                <input type="checkbox" checked={Boolean(form.official)} onChange={(e) => set('official', e.target.checked)} />
-                {tr('tour.officialCheck')}
-              </label>
-              {form.official && (
-                <>
-                  <div className="tour-form-row">
-                    <div className="field">
-                      <label htmlFor="tour-prize">{tr('tour.prize')}</label>
-                      <input
-                        id="tour-prize"
-                        className="admin-search"
-                        maxLength={200}
-                        placeholder={tr('tour.prizePlaceholder')}
-                        value={form.prize ?? ''}
-                        onChange={(e) => set('prize', e.target.value || null)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="tour-sponsor">{tr('tour.sponsor')}</label>
-                      <select
-                        id="tour-sponsor"
-                        className="admin-search"
-                        value={form.sponsorId ?? ''}
-                        onChange={(e) => set('sponsorId', e.target.value || null)}
-                      >
-                        <option value="">{tr('tour.sponsorNone')}</option>
-                        {sponsors.map((sp) => (
-                          <option key={sp.id} value={sp.id}>
-                            {sp.name}
-                            {sp.active ? '' : ` ${tr('tour.sponsorInactive')}`}
+            )}
+            {elim && (
+              <div className="tf-sub">
+                <div className="tf-grid">
+                  {(
+                    [
+                      ['bo3From', 'tour.bo3From', 'tour-bo3'],
+                      ['bo5From', 'tour.bo5From', 'tour-bo5'],
+                    ] as const
+                  ).map(([key, label, id]) => (
+                    <Field key={key} id={id} label={tr(label)}>
+                      <select id={id} className="admin-search" value={form[key] ?? ''} onChange={(e) => set(key, e.target.value ? Number(e.target.value) : null)}>
+                        <option value="">{tr('tour.never')}</option>
+                        {PHASES.map((size) => (
+                          <option key={size} value={size}>
+                            {size >= 256 ? tr('tour.phase.all') : phaseName(tr, size)}
                           </option>
                         ))}
                       </select>
-                    </div>
-                  </div>
-                  <label className="check">
-                    <input type="checkbox" checked={Boolean(form.priority)} onChange={(e) => set('priority', e.target.checked)} />
-                    {tr('tour.priorityCheck')}
-                  </label>
-                  <p className="muted small">{tr('tour.officialHint')}</p>
-                </>
-              )}
+                    </Field>
+                  ))}
+                </div>
+                <p className="tf-hint">{tr('tour.bestOfHint')}</p>
+              </div>
+            )}
+          </FormSection>
+
+          <FormSection id="tf-schedule" icon="🗓️" title={tr('tf.sectionSchedule')} hint={tr('tf.sectionScheduleHint')}>
+            <div className="tf-grid">
+              <Field id="tour-max" label={tr('tour.maxPlayers')} hint={cap < 256 ? tr('tour.capHint', { max: cap }) : undefined}>
+                <input
+                  id="tour-max"
+                  className="admin-search"
+                  type="number"
+                  min={2}
+                  max={cap}
+                  placeholder={cap < 256 ? tr('tour.capPlaceholder', { max: cap }) : tr('tour.noLimit')}
+                  value={form.maxPlayers ?? ''}
+                  onChange={(e) => set('maxPlayers', num(e.target.value))}
+                />
+              </Field>
+              <Field id="tour-start" label={tr('tour.startsAtLabel')} optional>
+                <input
+                  id="tour-start"
+                  className="admin-search"
+                  type="datetime-local"
+                  value={toLocalInput(form.startsAt)}
+                  onChange={(e) => set('startsAt', e.target.value ? new Date(e.target.value).toISOString() : null)}
+                />
+              </Field>
             </div>
+            {/* Sem data de início não há check-in: a opção fica desligada e explica o porquê. */}
+            <ToggleRow
+              id="tour-checkin"
+              label={tr('tour.checkInOption')}
+              hint={hasStart ? tr('tour.checkInHint') : tr('tour.noStartHint')}
+              checked={form.checkIn && hasStart}
+              disabled={!hasStart}
+              onChange={(on) => set('checkIn', on)}
+            >
+              <div className="tf-narrow">
+                <Field id="tour-tolerance" label={tr('tour.tolerance')}>
+                  <input
+                    id="tour-tolerance"
+                    className="admin-search"
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={form.toleranceMin}
+                    onChange={(e) => set('toleranceMin', Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+                  />
+                </Field>
+              </div>
+              <ToggleRow
+                nested
+                id="tour-autostart"
+                label={tr('tour.autoStartOption')}
+                hint={tr(form.autoStart ? 'tour.autoStartOnHint' : 'tour.autoStartOffHint')}
+                checked={form.autoStart}
+                onChange={(on) => set('autoStart', on)}
+              />
+            </ToggleRow>
+          </FormSection>
+
+          <FormSection id="tf-table" icon="⚖️" title={tr('tf.sectionTable')} hint={tr('tf.sectionTableHint')}>
+            <div className="tf-grid">
+              <Field id="tour-warnings" label={tr('tour.maxWarnings')} hint={tr('tour.maxWarningsHint')}>
+                <select id="tour-warnings" className="admin-search" value={form.maxWarnings ?? ''} onChange={(e) => set('maxWarnings', e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">{tr('tour.maxWarningsNone')}</option>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {tr('tour.maxWarningsN', { n })}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field id="tour-disconnect" label={tr('tour.disconnect')} hint={tr('tour.disconnectHint')}>
+                <select id="tour-disconnect" className="admin-search" value={form.disconnectMin ?? ''} onChange={(e) => set('disconnectMin', e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">{tr('tour.disconnectJudge')}</option>
+                  {DISCONNECT_MINUTES.map((n) => (
+                    <option key={n} value={n}>
+                      {tr('tour.disconnectAuto', { n })}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <ToggleRow id="tour-livehands" label={tr('tour.liveHandsOption')} hint={tr('tour.liveHandsHint')} checked={form.liveHands} onChange={(on) => set('liveHands', on)} />
+          </FormSection>
+
+          <FormSection id="tf-ticket" icon="🎟️" title={tr('tf.sectionTicket')} hint={tr('tf.sectionTicketHint')}>
+            <TicketFormFields form={form} patch={(fields) => setForm((f) => ({ ...f, ...fields }))} initial={initial} />
+          </FormSection>
+
+          {admin && (
+            <FormSection id="tf-official" icon="⭐" title={tr('tf.sectionOfficial')} hint={tr('tf.sectionOfficialHint')}>
+              <ToggleRow id="tour-official" label={tr('tour.officialCheck')} hint={tr('tour.officialHint')} checked={Boolean(form.official)} onChange={(on) => set('official', on)}>
+                <div className="tf-grid">
+                  <Field id="tour-prize" label={tr('tour.prize')} optional>
+                    <input
+                      id="tour-prize"
+                      className="admin-search"
+                      maxLength={200}
+                      placeholder={tr('tour.prizePlaceholder')}
+                      value={form.prize ?? ''}
+                      onChange={(e) => set('prize', e.target.value || null)}
+                    />
+                  </Field>
+                  <Field id="tour-sponsor" label={tr('tour.sponsor')} optional>
+                    <select id="tour-sponsor" className="admin-search" value={form.sponsorId ?? ''} onChange={(e) => set('sponsorId', e.target.value || null)}>
+                      <option value="">{tr('tour.sponsorNone')}</option>
+                      {sponsors.map((sp) => (
+                        <option key={sp.id} value={sp.id}>
+                          {sp.name}
+                          {sp.active ? '' : ` ${tr('tour.sponsorInactive')}`}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <ToggleRow nested id="tour-priority" label={tr('tour.priorityCheck')} checked={Boolean(form.priority)} onChange={(on) => set('priority', on)} />
+              </ToggleRow>
+            </FormSection>
           )}
-          {error && <div className="error">{error}</div>}
-          <div className="btn-row">
-            <button className="btn" onClick={onCancel}>
-              {tr('common.cancel')}
-            </button>
-            <button className="btn primary" disabled={saving || form.name.trim().length < 3} onClick={save}>
-              {saving ? tr('common.saving') : initial ? tr('common.save') : tr('tour.createSubmit')}
-            </button>
+
+          <div className="tf-actions">
+            {error && <div className="error">{error}</div>}
+            <div className="tf-actions-row">
+              <span className="tf-summary">{dots(modeLabel({ ...form, spoilerSet: spoilerSetNow }, tr), tr(STRUCTURE_LABEL[form.structure]), form.ticketed && tr('tix.badge'))}</span>
+              <button type="button" className="btn" onClick={onCancel}>
+                {tr('common.cancel')}
+              </button>
+              <button type="submit" className="btn primary" disabled={saving || form.name.trim().length < 3}>
+                {saving ? tr('common.saving') : initial ? tr('common.save') : tr('tour.createSubmit')}
+              </button>
+            </div>
           </div>
-        </section>
+        </form>
       </div>
     </div>
   );

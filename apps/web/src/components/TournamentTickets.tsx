@@ -12,6 +12,7 @@ import { useAuth } from '../auth';
 import { useLocale, useT } from '../i18n';
 import { fmtDateTime } from '../i18n/format';
 import { poll } from '../poll';
+import { Field, Note, ToggleRow } from './TourFormParts';
 
 // Neste arquivo `t` é o torneio; a função de tradução (`useT()`) se chama `tr`.
 
@@ -427,18 +428,11 @@ export function TicketFormFields({ form, patch, initial }: { form: TicketForm; p
   const foreign = form.ticketStoreId && stores && !chosen && initial?.ticketStoreId === form.ticketStoreId ? (initial.ticket?.store ?? form.ticketStoreId) : null;
 
   return (
-    <div className="field tix-form-fields">
-      <label className="check">
-        <input type="checkbox" checked={Boolean(form.ticketed)} onChange={(e) => patch({ ticketed: e.target.checked })} />
-        {tr('tix.formCheck')}
-      </label>
-      <p className="muted small">{tr('tix.formHint')}</p>
-      {form.ticketed && (
-        <>
+    <ToggleRow id="tix-form-ticketed" label={tr('tix.formCheck')} hint={tr('tix.formHint')} checked={Boolean(form.ticketed)} onChange={(on) => patch({ ticketed: on })}>
+      <div className="tix-form-fields">
           {error && <div className="error">{error}</div>}
-          <div className="tour-form-row">
-            <div className="field">
-              <label htmlFor="tix-form-store">{tr('tix.formStore')}</label>
+          <div className="tix-store-pick">
+            <Field id="tix-form-store" label={tr('tix.formStore')}>
               <select
                 id="tix-form-store"
                 className="admin-search"
@@ -454,12 +448,10 @@ export function TicketFormFields({ form, patch, initial }: { form: TicketForm; p
                   </option>
                 ))}
               </select>
-            </div>
-            <div className="field tix-form-manage">
-              <button type="button" className="btn small" disabled={!stores} aria-expanded={managing} onClick={() => setManaging((m) => !m)}>
-                {tr('tix.formManageStores')}
-              </button>
-            </div>
+            </Field>
+            <button type="button" className="btn small tix-form-manage" disabled={!stores} aria-expanded={managing} onClick={() => setManaging((m) => !m)}>
+              {tr('tix.formManageStores')}
+            </button>
           </div>
           {managing && stores && (
             <TicketStores
@@ -475,8 +467,16 @@ export function TicketFormFields({ form, patch, initial }: { form: TicketForm; p
             />
           )}
           {form.ticketStoreId ? (
-            <div className="field">
-              <label htmlFor="tix-form-product">{tr('tix.formProduct')}</label>
+            <Field
+              id="tix-form-product"
+              label={tr('tix.formProduct')}
+              hint={
+                <>
+                  {tr('tix.formProductHint')}
+                  {chosen && (!chosen.hasSecret || !chosen.lastEventAt) && <span className="tix-status warn tix-form-warn">{tr('tix.formStoreNotReady')}</span>}
+                </>
+              }
+            >
               <input
                 id="tix-form-product"
                 className="admin-search"
@@ -488,15 +488,12 @@ export function TicketFormFields({ form, patch, initial }: { form: TicketForm; p
                 placeholder={tr('tix.formProductPlaceholder')}
                 onChange={(e) => patch({ ticketProduct: e.target.value })}
               />
-              <p className="muted small">{tr('tix.formProductHint')}</p>
-              {chosen && (!chosen.hasSecret || !chosen.lastEventAt) && <p className="small tix-status warn">{tr('tix.formStoreNotReady')}</p>}
-            </div>
+            </Field>
           ) : (
-            <p className="muted small">{tr('tix.formGuestsOnlyHint')}</p>
+            <Note>{tr('tix.formGuestsOnlyHint')}</Note>
           )}
-        </>
-      )}
-    </div>
+      </div>
+    </ToggleRow>
   );
 }
 

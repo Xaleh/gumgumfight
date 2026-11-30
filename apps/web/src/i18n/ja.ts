@@ -8,6 +8,7 @@ import decks from './decks/ja';
 import team from './team/ja';
 import chamber from './chamber/ja';
 import tickets from './tickets/ja';
+import tourform from './tourform/ja';
 import profile from './profile/ja';
 import sealed from './sealed/ja';
 import yonko from './yonko/ja';
@@ -3206,6 +3207,7 @@ export default {
   ...team,
   ...chamber,
   ...tickets,
+  ...tourform,
   ...profile,
   ...sealed,
   ...yonko,
