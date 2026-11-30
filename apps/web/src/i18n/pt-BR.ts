@@ -7,6 +7,8 @@ import recapPtBR from './recap/pt-BR';
 import decksPtBR from './decks/pt-BR';
 import teamPtBR from './team/pt-BR';
 import chamberPtBR from './chamber/pt-BR';
+import ticketsPtBR from './tickets/pt-BR';
+import tourformPtBR from './tourform/pt-BR';
 import profilePtBR from './profile/pt-BR';
 import sealedPtBR from './sealed/pt-BR';
 import yonkoPtBR from './yonko/pt-BR';
@@ -3221,6 +3223,10 @@ const ptBR = {
   ...teamPtBR,
   // ==== Sala do Tempo: torneio simulado do Time com jogadores virtuais (i18n/chamber) ====
   ...chamberPtBR,
+  // ==== Ingressos dos torneios: loja Shopify do organizador, resgate e convidados (i18n/tickets) ====
+  ...ticketsPtBR,
+  // ==== Formulário de criação e edição de torneio: seções (i18n/tourform) ====
+  ...tourformPtBR,
   // ==== Perfil público do jogador (i18n/profile) ====
   ...profilePtBR,
   // ==== Selado: boosters, deck de 40 e as partidas com ele (i18n/sealed) ====

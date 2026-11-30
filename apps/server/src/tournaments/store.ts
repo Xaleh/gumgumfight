@@ -2,7 +2,7 @@
 
 import { randomBytes } from 'node:crypto';
 import type { DeckList } from '@gumgum/engine';
-import { isAdmin, type User } from '../auth/store';
+import { createsTournaments, isAdmin, type User } from '../auth/store';
 import { dataVersion } from '../cache';
 import { type DB, transaction } from '../db';
 import { createJudgeReport } from '../reports/store';
@@ -96,6 +96,16 @@ export interface Tournament {
   chamber: string | null;
   /** Sala do Tempo: jogadores do evento simulado (humanos + virtuais). */
   chamberSize: number | null;
+  /** Torneio com ingresso: a inscrição e o lobby são só para quem tem ingresso ou está na lista de convidados (ver tickets/store.ts). */
+  ticketed: boolean;
+  /** Loja de ingressos (Shopify) do organizador; null = só a lista de convidados. */
+  ticketStoreId: string | null;
+  /** O produto (todas as variantes) e a variante que valem como ingresso; a variante é a do link de compra. */
+  ticketProductId: string | null;
+  ticketVariantId: string | null;
+  /** Página e nome do produto na loja (para mostrar no torneio). */
+  ticketUrl: string | null;
+  ticketTitle: string | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -192,6 +202,12 @@ type TournamentRow = {
   late_entry: string | null;
   chamber: string | null;
   chamber_size: number | null;
+  ticketed: number;
+  ticket_store_id: string | null;
+  ticket_product_id: string | null;
+  ticket_variant_id: string | null;
+  ticket_url: string | null;
+  ticket_title: string | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -235,6 +251,12 @@ const toTournament = (r: TournamentRow): Tournament => ({
   lateEntry: r.late_entry ?? null,
   chamber: r.chamber ?? null,
   chamberSize: r.chamber_size ?? null,
+  ticketed: Boolean(r.ticketed),
+  ticketStoreId: r.ticket_store_id ?? null,
+  ticketProductId: r.ticket_product_id ?? null,
+  ticketVariantId: r.ticket_variant_id ?? null,
+  ticketUrl: r.ticket_url ?? null,
+  ticketTitle: r.ticket_title ?? null,
   createdAt: r.created_at,
   startedAt: r.started_at,
   finishedAt: r.finished_at,
@@ -315,6 +337,25 @@ const inputValues = (i: TournamentInput) =>
     i.liveHands ? 1 : 0,
     i.disconnectMin,
   ] as const;
+
+/** O ingresso do torneio (ver tickets/config.ts): exigido ou não, a loja e o produto que valem. */
+export type TicketConfig = Pick<Tournament, 'ticketed' | 'ticketStoreId' | 'ticketProductId' | 'ticketVariantId' | 'ticketUrl' | 'ticketTitle'>;
+
+export const NO_TICKET: TicketConfig = { ticketed: false, ticketStoreId: null, ticketProductId: null, ticketVariantId: null, ticketUrl: null, ticketTitle: null };
+
+export function setTournamentTicket(db: DB, id: string, c: TicketConfig) {
+  dataVersion.bump();
+  db.prepare(
+    'UPDATE tournaments SET ticketed = ?, ticket_store_id = ?, ticket_product_id = ?, ticket_variant_id = ?, ticket_url = ?, ticket_title = ? WHERE id = ?',
+  ).run(c.ticketed ? 1 : 0, c.ticketStoreId, c.ticketProductId, c.ticketVariantId, c.ticketUrl, c.ticketTitle, id);
+}
+
+/**
+ * Quem gerencia o torneio: quem administra o site e o criador, se é Organizador ou se o criou pela cota de
+ * apoiador (mesmo que o plano vença depois, para não deixar o torneio sem dono). A Sala do Tempo é de quem a abriu.
+ */
+export const managesTournament = (t: Pick<Tournament, 'organizerId' | 'quota' | 'chamber'>, u: Pick<User, 'id' | 'role'> | null | undefined): boolean =>
+  Boolean(u && (isAdmin(u.role) || (u.id === t.organizerId && (createsTournaments(u.role) || t.quota || t.chamber !== null))));
 
 export function deleteTournament(db: DB, id: string): boolean {
   dataVersion.bump();

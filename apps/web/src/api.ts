@@ -1199,6 +1199,13 @@ export const api = {
     /** Logo em data URL (PNG, JPEG ou WebP); null apaga. */
     setSponsorLogo: (id: string, image: string | null) => send<AdminSponsor>('PUT', `/api/admin/sponsors/${encodeURIComponent(id)}/logo`, { image }),
   },
+  /** Lojas de ingressos de quem organiza (Shopify): o aviso de pedido pago de cada uma vira ingresso nos torneios. */
+  ticketStores: {
+    list: () => get<{ stores: TicketStore[]; canCreate: boolean; topics: string[] }>('/api/ticket-stores'),
+    create: (input: TicketStoreInput) => send<TicketStore>('POST', '/api/ticket-stores', input),
+    update: (id: string, input: TicketStoreInput) => send<TicketStore>('PUT', `/api/ticket-stores/${encodeURIComponent(id)}`, input),
+    remove: (id: string) => send<void>('DELETE', `/api/ticket-stores/${encodeURIComponent(id)}`),
+  },
   sponsors: (placement?: 'tournaments' | 'home') =>
     get<{ sponsors: PublicSponsor[]; contactUrl: string | null }>(`/api/sponsors${placement ? `?placement=${placement}` : ''}`),
   support: {
@@ -1301,6 +1308,16 @@ export const api = {
     play: (id: string, matchId: number) => send<OnlineSeat>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/play`),
     /** Kit de divulgação (quem gerencia, com o torneio encerrado). */
     recap: (id: string) => get<TournamentRecap>(`/api/tournaments/${encodeURIComponent(id)}/recap`),
+    /** Torneio com ingresso: o ingresso de quem vê (a página consulta enquanto espera a loja confirmar a compra). */
+    ticket: (id: string) => get<TicketView>(`/api/tournaments/${encodeURIComponent(id)}/ticket`),
+    /** "Já comprei": o número do pedido e o e-mail usado na compra dão os ingressos do pedido à conta. */
+    claimTicket: (id: string, order: string, email: string) => send<TicketView>('POST', `/api/tournaments/${encodeURIComponent(id)}/ticket/claim`, { order, email }),
+    /** "Tenho um código": o ingresso que alguém comprou a mais e repassou. */
+    redeemTicket: (id: string, code: string) => send<TicketView>('POST', `/api/tournaments/${encodeURIComponent(id)}/ticket/redeem`, { code }),
+    /** Para quem gerencia: os ingressos vendidos e a lista de convidados. */
+    tickets: (id: string) => get<TicketAdmin>(`/api/tournaments/${encodeURIComponent(id)}/tickets`),
+    addGuests: (id: string, emails: string) => send<TicketAdmin>('PUT', `/api/tournaments/${encodeURIComponent(id)}/guests`, { emails }),
+    removeGuest: (id: string, email: string) => send<TicketAdmin>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/guests?${new URLSearchParams({ email })}`),
   },
   /** Tela "Apps conectados": tokens pessoais e apps vinculados (só com login). */
   tokens: {
@@ -1692,6 +1709,73 @@ export interface TournamentInput {
   prize?: string | null;
   sponsorId?: string | null;
   priority?: boolean;
+  /** A inscrição e o lobby são só para quem tem ingresso ou está na lista de convidados. */
+  ticketed?: boolean;
+  /** Loja de ingressos do organizador (null = só a lista de convidados). */
+  ticketStoreId?: string | null;
+  /** Link da página do produto do ingresso na loja (ou o número da variante). */
+  ticketProduct?: string | null;
+}
+
+/** O que o torneio com ingresso mostra a todos. */
+export interface TournamentTicket {
+  /** Nome do produto na loja (null = não se sabe, ou torneio só com lista de convidados). */
+  title: string | null;
+  /** Página do produto na loja. */
+  url: string | null;
+  store: string | null;
+  /** Dá para comprar pelo site (loja e produto definidos). */
+  online: boolean;
+}
+
+/** O ingresso de quem vê o torneio. */
+export interface MyTicket {
+  /** Pode se inscrever e abrir o lobby: tem ingresso ou está na lista de convidados. */
+  has: boolean;
+  guest: boolean;
+  /** Códigos dos ingressos que a conta comprou a mais, para repassar. */
+  spare: string[];
+  /** Link de compra que já leva a conta (null = sem login, ou torneio sem loja). */
+  buyUrl: string | null;
+}
+
+export interface TicketView {
+  ticket: TournamentTicket | null;
+  myTicket: MyTicket | null;
+}
+
+/** Loja de ingressos de um organizador (Shopify). */
+export interface TicketStore {
+  id: string;
+  name: string;
+  domain: string;
+  /** O segredo dos avisos já foi informado (o valor nunca volta do servidor). */
+  hasSecret: boolean;
+  /** Último aviso da loja com assinatura válida (null = a loja ainda não avisou nada). */
+  lastEventAt: string | null;
+  lastTopic: string | null;
+  /** Caminho do aviso (webhook) desta loja, a colar no admin do Shopify depois do endereço do site. */
+  webhookPath: string;
+  /** Torneios que usam a loja. */
+  tournaments: number;
+}
+
+export interface TicketStoreInput {
+  name: string;
+  domain: string;
+  /** Vazio = mantém o que já está gravado. */
+  secret?: string;
+}
+
+export type TicketState = 'revoked' | 'used' | 'usedElsewhere' | 'held' | 'spare';
+
+/** Para quem gerencia o torneio: os ingressos do produto e a lista de convidados. */
+export interface TicketAdmin {
+  store: { id: string; name: string; hasSecret: boolean; lastEventAt: string | null } | null;
+  counts: { sold: number; used: number; held: number; spare: number; revoked: number };
+  tickets: Array<{ code: string | null; orderName: string; email: string | null; state: TicketState; holderName: string | null; createdAt: string }>;
+  guests: Array<{ email: string; addedAt: string }>;
+  maxGuests: number;
 }
 
 export interface TournamentSummary {
@@ -1720,6 +1804,8 @@ export interface TournamentSummary {
   organizerName: string | null;
   /** Você está inscrito. */
   registered: boolean;
+  /** A inscrição e o lobby são só para quem tem ingresso (servidores antigos não mandam). */
+  ticketed?: boolean;
   /** Torneio do time (Torneio da Tripulação). */
   official: boolean;
   prize: string | null;
@@ -2424,6 +2510,15 @@ export interface TournamentDetail {
   canRegister: boolean;
   /** Inscrição atrasada liberada para quem vê (entra na rodada 2 com uma derrota). */
   canLateRegister: boolean;
+  /** Torneio com ingresso: o produto na loja do organizador (null ou ausente = torneio sem ingresso). */
+  ticket?: TournamentTicket | null;
+  /** O ingresso de quem vê (null = torneio sem ingresso). */
+  myTicket?: MyTicket | null;
+  /** Quem vê pode abrir o lobby (no torneio com ingresso, só quem tem ingresso, os inscritos, os Judges e o organizador). */
+  lobbyAllowed?: boolean;
+  /** Para quem gerencia: a loja e o produto do ingresso, como estão no formulário. */
+  ticketStoreId?: string | null;
+  ticketProduct?: string | null;
   /** Para quem gerencia: a janela da inscrição atrasada está aberta (suíço, rodada 1). */
   lateWindow: boolean;
   /** Para quem gerencia: a quem a inscrição atrasada foi liberada (null = fechada). */
