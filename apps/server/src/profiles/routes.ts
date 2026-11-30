@@ -7,6 +7,7 @@
 //   PUT /api/players/me/profile                  o que aparece: { visible, leaders, matches, replays, decks }
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { crewBadgeOfOwner } from '../crews/store';
 import { type DB, getCards, getDeck } from '../db';
 import { fail } from '../errors';
 import type { ApiCard } from '../present';
@@ -65,6 +66,8 @@ export function registerProfileRoutes(app: FastifyInstance, { db, viewerHash, pr
     return {
       id: player.id,
       name: player.name,
+      /** Bando do jogador (a mini logo ao lado do nome e o link para a página do bando). */
+      crew: crewBadgeOfOwner(db, player.ownerHash),
       bounty: player.bounty,
       tier: tierFor(player.bounty).id,
       rankedGames: player.rankedGames,

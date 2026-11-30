@@ -1,0 +1,322 @@
+// Liga por pontos (roadmap E5). Só admins criam e configuram a liga: o período, quantos torneios ela terá,
+// quais torneios contam e quantos pontos vale cada atividade. A classificação (de jogadores e de bandos) é
+// refeita no servidor a partir dos fatos gravados (points.ts); o navegador só a lê.
+//
+//   GET    /api/leagues                                   ligas publicadas (admins veem os rascunhos)
+//   GET    /api/leagues/:id                               regras, torneios, classificações e "meus pontos"
+//   POST   /api/admin/leagues                             cria { name, description, startsOn, endsOn, tournamentsPlanned, rules, published }
+//   PUT    /api/admin/leagues/:id                         edita (os mesmos campos; o que falta fica como está)
+//   DELETE /api/admin/leagues/:id                         apaga
+//   GET    /api/admin/leagues/:id/tournaments             torneios que podem entrar na liga
+//   POST   /api/admin/leagues/:id/tournaments             { tournamentId } passa a contar
+//   DELETE /api/admin/leagues/:id/tournaments/:tid        deixa de contar
+//   POST   /api/admin/leagues/:id/adjustments             { userId | playerId | crewId, points, reason } bônus ou desconto
+//   DELETE /api/admin/leagues/:id/adjustments/:adjId      desfaz o ajuste
+
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { accountOwnerKey, getUser, isAdmin, type User } from '../auth/store';
+import { CREW_ID, crewBadgeOf, crewOf, crewsVersion, getCrew, sqlTime } from '../crews/store';
+import type { DB } from '../db';
+import { fail } from '../errors';
+import { playerById } from '../profiles/store';
+import { ensurePlayer } from '../stats/store';
+import { getTournament, listTournaments } from '../tournaments/store';
+import { computeLeague, FINAL_MIN_PLAYERS, type LeagueTable, TOP4_MIN_PLAYERS } from './points';
+import {
+  ACTIVITIES,
+  addAdjustment,
+  addLeagueTournament,
+  ADJUSTMENT_REASON_MAX,
+  createLeague,
+  DAY,
+  dayOf,
+  DEFAULT_RULES,
+  deleteLeague,
+  getLeague,
+  type League,
+  LEAGUE_DESCRIPTION_MAX,
+  LEAGUE_ID,
+  LEAGUE_MAX_DAYS,
+  LEAGUE_MAX_TOURNAMENTS,
+  LEAGUE_NAME_MAX,
+  type LeagueInput,
+  leaguesVersion,
+  leagueStatus,
+  leagueTournamentIds,
+  listAdjustments,
+  listLeagues,
+  MAX_POINTS,
+  parseRules,
+  removeAdjustment,
+  removeLeagueTournament,
+  roundPoints,
+  STREAK_DAYS,
+  updateLeague,
+} from './store';
+
+/** A classificação fica pronta em memória por este tempo (ou até mudar uma liga ou um bando). */
+export const TABLE_TTL_MS = 15_000;
+/** Linhas da classificação de jogadores e de bandos que a página recebe. */
+const TOP_ROWS = 100;
+/** Atividades no extrato "Meus pontos". */
+const MY_EVENTS = 80;
+
+interface Deps {
+  db: DB;
+  user: (req: FastifyRequest) => User | null;
+  now?: () => number;
+}
+
+export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () => Date.now() }: Deps) {
+  const tables = new Map<string, { key: string; at: number; table: LeagueTable }>();
+  const tableOf = (league: League): LeagueTable => {
+    const key = `${leaguesVersion()}:${crewsVersion()}`;
+    const at = now();
+    const hit = tables.get(league.id);
+    if (hit && hit.key === key && at - hit.at < TABLE_TTL_MS && at >= hit.at) return hit.table;
+    const table = computeLeague(db, league);
+    tables.set(league.id, { key, at, table });
+    return table;
+  };
+
+  const today = () => dayOf(now());
+  const notFound = fail('leagueNotFound', 'Liga não encontrada.');
+  /** A liga como quem pede pode vê-la (o rascunho só existe para admins). */
+  const visible = (id: string, me: User | null): League | null => {
+    const league = LEAGUE_ID.test(id) ? getLeague(db, id) : null;
+    return league && (league.published || isAdmin(me?.role)) ? league : null;
+  };
+  const admin = (req: FastifyRequest, reply: FastifyReply): User | null => {
+    const u = user(req);
+    if (!u) {
+      void reply.code(401).send(fail('loginRequired', 'Entre com a conta Google.'));
+      return null;
+    }
+    if (!isAdmin(u.role)) {
+      void reply.code(403).send(fail('leagueAdminOnly', 'Só administradores criam e configuram a liga.'));
+      return null;
+    }
+    return u;
+  };
+  /** A liga de uma rota de admin, ou a resposta de erro já enviada. */
+  const managed = (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): { league: League; me: User } | null => {
+    const me = admin(req, reply);
+    if (!me) return null;
+    const league = LEAGUE_ID.test(req.params.id) ? getLeague(db, req.params.id) : null;
+    if (!league) {
+      void reply.code(404).send(notFound);
+      return null;
+    }
+    return { league, me };
+  };
+
+  const validDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+
+  const readInput = (body: Record<string, unknown> | undefined, base: League | null): LeagueInput | ReturnType<typeof fail> => {
+    const b = body ?? {};
+    const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : (base?.name ?? '');
+    if (name.length < 3 || name.length > LEAGUE_NAME_MAX) return fail('leagueNameInvalid', `O nome da liga precisa de 3 a ${LEAGUE_NAME_MAX} letras.`, { max: LEAGUE_NAME_MAX });
+    const description = typeof b.description === 'string' ? b.description.trim() : b.description === null ? '' : (base?.description ?? '');
+    if (description.length > LEAGUE_DESCRIPTION_MAX) return fail('leagueDescriptionTooLong', `A descrição tem no máximo ${LEAGUE_DESCRIPTION_MAX} letras.`, { max: LEAGUE_DESCRIPTION_MAX });
+    const startsOn = b.startsOn === undefined ? base?.startsOn : b.startsOn;
+    const endsOn = b.endsOn === undefined ? base?.endsOn : b.endsOn;
+    if (!validDay(startsOn) || !validDay(endsOn) || endsOn < startsOn) return fail('leagueDatesInvalid', 'Confira as datas: a liga precisa de um início e de um fim, e o fim não pode vir antes do início.');
+    const days = (Date.parse(`${endsOn}T00:00:00Z`) - Date.parse(`${startsOn}T00:00:00Z`)) / 86_400_000 + 1;
+    if (days > LEAGUE_MAX_DAYS) return fail('leagueTooLong', `A liga dura no máximo ${LEAGUE_MAX_DAYS} dias.`, { max: LEAGUE_MAX_DAYS });
+    const planned = b.tournamentsPlanned === undefined ? (base?.tournamentsPlanned ?? null) : b.tournamentsPlanned;
+    if (planned !== null && !(typeof planned === 'number' && Number.isInteger(planned) && planned >= 1 && planned <= LEAGUE_MAX_TOURNAMENTS)) {
+      return fail('leagueTournamentsInvalid', `O número de torneios vai de 1 a ${LEAGUE_MAX_TOURNAMENTS} (ou fica em branco).`, { max: LEAGUE_MAX_TOURNAMENTS });
+    }
+    const rules = parseRules(b.rules, base?.rules ?? DEFAULT_RULES);
+    if (!rules) return fail('leagueRulesInvalid', `Confira a pontuação: cada atividade vale de 0 a ${MAX_POINTS} pontos, com até duas casas decimais.`, { max: MAX_POINTS });
+    return {
+      name,
+      description: description || null,
+      startsOn,
+      endsOn,
+      tournamentsPlanned: planned as number | null,
+      rules,
+      published: typeof b.published === 'boolean' ? b.published : (base?.published ?? false),
+    };
+  };
+
+  /** O cartão da liga (lista e cabeçalho da página). */
+  const summary = (league: League, me: User | null) => {
+    const table = tableOf(league);
+    const mine = me ? table.players.find((p) => p.userId === me.id) : undefined;
+    const done = table.tournaments.filter((t) => t.counted).length;
+    return {
+      id: league.id,
+      name: league.name,
+      description: league.description,
+      startsOn: league.startsOn,
+      endsOn: league.endsOn,
+      status: leagueStatus(league, today()),
+      tournamentsPlanned: league.tournamentsPlanned,
+      /** Torneios da liga já terminados e os marcados (terminados ou não). */
+      tournamentsDone: done,
+      tournamentsLinked: table.tournaments.length,
+      players: table.players.length,
+      crews: table.crews.length,
+      leader: table.players[0] ? { name: table.players[0].name, crew: table.players[0].crew, points: table.players[0].points } : null,
+      leaderCrew: table.crews[0] ? { crew: table.crews[0].crew, points: table.crews[0].points } : null,
+      me: mine ? { rank: mine.rank, points: mine.points } : null,
+    };
+  };
+
+  app.get('/api/leagues', async (req) => {
+    const me = user(req);
+    const canManage = isAdmin(me?.role);
+    const order = { running: 0, upcoming: 1, draft: 2, finished: 3 } as const;
+    const day = today();
+    const leagues = listLeagues(db)
+      .filter((l) => l.published || canManage)
+      .sort((a, b) => order[leagueStatus(a, day)] - order[leagueStatus(b, day)])
+      .slice(0, 30)
+      .map((l) => summary(l, me));
+    return { leagues, canManage, defaults: DEFAULT_RULES, activities: ACTIVITIES };
+  });
+
+  app.get<{ Params: { id: string } }>('/api/leagues/:id', async (req, reply) => {
+    const me = user(req);
+    const league = visible(req.params.id, me);
+    if (!league) return reply.code(404).send(notFound);
+    const table = tableOf(league);
+    const canManage = isAdmin(me?.role);
+    const myRow = me ? table.players.find((p) => p.userId === me.id) : undefined;
+    const myCrew = me ? crewOf(db, me.id) : null;
+    const nameOf = (userId: string) => ensurePlayer(db, accountOwnerKey(userId)).name;
+    return {
+      ...summary(league, me),
+      rules: league.rules,
+      activities: ACTIVITIES,
+      /** Detalhes fixos das regras, para a tela explicar como se pontua. */
+      limits: { streakDays: STREAK_DAYS, finalMinPlayers: FINAL_MIN_PLAYERS, top4MinPlayers: TOP4_MIN_PLAYERS },
+      tournaments: table.tournaments,
+      standings: { players: table.players.slice(0, TOP_ROWS), crews: table.crews.slice(0, TOP_ROWS) },
+      me: me
+        ? {
+            userId: me.id,
+            row: myRow ?? null,
+            crew: myCrew ? (table.crews.find((c) => c.crew.id === myCrew.id) ?? { rank: null, crew: crewBadgeOf(db, me.id), points: 0, scorers: 0, top: [], adjustment: 0 }) : null,
+            /** O extrato: as atividades que deram pontos, da mais recente para a mais antiga. */
+            events: (table.events.get(me.id) ?? []).slice(0, MY_EVENTS).map(({ userId: _u, at, ...e }) => ({ ...e, at: new Date(at).toISOString() })),
+          }
+        : null,
+      canManage,
+      ...(canManage
+        ? {
+            published: league.published,
+            adjustments: listAdjustments(db, league.id).map((a) => ({
+              id: a.id,
+              userId: a.userId,
+              crewId: a.crewId,
+              target: a.userId ? nameOf(a.userId) : (getCrew(db, a.crewId!)?.name ?? '?'),
+              points: a.points,
+              reason: a.reason,
+              createdAt: a.createdAt,
+            })),
+          }
+        : {}),
+    };
+  });
+
+  // ---------------------------------------------------------------- administração
+
+  app.post<{ Body: Record<string, unknown> }>('/api/admin/leagues', async (req, reply) => {
+    const me = admin(req, reply);
+    if (!me) return reply;
+    const input = readInput(req.body, null);
+    if ('error' in input) return reply.code(400).send(input);
+    const league = createLeague(db, input, me.id);
+    return reply.code(201).send({ id: league.id });
+  });
+
+  app.put<{ Params: { id: string }; Body: Record<string, unknown> }>('/api/admin/leagues/:id', async (req, reply) => {
+    const m = managed(req, reply);
+    if (!m) return reply;
+    const input = readInput(req.body, m.league);
+    if ('error' in input) return reply.code(400).send(input);
+    updateLeague(db, m.league.id, input);
+    return { id: m.league.id };
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/admin/leagues/:id', async (req, reply) => {
+    const m = managed(req, reply);
+    if (!m) return reply;
+    deleteLeague(db, m.league.id);
+    tables.delete(m.league.id);
+    return reply.code(204).send();
+  });
+
+  /** Torneios que ainda podem entrar na liga (os mais recentes; a Sala do Tempo não conta). */
+  app.get<{ Params: { id: string } }>('/api/admin/leagues/:id/tournaments', async (req, reply) => {
+    const m = managed(req, reply);
+    if (!m) return reply;
+    const linked = new Set(leagueTournamentIds(db, m.league.id));
+    return {
+      tournaments: listTournaments(db, 200)
+        .filter((t) => !t.chamber && !linked.has(t.id))
+        .slice(0, 60)
+        .map((t) => ({ id: t.id, name: t.name, status: t.status, startsAt: t.startsAt, finishedAt: t.finishedAt, players: t.players, official: t.official })),
+    };
+  });
+
+  app.post<{ Params: { id: string }; Body: { tournamentId?: unknown } }>('/api/admin/leagues/:id/tournaments', async (req, reply) => {
+    const m = managed(req, reply);
+    if (!m) return reply;
+    const t = typeof req.body?.tournamentId === 'string' ? getTournament(db, req.body.tournamentId) : null;
+    if (!t) return reply.code(404).send(fail('notFound', 'Torneio não encontrado'));
+    if (t.chamber) return reply.code(400).send(fail('leagueChamberTournament', 'A Sala do Tempo é um evento simulado: não conta para a liga.'));
+    if (leagueTournamentIds(db, m.league.id).length >= LEAGUE_MAX_TOURNAMENTS) {
+      return reply.code(409).send(fail('leagueTournamentsFull', `A liga já tem ${LEAGUE_MAX_TOURNAMENTS} torneios.`, { max: LEAGUE_MAX_TOURNAMENTS }));
+    }
+    addLeagueTournament(db, m.league.id, t.id);
+    return reply.code(201).send({ id: m.league.id });
+  });
+
+  app.delete<{ Params: { id: string; tid: string } }>('/api/admin/leagues/:id/tournaments/:tid', async (req, reply) => {
+    const m = managed(req, reply);
+    if (!m) return reply;
+    if (!removeLeagueTournament(db, m.league.id, req.params.tid)) return reply.code(404).send(fail('notFound', 'Torneio não encontrado'));
+    return reply.code(204).send();
+  });
+
+  app.post<{ Params: { id: string }; Body: { userId?: unknown; playerId?: unknown; crewId?: unknown; points?: unknown; reason?: unknown } }>(
+    '/api/admin/leagues/:id/adjustments',
+    async (req, reply) => {
+      const m = managed(req, reply);
+      if (!m) return reply;
+      const b = req.body ?? {};
+      const points = b.points;
+      if (typeof points !== 'number' || !Number.isFinite(points) || points === 0 || Math.abs(points) > MAX_POINTS || roundPoints(points) !== points) {
+        return reply.code(400).send(fail('leagueAdjustmentPoints', `O ajuste vai de -${MAX_POINTS} a ${MAX_POINTS} pontos (menos zero), com até duas casas decimais.`, { max: MAX_POINTS }));
+      }
+      const reason = typeof b.reason === 'string' ? b.reason.trim().replace(/\s+/g, ' ') : '';
+      if (reason.length < 3 || reason.length > ADJUSTMENT_REASON_MAX) {
+        return reply.code(400).send(fail('leagueAdjustmentReason', `Diga o motivo do ajuste (de 3 a ${ADJUSTMENT_REASON_MAX} letras): ele aparece para o jogador.`, { max: ADJUSTMENT_REASON_MAX }));
+      }
+      let target: { userId: string } | { crewId: string } | null = null;
+      if (typeof b.crewId === 'string') {
+        const crew = CREW_ID.test(b.crewId) ? getCrew(db, b.crewId) : null;
+        if (crew && !crew.disbandedAt) target = { crewId: crew.id };
+      } else if (typeof b.userId === 'string') {
+        if (getUser(db, b.userId)) target = { userId: b.userId };
+      } else if (typeof b.playerId === 'string') {
+        // Pelo id do perfil público (o do link `/?perfil=`): só perfis de conta pontuam.
+        const owner = playerById(db, b.playerId.trim().toLowerCase())?.ownerHash;
+        if (owner?.startsWith('user:')) target = { userId: owner.slice(5) };
+      }
+      if (!target) return reply.code(404).send(fail('leagueAdjustmentTarget', 'Jogador ou bando não encontrado.'));
+      const id = addAdjustment(db, m.league.id, target, points, reason, m.me.id, sqlTime(now()));
+      return reply.code(201).send({ id });
+    },
+  );
+
+  app.delete<{ Params: { id: string; adjId: string } }>('/api/admin/leagues/:id/adjustments/:adjId', async (req, reply) => {
+    const m = managed(req, reply);
+    if (!m) return reply;
+    if (!removeAdjustment(db, m.league.id, Number(req.params.adjId))) return reply.code(404).send(fail('notFound', 'Não encontrado'));
+    return reply.code(204).send();
+  });
+}

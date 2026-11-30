@@ -24,6 +24,7 @@
 import { formatLabel } from '@gumgum/engine';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { accountOwnerKey, customPictureOf, getUser, type User } from '../auth/store';
+import { crewBadgeOf } from '../crews/store';
 import type { DB } from '../db';
 import { fail } from '../errors';
 import type { Lobby } from '../online/lobby';
@@ -129,7 +130,7 @@ export function registerFriendRoutes(app: FastifyInstance, { db, user, lobby, yo
     const all = listFriendships(db, me.id);
     const person = (id: string) => {
       const p = ensurePlayer(db, accountOwnerKey(id));
-      return { id, name: p.name, bounty: p.bounty };
+      return { id, name: p.name, bounty: p.bounty, crew: crewBadgeOf(db, id) };
     };
     const order = { playing: 0, online: 1, offline: 2 } as const;
     const friends = all
