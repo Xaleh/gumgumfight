@@ -237,6 +237,38 @@ describe('cadeia de fontes', () => {
     expect(report).toMatchObject({ filled: 0, diffs: [], skipped: [] });
   });
 
+  it('arte com rótulo genérico ganha o estilo que outra fonte dá à mesma impressão', () => {
+    const BANDAI = 'https://en.onepiece-cardgame.com/images/cardlist/card';
+    const punk = card('OP09-051', {
+      imageUrl: `${BANDAI}/OP09-051.png`,
+      arts: [
+        { id: 'OP09-051_P1', imageUrl: `${BANDAI}/OP09-051_p1.png`, label: 'Parallel' },
+        { id: 'OP09-051_P2', imageUrl: `${BANDAI}/OP09-051_p2.png`, label: 'Parallel' },
+        { id: 'OP09-051_P3', imageUrl: `${BANDAI}/OP09-051_p3.png`, label: 'SP' },
+        { id: 'OP09-051_P6', imageUrl: `${BANDAI}/OP09-051_p6.png`, label: 'Parallel' },
+      ],
+    });
+    const api = card('OP09-051', {
+      imageUrl: 'https://api.test/OP09-051.jpg',
+      arts: [
+        { id: 'OP09-051_p1', imageUrl: 'https://api.test/OP09-051_p1.jpg', label: 'Alternate Art' },
+        { id: 'OP09-051_p2', imageUrl: 'https://api.test/OP09-051_p2.jpg', label: 'Alternate Art · Manga' },
+        // Rótulo específico não é trocado; nome de coleção não é estilo.
+        { id: 'OP09-051_p3', imageUrl: 'https://api.test/OP09-051_p3.jpg', label: 'Wanted Poster' },
+        { id: 'OP09-051_p6', imageUrl: 'https://api.test/OP09-051_p6.jpg', label: 'Starter Deck 25: BLUE Buggy' },
+      ],
+    });
+    const { cards } = resolveChain(
+      [
+        { source: source('punkrecords'), cards: [punk] },
+        { source: source('optcgapi'), cards: [api] },
+      ],
+      { kind: 'official' },
+    );
+    expect(cards[0].card.arts?.map((a) => `${a.id}=${a.label}`)).toEqual(['OP09-051_P1=Parallel', 'OP09-051_P2=Manga', 'OP09-051_P3=SP', 'OP09-051_P6=Parallel']);
+    expect(cards[0].card.arts?.[1].imageUrl).toBe(`${BANDAI}/OP09-051_p2.png`);
+  });
+
   it('relatório de divergências: uma seção por importação no mesmo arquivo', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'diff-')), 'card-source-diff.json');
     const report = { bySet: {}, filled: 0, diffs: [], skipped: [] };
