@@ -20,8 +20,8 @@ test.describe('Bandos e liga', () => {
     await expect(page.getByText(label('crew.captainTag'), { exact: true })).toBeVisible();
     const code = (await page.locator('.crew-code').innerText()).trim();
     expect(code).toMatch(/^[A-Z2-9]{8}$/);
-    // O endereço fica limpo depois de aberto.
-    expect(new URL(page.url()).search).toBe('');
+    // O endereço acompanha a tela: o bando criado fica nele (o Voltar do navegador volta para a lista).
+    expect(new URL(page.url()).searchParams.get('bando')).toMatch(/^c-[0-9a-f]{10}$/);
 
     // O amigo abre o link do convite e entra.
     const friend = await newPlayer();

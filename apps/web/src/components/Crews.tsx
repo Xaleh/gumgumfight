@@ -21,9 +21,12 @@ export function Crews({
   onExit,
   onProfile,
   onLeague,
+  onOpen,
 }: {
   /** O que o endereço pediu: um bando, um convite ou só a lista. */
   link?: CrewLink;
+  /** Abriu um bando (ou voltou para a lista, null): o App põe no endereço e no histórico. */
+  onOpen?: (link: CrewLink | null) => void;
   onExit: () => void;
   onProfile: (playerId: string) => void;
   /** Abre a liga (com `id`: aquela liga; sem: a em andamento). */
@@ -34,7 +37,14 @@ export function Crews({
   const [list, setList] = useState<CrewList | null>(null);
   const [query, setQuery] = useState('');
   /** Página aberta: um bando pelo id ou pelo convite; null = a lista. */
-  const [open, setOpen] = useState<{ id: string } | { code: string } | null>(link?.id ? { id: link.id } : link?.code ? { code: link.code } : null);
+  const fromLink = (l?: CrewLink) => (l?.id ? { id: l.id } : l?.code ? { code: l.code } : null);
+  const [open, setOpenNow] = useState<{ id: string } | { code: string } | null>(() => fromLink(link));
+  const setOpen = (next: { id: string } | { code: string } | null) => {
+    setOpenNow(next);
+    onOpen?.(next);
+  };
+  // O endereço mudou por fora (Voltar do navegador, notificação): abre o bando dele.
+  useEffect(() => setOpenNow(fromLink(link)), [link?.id, link?.code]);
   const [error, setError] = useState<string | null>(null);
 
   const load = (q = query) => api.crews.list(q).then(setList, (e) => setError(message(e)));

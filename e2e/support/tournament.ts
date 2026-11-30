@@ -39,10 +39,10 @@ export async function createTournament(page: Page, name: string, { bestOf3 = fal
   await expect(page.getByLabel(label('tour.clockLabel'), { exact: true })).toHaveValue('20');
   await page.getByRole('button', { name: label('tour.createSubmit'), exact: true }).click();
   await expect(page.getByRole('button', { name: label('tour.start'), exact: true })).toBeVisible();
-  // O id vem da lista pública (a tela não põe o torneio na URL).
-  const { tournaments } = (await (await page.request.get('/api/tournaments')).json()) as { tournaments: Array<{ id: string; name: string }> };
-  const id = tournaments.find((t) => t.name === name)?.id;
-  expect(id, `torneio "${name}" na lista`).toBeTruthy();
+  // A página do torneio aberta fica no endereço (`/?torneio=<id>`, o mesmo link do convite).
+  await expect(page).toHaveURL(/\?torneio=[^&]+$/);
+  const id = new URL(page.url()).searchParams.get('torneio');
+  expect(id, `torneio "${name}" no endereço`).toBeTruthy();
   return id!;
 }
 

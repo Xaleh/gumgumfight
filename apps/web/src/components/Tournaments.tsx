@@ -193,9 +193,12 @@ export function Tournaments({
   onWatch,
   onReplay,
   onLeague,
+  onOpen,
   onBuildDeck,
 }: {
   initialId?: string;
+  /** Abriu um torneio (ou voltou para a lista, null): o App põe no endereço e no histórico. */
+  onOpen?: (id: string | null) => void;
   /**
    * Leva para o construtor montar (ou, com `open`, ajustar) um deck para o torneio; "Voltar" de lá traz
    * de volta para a página dele. A inscrição fica pendente (tourPending.ts) até ser confirmada.
@@ -213,7 +216,13 @@ export function Tournaments({
   onReplay: (setup: GameSetup, tournamentId: string) => void;
 }) {
   const tr = useT();
-  const [openId, setOpenId] = useState<string | null>(initialId ?? null);
+  const [openId, setOpenIdNow] = useState<string | null>(initialId ?? null);
+  const setOpenId = (id: string | null) => {
+    setOpenIdNow(id);
+    onOpen?.(id);
+  };
+  // O endereço mudou por fora (Voltar do navegador, notificação): abre o torneio dele.
+  useEffect(() => setOpenIdNow(initialId ?? null), [initialId]);
   /** Criando um torneio: o limite de jogadores de quem cria (null = não está criando). */
   const [creating, setCreating] = useState<number | null>(null);
   /** Abrindo uma Sala do Tempo (só quem é do Time). */
