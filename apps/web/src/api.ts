@@ -1403,8 +1403,6 @@ export const api = {
     recap: (id: string) => get<TournamentRecap>(`/api/tournaments/${encodeURIComponent(id)}/recap`),
     /** Torneio com ingresso: o ingresso de quem vê (a página consulta enquanto espera a loja confirmar a compra). */
     ticket: (id: string) => get<TicketView>(`/api/tournaments/${encodeURIComponent(id)}/ticket`),
-    /** "Já comprei": o número do pedido e o e-mail usado na compra dão os ingressos do pedido à conta. */
-    claimTicket: (id: string, order: string, email: string) => send<TicketView>('POST', `/api/tournaments/${encodeURIComponent(id)}/ticket/claim`, { order, email }),
     /** "Tenho um código": o ingresso que alguém comprou a mais e repassou. */
     redeemTicket: (id: string, code: string) => send<TicketView>('POST', `/api/tournaments/${encodeURIComponent(id)}/ticket/redeem`, { code }),
     /** Para quem gerencia: os ingressos vendidos e a lista de convidados. */
@@ -1881,6 +1879,8 @@ export interface TicketAdmin {
   tickets: Array<{ code: string | null; orderName: string; email: string | null; state: TicketState; holderName: string | null; createdAt: string }>;
   guests: Array<{ email: string; addedAt: string }>;
   maxGuests: number;
+  /** Inscritos com o ingresso reembolsado depois do início: continuam na chave até o organizador decidir. */
+  revokedPlayers: Array<{ userId: string; name: string; dropped: boolean }>;
 }
 
 export interface TournamentSummary {
@@ -2666,6 +2666,8 @@ export interface TournamentDetail {
     colors: string[];
     /** Plano de apoio ativo (selo ao lado do nome). */
     supporter: SupporterTier | null;
+    /** Para o organizador e os Judges: o ingresso foi reembolsado depois do início (servidores antigos não mandam). */
+    ticketRevoked?: boolean;
     /** Bando do jogador (a mini logo ao lado do nome); servidores antigos não mandam. */
     crew?: CrewBadge | null;
     /** Lista do deck: só para o organizador, o próprio jogador e, no fim, para todos. */

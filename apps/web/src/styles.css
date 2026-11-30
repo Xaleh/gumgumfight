@@ -26092,3 +26092,251 @@ div.dk-tile-main {
 .league-weekly p + p {
   margin-top: 4px;
 }
+
+/* ==================================================================
+   Página do torneio no mesmo estilo do formulário (tf-*): cartões
+   sólidos com cabeçalho de ícone, fichas do essencial no topo, regras
+   com ícones, blocos internos da Organização como sub-painéis e a cor
+   de "escolhido" dourada nas abas e seletores.
+   ================================================================== */
+.coverage-body.tour-page {
+  gap: 16px;
+}
+.tour-page .menu-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px 22px 22px;
+  box-shadow: 0 1px 0 rgba(var(--shadow-rgb), 0.04), 0 8px 24px rgba(var(--shadow-rgb), 0.06);
+  backdrop-filter: none;
+}
+.tour-page .menu-card > h2,
+.tour-page .tour-prizes-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--line);
+}
+.tour-page .menu-card > h2,
+.tour-page .tour-prizes-head h3 {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--heading);
+}
+/* Ícone do cartão: o mesmo quadradinho das seções do formulário (o "/ ''" tira o emoji do que o leitor de tela lê). */
+.tour-page .tour-prizes-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tour-page .tp-icon,
+.tour-page .tour-me > h2::before,
+.tour-page .tour-manage > h2::before {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  font-size: 19px;
+  background: color-mix(in srgb, var(--brand-yellow) 26%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line));
+}
+.tour-page .tour-me > h2::before {
+  content: '🃏';
+  content: '🃏' / '';
+}
+.tour-page .tix-panel > h2::before {
+  content: '🎟️';
+  content: '🎟️' / '';
+}
+.tour-page .tour-manage > h2::before {
+  content: '🛠️';
+  content: '🛠️' / '';
+}
+.tour-page .menu-card p {
+  line-height: 1.45;
+}
+.tour-page .btn-row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+/* topo: status, fichas, regras e ações */
+.tour-page .tour-info .tour-card-head {
+  margin-bottom: 14px;
+}
+.tp-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.tp-facts > div {
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+.tp-facts dt {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.tp-facts dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.tp-rules {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tp-rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.tp-rules li > span:first-child {
+  flex: none;
+  width: 20px;
+  text-align: center;
+}
+.tp-rules li.tour-checkin-info {
+  color: var(--ok);
+  font-weight: 700;
+}
+.tour-page .tour-info .tour-judges-line {
+  margin-top: 14px;
+}
+.tp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+/* O convite vira parte da fila de botões; o recado de "torneio criado" vai acima dela, na largura toda. */
+.tp-actions .tour-share,
+.tp-actions .tour-share-row {
+  display: contents;
+}
+.tp-actions .tour-share.created > p {
+  order: -1;
+  flex-basis: 100%;
+  margin: 0;
+}
+.tour-page .tour-info .tour-desc {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--panel2);
+  color: var(--text);
+}
+
+/* blocos internos (Organização: Judges, ingressos, inscrição atrasada; ingresso do jogador) */
+.tour-page .tour-manage .tour-late {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+}
+.tour-page .tour-late h3 {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--heading);
+}
+.tour-page .tour-manage > p.muted {
+  font-size: 12.5px;
+}
+
+/* campos, abas e seletores: rótulos em frase, como no formulário */
+.tour-page .field > label,
+.tour-page .field > .field-label {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.tour-page .admin-search,
+.tour-page input[type='number'] {
+  min-height: 44px;
+  margin-bottom: 0;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+.tour-page .admin-search:focus,
+.tour-page input[type='number']:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+}
+.tour-page .seg {
+  background: var(--panel);
+  border-color: var(--line);
+}
+.tour-page .seg button.on {
+  background: color-mix(in srgb, var(--brand-yellow) 22%, var(--panel));
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--gold);
+}
+
+/* partidas e inscritos */
+.tour-page .tour-match,
+.tour-page .tour-entry {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg2);
+}
+.tour-page .tour-match {
+  padding: 10px 14px;
+}
+.tour-page .tour-me .tour-deadline {
+  border-radius: 12px;
+}
+@media (max-width: 560px) {
+  .tour-page .menu-card {
+    padding: 16px 16px 18px;
+    border-radius: 18px;
+  }
+  .tp-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tour-page .tp-icon,
+  .tour-page .tour-me > h2::before,
+  .tour-page .tour-manage > h2::before {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+}
+
+/* Inscrito com o ingresso reembolsado depois do início (só o organizador e os Judges veem). */
+.tour-badge.tix-revoked {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-line);
+}

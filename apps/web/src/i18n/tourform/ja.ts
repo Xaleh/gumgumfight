@@ -18,6 +18,11 @@ const tourform: Record<keyof typeof tourformPtBR, string> = {
   'tf.sectionTicketHint': '参加登録とロビーを利用できる人。',
   'tf.sectionOfficial': 'チーム大会',
   'tf.sectionOfficialHint': 'サイトの管理者だけに表示されます。',
+  'tp.factFormat': 'フォーマット',
+  'tp.factStructure': '形式',
+  'tp.factPlayers': '参加者',
+  'tp.factOrganizer': '主催',
+  'tp.factStart': '開始',
 };
 
 export default tourform;

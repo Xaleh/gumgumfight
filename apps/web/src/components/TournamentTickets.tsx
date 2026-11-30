@@ -1,4 +1,4 @@
-// Ingressos dos torneios: o painel de quem vê o torneio (comprar, "já comprei", "tenho um código" e os
+// Ingressos dos torneios: o painel de quem vê o torneio (comprar, "tenho um código" e os
 // códigos a repassar), os campos do ingresso no formulário do torneio, o cadastro das lojas de ingressos
 // (Shopify) e, para o organizador, os ingressos vendidos e a lista de convidados.
 //
@@ -56,9 +56,7 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
   const { user } = useAuth();
   const ticket = t.ticket;
   const mine = t.myTicket;
-  const [mode, setMode] = useState<'claim' | 'code' | null>(null);
-  const [order, setOrder] = useState('');
-  const [email, setEmail] = useState('');
+  const [mode, setMode] = useState<'code' | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,8 +78,6 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
     try {
       await fn();
       setMode(null);
-      setOrder('');
-      setEmail('');
       setCode('');
       onChanged();
     } catch (e) {
@@ -139,37 +135,15 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
                 {tr('tix.buy')}
               </a>
             )}
-            <button className={['btn', mode === 'claim' ? 'on' : ''].join(' ')} aria-expanded={mode === 'claim'} onClick={() => setMode(mode === 'claim' ? null : 'claim')}>
-              {tr('tix.claimToggle')}
-            </button>
             <button className={['btn', mode === 'code' ? 'on' : ''].join(' ')} aria-expanded={mode === 'code'} onClick={() => setMode(mode === 'code' ? null : 'code')}>
               {tr('tix.codeToggle')}
             </button>
           </div>
-          {mode === null && <p className="muted small">{tr('tix.waiting')}</p>}
-          {mode === 'claim' && (
-            <form
-              className="tix-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submit(() => api.tournaments.claimTicket(t.id, order.trim(), email.trim()));
-              }}
-            >
-              <p className="muted small">{tr('tix.claimHint')}</p>
-              <div className="tour-form-row">
-                <div className="field">
-                  <label htmlFor="tix-order">{tr('tix.claimOrder')}</label>
-                  <input id="tix-order" className="admin-search" value={order} maxLength={40} placeholder={tr('tix.claimOrderPlaceholder')} onChange={(e) => setOrder(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="tix-email">{tr('tix.claimEmail')}</label>
-                  <input id="tix-email" className="admin-search" type="email" autoComplete="email" value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} />
-                </div>
-              </div>
-              <button className="btn primary" type="submit" disabled={busy || !order.trim() || !email.includes('@')}>
-                {tr('tix.claimSubmit')}
-              </button>
-            </form>
+          {mode === null && (
+            <>
+              <p className="muted small">{tr('tix.waiting')}</p>
+              <p className="muted small">{tr('tix.otherEmailHint')}</p>
+            </>
           )}
           {mode === 'code' && (
             <form
@@ -546,6 +520,17 @@ export function TicketAdminPanel({ t }: { t: TournamentDetail }) {
                 !data.store.lastEventAt && <div className="error">{tr('tix.adminStoreWaiting', { name: data.store.name })}</div>
               )}
               <p className="small">{tr('tix.adminCounts', data.counts)}</p>
+              {data.counts.spare > 0 && <p className="small muted">{tr('tix.adminSpareHint')}</p>}
+              {data.revokedPlayers.some((p) => !p.dropped) && (
+                <div className="error">
+                  {tr('tix.adminRevoked', {
+                    names: data.revokedPlayers
+                      .filter((p) => !p.dropped)
+                      .map((p) => p.name)
+                      .join(', '),
+                  })}
+                </div>
+              )}
               <div className="btn-row">
                 {data.tickets.length > 0 && (
                   <button className="btn small" aria-expanded={listOpen} onClick={() => setListOpen((o) => !o)}>

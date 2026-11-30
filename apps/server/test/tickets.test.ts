@@ -1,8 +1,9 @@
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createECDH, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { createSession, getUser, type Role, setUserRole, upsertGoogleUser } from '../src/auth/store';
 import { type DB, openDb } from '../src/db';
+import type { PushPayload } from '../src/push/routes';
 import { seed } from '../src/seed';
 import {
   ACCOUNT_ATTRIBUTE,
@@ -51,6 +52,7 @@ function setup(now?: () => number) {
   const db = openDb(':memory:');
   seed(db);
   const shop = fakeShop();
+  const sent: Array<{ endpoint: string; payload: PushPayload }> = [];
   const app = buildApp(db, {
     server: { cardImages: true, googleClientId: CLIENT_ID },
     googleKeys: async (kid) => (kid === 'k1' ? publicKey : null),
@@ -59,8 +61,12 @@ function setup(now?: () => number) {
     now,
     fetchImpl: shop.fetchImpl,
     resolveHost: async () => ['203.0.113.10'],
+    pushSend: async (target, payload) => {
+      sent.push({ endpoint: target.endpoint, payload });
+      return 201;
+    },
   });
-  return { db, app, shop };
+  return { db, app, shop, sent };
 }
 type App = ReturnType<typeof buildApp>;
 type Who = { id: string; email: string; headers: Record<string, string> };
@@ -121,6 +127,18 @@ async function ticketed(app: App, db: DB, over: Record<string, unknown> = {}) {
   expect(res.statusCode).toBe(201);
   return { org, store: store as { id: string; webhookPath: string }, t: res.json() as { id: string } };
 }
+
+/** Liga as notificações da conta (o aparelho de mentira `name`). */
+async function subscribe(app: App, who: Who, name: string) {
+  const ecdh = createECDH('prime256v1');
+  ecdh.generateKeys();
+  const subscription = {
+    endpoint: `https://fcm.googleapis.com/fcm/send/${name}`,
+    keys: { p256dh: ecdh.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') },
+  };
+  expect((await req(app, 'PUT', '/api/push/subscription', who, { subscription })).statusCode).toBe(204);
+}
+const flush = () => new Promise((r) => setImmediate(r));
 
 const myTicket = async (app: App, tId: string, who?: Who) => (await req(app, 'GET', `/api/tournaments/${tId}/ticket`, who)).json().myTicket;
 const register = (app: App, tId: string, who: Who, deckId = 'st01-luffy') => req(app, 'POST', `/api/tournaments/${tId}/register`, who, { deckId });
@@ -379,44 +397,42 @@ describe('ingressos: torneio com ingresso', () => {
     expect(await myTicket(app, t.id, franky)).toMatchObject({ has: true, spare: [expect.any(String)] });
   });
 
-  it('"já comprei": o número do pedido e o e-mail da compra, com limite de tentativas', async () => {
+  it('comprou com outro e-mail: o organizador vê o código do ingresso sem dono e o passa; não há resgate pelo pedido', async () => {
     let clock = Date.parse('2026-12-01T12:00:00Z');
     const { db, app } = setup(() => clock);
-    const { store, t } = await ticketed(app, db);
+    const { org, store, t } = await ticketed(app, db);
     const [brook, jinbe] = [login(db), login(db)];
-    const paid = order({ email: 'email-da-compra@example.com' });
-    await hook(app, store.id, 'orders/paid', paid);
-    const claim = (who: Who, o: string, email: string) => req(app, 'POST', `/api/tournaments/${t.id}/ticket/claim`, who, { order: o, email });
-    expect((await claim(brook, '', 'email-da-compra@example.com')).json().errorCode).toBe('ticketClaimIncomplete');
-    expect((await claim(brook, paid.name, 'chute@example.com')).json().errorCode).toBe('ticketOrderNotFound');
-    expect((await claim(brook, '#999999', 'email-da-compra@example.com')).json().errorCode).toBe('ticketOrderNotFound');
-    // "1001", "#1001" e " #1001 " são o mesmo pedido; o e-mail não diferencia maiúsculas.
-    const ok = await claim(brook, ` ${paid.name.slice(1)} `, 'Email-Da-Compra@example.com');
-    expect(ok.statusCode).toBe(200);
-    expect(ok.json().myTicket.has).toBe(true);
-    // Repetir o resgate não muda nada; outra conta não leva o pedido que já tem dono.
-    expect((await claim(brook, paid.name, 'email-da-compra@example.com')).statusCode).toBe(200);
-    expect((await claim(jinbe, paid.name, 'email-da-compra@example.com')).json().errorCode).toBe('ticketOrderTaken');
+    // A compra foi feita com um e-mail que não é de nenhuma conta: o ingresso fica sem dono.
+    await hook(app, store.id, 'orders/paid', order({ email: 'email-da-compra@example.com' }));
+    expect((await myTicket(app, t.id, brook)).has).toBe(false);
+    // O número do pedido e o e-mail de compra de alguém não abrem o ingresso: a rota não existe mais.
+    expect((await req(app, 'POST', `/api/tournaments/${t.id}/ticket/claim`, brook, { order: '#1', email: 'email-da-compra@example.com' })).statusCode).toBe(404);
+    // O organizador confere o pedido na lista dos vendidos e passa o código para a pessoa.
+    const view = (await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, org)).json();
+    expect(view.counts).toMatchObject({ sold: 1, spare: 1 });
+    expect(view.tickets[0]).toMatchObject({ state: 'spare', email: 'email-da-compra@example.com', code: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/) });
+    const redeem = (who: Who, code: string, tId = t.id) => req(app, 'POST', `/api/tournaments/${tId}/ticket/redeem`, who, { code });
+    expect((await redeem(brook, view.tickets[0].code)).json().myTicket.has).toBe(true);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, org)).json().tickets[0]).toMatchObject({ state: 'held', code: null });
 
-    // Quem fica chutando pedidos é barrado por alguns minutos (o limite é por conta).
+    // Quem fica chutando códigos é barrado por alguns minutos (o limite é por conta).
     let last = 0;
-    for (let i = 0; i < REDEEM_ATTEMPTS; i++) last = (await claim(jinbe, `#${2000 + i}`, 'email-da-compra@example.com')).statusCode;
+    // As 8 primeiras erradas respondem 404; a 9ª já é barrada.
+    for (let i = 0; i <= REDEEM_ATTEMPTS; i++) last = (await redeem(jinbe, `AAAA-BBB${i + 2}`)).statusCode;
     expect(last).toBe(429);
-    expect((await req(app, 'POST', `/api/tournaments/${t.id}/ticket/redeem`, jinbe, { code: 'AAAA-BBBB' })).statusCode).toBe(429);
     clock += 11 * 60_000;
-    expect((await claim(jinbe, '#2000', 'email-da-compra@example.com')).statusCode).toBe(404);
+    expect((await redeem(jinbe, 'AAAA-BBBB')).statusCode).toBe(404);
 
     // Torneio sem ingresso não tem o que resgatar.
     const open = (await req(app, 'POST', '/api/tournaments', login(db, 'organizer'), { name: 'Aberto', format: 'egb', structure: 'swiss' })).json();
-    expect((await claim(brook, paid.name, 'email-da-compra@example.com').then(() => req(app, 'POST', `/api/tournaments/${open.id}/ticket/claim`, brook, { order: '1', email: 'a@b.c' }))).json().errorCode).toBe(
-      'ticketNotRequired',
-    );
+    expect((await redeem(brook, 'AAAA-BBBB', open.id)).json().errorCode).toBe('ticketNotRequired');
     expect((await req(app, 'GET', `/api/tournaments/${open.id}/ticket`, brook)).json()).toEqual({ ticket: null, myTicket: null });
   });
 
   it('reembolso e cancelamento: o ingresso deixa de valer e a inscrição cai antes do início', async () => {
-    const { db, app } = setup();
+    const { db, app, sent } = setup();
     const { org, store, t } = await ticketed(app, db);
+    await subscribe(app, org, 'org-phone');
     const [a, b, c, d] = [login(db), login(db), login(db), login(db)];
     const orders = [a, b, c, d].map((who) => order({ email: who.email }));
     for (const o of orders) await hook(app, store.id, 'orders/paid', o);
@@ -437,13 +453,32 @@ describe('ingressos: torneio com ingresso', () => {
     expect((await hook(app, store.id, 'orders/cancelled', orders[1])).json()).toEqual({ ok: true, revoked: 1 });
     expect(await registered()).not.toContain(b.id);
 
+    // Antes do início, ninguém é avisado: a inscrição caiu sozinha.
+    await flush();
+    expect(sent).toEqual([]);
+
     // Depois do início, o reembolso tira o ingresso mas não mexe na chave: o organizador decide.
     expect((await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).statusCode).toBe(200);
+    sent.length = 0;
     await hook(app, store.id, 'refunds/create', refund(orders[2]));
     expect(await registered()).toContain(c.id);
     const admin = (await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, org)).json();
     expect(admin.counts).toEqual({ sold: 1, used: 1, held: 0, spare: 0, revoked: 3 });
     expect(admin.tickets.map((k: { state: string }) => k.state).sort()).toEqual(['revoked', 'revoked', 'revoked', 'used']);
+    // O jogador fica marcado para o organizador (e só para ele e os Judges), que recebe um aviso no celular.
+    const cName = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json().players.find((p: { userId: string }) => p.userId === c.id).name;
+    expect(admin.revokedPlayers).toEqual([{ userId: c.id, name: cName, dropped: false }]);
+    const flags = async (who: Who) =>
+      Object.fromEntries((await req(app, 'GET', `/api/tournaments/${t.id}`, who)).json().players.map((p: { userId: string; ticketRevoked: boolean }) => [p.userId, p.ticketRevoked]));
+    expect(await flags(org)).toEqual({ [c.id]: true, [d.id]: false });
+    expect(await flags(d)).toEqual({ [c.id]: false, [d.id]: false });
+    await flush();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ endpoint: expect.stringMatching(/org-phone$/), payload: { title: 'Torneio do Café', url: `/?torneio=${t.id}` } });
+    expect(sent[0].payload.body).toContain(cName);
+    // Tirado pelo organizador, sai da lista dos que esperam a decisão.
+    expect((await req(app, 'POST', `/api/tournaments/${t.id}/players/${c.id}/drop`, org)).statusCode).toBe(200);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, org)).json().revokedPlayers).toEqual([{ userId: c.id, name: cName, dropped: true }]);
   });
 
   it('reembolso de uma unidade de duas: cai a que ainda não tem dono', async () => {

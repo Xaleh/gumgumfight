@@ -6,8 +6,10 @@
 //
 // Cada unidade comprada é um ingresso, com um código próprio:
 // - `buyerId`: a conta de quem comprou. Vem do código da conta levado pelo link de compra do site, do
-//   e-mail do pedido (igual ao e-mail confirmado de uma conta, na hora do aviso ou no login seguinte)
-//   ou do resgate pelo número do pedido.
+//   e-mail do pedido (igual ao e-mail confirmado de uma conta, na hora do aviso ou no login seguinte).
+//   Quem comprou com outro e-mail recebe do organizador o código do ingresso (ele o vê na lista dos
+//   vendidos, como "sem dono"). Não há resgate pelo número do pedido: o número é sequencial e o e-mail
+//   de compra de alguém não é segredo, então outra pessoa poderia levar o ingresso.
 // - `holderId`: a conta que joga com o ingresso. Quem compra fica com um; os outros do mesmo pedido
 //   ficam sem dono, e o comprador repassa o código de cada um ("Tenho um código").
 // - `tournamentId`: o torneio em que o ingresso foi usado (a inscrição o prende; cancelar a inscrição
@@ -321,33 +323,6 @@ export function claimByEmail(db: DB, userId: string, email: string): number {
   });
 }
 
-/** "#1042", "1042" e " #1042 " são o mesmo pedido. */
-const orderKey = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-/**
- * Resgate pelo pedido (quem comprou com um e-mail diferente do da conta): o número do pedido e o e-mail da
- * compra, os dois certos, dão os ingressos do pedido à conta. `taken`: o pedido já é de outra conta.
- */
-export function claimByOrder(db: DB, t: TicketTarget, userId: string, orderRef: string, email: string): 'ok' | 'notFound' | 'taken' {
-  const key = orderKey(orderRef);
-  const mail = email.trim().toLowerCase();
-  if (!key || !mail || !t.ticketStoreId) return 'notFound';
-  return transaction(db, () => {
-    const m = matchSql(t);
-    const rows = (db.prepare(`SELECT * FROM tickets WHERE ${m.sql} AND email = ? AND revoked_at IS NULL`).all(...m.params, mail) as TicketRow[]).filter(
-      (r) => orderKey(r.order_name) === key,
-    );
-    if (!rows.length) return 'notFound';
-    const mine = rows.filter((r) => r.buyer_id === null || r.buyer_id === userId);
-    if (!mine.length) return 'taken';
-    dataVersion.bump();
-    const set = db.prepare('UPDATE tickets SET buyer_id = ? WHERE id = ?');
-    for (const r of mine) if (r.buyer_id === null) set.run(userId, r.id);
-    settleBuyer(db, t.ticketStoreId!, userId);
-    return 'ok';
-  });
-}
-
 /**
  * "Tenho um código": o ingresso sem dono com esse código, do produto deste torneio, passa a ser da conta.
  * `have`: a conta já tem um ingresso livre para este torneio (o código fica para outra pessoa).
@@ -478,6 +453,22 @@ export function reseatAfterRevoke(db: DB, t: TicketTarget, userId: string): bool
   const access = ticketAccess(db, t, userId);
   if (access.ticket && access.ticket.tournamentId === null && !access.guest) useTicket(db, access.ticket.id, t.id);
   return access.has;
+}
+
+/**
+ * Inscritos cujo ingresso deste torneio foi reembolsado (ou o pedido cancelado) depois do início e que não têm outro
+ * jeito de entrar (outro ingresso livre, a lista de convidados). Antes do início a inscrição cai sozinha; depois, o
+ * jogador continua na chave e o organizador decide se o tira.
+ */
+export function revokedEntrants(db: DB, t: TicketTarget): string[] {
+  if (!t.ticketed) return [];
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT p.user_id FROM tournament_players p JOIN tickets k ON k.tournament_id = p.tournament_id AND k.holder_id = p.user_id
+       WHERE p.tournament_id = ? AND k.revoked_at IS NOT NULL`,
+    )
+    .all(t.id) as Array<{ user_id: string }>;
+  return rows.map((r) => r.user_id).filter((id) => !ticketAccess(db, t, id).has);
 }
 
 // ------------------------------------------------------------------ visão do organizador

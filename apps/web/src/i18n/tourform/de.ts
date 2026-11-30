@@ -18,6 +18,11 @@ const tourform: Record<keyof typeof tourformPtBR, string> = {
   'tf.sectionTicketHint': 'Wer sich anmelden und die Lobby öffnen kann.',
   'tf.sectionOfficial': 'Team-Turnier',
   'tf.sectionOfficialHint': 'Nur Administratoren der Seite sehen diesen Teil.',
+  'tp.factFormat': 'Format',
+  'tp.factStructure': 'Struktur',
+  'tp.factPlayers': 'Angemeldet',
+  'tp.factOrganizer': 'Veranstalter',
+  'tp.factStart': 'Beginn',
 };
 
 export default tourform;

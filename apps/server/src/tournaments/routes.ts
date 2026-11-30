@@ -56,7 +56,7 @@ import { pushText, roundName } from '../push/messages';
 import { resolveTicketConfig, type TicketBody, ticketProductText } from '../tickets/config';
 import { myTicket, publicTicket } from '../tickets/routes';
 import type { ProductLookup } from '../tickets/shopify';
-import { releaseTicket, releaseTournamentTickets, ticketAccess, useTicket } from '../tickets/store';
+import { releaseTicket, releaseTournamentTickets, revokedEntrants, ticketAccess, useTicket } from '../tickets/store';
 import { noNotifier, type Notifier } from '../push/routes';
 import {
   absentSides,
@@ -840,6 +840,8 @@ export function registerTournamentRoutes(
       /** Chamado de Judge aberto de cada partida. */
       openCallByMatch: calls.reduce((map, c) => (c.resolvedAt || map.has(c.matchId) ? map : map.set(c.matchId, c)), new Map<number, TournamentCall>()),
       judges: listJudges(db, t.id),
+      /** Torneio com ingresso: inscritos com o ingresso reembolsado depois do início (só o organizador e os Judges veem). */
+      ticketRevoked: new Set(revokedEntrants(db, t)),
       tiers: supporterTiers(db, players.map((p) => p.userId)),
       name: new Map(all.map((p) => [p.userId, p.name])),
       all,
@@ -989,6 +991,8 @@ export function registerTournamentRoutes(
       crew: crewBadgeOf(db, p.userId),
       /** Plano de apoio ativo (selo ao lado do nome). */
       supporter: d.tiers.get(p.userId) ?? null,
+      /** Para o organizador e os Judges: o ingresso foi reembolsado depois do início (ele continua na chave até decidirem). */
+      ticketRevoked: (v.manage || v.judge) && d.ticketRevoked.has(p.userId),
       seed: t.status === 'registration' ? null : p.seed,
       dropped: p.dropped,
       /** Para quem gerencia: o jogador que saiu pode voltar (e se a partida da rodada pode ou precisa ser devolvida). */

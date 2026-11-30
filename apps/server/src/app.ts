@@ -557,7 +557,7 @@ export function buildApp(
     productLookup: { fetchImpl: opts.fetchImpl, resolveHost: opts.resolveHost },
   });
   // Ingressos dos torneios: lojas dos organizadores (Shopify), aviso de pedido pago e lista de convidados.
-  registerTicketRoutes(app, { db, user: auth.viewer, afterLogin, now: opts.now });
+  registerTicketRoutes(app, { db, user: auth.viewer, afterLogin, notifier, now: opts.now });
 
   // Imagens das cartas pelo mesmo domínio (kit de divulgação; em produção o Nginx atende antes).
   // A CDN própria entra como origem "cdn" do /card-img/ (e das URLs reescritas do kit de divulgação).
