@@ -228,7 +228,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   os troféus no perfil; a liga na página do bando e o convite de amigos para o bando) em 2026-11-30,
   [PR #270](https://github.com/Xaleh/gumgumfight/pull/270); fase 3 de 3 (o torneio da semana criado sozinho, a liga de
   loja entregue pelo admin a um Organizador e a uma loja parceira, e o bando verificado) em 2026-11-30.
-  *Feito em:* 2026-11-30 — PR_FASE3
+  *Feito em:* 2026-11-30 — [PR #271](https://github.com/Xaleh/gumgumfight/pull/271)
 
 ## Fase F — Conteúdo e divulgação
 
