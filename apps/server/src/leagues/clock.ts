@@ -8,6 +8,8 @@
 // - Liga encerrada: congela o resultado (`leagues.final`), grava os troféus do pódio (`league_trophies`) e avisa cada
 //   jogador que pontuou da posição final. Se o admin mexer na liga depois, o resultado é refeito sem repetir o aviso.
 //
+// - Torneio da semana (fase 3, weekly.ts): cria o próximo torneio da liga sozinho quando o anterior termina.
+//
 // Nada aqui decide pontos: tudo sai de `computeLeague` (points.ts).
 
 import type { DB } from '../db';
@@ -27,6 +29,7 @@ import {
   type TrophyInput,
 } from './store';
 import { crewMembers } from '../crews/store';
+import { weeklyTick, type WeeklyResult } from './weekly';
 
 /** Linhas de cada classificação guardadas no resultado congelado (a página mostra as 100 primeiras). */
 export const FINAL_ROWS = 100;
@@ -51,6 +54,8 @@ export interface LeagueTickResult {
   frozen: string[];
   /** Avisos mandados (chave do texto, para os testes e o log). */
   notices: Array<{ league: string; kind: 'started' | 'lastWeek' | 'overtaken' | 'crewUp' | 'final'; to: string | 'everyone' }>;
+  /** Torneios da semana criados nesta volta (fase 3). */
+  created: WeeklyResult['created'];
 }
 
 /** O resultado congelado e os troféus a partir da classificação final. */
@@ -93,7 +98,8 @@ export function ensureFinal(db: DB, league: League, now: number): boolean {
 
 /** Uma volta do relógio em todas as ligas publicadas. */
 export function leagueTick(db: DB, now: number, notifier: Notifier): LeagueTickResult {
-  const out: LeagueTickResult = { frozen: [], notices: [] };
+  // O torneio da semana de cada liga que precisa do próximo (antes dos avisos: o torneio novo já conta para a liga).
+  const out: LeagueTickResult = { frozen: [], notices: [], created: weeklyTick(db, now).created };
   const today = dayOf(now);
   const send = (league: League, kind: LeagueTickResult['notices'][number]['kind'], who: { everyone: true } | { userIds: string[] }, keys: { title: PushKey; body: PushKey }, params: (locale: string) => Record<string, string | number>, tag: string) => {
     out.notices.push(...('everyone' in who ? [{ league: league.id, kind, to: 'everyone' as const }] : who.userIds.map((to) => ({ league: league.id, kind, to }))));

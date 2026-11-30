@@ -25938,3 +25938,47 @@ div.dk-tile-main {
 .crew-league .text-link {
   margin-top: 6px;
 }
+
+/* ==== Bandos e liga, fase 3: bando verificado, liga de loja e torneio da semana ==== */
+.crew-badge.verified {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.crew-badge.verified.link:hover,
+.crew-badge.verified.link:focus-visible {
+  box-shadow: 0 0 0 3px var(--blue);
+}
+.crew-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 6px;
+  font-weight: 800;
+  color: var(--blue);
+}
+.league-shop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.league-shop img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--panel2);
+}
+.league-weekly {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--blue) 8%, transparent);
+}
+.league-weekly p {
+  margin: 0;
+}
+.league-weekly p + p {
+  margin-top: 4px;
+}

@@ -805,6 +805,8 @@ export interface CrewBadge {
   color: string;
   /** Logo enviada pelo capitão (null = vale o emblema). */
   logo: string | null;
+  /** Bando verificado de loja ou clube (selo dado pelo admin); ausente = não é. */
+  verified?: true;
 }
 
 export interface CrewSummary extends CrewBadge {
@@ -837,6 +839,8 @@ export interface CrewMember {
 export interface CrewDetail extends CrewBadge {
   description: string | null;
   open: boolean;
+  /** A loja parceira do bando verificado (servidores antigos não mandam). */
+  store?: PublicSponsor | null;
   createdAt: string;
   captainId: string;
   members: CrewMember[];
@@ -999,6 +1003,48 @@ export interface LeagueDetail extends Omit<LeagueSummary, 'me'> {
   /** Só para admins. */
   published?: boolean;
   adjustments?: LeagueAdjustment[];
+  /** Liga de loja: a loja parceira do cabeçalho e a conta Organizador responsável (servidores antigos não mandam). */
+  sponsor?: PublicSponsor | null;
+  organizer?: { userId: string; name: string } | null;
+  /** O torneio da semana: dia, hora, o torneio aberto agora e quando sai o próximo. */
+  weekly?: LeagueWeeklyView | null;
+  /** Admin ou o Organizador da liga: cuida do torneio da semana e dos torneios da liga. */
+  canOrganize?: boolean;
+  /** O modelo inteiro (só para quem cuida dele). */
+  weeklyTemplate?: LeagueWeeklyInput | null;
+}
+
+export interface LeagueWeeklyView {
+  enabled: boolean;
+  /** 0 = domingo … 6 = sábado (horário de Brasília). */
+  weekday: number;
+  /** HH:MM. */
+  time: string;
+  name: string;
+  format: string | null;
+  structure: string | null;
+  /** O torneio da semana aberto agora (inscrições ou em andamento). */
+  open: string | null;
+  /** Quando sai o próximo (ISO), se nenhum estiver aberto. */
+  nextAt: string | null;
+}
+
+/** O modelo do torneio da semana: o formulário do torneio sem nome, data e check-in (o servidor preenche). */
+export interface LeagueWeeklyInput {
+  enabled: boolean;
+  weekday: number;
+  time: string;
+  name: string;
+  tournament: {
+    format?: string;
+    spoilers?: boolean;
+    structure?: 'swiss' | 'single';
+    swissBestOf?: number;
+    topCut?: number | null;
+    maxPlayers?: number | null;
+    toleranceMin?: number;
+    description?: string;
+  };
 }
 
 export interface LeagueInput {
@@ -1063,6 +1109,8 @@ export const api = {
     renewCode: (id: string) => send<{ code: string }>('POST', `/api/crews/${encodeURIComponent(id)}/code`),
     /** Chama um amigo para o bando (notificação com o link do convite). */
     invite: (id: string, userId: string) => send<{ ok: true }>('POST', `/api/crews/${encodeURIComponent(id)}/invite`, { userId }),
+    /** Selo de bando verificado de loja ou clube (só admin). */
+    setVerified: (id: string, verified: boolean, storeId: string | null) => send<CrewDetail>('PUT', `/api/crews/${encodeURIComponent(id)}/verified`, { verified, storeId }),
     /** O bando nas ligas em andamento: posição, pontos e quanto cada um trouxe. */
     league: (id: string) => get<{ leagues: CrewLeagueStanding[] }>(`/api/crews/${encodeURIComponent(id)}/league`),
   },
@@ -1080,6 +1128,11 @@ export const api = {
     adjust: (id: string, target: { userId: string } | { playerId: string } | { crewId: string }, points: number, reason: string) =>
       send<{ id: number }>('POST', `/api/admin/leagues/${encodeURIComponent(id)}/adjustments`, { ...target, points, reason }),
     removeAdjustment: (id: string, adjustmentId: number) => send<void>('DELETE', `/api/admin/leagues/${encodeURIComponent(id)}/adjustments/${adjustmentId}`),
+    /** Liga de loja (só admin): a conta Organizador responsável e a loja parceira (null = nenhuma). */
+    setShop: (id: string, shop: { organizerId: string | null; sponsorId: string | null }) => send<{ id: string }>('PUT', `/api/admin/leagues/${encodeURIComponent(id)}/shop`, shop),
+    /** O torneio da semana (admin ou o Organizador da liga). */
+    setWeekly: (id: string, weekly: LeagueWeeklyInput) => send<{ id: string; nextAt: string | null }>('PUT', `/api/leagues/${encodeURIComponent(id)}/weekly`, weekly),
+    removeWeekly: (id: string) => send<void>('DELETE', `/api/leagues/${encodeURIComponent(id)}/weekly`),
   },
   me: () => get<{ user: User | null }>('/api/auth/me'),
   /** Troca o ID token do botão do Google por uma sessão (cookie). */

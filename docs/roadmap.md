@@ -215,7 +215,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Pronto quando:* um servidor do Discord recebe os avisos configurados e dá para entrar no site com a conta do Discord.
   *Feito em:* —
 
-- [ ] **E5. Clubes e lojas** 🧱
+- [x] **E5. Clubes e lojas** 🧱
   Grupos locais com liga recorrente por pontos e torneios semanais que se repetem sozinhos, ligados ao perfil
   Organizador.
   *Pronto quando:* um organizador cria o clube, os jogadores entram, a liga soma pontos dos torneios e o torneio da
@@ -226,9 +226,9 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   em 2026-11-30, [PR #268](https://github.com/Xaleh/gumgumfight/pull/268); fase 2 de 3 (a mini logo na mesa, no replay,
   no Yonko, no chat do lobby e no kit; avisos da liga por notificação; resultado congelado no fim, com a arte do pódio e
   os troféus no perfil; a liga na página do bando e o convite de amigos para o bando) em 2026-11-30,
-  [PR #270](https://github.com/Xaleh/gumgumfight/pull/270). Falta o torneio da
-  semana criado sozinho com as ligas de loja (fase 3).
-  *Feito em:* —
+  [PR #270](https://github.com/Xaleh/gumgumfight/pull/270); fase 3 de 3 (o torneio da semana criado sozinho, a liga de
+  loja entregue pelo admin a um Organizador e a uma loja parceira, e o bando verificado) em 2026-11-30.
+  *Feito em:* 2026-11-30 — [PR #271](https://github.com/Xaleh/gumgumfight/pull/271)
 
 ## Fase F — Conteúdo e divulgação
 

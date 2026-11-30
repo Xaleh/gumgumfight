@@ -172,6 +172,13 @@ export function migrateLeagues(db: DB) {
   // O resultado final congelado no encerramento (JSON `LeagueFinal`); NULL = a liga não terminou (ou foi mexida depois).
   const cols = (db.prepare('PRAGMA table_info(leagues)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   if (!cols.includes('final')) db.exec('ALTER TABLE leagues ADD COLUMN final TEXT');
+  // Fase 3: a liga de loja (o Organizador responsável e a loja parceira) e o torneio da semana (modelo em JSON).
+  if (!cols.includes('organizer_id')) db.exec('ALTER TABLE leagues ADD COLUMN organizer_id TEXT');
+  if (!cols.includes('sponsor_id')) db.exec('ALTER TABLE leagues ADD COLUMN sponsor_id TEXT');
+  if (!cols.includes('weekly')) db.exec('ALTER TABLE leagues ADD COLUMN weekly TEXT');
+  // Torneios criados sozinhos pelo torneio da semana (1) e marcados à mão (0).
+  const lt = (db.prepare('PRAGMA table_info(league_tournaments)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
+  if (!lt.includes('auto')) db.exec('ALTER TABLE league_tournaments ADD COLUMN auto INTEGER NOT NULL DEFAULT 0');
 }
 
 export interface League {
@@ -462,4 +469,76 @@ export function saveRanks(db: DB, leagueId: string, kind: 'player' | 'crew', ran
     const put = db.prepare('INSERT INTO league_ranks (league_id, kind, id, rank) VALUES (?, ?, ?, ?)');
     for (const [id, rank] of ranks) put.run(leagueId, kind, id, rank);
   });
+}
+
+// ------------------------------------------------------------------ liga de loja e torneio da semana (fase 3)
+
+/**
+ * O torneio da semana: o servidor cria o próximo torneio da liga sozinho (com check-in e início automático) quando
+ * o anterior termina. `tournament` é o formulário do torneio como o organizador mandaria (`POST /api/tournaments`),
+ * sem nome, data e check-in, que o relógio preenche.
+ */
+export interface WeeklyTemplate {
+  enabled: boolean;
+  /** Dia da semana (0 = domingo … 6 = sábado) e hora (HH:MM), no horário de Brasília. */
+  weekday: number;
+  time: string;
+  /** Nome dos torneios: vira "<nome> #3". */
+  name: string;
+  tournament: Record<string, unknown>;
+  /** Quem salvou o modelo (organiza os torneios quando a liga não tem organizador). */
+  savedBy: string;
+}
+
+export interface LeagueShop {
+  /** Conta Organizador responsável pela liga (cuida do torneio da semana e marca os torneios dela). */
+  organizerId: string | null;
+  /** Loja parceira (`sponsors`) no cabeçalho da liga. */
+  sponsorId: string | null;
+  weekly: WeeklyTemplate | null;
+}
+
+export function leagueShop(db: DB, id: string): LeagueShop {
+  const r = db.prepare('SELECT organizer_id, sponsor_id, weekly FROM leagues WHERE id = ?').get(id) as
+    | { organizer_id: string | null; sponsor_id: string | null; weekly: string | null }
+    | undefined;
+  let weekly: WeeklyTemplate | null = null;
+  try {
+    weekly = r?.weekly ? (JSON.parse(r.weekly) as WeeklyTemplate) : null;
+  } catch {
+    weekly = null;
+  }
+  return { organizerId: r?.organizer_id ?? null, sponsorId: r?.sponsor_id ?? null, weekly };
+}
+
+export function setLeagueShop(db: DB, id: string, shop: Pick<LeagueShop, 'organizerId' | 'sponsorId'>) {
+  db.prepare('UPDATE leagues SET organizer_id = ?, sponsor_id = ? WHERE id = ?').run(shop.organizerId, shop.sponsorId, id);
+  changed();
+}
+
+export function setWeekly(db: DB, id: string, weekly: WeeklyTemplate | null) {
+  db.prepare('UPDATE leagues SET weekly = ? WHERE id = ?').run(weekly ? JSON.stringify(weekly) : null, id);
+  changed();
+}
+
+/** Ligas em que a conta é a organizadora (para a tela dela e as permissões). */
+export function leaguesOrganizedBy(db: DB, userId: string): string[] {
+  return (db.prepare('SELECT id FROM leagues WHERE organizer_id = ?').all(userId) as Array<{ id: string }>).map((r) => r.id);
+}
+
+/** Torneios da liga criados pelo torneio da semana, com a situação de cada um. */
+export function autoTournaments(db: DB, leagueId: string): Array<{ id: string; status: string }> {
+  return db
+    .prepare(
+      `SELECT t.id, t.status FROM league_tournaments lt JOIN tournaments t ON t.id = lt.tournament_id
+       WHERE lt.league_id = ? AND lt.auto = 1 ORDER BY lt.added_at, t.created_at`,
+    )
+    .all(leagueId) as Array<{ id: string; status: string }>;
+}
+
+/** Marca um torneio criado pelo torneio da semana. */
+export function addAutoTournament(db: DB, leagueId: string, tournamentId: string) {
+  db.prepare('INSERT OR IGNORE INTO league_tournaments (league_id, tournament_id, auto) VALUES (?, ?, 1)').run(leagueId, tournamentId);
+  clearLeagueFinal(db, leagueId);
+  changed();
 }
