@@ -243,7 +243,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
   usePushSync({
     serverKey: settings.pushKey,
     enabled: settings.notify,
-    prefs: { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, friends: settings.notifyFriends },
+    prefs: { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, friends: settings.notifyFriends, league: settings.notifyLeague },
     userId: user?.id ?? null,
     onRevoked: () => settings.update({ notify: false }),
   });
@@ -268,6 +268,11 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
       // (no meio de uma partida online ou de uma mesa do Yonko, fica nela).
       const friendLink = friendLinkFrom(url);
       if (friendLink) setScreen((s) => (s.name === 'online' || s.name === 'yonko-online' ? s : { name: 'menu', friendLink }));
+      // Avisos da liga (`/?liga=<id>`) e o convite para um bando (`/?bando=CÓDIGO`); no meio de uma partida, fica nela.
+      const league = parseLeagueParam(url.searchParams);
+      if (league) setScreen((s) => (s.name === 'online' || s.name === 'yonko-online' ? s : { name: 'league', ...league }));
+      const crew = parseCrewParam(url.searchParams);
+      if (crew) setScreen((s) => (s.name === 'online' || s.name === 'yonko-online' ? s : { name: 'crews', link: crew }));
     };
     const here = new URL(location.href);
     if (here.searchParams.has(ROOM_PARAM) || here.searchParams.has(TOURNAMENT_PARAM) || friendLinkFrom(new URL(here.href))) {
@@ -406,6 +411,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
         onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: screen })}
         onOpenDeck={(link) => setScreen({ name: 'builder', link, back: screen })}
         onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
+        onLeague={(id) => setScreen({ name: 'league', id })}
       />
     );
   }
@@ -428,7 +434,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
         link={screen.link}
         onExit={() => (screen.back ? setScreen(screen.back) : flip(-1, { name: 'menu' }))}
         onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
-        onLeague={() => setScreen({ name: 'league' })}
+        onLeague={(id) => setScreen({ name: 'league', ...(id ? { id } : {}) })}
       />
     );
   }

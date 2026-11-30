@@ -1,6 +1,8 @@
 // A mesa da partida: o componente `Table`, que as telas de entrada (../GameScreen.tsx) abrem para a partida contra o
 // bot, online, o replay, quem assiste, a transmissão e as lições do tutorial.
 
+import type { CrewBadge as CrewBadgeInfo } from '../../api';
+import { TableCrews } from '../CrewBadge';
 import {
   type Action,
   actingPlayer,
@@ -103,6 +105,7 @@ export function Table({
   botDeckName,
   embed,
   ownDeck,
+  crews,
 }: {
   game: TableGame;
   kind: TableKind;
@@ -142,6 +145,8 @@ export function Table({
   embed?: TableEmbed;
   /** Partida no navegador: o deck de quem joga, para o painel de decklist (online vem da sala). */
   ownDeck?: () => Promise<RoomDecks>;
+  /** Replay: o bando de cada lado na época da partida (online vem da sala). */
+  crews?: ReadonlyArray<CrewBadgeInfo | null>;
 }) {
   const { state, dispatch, human } = game;
   const t = useT();
@@ -890,7 +895,10 @@ export function Table({
 
   const detailUid = hovered ?? selected;
 
+  // A mini logo do bando na faixa do nome: a sala diz quem é de qual bando agora; o replay, o da época.
+  const seatCrews = online?.room ? online.room.players.map((p) => p.crew ?? null) : (crews ?? null);
   return (
+    <TableCrews.Provider value={seatCrews}>
     <PickOrderContext.Provider value={pickOrder}>
     <div
       className={[
@@ -1325,5 +1333,6 @@ export function Table({
       )}
     </div>
     </PickOrderContext.Provider>
+    </TableCrews.Provider>
   );
 }

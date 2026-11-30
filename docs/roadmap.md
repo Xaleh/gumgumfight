@@ -223,8 +223,10 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Plano:* [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md) (3 fases).
   *Progresso:* fase 1 de 3 (bandos, os times dos jogadores, com a mini logo na frente do nome; liga por pontos criada e
   configurada só pelo admin, com duração, torneios, pontos de cada atividade e classificação individual e por bando)
-  em 2026-11-30, [PR #268](https://github.com/Xaleh/gumgumfight/pull/268). Faltam a mini logo na mesa da partida e os avisos da liga (fase 2) e o torneio da semana criado
-  sozinho com as ligas de loja (fase 3).
+  em 2026-11-30, [PR #268](https://github.com/Xaleh/gumgumfight/pull/268); fase 2 de 3 (a mini logo na mesa, no replay,
+  no Yonko, no chat do lobby e no kit; avisos da liga por notificação; resultado congelado no fim, com a arte do pódio e
+  os troféus no perfil; a liga na página do bando e o convite de amigos para o bando) em 2026-11-30. Falta o torneio da
+  semana criado sozinho com as ligas de loja (fase 3).
   *Feito em:* —
 
 ## Fase F — Conteúdo e divulgação

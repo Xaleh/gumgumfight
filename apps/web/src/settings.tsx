@@ -81,6 +81,8 @@ export interface Settings {
   notifyTournaments: boolean;
   /** Avisos dos amigos: pedido de amizade, aceite e convite para partida. */
   notifyFriends: boolean;
+  /** Avisos da liga por pontos: começo, última semana, ultrapassagens e o resultado final. */
+  notifyLeague: boolean;
   /** Chave pública das notificações no servidor (null = desligadas lá). */
   pushKey: string | null;
 }
@@ -111,6 +113,7 @@ const EDITABLE: Editable[] = [
   'notifyMatches',
   'notifyTournaments',
   'notifyFriends',
+  'notifyLeague',
 ];
 
 interface Ctx extends Settings {
@@ -147,6 +150,7 @@ const DEFAULTS: Settings = {
   notifyMatches: true,
   notifyTournaments: true,
   notifyFriends: true,
+  notifyLeague: true,
   pushKey: null,
 };
 
@@ -630,7 +634,7 @@ function NotificationRows() {
     setProblem(null);
     try {
       if ((await Notification.requestPermission()) !== 'granted') return setProblem('settings.notificationsDenied');
-      await syncPush(s.pushKey!, { locale: s.locale, matches: s.notifyMatches, tournaments: s.notifyTournaments, friends: s.notifyFriends });
+      await syncPush(s.pushKey!, { locale: s.locale, matches: s.notifyMatches, tournaments: s.notifyTournaments, friends: s.notifyFriends, league: s.notifyLeague });
       s.update({ notify: true });
     } catch {
       setProblem('settings.notificationsError');
@@ -659,6 +663,9 @@ function NotificationRows() {
           </OptionRow>
           <OptionRow title={t('settings.notifyFriends')} hint={t('settings.notifyFriendsHint')}>
             <Switch on={s.notifyFriends} label={t('settings.notifyFriends')} onChange={(v) => s.update({ notifyFriends: v })} />
+          </OptionRow>
+          <OptionRow title={t('settings.notifyLeague')} hint={t('settings.notifyLeagueHint')}>
+            <Switch on={s.notifyLeague} label={t('settings.notifyLeague')} onChange={(v) => s.update({ notifyLeague: v })} />
           </OptionRow>
         </>
       )}

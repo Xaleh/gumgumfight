@@ -78,6 +78,11 @@ export interface LeagueTable {
   tournaments: LeagueTournament[];
   /** As atividades de cada jogador, da mais recente para a mais antiga (o extrato "Meus pontos"). */
   events: Map<string, PointEvent[]>;
+  /**
+   * Por bando: quem pontuou por ele e quanto (do que mais pontuou para o que menos). Fica no servidor: vai para o troféu
+   * de quem ajudou o bando a chegar ao pódio e para a página do bando.
+   */
+  crewScorers: Map<string, Array<{ userId: string; points: number }>>;
 }
 
 const userOf = (ownerHash: string) => ownerHash.slice('user:'.length);
@@ -307,11 +312,13 @@ export function computeLeague(db: DB, league: League): LeagueTable {
   for (const a of adjustments) if (a.crewId) crewBonus.set(a.crewId, (crewBonus.get(a.crewId) ?? 0) + a.points);
   const top = league.rules.crewTop;
   const crewRows: Array<Omit<LeagueCrewRow, 'rank'>> = [];
+  const crewScorers = new Map<string, Array<{ userId: string; points: number }>>();
   for (const crewId of new Set([...byCrew.keys(), ...crewBonus.keys()])) {
     const crew = getCrew(db, crewId);
     if (!crew || crew.disbandedAt) continue;
     const scorers = [...(byCrew.get(crewId) ?? [])].map(([userId, points]) => ({ userId, points: roundPoints(points) })).sort((a, b) => b.points - a.points);
     const counted = top ? scorers.slice(0, top) : scorers;
+    crewScorers.set(crewId, scorers);
     const adjustment = roundPoints(crewBonus.get(crewId) ?? 0);
     crewRows.push({
       crew: badgeOf(crew),
@@ -334,5 +341,6 @@ export function computeLeague(db: DB, league: League): LeagueTable {
       champion: championId ? { userId: championId, name: championName ?? person(championId).name, crew: badges.get(championId) ?? null } : null,
     })),
     events,
+    crewScorers,
   };
 }

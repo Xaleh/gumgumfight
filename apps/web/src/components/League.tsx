@@ -10,6 +10,7 @@ import { type Locale, type MessageKey, useLocale, useT } from '../i18n';
 import { fmtDate } from '../i18n/format';
 import { CrewBadge, CrewName } from './CrewBadge';
 import { LeagueManager } from './LeagueAdmin';
+import { LeaguePodium } from './LeaguePodium';
 import { ACTIVITY_LABEL, breakdownLine, LEAGUE_STATUS_LABEL } from './leagueLabels';
 
 type Tab = 'players' | 'crews' | 'rules' | 'tournaments' | 'mine' | 'manage';
@@ -172,13 +173,17 @@ export function League({
               </div>
             </section>
 
+            {league.final && <LeaguePodium league={league} onCrew={onCrew} />}
+
             <section className="menu-card league-me">
               {!league.me ? (
                 <p>{t('league.loginNeeded')}</p>
               ) : (
                 <>
                   <p>
-                    {league.me.row
+                    {league.me.row && league.final
+                      ? t('league.myFinalPlace', { rank: league.me.row.rank, points: fmtPoints(league.me.row.points, locale) })
+                      : league.me.row
                       ? t('league.myPlace', { rank: league.me.row.rank, points: fmtPoints(league.me.row.points, locale) })
                       : league.status === 'finished'
                         ? t('league.myNoneFinished')

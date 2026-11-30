@@ -173,7 +173,7 @@ gumgumfight/
 │   ├── src/push/                webpush.ts (VAPID + RFC 8291), store.ts (SQL), messages.ts (textos), routes.ts (Notifier)
 │   ├── src/friends/             store.ts (código de amigo e amizades), routes.ts (lista, pedidos, status online e convite para sala privada ou mesa do Yonko)
 │   ├── src/crews/               store.ts (bandos, passagens e a mini logo em memória), routes.ts (lista, criar, entrar, capitão, logo)
-│   ├── src/leagues/             store.ts (liga, regras, torneios e ajustes, SQL), points.ts (a classificação refeita dos fatos gravados), routes.ts
+│   ├── src/leagues/             store.ts (liga, regras, torneios, ajustes, resultado final e troféus, SQL), points.ts (a classificação refeita dos fatos gravados), clock.ts (avisos e congelamento do fim), routes.ts
 │   ├── src/monitor/             store.ts (erros agrupados e horas dos canais SSE, SQL), sse.ts (SseMetrics), routes.ts (onError, relato do navegador, painel)
 │   └── test/                    9 arquivos de teste + fixtures da optcgapi/optcgleaks
 ├── apps/web/                    React + Vite
@@ -942,7 +942,7 @@ baixadas quando tocam) + `public/`.
 - **Transações**: `transaction(db, fn)` (BEGIN/COMMIT/ROLLBACK) nas gravações compostas (importar cartas, gravar
   partida, iniciar torneio, migrar dados do navegador para a conta).
 
-### Tabelas (49)
+### Tabelas (52)
 
 | Tabela | Chave | Conteúdo | Quem escreve |
 |---|---|---|---|
@@ -968,14 +968,17 @@ baixadas quando tocam) + `public/`.
 | `match_cards` | `(match_id, seat, card_id)` `WITHOUT ROWID` | `copies`, `opening`, `drawn`, `played` por carta do deck. Índice `match_cards_card`. | gravação de partida |
 | `live_matches` | `id` (sala) | **`data` (JSON `RoomData`)**: tudo para refazer uma sala online após reinício (inclui `engineTexts`, os textos para o motor do começo da partida, para refazer e derivar as estatísticas com as mesmas regras) | lobby (a cada ação) |
 | `yonko_tables` | `id` (mesa) | **`data` (JSON `YonkoTableData`)**: regras, lugares (com os decks), seed de 128 bits e ações de uma mesa do Yonko aberta ou em andamento, para refazê-la após reinício | `YonkoTables` (a cada mudança; apagada quando a mesa fecha) |
-| `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
+| `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends`, `league` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
 | `friend_codes` | `user_id` | `code` (único: 8 letras do alfabeto das salas, sem 0/O e 1/I), `created_at`. Nasce na primeira vez que a conta abre a lista de amigos | `GET /api/friends` |
 | `friendships` | `(user_low, user_high)` (`user_low < user_high`) | Um par de contas: `requested_by` (quem pediu), `status` (`pending`/`accepted`), `created_at`, `accepted_at`. Recusar, cancelar ou desfazer apaga a linha. Índice por `user_high` | `/api/friends/*` |
 | `crews` | `id` (`c-` + 10 hex) | Bandos (os times dos jogadores): `name`, `name_key` (sem acentos e em minúsculas; índice único só entre os ativos), `description`, `emblem` (símbolo da lista `CREW_EMBLEMS`), `color` (da paleta `CREW_COLORS`), `logo` (BLOB) + `logo_type` + `logo_at` (logo enviada; a versão em ms entra no endereço), `open` (1 = entra pela lista; 0 = só com convite), `code` (único: convite de 8 letras), `captain_id`, `created_at`, `disbanded_at` (NULL = ativo) | `/api/crews/*` |
 | `crew_members` | `id` autoincrement | Passagens pelos bandos: `crew_id`, `user_id`, `joined_at`, `left_at` (NULL = ainda no bando). Índice único parcial `crew_members_active` (`user_id` com `left_at IS NULL`): uma conta, um bando por vez. A liga atribui os pontos ao bando da passagem em que a atividade caiu | `/api/crews/*` (entrar, sair, remover, desfazer) |
-| `leagues` | `id` (`l-` + 10 hex) | Liga por pontos: `name`, `description`, `starts_on` e `ends_on` (AAAA-MM-DD, horário de Brasília, inclusive), `tournaments_planned` (NULL = sem número), **`rules` (JSON `LeagueRules`: pontos de cada atividade, `rankedWinsPerDay`, `crewTop`)**, `published` (0 = rascunho), `created_by`, `created_at`, `updated_at`. A classificação não é gravada | `/api/admin/leagues*` |
+| `leagues` | `id` (`l-` + 10 hex) | Liga por pontos: `name`, `description`, `starts_on` e `ends_on` (AAAA-MM-DD, horário de Brasília, inclusive), `tournaments_planned` (NULL = sem número), **`rules` (JSON `LeagueRules`: pontos de cada atividade, `rankedWinsPerDay`, `crewTop`)**, `published` (0 = rascunho), `created_by`, `created_at`, `updated_at`, **`final` (JSON: o resultado congelado no fim, as 100 primeiras linhas de cada classificação; NULL = não terminou ou foi mexida depois)**. A classificação ao vivo não é gravada | `/api/admin/leagues*` |
 | `league_tournaments` | `(league_id, tournament_id)` `WITHOUT ROWID` | Torneios que contam para a liga (`ON DELETE CASCADE` dos dois lados), `added_at`. Índice por torneio | `POST/DELETE /api/admin/leagues/:id/tournaments` |
 | `league_adjustments` | `id` autoincrement | Ajuste manual de pontos: `league_id`, `user_id` **ou** `crew_id` (`CHECK`: um dos dois), `points` (pode ser negativo), `reason`, `created_by`, `created_at` | `POST/DELETE /api/admin/leagues/:id/adjustments` |
+| `league_trophies` | `(league_id, user_id, kind)` `WITHOUT ROWID` | Troféus do fim da liga: `kind` (`player` = pódio individual; `crew` = pontuou por um bando do pódio), `rank` (1 a 3), `points`, e o bando como era no fim (`crew_id`, `crew_name`, `crew_emblem`, `crew_color`). Índice por conta | `leagues/clock.ts` (congelamento); lido no perfil público |
+| `league_notices` | `(league_id, key)` `WITHOUT ROWID` | Avisos da liga já mandados, cada um uma vez: `started`, `lastWeek`, `final`, `over:<conta>:<dia>`, `crew:<bando>:<dia>`, e `ranks` (as posições já foram anotadas), `sent_at` | relógio da liga |
+| `league_ranks` | `(league_id, kind, id)` `WITHOUT ROWID` | A última posição vista de cada jogador (`player`) e bando (`crew`), para o aviso de ultrapassagem | relógio da liga |
 | `server_keys` | `name` | `value`: par de chaves VAPID gerado na primeira vez (`vapid`), segredo do link do replay (`replay_link`) e dos apelidos de carta do Desafio do dia (`daily`) | servidor |
 | `daily_schedule` | `day` (AAAA-MM-DD, horário de Brasília) | Desafio do dia publicado: `challenge_id` (id em `daily/catalog.ts`), `number` (único: o "#N"), `published_at`. Fixo depois de publicado | `GET /api/daily` (publica o próximo da fila na primeira consulta do dia) |
 | `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `updated_at`. Índice por dia. A sequência de dias seguidos sai daqui | `POST /api/daily/play` |
@@ -1008,6 +1011,7 @@ users 1──n sessions            users 1──n tournaments (organizer_id)
 users 1──1 friend_codes        users n──n users (friendships: user_low, user_high)
 users 1──n crew_members n──1 crews (captain_id → users)
 leagues 1──n league_tournaments n──1 tournaments      leagues 1──n league_adjustments (user_id | crew_id)
+leagues 1──n league_trophies n──1 users                leagues 1──n league_notices, league_ranks
 users 1──n api_tokens ──(client_id)──> oauth_clients 1──n oauth_codes
 users 1──n tournament_players n──1 tournaments 1──n tournament_matches ──(match_id)──> matches
 players (owner_hash = user:<id> | sha256(navegador))
@@ -1478,6 +1482,21 @@ Plano e fases em [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md).
   `crewsVersion()` mudarem. Uma partida ou um desafio novo aparece em até 15 s; uma edição do admin, na hora.
 - **O que cada um vê**: as classificações e as regras são públicas; o extrato de atividades (`me.events`) só vai para
   a própria conta; os ajustes (com o alvo) só para admins. A classificação mostra o nome público de jogador.
+- **Mini logo na mesa** (fase 2): `RoomDeps.crewOf` / `YonkoDeps.crewOf` (`crewBadgeOf`) põem `crew` em cada jogador do
+  resumo da sala online e da mesa do Yonko; o replay gravado (`finishMatch`) e o de `Room.replay()` guardam `crews` (o
+  bando no fim da partida), e `matchReplay` os devolve. O chat do lobby (`chatView`) e o kit (`RecapPlayer.crew`) também.
+  No navegador, `TableCrews` (contexto do React) leva os bandos por assento até a faixa do nome (`PlayerBanner`) e à
+  mesa do Yonko; o motor não sabe de bandos.
+- **Relógio da liga** (`leagues/clock.ts`, `leagueTick`, a cada 10 min; `tickMs: 0` nos testes, que chamam
+  `app.leagueTick()`): em cada liga publicada em andamento manda "começou" (nos 2 primeiros dias) e "última semana" (a
+  7 dias do fim, ligas de 14+ dias) para `{ everyone: true }` (todas as inscrições com `league = 1`), e compara as
+  posições com `league_ranks` para "você foi ultrapassado" (quem estava entre os 10 primeiros) e "seu bando subiu" (ao
+  pódio; aos membros de agora), um por pessoa ou bando por dia. Numa liga encerrada, `ensureFinal` congela
+  (`freezeLeague`: `leagues.final` e `league_trophies`) e o aviso do resultado sai uma vez para cada linha do resultado
+  congelado. A página também chama `ensureFinal` (quem abre a liga antes da próxima volta já vê o pódio). Toda
+  gravação de admin na liga (`updateLeague`, torneios, ajustes) apaga o congelamento, que é refeito sem novo aviso.
+- **Convite de amigos para o bando** (`POST /api/crews/:id/invite`): qualquer membro, só amigos aceitos fora do bando,
+  20 por hora por conta e o mesmo amigo a cada 6 h (em memória); push da categoria `friends` com `/?bando=<código>`.
 
 ### Eventos SSE (servidor → navegador)
 
@@ -1493,7 +1512,7 @@ Plano e fases em [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md).
 | `ping` | `{}` | a cada 20 s (keep-alive) |
 
 `room` inclui: id, código, fila, formato, torneio (nome, fase, jogo, placar e, na sala de torneio, `awayNoticeMs` e
-`abandonMs`), `status`, `you`, jogadores (nome, bounty, tier, Líder, conectado, `awayMs` = há quanto tempo está sem
+`abandonMs`), `status`, `you`, jogadores (nome, `crew` = a mini logo do bando, bounty, tier, Líder, conectado, `awayMs` = há quanto tempo está sem
 conexão, bot), espectadores, `clock {remaining[2], running, total, awaySince, paused, hold}`, `result`, `rematch`. O
 evento `presence` leva `connected[2]`, `away[2]` (os mesmos `awayMs`) e `spectators`; o navegador converte `awayMs`
 para o próprio relógio (`useOnlineGame`: `awaySince`).
@@ -2332,7 +2351,7 @@ Quem chama, na coluna da direita:
 | POST | `/api/dev/engine-texts/preview` | `{ cardId, text, trigger }`: o que o leitor faria, sem gravar | Dev |
 | PUT · DELETE | `/api/dev/engine-texts/:id` | Grava (`{ text, trigger }`) / apaga o texto para o motor (recusa carta com script e texto igual ao oficial) | Dev |
 | GET | `/card-img/:origin/*` | Imagens das cartas pelo mesmo domínio (em produção o Nginx atende antes) | Pública |
-| PUT · DELETE | `/api/push/subscription` | Liga (`{ subscription, locale, matches, tournaments, friends }`) / desliga (`{ endpoint }`) as notificações do navegador | Navegador |
+| PUT · DELETE | `/api/push/subscription` | Liga (`{ subscription, locale, matches, tournaments, friends, league }`) / desliga (`{ endpoint }`) as notificações do navegador | Navegador |
 | GET | `/api/auth/me` | Usuário logado (`{ user }` com `role`; `null` sem sessão). Com token: só `{ id, role: 'player' }` e o perfil público | Pública; Token (`profile`) |
 | POST | `/api/auth/google` | Login: `{ credential }` (ID token do Google); abre a sessão em cookie | Pública |
 | POST | `/api/auth/logout` | Sai (apaga a sessão) | Sessão |
@@ -2442,6 +2461,8 @@ Quem chama, na coluna da direita:
 | POST · PUT · DELETE | `/api/admin/leagues` · `/api/admin/leagues/:id` | Cria / edita / apaga a liga (`{ name, description, startsOn, endsOn, tournamentsPlanned, rules, published }`) | Admin |
 | GET · POST · DELETE | `/api/admin/leagues/:id/tournaments[/:tid]` | Torneios que podem entrar / marca (`{ tournamentId }`) / tira um torneio da liga | Admin |
 | POST · DELETE | `/api/admin/leagues/:id/adjustments[/:adjId]` | Ajuste de pontos (`{ userId \| playerId \| crewId, points, reason }`) / desfaz | Admin |
+| GET | `/api/crews/:id/league` | O bando nas ligas em andamento: posição, pontos, ajuste e quem pontuou por ele (`member` falso = saiu) | Pública |
+| POST | `/api/crews/:id/invite` | Chama um amigo para o bando (`{ userId }`; push com o link do convite; 20 por hora, o mesmo amigo a cada 6 h) | Sessão (membro) |
 | POST | `/api/online/rooms` · `/api/online/rooms/join` · `/api/online/queue` | Cria uma sala privada; entra numa; entra na fila (`{ deckId, format, queue }`; ranqueada exige login) | Navegador |
 | GET · DELETE | `/api/online/queue/:ticket` | Consulta a fila / sai dela | Quem tem o ticket |
 | POST | `/api/online/bot` | Treino contra o bot transmitido (`{ deckId, botDeckId \| random, format, first?, level?, personality? }`) | Sessão |

@@ -9,6 +9,7 @@
 // O que é gravado (`YonkoTableData`) basta para refazer a mesa depois de reiniciar o servidor: as regras, os
 // lugares (com os decks), a seed de 128 bits e as ações da partida.
 
+import type { CrewBadge } from '../crews/store';
 import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import {
   type Action,
@@ -122,6 +123,8 @@ export interface YonkoDeps {
   log?: (msg: string) => void;
   botDelayMs?: number;
   rateLimit?: number;
+  /** A mini logo do bando de uma conta (roadmap E5), ao lado do nome na sala de espera e na mesa. */
+  crewOf?: (userId: string) => CrewBadge | null;
 }
 
 export type YonkoResult = { ok: true } | { ok: false; code: number; error: string; errorCode?: string; errorParams?: ErrorParams };
@@ -627,12 +630,18 @@ export class YonkoTable {
     return { remaining, running: this.running, total: YONKO_TIME_BANK_MS, awaySince: this.awaySince, abandonMs: YONKO_ABANDON_MS };
   }
 
+  /** O bando de quem está no lugar (null: bot, sem login ou sem bando). */
+  private crewOfSeat(s: Pick<YonkoSeat, 'bot' | 'userId'>) {
+    return !s.bot && s.userId ? (this.deps.crewOf?.(s.userId) ?? null) : null;
+  }
+
   /** O resumo da mesa para quem tem `token` (a sala de espera e, na partida, quem é quem). */
   info(token: string) {
     const you = this.seatOfToken(token);
     const seatView = (s: YonkoSeat | null, i: number) =>
       s && {
         name: s.name,
+        crew: this.crewOfSeat(s),
         bot: s.bot,
         ready: s.bot || i === this.data.host || s.ready,
         connected: this.seatConnected(s),
@@ -654,7 +663,7 @@ export class YonkoTable {
       problem: this.status === 'waiting' ? this.startProblem() : null,
       /** Na partida: o jogador do motor de quem pede, e cada jogador com o lugar da sala dele. */
       player: this.playerOfToken(token),
-      players: this.data.players?.map((s, i) => ({ seat: this.data.seatOf![i], name: s.name, bot: s.bot, connected: this.connected(i), leader: s.deck.leader, test: s.test })) ?? null,
+      players: this.data.players?.map((s, i) => ({ seat: this.data.seatOf![i], name: s.name, crew: this.crewOfSeat(s), bot: s.bot, connected: this.connected(i), leader: s.deck.leader, test: s.test })) ?? null,
       clock: this.state ? this.clock() : null,
     };
   }

@@ -118,6 +118,8 @@ export function matchReplay(db: DB, matchId: number): Record<string, unknown> | 
     actions: unknown[];
     version?: number;
     names?: string[];
+    /** O bando de cada lado no fim da partida (roadmap E5): a mini logo na faixa do nome do replay. */
+    crews?: unknown[];
     deckIds?: Array<string | null>;
     winner?: number | null;
     reasonKey?: string | null;
@@ -137,6 +139,7 @@ export function matchReplay(db: DB, matchId: number): Record<string, unknown> | 
     firstPlayer: stored.firstPlayer,
     ...(stored.chooseFirst ? { chooseFirst: true } : {}),
     names: stored.names ?? ss.map((s) => s.name ?? (s.owner_hash ? 'Jogador' : 'Bot')),
+    ...(stored.crews ? { crews: stored.crews } : {}),
     deckIds: stored.deckIds ?? ss.map((s) => s.deck_id),
     decks: stored.decks,
     actions: stored.actions,

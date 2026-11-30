@@ -11,6 +11,7 @@
 // para quem está jogando a própria partida e mostra a mesa atrasada.
 // Modo transmissão (/api/broadcast): ver online/broadcast.ts.
 
+import { crewBadgeOf } from '../crews/store';
 import { randomInt } from 'node:crypto';
 import {
   type DeckGuess,
@@ -225,6 +226,8 @@ function finishMatch(db: DB, room: Room, onTournamentGame: Deps['onTournamentGam
     // Para rever a partida depois (auditoria): a versão do motor e quem jogou.
     version: room.data.replayVersion ?? 8,
     names: room.data.seats.map((s) => s.name),
+    // O bando de cada lado no fim da partida: o replay mostra a mini logo da época, mesmo que a pessoa troque de bando.
+    crews: room.data.seats.map((s) => (!s.bot && s.userId ? crewBadgeOf(db, s.userId) : null)),
     deckIds: room.data.seats.map((s) => s.deckId),
     // Os textos para o motor do começo da partida: quem refaz o replay depois joga com as mesmas cartas.
     engineTexts: room.data.engineTexts ?? {},
@@ -287,6 +290,7 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     onRoomEvent: (room, event) => roomNotice(deps.notifier ?? noNotifier, room, event),
     botProfile: deps.botProfile,
     botHandGuess: deps.botHandGuess,
+    crewOf: (userId) => crewBadgeOf(db, userId),
   });
   const botRooms = deps.botRooms ?? true;
   lobby.restore(

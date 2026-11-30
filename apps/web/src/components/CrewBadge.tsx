@@ -1,9 +1,15 @@
 // A mini logo do bando (roadmap E5): do tamanho de um emoji, na frente do nome de quem está num bando.
 // É a logo enviada pelo capitão ou, sem ela, o emblema (um símbolo sobre a cor do bando).
 
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useState } from 'react';
 import type { CrewBadge as Crew } from '../api';
 import { useT } from '../i18n';
+
+/**
+ * Os bandos dos dois lados da mesa (pelo assento), para a faixa do nome: na partida online e para quem assiste vêm do
+ * resumo da sala; no replay, do arquivo (o bando da época). null = a mesa não sabe (partida contra o bot no navegador).
+ */
+export const TableCrews = createContext<ReadonlyArray<Crew | null | undefined> | null>(null);
 
 /**
  * `size`: `inline` acompanha o tamanho do texto (ao lado de um nome); `large` é o da página do bando.
@@ -11,9 +17,16 @@ import { useT } from '../i18n';
  */
 export function CrewBadge({ crew, size = 'inline', onOpen }: { crew: Crew | null | undefined; size?: 'inline' | 'medium' | 'large'; onOpen?: (id: string) => void }) {
   const t = useT();
+  /** A logo não abriu (trocada ou tirada depois de um replay gravado): vale o emblema. */
+  const [broken, setBroken] = useState<string | null>(null);
   if (!crew) return null;
   const label = t('crew.badgeTitle', { name: crew.name });
-  const face = crew.logo ? <img src={crew.logo} alt="" loading="lazy" draggable={false} /> : <span aria-hidden="true">{crew.emblem}</span>;
+  const face =
+    crew.logo && broken !== crew.logo ? (
+      <img src={crew.logo} alt="" loading="lazy" draggable={false} onError={() => setBroken(crew.logo)} />
+    ) : (
+      <span aria-hidden="true">{crew.emblem}</span>
+    );
   const className = `crew-badge ${size}`;
   const style = { background: crew.color };
   if (onOpen) {
