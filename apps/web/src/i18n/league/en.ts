@@ -74,7 +74,7 @@ const league = {
   'crew.changeLogo': 'Change logo',
   'crew.removeLogo': 'Remove logo',
   'crew.logoHint':
-    'The logo shows at emoji size before the members’ names: go for a simple, square design. Use your own art, no third-party images.',
+    'Ideal size: a square image of 128×128 px or larger (512×512 works too; the game scales it down), as a PNG with a transparent background (JPEG and WebP are accepted too). Images that aren’t square are cropped at the center, so anything near the edges is lost. The logo shows at emoji size before the members’ names: go for just the symbol, no text, since letters are unreadable that small. Use your own art, no third-party images.',
   'crew.disband': 'Disband the crew',
   'crew.disbandConfirm': 'Disband the crew {name}? All members leave and the crew disappears from the league. This cannot be undone.',
 

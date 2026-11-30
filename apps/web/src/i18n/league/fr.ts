@@ -74,7 +74,7 @@ const league = {
   'crew.changeLogo': 'Changer de logo',
   'crew.removeLogo': 'Retirer le logo',
   'crew.logoHint':
-    'Le logo s’affiche à la taille d’un emoji devant le nom des membres : préférez un dessin simple et carré. Utilisez votre propre création, sans images de tiers.',
+    'Taille idéale : une image carrée de 128×128 px ou plus (512×512 convient aussi ; le jeu la réduit tout seul), en PNG avec fond transparent (JPEG et WebP sont aussi acceptés). Une image qui n’est pas carrée est recadrée au centre, et ce qui est près des bords disparaît. Le logo s’affiche à la taille d’un emoji devant le nom des membres : préférez le symbole seul, sans texte, illisible à cette taille. Utilisez votre propre création, sans images de tiers.',
   'crew.disband': 'Dissoudre l’équipage',
   'crew.disbandConfirm': 'Dissoudre l’équipage {name} ? Tous les membres partent et l’équipage disparaît de la ligue. C’est irréversible.',
 
