@@ -73,7 +73,7 @@ const leaguePtBR = {
   'crew.changeLogo': 'Trocar logo',
   'crew.removeLogo': 'Tirar logo',
   'crew.logoHint':
-    'A logo aparece do tamanho de um emoji na frente do nome dos membros: prefira um desenho simples e quadrado. Use arte própria, sem imagens de terceiros.',
+    'Tamanho ideal: imagem quadrada de 128×128 px ou maior (512×512 também serve; o jogo reduz sozinho), em PNG com fundo transparente (também aceita JPEG e WebP). Imagem que não é quadrada é cortada no centro, e o que estiver nas bordas some. A logo aparece do tamanho de um emoji na frente do nome dos membros: prefira só o símbolo, sem texto, que letras ficam ilegíveis tão pequenas. Use arte própria, sem imagens de terceiros.',
   'crew.disband': 'Desfazer o bando',
   'crew.disbandConfirm': 'Desfazer o bando {name}? Todos os membros saem e o bando some da liga. Isso não tem volta.',
 

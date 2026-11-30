@@ -1199,7 +1199,9 @@ O plano, as fases e as ideias para movimentar a comunidade estão em
 - **Mini logo:** quem está num bando ganha a mini logo dele, do tamanho de um emoji, **na frente do nome**: na
   classificação da liga, na página do bando, nos torneios (inscritos, mesas, classificação e campeão), na lista de
   amigos, no perfil público e na tela inicial. É o emblema ou, se o capitão enviar, a **logo** do bando (recortada
-  quadrada e reduzida no navegador; PNG, JPEG ou WebP até 128 KB). A logo é pública.
+  quadrada e reduzida no navegador; PNG, JPEG ou WebP até 128 KB). A logo é pública. Abaixo do botão de enviar, o
+  capitão vê o tamanho ideal: imagem quadrada de 128×128 px ou maior, PNG com fundo transparente, só o símbolo (sem
+  texto); imagem que não é quadrada é cortada no centro.
 - **Capitão:** edita o bando, envia e tira a logo, remove membros, passa o posto, troca o código de convite (o link
   antigo deixa de valer) e desfaz o bando. Se o capitão sai, o membro mais antigo assume; se era o último, o bando é
   desfeito e o nome fica livre. Admins também gerenciam qualquer bando (moderação).

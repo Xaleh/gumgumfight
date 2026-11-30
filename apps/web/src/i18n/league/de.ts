@@ -74,7 +74,7 @@ const league = {
   'crew.changeLogo': 'Logo ändern',
   'crew.removeLogo': 'Logo entfernen',
   'crew.logoHint':
-    'Das Logo erscheint in Emoji-Größe vor den Namen der Mitglieder: Am besten ein einfaches, quadratisches Motiv. Nutze eigene Grafiken, keine Bilder von Dritten.',
+    'Ideale Größe: ein quadratisches Bild mit 128×128 px oder mehr (512×512 geht auch; das Spiel verkleinert es selbst), als PNG mit transparentem Hintergrund (JPEG und WebP gehen auch). Nicht quadratische Bilder werden mittig zugeschnitten, was am Rand liegt, fällt weg. Das Logo erscheint in Emoji-Größe vor den Namen der Mitglieder: Am besten nur das Symbol, ohne Text, denn so klein ist Schrift unlesbar. Nutze eigene Grafiken, keine Bilder von Dritten.',
   'crew.disband': 'Bande auflösen',
   'crew.disbandConfirm': 'Die Bande {name} auflösen? Alle Mitglieder scheiden aus und die Bande verschwindet aus der Liga. Das lässt sich nicht rückgängig machen.',
 
