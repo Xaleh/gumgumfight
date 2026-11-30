@@ -52,6 +52,22 @@ const sandboxPtBR = {
   'sandbox.issue.tooManyCards': '{side}: as cartas da mesa e a Vida passam de {max}.',
   'sandbox.issue.tooManyDon': '{side}: mais DON!! do que os {max} do deck de DON!!.',
   'sandbox.issue.life': '{side}: a Vida vai até {max}.',
+  'sandbox.fromReplay': 'Mesa de um replay',
+  'sandbox.replayTitle': 'Rejogar a partir de um turno',
+  'sandbox.replayIntro': 'Escolha o arquivo .json de um replay baixado e o turno de onde quer rejogar. A mesa entra no editor como estava no começo daquele turno (depois da compra e dos DON!!), com o deck na mesma ordem: dá para mexer antes de jogar.',
+  'sandbox.replaySides': '{sideA} é {a}; {sideB} é {b}.',
+  'sandbox.replayTurns': 'Turnos do replay',
+  'sandbox.replayTurn': 'Turno {n}',
+  'sandbox.replayPlays': '{name} joga',
+  'sandbox.replayStats': 'Vida {lifeA} × {lifeB} · Mão {handA} × {handB}',
+  'sandbox.replayNoTurns': 'O replay não chega ao começo de nenhum turno.',
+  'sandbox.replayLoaded': 'Mesa do começo do turno {n} do replay: Lado A é {a}, Lado B é {b}.',
+  'sandbox.replayLingering': 'Efeitos que estavam em andamento (bônus com duração, "uma vez por turno" já usado, Vida virada para cima) não vêm junto.',
+  'sandbox.lifeExactHint': 'As cartas da Vida, na ordem. A primeira é a de cima.',
+  'sandbox.lifeLoose': 'Sortear do deck',
+  'sandbox.lifeLooseHint': 'Esquecer estas cartas e tirar a Vida do fundo do deck, na mesma quantidade.',
+  'sandbox.showCards': 'Mostrar as cartas',
+  'sandbox.hideCards': 'Esconder as cartas',
 } as const;
 
 export default sandboxPtBR;

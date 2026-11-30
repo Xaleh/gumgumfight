@@ -52,6 +52,22 @@ const sandbox = {
   'sandbox.issue.tooManyCards': '{side}: las cartas de la mesa y la Vida pasan de {max}.',
   'sandbox.issue.tooManyDon': '{side}: más DON!! que los {max} del mazo de DON!!.',
   'sandbox.issue.life': '{side}: la Vida llega hasta {max}.',
+  'sandbox.fromReplay': 'Mesa de un replay',
+  'sandbox.replayTitle': 'Rejugar desde un turno',
+  'sandbox.replayIntro': 'Elige el archivo .json de un replay descargado y el turno desde el que quieres rejugar. La mesa entra en el editor como estaba al empezar ese turno (después de robar y de los DON!!), con el mazo en el mismo orden: puedes cambiarla antes de jugar.',
+  'sandbox.replaySides': '{sideA} es {a}; {sideB} es {b}.',
+  'sandbox.replayTurns': 'Turnos del replay',
+  'sandbox.replayTurn': 'Turno {n}',
+  'sandbox.replayPlays': 'Juega {name}',
+  'sandbox.replayStats': 'Vida {lifeA} × {lifeB} · Mano {handA} × {handB}',
+  'sandbox.replayNoTurns': 'El replay no llega al comienzo de ningún turno.',
+  'sandbox.replayLoaded': 'Mesa del comienzo del turno {n} del replay: el Lado A es {a}, el Lado B es {b}.',
+  'sandbox.replayLingering': 'Los efectos que seguían activos (bonos con duración, "una vez por turno" ya usado, Vida boca arriba) no se trasladan.',
+  'sandbox.lifeExactHint': 'Las cartas de Vida, en orden. La primera es la de arriba.',
+  'sandbox.lifeLoose': 'Sacar del mazo',
+  'sandbox.lifeLooseHint': 'Olvidar estas cartas y tomar la misma cantidad de Vida del fondo del mazo.',
+  'sandbox.showCards': 'Mostrar las cartas',
+  'sandbox.hideCards': 'Ocultar las cartas',
 };
 
 export default sandbox;

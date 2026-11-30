@@ -6008,21 +6008,64 @@ button.hint-pill::after,
   font-size: 18px;
   flex: 1;
 }
+/* Catálogo e deck meio a meio: o deck tem espaço para a lista em duas colunas. */
 .builder-body {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
+/* Painel do deck: topo fixo (nome, Líder, curva, formatos, modos), o conteúdo do modo rola e as ações ficam no pé. */
 .builder-deck {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
-  overflow-y: auto;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   background: var(--bg2);
   border-left: 1px solid var(--line);
+}
+.dk-deck-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 8px 16px -12px rgba(var(--shadow-rgb), 0.5);
+  position: relative;
+  z-index: 1;
+}
+.dk-deck-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dk-deck-title .deck-name {
+  flex: 1;
+  min-width: 0;
+}
+.dk-deck-title .deck-total {
+  flex: none;
+  white-space: nowrap;
+}
+.dk-deck-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.dk-deck-head .format-legality {
+  margin: 0;
+}
+.dk-deck-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 14px;
 }
 /* Painel de detalhes no toque (sem hover): carta em cima, texto embaixo. */
 .builder-deck .detail {
@@ -6081,6 +6124,14 @@ button.hint-pill::after,
 }
 .filters-toggle.on {
   border-color: var(--gold);
+}
+/* Caixas extras de quem usa a barra (construtor), abertas pelo "Mais filtros": linha própria embaixo. */
+.filters-extra {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
 }
 .filters-count {
   min-width: 18px;
@@ -6273,61 +6324,62 @@ button.hint-pill::after,
 }
 .leader-slot {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  --cw: 70px;
+  min-width: 0;
+  --cw: 84px;
+}
+.leader-slot > .card {
+  flex: none;
+}
+.leader-info {
+  min-width: 0;
+  line-height: 1.3;
 }
 .leader-slot .btn {
   margin-top: 6px;
 }
+/* Sem Líder: uma moldura do tamanho da carta, com o aviso ao lado. */
+.leader-empty {
+  flex: none;
+  width: var(--cw);
+  aspect-ratio: 600 / 838;
+  border: 2px dashed var(--line);
+  border-radius: 8px;
+}
 .deck-stats {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 .deck-total {
   font-size: 13px;
   color: var(--muted);
 }
 .deck-total b {
-  font-size: 22px;
+  font-size: 24px;
   color: var(--danger);
 }
 .deck-total.ok b {
   color: var(--ok);
 }
-.curve {
-  display: flex;
-  gap: 3px;
-  align-items: flex-end;
-  height: 60px;
-}
-.curve-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  height: 100%;
-  font-size: 9px;
-  color: var(--muted);
-}
-.curve-bar {
-  width: 100%;
-  background: var(--gold);
-  border-radius: 2px 2px 0 0;
-  min-height: 1px;
-}
+/* A lista ocupa a largura do painel em colunas (uma no celular); o título de cada grupo pega a linha toda. */
 .deck-entries {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 2px 18px;
+  align-content: start;
 }
 .entry-group {
+  grid-column: 1 / -1;
   font-size: 11px;
   text-transform: uppercase;
   color: var(--muted);
   margin: 8px 0 2px;
+}
+.entry-group:first-child {
+  margin-top: 0;
 }
 .entry {
   display: flex;
@@ -6492,10 +6544,9 @@ button.hint-pill::after,
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  position: sticky;
-  bottom: 0;
+  padding: 8px 14px;
   background: var(--panel);
-  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 /* Importar / exportar lista: a caixa de texto grande e, ao importar, a prévia ao lado (embaixo no celular). */
 .modal-card.text-modal {
@@ -6623,6 +6674,10 @@ button.hint-pill::after,
   .builder-deck {
     border: 0;
     border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+  .dk-deck-body {
+    overflow: visible;
   }
   .builder-catalog {
     order: 1;
@@ -6676,6 +6731,19 @@ button.hint-pill::after,
   }
   .builder-tools .wide {
     display: none;
+  }
+}
+@media (max-width: 560px) {
+  /* Celular: Líder em cima, curva embaixo. */
+  .dk-deck-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .dk-deck-head,
+  .dk-deck-body,
+  .deck-actions {
+    padding-left: 10px;
+    padding-right: 10px;
   }
 }
 
@@ -16412,7 +16480,7 @@ div.dk-tile-main {
   gap: 4px;
 }
 .dk-deck-grid {
-  --cw: 70px;
+  --cw: 84px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(var(--cw) + 6px), 1fr));
   gap: 10px 6px;
@@ -24478,6 +24546,48 @@ div.dk-tile-main {
   color: var(--muted);
 }
 
+.sandbox-zone-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+/* Começar de um turno de um replay (janela sobre o editor). */
+.sandbox-replay-turns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+  max-height: min(50dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sandbox-replay-turn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sandbox-replay-turn:hover,
+.sandbox-replay-turn:focus-visible {
+  border-color: var(--accent);
+}
+.sandbox-replay-who {
+  font-weight: 700;
+  font-size: 13px;
+}
+
 /* ---- fila do desafio do dia (Administração, fase 2) */
 .daily-admin-title {
   margin: 20px 0 4px;
@@ -25981,4 +26091,252 @@ div.dk-tile-main {
 }
 .league-weekly p + p {
   margin-top: 4px;
+}
+
+/* ==================================================================
+   Página do torneio no mesmo estilo do formulário (tf-*): cartões
+   sólidos com cabeçalho de ícone, fichas do essencial no topo, regras
+   com ícones, blocos internos da Organização como sub-painéis e a cor
+   de "escolhido" dourada nas abas e seletores.
+   ================================================================== */
+.coverage-body.tour-page {
+  gap: 16px;
+}
+.tour-page .menu-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px 22px 22px;
+  box-shadow: 0 1px 0 rgba(var(--shadow-rgb), 0.04), 0 8px 24px rgba(var(--shadow-rgb), 0.06);
+  backdrop-filter: none;
+}
+.tour-page .menu-card > h2,
+.tour-page .tour-prizes-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--line);
+}
+.tour-page .menu-card > h2,
+.tour-page .tour-prizes-head h3 {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--heading);
+}
+/* Ícone do cartão: o mesmo quadradinho das seções do formulário (o "/ ''" tira o emoji do que o leitor de tela lê). */
+.tour-page .tour-prizes-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tour-page .tp-icon,
+.tour-page .tour-me > h2::before,
+.tour-page .tour-manage > h2::before {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  font-size: 19px;
+  background: color-mix(in srgb, var(--brand-yellow) 26%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line));
+}
+.tour-page .tour-me > h2::before {
+  content: '🃏';
+  content: '🃏' / '';
+}
+.tour-page .tix-panel > h2::before {
+  content: '🎟️';
+  content: '🎟️' / '';
+}
+.tour-page .tour-manage > h2::before {
+  content: '🛠️';
+  content: '🛠️' / '';
+}
+.tour-page .menu-card p {
+  line-height: 1.45;
+}
+.tour-page .btn-row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+/* topo: status, fichas, regras e ações */
+.tour-page .tour-info .tour-card-head {
+  margin-bottom: 14px;
+}
+.tp-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.tp-facts > div {
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+.tp-facts dt {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.tp-facts dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.tp-rules {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tp-rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.tp-rules li > span:first-child {
+  flex: none;
+  width: 20px;
+  text-align: center;
+}
+.tp-rules li.tour-checkin-info {
+  color: var(--ok);
+  font-weight: 700;
+}
+.tour-page .tour-info .tour-judges-line {
+  margin-top: 14px;
+}
+.tp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+/* O convite vira parte da fila de botões; o recado de "torneio criado" vai acima dela, na largura toda. */
+.tp-actions .tour-share,
+.tp-actions .tour-share-row {
+  display: contents;
+}
+.tp-actions .tour-share.created > p {
+  order: -1;
+  flex-basis: 100%;
+  margin: 0;
+}
+.tour-page .tour-info .tour-desc {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--panel2);
+  color: var(--text);
+}
+
+/* blocos internos (Organização: Judges, ingressos, inscrição atrasada; ingresso do jogador) */
+.tour-page .tour-manage .tour-late {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+}
+.tour-page .tour-late h3 {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--heading);
+}
+.tour-page .tour-manage > p.muted {
+  font-size: 12.5px;
+}
+
+/* campos, abas e seletores: rótulos em frase, como no formulário */
+.tour-page .field > label,
+.tour-page .field > .field-label {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.tour-page .admin-search,
+.tour-page input[type='number'] {
+  min-height: 44px;
+  margin-bottom: 0;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+.tour-page .admin-search:focus,
+.tour-page input[type='number']:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+}
+.tour-page .seg {
+  background: var(--panel);
+  border-color: var(--line);
+}
+.tour-page .seg button.on {
+  background: color-mix(in srgb, var(--brand-yellow) 22%, var(--panel));
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--gold);
+}
+
+/* partidas e inscritos */
+.tour-page .tour-match,
+.tour-page .tour-entry {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg2);
+}
+.tour-page .tour-match {
+  padding: 10px 14px;
+}
+.tour-page .tour-me .tour-deadline {
+  border-radius: 12px;
+}
+@media (max-width: 560px) {
+  .tour-page .menu-card {
+    padding: 16px 16px 18px;
+    border-radius: 18px;
+  }
+  .tp-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tour-page .tp-icon,
+  .tour-page .tour-me > h2::before,
+  .tour-page .tour-manage > h2::before {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+}
+
+/* Inscrito com o ingresso reembolsado depois do início (só o organizador e os Judges veem). */
+.tour-badge.tix-revoked {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-line);
 }

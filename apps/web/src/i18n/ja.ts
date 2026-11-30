@@ -599,6 +599,7 @@ export default {
   'deck.searchHelp.phrase': '完全一致のフレーズ',
   'deck.searchHelp.field': '名前のみ · 特徴のみ',
   'deck.filters': 'フィルター',
+  'deck.moreFilters': 'その他のフィルター',
   'deck.color.red': '赤',
   'deck.color.green': '緑',
   'deck.color.blue': '青',

@@ -1139,13 +1139,18 @@ acesso à loja, só recebe o aviso de pedido pago que ela manda.
   o ingresso cai nela assim que o pagamento é confirmado (a página avisa sozinha; Pix e boleto podem levar mais),
   mesmo que o e-mail usado na compra seja outro.
 - **Comprou direto na loja?** Vale o e-mail do pedido: se é o mesmo da conta Google, o ingresso já está lá (ou entra
-  no próximo login, para quem ainda não tinha conta). Com outro e-mail, **Já comprei** pede o número do pedido e o
-  e-mail usado na compra.
+  no próximo login, para quem ainda não tinha conta). Com outro e-mail, o ingresso fica sem dono: a pessoa fala com o
+  organizador, que confere o pedido e passa o código do ingresso para ela usar em **Tenho um código**. Não há resgate
+  pelo número do pedido: o número é sequencial e o e-mail de compra de alguém não é segredo, então outra pessoa
+  poderia levar o ingresso.
 - **Mais de um ingresso no pedido:** quem compra fica com um, e os outros viram códigos (`ABCD-EFGH`) para repassar. A
   outra pessoa abre o torneio e usa **Tenho um código**.
 - Cada ingresso vale **uma inscrição**. Cancelar a inscrição antes do início solta o ingresso; depois que o torneio
   começa, ele fica usado. Reembolso ou cancelamento do pedido tira o ingresso, e a inscrição feita com ele cai se o
-  torneio ainda não começou (depois do início, o organizador decide).
+  torneio ainda não começou. Depois do início, o jogador continua na chave (tirá-lo mexe nos pareamentos), mas aparece
+  com o selo **Ingresso reembolsado** na lista de inscritos e em Organização → Ingressos, e o organizador e os Judges
+  recebem um aviso no celular para decidir. A contestação no cartão (chargeback) não chega ao site: a Shopify não manda
+  esse aviso, então fica com o organizador.
 
 **Para o organizador**, uma vez por loja (no formulário do torneio, em **Lojas de ingressos…**):
 
@@ -1169,7 +1174,10 @@ achar o produto; se a loja não deixar, serve o número da variante). Detalhes q
   cortesias e correções. Vale o e-mail da conta Google de cada pessoa. Sem loja escolhida, o torneio com ingresso vale
   só por essa lista (um torneio fechado por convite).
 - Na mesma área ficam os **ingressos vendidos**: pedido, e-mail da compra e a situação de cada um (inscrito, com dono,
-  sem dono com o código para repassar, reembolsado).
+  sem dono com o código para repassar, reembolsado). É ali que o organizador acha o código de quem comprou com um
+  e-mail diferente do da conta.
+- **Todas as variantes do produto valem como ingresso.** Se o produto tiver uma variante mais barata que não deve dar
+  entrada, use outro produto para ela.
 - Cada organizador liga as próprias lojas (até 10); a de um não aparece para o outro.
 
 ## Bandos e liga por pontos

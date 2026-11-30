@@ -295,6 +295,13 @@ O Sandbox usa uma `SandboxSpec` (turno, de quem é a vez e, por lado, o Líder e
   um Personagem da cor do Líder). Não segue as regras de construção: é só o estoque do `createScenario`.
 - `sandboxConfig(spec, cards, names, seed)` dá a `GameConfig` (os dois lados humanos, só as cartas usadas) e
   `createSandbox(spec, config)` a mesa na Main Phase do jogador ativo.
+- `replayTurnStarts(initial, actions)` refaz um replay (o roteiro já convertido) e devolve o começo de cada turno: o
+  primeiro estado em que o jogador do turno age livre na Main Phase (depois da compra, dos DON!! e dos efeitos de
+  começo de turno). Para na primeira ação que o motor recusar.
+- `sandboxFromState(state)` transforma esse estado numa `SandboxSpec`: as áreas de cada lado, a Vida exata, o deck
+  inteiro na ordem (em `deckTop`, então as compras seguintes são as da partida) e os DON!!. `lingering` avisa que
+  havia efeitos em andamento que a mesa não descreve (modificadores com duração, "uma vez por turno" já usado,
+  restrições, Vida virada para cima, turno extra…). Por isso `SANDBOX_LIMITS.zone` é o tamanho do deck (50).
 
 A partida do Sandbox roda só no navegador (`useGame` no modo `sandbox`) e não é gravada: não decide resultado nem
 recompensa, e a pessoa vê as duas mãos de propósito (joga os dois lados).
@@ -673,6 +680,10 @@ continua carregando por baixo. Um `<canvas>` não viria na cópia: as cinco tela
 `GameSetup.mode = 'sandbox'` e `setup.sandbox` (a mesa), e a volta da mesa leva de novo ao editor. No modo `sandbox`
 o `useGame` cria a partida com `createSandbox`, `human` é sempre quem tem de agir (`actingPlayer`), o desfazer volta
 uma ação de qualquer lado, e o `GameScreen` abre as duas mãos e não grava a partida, não oferece replay nem relato.
+"Mesa de um replay" (`components/SandboxReplay.tsx`) lê o mesmo .json de "Assistir replay" (`setupFromReplayText`),
+lista o começo de cada turno (`replayTurnStarts`) e põe o turno escolhido no editor (`sandboxFromState`), com o lado A
+sendo o primeiro jogador do arquivo. A Vida exata fica no editor como `lifeCards` (a de cima primeiro), com
+"Sortear do deck" para voltar a só a quantidade.
 
 ### Dados no navegador
 
@@ -1827,11 +1838,13 @@ manda, assinados. Fluxo para o usuário: README, "Torneio com ingresso (Shopify)
   `X-Shopify-Hmac-Sha256` = HMAC-SHA256 do corpo, em base64, com o segredo da loja). Assinatura errada: 401; certa:
   sempre 200. `orders/paid` cria os ingressos das linhas cujo produto é o ingresso de algum torneio da loja
   (`isTicketLine`: o resto do pedido não é guardado); `orders/cancelled` e `refunds/create` os revogam (a inscrição feita
-  com eles cai se o torneio está em `registration`). Outros tópicos só marcam a loja como ligada.
+  com eles cai se o torneio está em `registration`; em `running`, o jogador fica e `revokedEntrants` o marca, com aviso
+  no celular ao organizador e aos Judges, `ticketRevokedBody`). Outros tópicos só marcam a loja como ligada.
 - **De quem é o ingresso**: o link de compra é `https://<loja>/cart/<variante>:1?attributes[gumgumfight]=<conta>.<hmac>`
   (cart permalink do Shopify; o atributo volta em `note_attributes`). Sem o código, vale o e-mail do pedido contra o
-  e-mail verificado de uma conta, na hora ou no login seguinte (`afterLogin` → `claimByEmail`). `claimByOrder` (número
-  do pedido + e-mail da compra) e `redeemCode` cobrem o resto, com 8 tentativas a cada 10 min por conta. O comprador
+  e-mail verificado de uma conta, na hora ou no login seguinte (`afterLogin` → `claimByEmail`). Comprou com outro
+  e-mail: o ingresso fica sem dono e o organizador passa o código (`redeemCode`, 8 tentativas a cada 10 min por conta).
+  Não há resgate por número do pedido + e-mail: os dois são fáceis de saber para quem não comprou. O comprador
   fica com uma unidade (`settleBuyer`); as outras ficam sem `holder_id` e o código delas aparece para ele.
 - **Uso**: a inscrição nova marca `tickets.tournament_id` (`useTicket`; o convidado da lista não gasta ingresso);
   cancelar a inscrição ou apagar o torneio antes do início solta (`releaseTicket`, `releaseTournamentTickets`).
@@ -1840,7 +1853,8 @@ manda, assinados. Fluxo para o usuário: README, "Torneio com ingresso (Shopify)
   internos são recusados, `isPrivateAddress`), sem seguir redirecionamentos, e da resposta só saem os ids e o título.
   O número da variante, informado direto, dispensa a consulta.
 - **Resposta do torneio**: `ticket` (`{ title, url, store, online }` ou null), `myTicket` (`{ has, guest, spare, buyUrl }`),
-  `lobbyAllowed` e, para quem gerencia, `ticketStoreId`/`ticketProduct`.
+  `lobbyAllowed` e, para quem gerencia, `ticketStoreId`/`ticketProduct`; em cada inscrito, `ticketRevoked` (só para o
+  organizador e os Judges). `GET …/tickets` traz também `revokedPlayers`.
 
 ### Chat do lobby (`tournaments/chat.ts`)
 
@@ -2516,7 +2530,7 @@ Quem chama, na coluna da direita:
 | GET · POST · PUT · DELETE | `/api/ticket-stores` · `/api/ticket-stores/:id` | Lojas de ingressos de quem organiza (`{ name, domain, secret }`; o segredo nunca volta) | Organizador ou apoiador Capitão/Almirante |
 | POST | `/api/tickets/shopify/:storeId` | Aviso da loja (webhook do Shopify): pedido pago, cancelado ou reembolsado | Assinatura HMAC da loja |
 | GET | `/api/tournaments/:id/ticket` | O ingresso do torneio e o de quem pede (`{ ticket, myTicket }`) | Pública |
-| POST | `/api/tournaments/:id/ticket/claim` · `/ticket/redeem` | Resgata pelo pedido (`{ order, email }`) ou por código (`{ code }`) | Sessão |
+| POST | `/api/tournaments/:id/ticket/redeem` | Resgata um ingresso por código (`{ code }`) | Sessão |
 | GET | `/api/tournaments/:id/tickets` | Ingressos vendidos e lista de convidados | Organizador |
 | PUT · DELETE | `/api/tournaments/:id/guests` | Inclui (`{ emails }`) ou tira (`?email=`) convidados | Organizador |
 | POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou apoiador Capitão/Almirante (cota) |

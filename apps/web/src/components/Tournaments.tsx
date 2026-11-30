@@ -1028,50 +1028,118 @@ function TournamentPage({
                   </strong>
                 )}
               </div>
-              <p className="muted small">
-                {dots(
-                  modeLabel(t),
-                  structureText(t),
-                  t.chamber
-                    ? tr('chamber.virtualsLine', {
-                        humans: t.players.length,
-                        virtuals: t.status === 'registration' ? Math.max(0, (t.chamber.size ?? 0) - t.players.length) : t.chamber.virtuals,
-                        total: t.status === 'registration' ? (t.chamber.size ?? t.players.length) : t.players.length + t.chamber.virtuals,
-                      })
-                    : t.maxPlayers
-                      ? tr('tour.registeredOfMax', { n: t.players.length, max: t.maxPlayers })
-                      : tr('tour.registeredCount', { n: t.players.length }),
-                  t.organizerName && tr('tour.organizedBy', { name: t.organizerName }),
-                  t.startsAt && t.status === 'registration' && tr('tour.startsAt', { date: dateTime(t.startsAt, locale) }),
+              {/* O essencial em fichas; as regras do torneio numa lista com ícones (ver "página do torneio" no styles.css). */}
+              <dl className="tp-facts">
+                <div>
+                  <dt>{tr('tp.factFormat')}</dt>
+                  <dd>{modeLabel(t)}</dd>
+                </div>
+                <div>
+                  <dt>{tr('tp.factStructure')}</dt>
+                  <dd>{structureText(t)}</dd>
+                </div>
+                <div>
+                  <dt>{tr('tp.factPlayers')}</dt>
+                  <dd>
+                    {t.chamber
+                      ? tr('chamber.virtualsLine', {
+                          humans: t.players.length,
+                          virtuals: t.status === 'registration' ? Math.max(0, (t.chamber.size ?? 0) - t.players.length) : t.chamber.virtuals,
+                          total: t.status === 'registration' ? (t.chamber.size ?? t.players.length) : t.players.length + t.chamber.virtuals,
+                        })
+                      : t.maxPlayers
+                        ? `${t.players.length} / ${t.maxPlayers}`
+                        : t.players.length}
+                  </dd>
+                </div>
+                {t.organizerName && (
+                  <div>
+                    <dt>{tr('tp.factOrganizer')}</dt>
+                    <dd>{t.organizerName}</dd>
+                  </div>
                 )}
-              </p>
-              {t.checkIn && t.status === 'registration' && (
-                <p className="small tour-checkin-info">
-                  {dots(
-                    t.checkInOpen
-                      ? tr('tour.checkInOpen', { before: minutes(tr, t.checkInMs) })
-                      : tr('tour.checkInOpensAt', { time: time(t.checkInOpensAt, locale), before: minutes(tr, t.checkInMs) }),
-                    t.autoStart ? tr('tour.autoStart', { date: dateTime(t.startsAt, locale) }) : tr('tour.manualStart', { date: dateTime(t.startsAt, locale) }),
-                    tr('tour.checkedInCount', { n: t.checkedIn, total: t.players.length }),
-                  )}
-                </p>
-              )}
-              {t.checkIn && t.status === 'running' && <p className="muted small">{tr('tour.toleranceInfo', { tolerance: minutes(tr, t.toleranceMs) })}</p>}
-              {t.maxWarnings !== null && <p className="muted small">{tr('tour.maxWarningsInfo', { n: t.maxWarnings })}</p>}
-              {/* A Sala do Tempo é contra o bot (sem oponente para chamar o Judge): lá a regra não aparece. */}
-              {t.status !== 'finished' && !t.chamber && t.disconnectMin !== undefined && (
-                <p className="muted small">{t.disconnectMin ? tr('tour.disconnectInfoAuto', { n: t.disconnectMin }) : tr('tour.disconnectInfoJudge')}</p>
-              )}
-              {t.liveHands && <p className="muted small">{tr('tour.liveHandsInfo')}</p>}
+                {t.startsAt && t.status === 'registration' && (
+                  <div>
+                    <dt>{tr('tp.factStart')}</dt>
+                    <dd>{dateTime(t.startsAt, locale)}</dd>
+                  </div>
+                )}
+              </dl>
+              <ul className="tp-rules">
+                {t.checkIn && t.status === 'registration' && (
+                  <li className="tour-checkin-info">
+                    <span aria-hidden="true">✅</span>
+                    <span>
+                      {dots(
+                        t.checkInOpen
+                          ? tr('tour.checkInOpen', { before: minutes(tr, t.checkInMs) })
+                          : tr('tour.checkInOpensAt', { time: time(t.checkInOpensAt, locale), before: minutes(tr, t.checkInMs) }),
+                        t.autoStart ? tr('tour.autoStart', { date: dateTime(t.startsAt, locale) }) : tr('tour.manualStart', { date: dateTime(t.startsAt, locale) }),
+                        tr('tour.checkedInCount', { n: t.checkedIn, total: t.players.length }),
+                      )}
+                    </span>
+                  </li>
+                )}
+                {t.checkIn && t.status === 'running' && (
+                  <li>
+                    <span aria-hidden="true">⏳</span>
+                    <span>{tr('tour.toleranceInfo', { tolerance: minutes(tr, t.toleranceMs) })}</span>
+                  </li>
+                )}
+                {t.ticket && (
+                  <li>
+                    <span aria-hidden="true">🎟️</span>
+                    <span>{tr('tix.line')}</span>
+                  </li>
+                )}
+                {(t.bo3From || t.bo5From) && (
+                  <li>
+                    <span aria-hidden="true">🏆</span>
+                    <span>
+                      {tr('tour.elimLine', {
+                        rules: [
+                          t.bo3From ? tr('tour.elimBo3', { phase: phaseFrom(tr, t.bo3From) }) : null,
+                          t.bo5From ? tr('tour.elimBo5', { phase: phaseFrom(tr, t.bo5From) }) : null,
+                        ]
+                          .filter(Boolean)
+                          .join('; '),
+                      })}
+                    </span>
+                  </li>
+                )}
+                <li>
+                  <span aria-hidden="true">⏱️</span>
+                  {/* O texto traz o próprio ⏱ na frente (é o mesmo do convite): aqui o ícone já está na coluna. */}
+                  <span>{tr('tour.clockInfo', { clock: clock(tr, t.clockMs) }).replace(/^⏱\uFE0F?\s*/u, '')}</span>
+                </li>
+                {t.maxWarnings !== null && (
+                  <li>
+                    <span aria-hidden="true">⚠️</span>
+                    <span>{tr('tour.maxWarningsInfo', { n: t.maxWarnings })}</span>
+                  </li>
+                )}
+                {/* A Sala do Tempo é contra o bot (sem oponente para chamar o Judge): lá a regra não aparece. */}
+                {t.status !== 'finished' && !t.chamber && t.disconnectMin !== undefined && (
+                  <li>
+                    <span aria-hidden="true">📶</span>
+                    <span>{t.disconnectMin ? tr('tour.disconnectInfoAuto', { n: t.disconnectMin }) : tr('tour.disconnectInfoJudge')}</span>
+                  </li>
+                )}
+                {t.liveHands && (
+                  <li>
+                    <span aria-hidden="true">📺</span>
+                    <span>{tr('tour.liveHandsInfo')}</span>
+                  </li>
+                )}
+              </ul>
               {(t.judges.length > 0 || t.isJudge) && (
                 <p className="small tour-judges-line">
                   <b>{tr('tour.judgesLabel')}</b> {t.judges.length ? t.judges.map((j) => j.name).join(', ') : tr('tour.judgeIsOrganizer')}
                   {t.isJudge && <span className="tour-badge gold">{tr('tour.youAreJudge')}</span>}
                 </p>
               )}
-              {t.status !== 'finished' && <ShareTournament text={invite(t)} created={justCreated} />}
               {t.status !== 'finished' && (
-                <div className="btn-row tour-lobby-row">
+                <div className="tp-actions">
                   <button
                     className="btn primary small"
                     disabled={t.lobbyAllowed === false}
@@ -1080,22 +1148,9 @@ function TournamentPage({
                   >
                     {t.openCalls.length ? tr('tour.openLobbyCalls', { n: t.openCalls.length }) : tr('tour.openLobby')}
                   </button>
+                  <ShareTournament text={invite(t)} created={justCreated} />
                 </div>
               )}
-              {t.ticket && <p className="muted small">{tr('tix.line')}</p>}
-              {(t.bo3From || t.bo5From) && (
-                <p className="muted small">
-                  {tr('tour.elimLine', {
-                    rules: [
-                      t.bo3From ? tr('tour.elimBo3', { phase: phaseFrom(tr, t.bo3From) }) : null,
-                      t.bo5From ? tr('tour.elimBo5', { phase: phaseFrom(tr, t.bo5From) }) : null,
-                    ]
-                      .filter(Boolean)
-                      .join('; '),
-                  })}
-                </p>
-              )}
-              <p className="muted small">{tr('tour.clockInfo', { clock: clock(tr, t.clockMs) })}</p>
               <OfficialBadges t={t} hideSponsor />
               {t.sponsor && (
                 <div className="tour-sponsor">
@@ -2054,6 +2109,11 @@ function Players({
                       ❤ {TIER_LABEL[p.supporter]}
                     </span>
                   )}
+                  {p.ticketRevoked && !p.dropped && (
+                    <span className="tour-badge tix-revoked" title={tr('tix.revokedTitle')}>
+                      {tr('tix.revokedBadge')}
+                    </span>
+                  )}
                 </b>
                 <span className="muted small">
                   {dots(
@@ -2347,7 +2407,12 @@ function Prizes({
   return (
     <section className="menu-card tour-prizes">
       <div className="tour-prizes-head">
-        <h3>🏆 {tr('tour.prizesTitle')}</h3>
+        <h3>
+          <span className="tp-icon" aria-hidden="true">
+            🏆
+          </span>
+          {tr('tour.prizesTitle')}
+        </h3>
         {t.canManage && editing === null && prizes.length < max && (
           <button className="btn small" disabled={busy} onClick={() => setEditing('new')}>
             {tr('tour.prizeAdd')}
