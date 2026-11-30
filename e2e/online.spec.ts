@@ -81,7 +81,7 @@ test.describe('fila online', () => {
     await expect(pill).toBeVisible();
 
     // Numa tela de navegar (estatísticas), a busca continua.
-    await page.getByRole('button', { name: label('menu.myStats'), exact: true }).click();
+    await page.getByRole('button', { name: label('menu.navStats'), exact: true }).first().click();
     await expect(page.getByRole('button', { name: label('stats.backMenu'), exact: true })).toBeVisible();
     await expect(pill).toBeVisible();
 
