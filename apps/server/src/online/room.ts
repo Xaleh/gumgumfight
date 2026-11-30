@@ -139,6 +139,8 @@ export interface RoomTournament {
    * null ou ausente = sem derrota automática: só o Judge ou o organizador decide (ver `Room.abandonMs`).
    */
   disconnectMs?: number | null;
+  /** Relógio de cada jogador neste jogo (escolha do organizador); ausente = `TIME_BANK_MS` (salas de antes da opção). */
+  clockMs?: number;
   /**
    * Sala do Tempo: a mesa é contra um jogador virtual, jogado pelo bot do servidor; este é o id dele no
    * torneio (`v:17`), que entra como vencedor ou perdedor no placar da série (o assento do bot não tem conta).
@@ -473,6 +475,9 @@ function handsOf(state: GameState): string[] {
   return [...state.players.flatMap((ps) => ps.hand), ...(p?.kind === 'lifeCard' ? [p.card] : [])];
 }
 
+/** Relógio inicial de cada jogador na sala: o do torneio, ou o padrão das filas. */
+const bankMs = (d: Pick<RoomData, 'tournament'>) => d.tournament?.clockMs ?? TIME_BANK_MS;
+
 export function newRoomData(
   init: Pick<RoomData, 'queue' | 'format' | 'spoilers' | 'spoilerSet' | 'sealedSet' | 'sealedPod' | 'code' | 'tournament'> & { id?: string; seats: SeatInfo[] },
 ): RoomData {
@@ -492,7 +497,7 @@ export function newRoomData(
     chooseFirst: true,
     aliasSalt: randomBytes(16).toString('hex'),
     actions: [],
-    remaining: [TIME_BANK_MS, TIME_BANK_MS],
+    remaining: [bankMs(init), bankMs(init)],
     result: null,
   };
 }
@@ -1319,7 +1324,7 @@ export class Room {
   private lateClock(late: LateTable) {
     const at = this.deps.now() - late.delay;
     const timeline = this.data.timeline ?? [];
-    const prev = late.count ? timeline[late.count - 1] : [this.data.startedAt ?? at, TIME_BANK_MS, TIME_BANK_MS];
+    const prev = late.count ? timeline[late.count - 1] : [this.data.startedAt ?? at, bankMs(this.data), bankMs(this.data)];
     const next = timeline[late.count];
     const remaining: [number, number] = [prev[1], prev[2]];
     const running = late.state.phase === 'gameover' ? null : actingPlayer(late.state);
@@ -1333,7 +1338,7 @@ export class Room {
       remaining[running] = Math.max(next ? (running === 0 ? next[1] : next[2]) : 0, remaining[running] - Math.max(0, at - prev[0] - hold - pausedMs));
     }
     const pausedAt = this.data.pause && this.data.pause.at <= at ? this.data.pause : null;
-    return { remaining, running, total: TIME_BANK_MS, awaySince: null, paused: Boolean(pausedAt), hold: running !== null && !pausedAt ? Math.max(0, prev[0] + hold - at) : 0 };
+    return { remaining, running, total: bankMs(this.data), awaySince: null, paused: Boolean(pausedAt), hold: running !== null && !pausedAt ? Math.max(0, prev[0] + hold - at) : 0 };
   }
 
   private updatePresence() {
@@ -1377,7 +1382,7 @@ export class Room {
     const remaining = [...this.data.remaining] as [number, number];
     const on = this.running !== null && !this.paused;
     if (on) remaining[this.running!] = Math.max(0, remaining[this.running!] - Math.max(0, now - this.since));
-    return { remaining, running: this.running, total: TIME_BANK_MS, awaySince: this.awaySince, paused: this.paused, hold: on ? Math.max(0, this.since - now) : 0 };
+    return { remaining, running: this.running, total: bankMs(this.data), awaySince: this.awaySince, paused: this.paused, hold: on ? Math.max(0, this.since - now) : 0 };
   }
 
   /**

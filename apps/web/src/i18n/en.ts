@@ -1327,6 +1327,10 @@ export default {
   'tour.maxWarningsNone': 'No limit (the organizer decides case by case)',
   'tour.maxWarningsN': '{n|# warning|# warnings}',
   'tour.maxWarningsHint': 'The Judge gives warnings to players. When the limit is reached, the organizer is alerted and decides whether to eliminate the player; the next round is only generated after the decision.',
+  'tour.clockLabel': 'Each player\'s time per game',
+  'tour.clockOption': '{n|# minute|# minutes}',
+  'tour.clockDefault': '{n|# minute|# minutes} (default)',
+  'tour.clockHint': 'The clock only runs on the player\'s turn; whoever runs out of time loses the game. Each game of a best of 3 starts with a full clock.',
   'tour.disconnect': 'Player disconnected during a match',
   'tour.disconnectJudge': 'Only the Judge or the organizer decides',
   'tour.disconnectAuto': 'Automatic loss after {n|# minute|# minutes} away',
@@ -3080,6 +3084,7 @@ export default {
   'errors.invalidStartDate': 'Invalid start date.',
   'errors.checkInNeedsStart': 'Check-in and auto start need a start date and time.',
   'errors.invalidTolerance': 'Invalid grace period ({min} to {max} minutes).',
+  'errors.invalidClockMin': 'Invalid time per player ({min} to {max} minutes).',
   // ---- torneios: organizador ----
   'errors.tourNotFound': 'Tournament not found.',
   'errors.tourManageForbidden': 'Only the tournament organizer (or an admin) can do that.',

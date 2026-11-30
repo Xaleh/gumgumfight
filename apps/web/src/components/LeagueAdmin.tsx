@@ -22,6 +22,7 @@ import { fmtPoints, leagueToday, weekdayName } from '../crewLink';
 import { type MessageKey, useLocale, useT } from '../i18n';
 import { fmtWeekdayTime } from '../i18n/format';
 import { ACTIVITY_LABEL, LEAGUE_STATUS_LABEL } from './leagueLabels';
+import { ClockSelect, DEFAULT_CLOCK_MIN } from './TourFormParts';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -587,6 +588,7 @@ function LeagueWeeklyAdmin({ league, onChanged }: { league: LeagueDetail; onChan
     structure: tpl?.tournament.structure ?? 'swiss',
     swissBestOf: tpl?.tournament.swissBestOf ?? 1,
     maxPlayers: tpl?.tournament.maxPlayers ? String(tpl.tournament.maxPlayers) : '',
+    clockMin: tpl?.tournament.clockMin ?? DEFAULT_CLOCK_MIN,
     description: tpl?.tournament.description ?? '',
   });
   const [busy, setBusy] = useState(false);
@@ -609,6 +611,7 @@ function LeagueWeeklyAdmin({ league, onChanged }: { league: LeagueDetail; onChan
           structure: draft.structure,
           swissBestOf: draft.structure === 'swiss' ? draft.swissBestOf : 1,
           maxPlayers: draft.maxPlayers.trim() ? Number(draft.maxPlayers) : null,
+          clockMin: draft.clockMin,
           description: draft.description,
         },
       })
@@ -693,6 +696,10 @@ function LeagueWeeklyAdmin({ league, onChanged }: { league: LeagueDetail; onChan
               placeholder="—"
               onChange={(e) => set('maxPlayers', e.target.value)}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="league-weekly-clock">{t('tour.clockLabel')}</label>
+            <ClockSelect id="league-weekly-clock" value={draft.clockMin} onChange={(n) => set('clockMin', n)} />
           </div>
         </div>
         <div className="field">

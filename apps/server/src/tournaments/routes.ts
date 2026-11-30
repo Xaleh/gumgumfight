@@ -46,7 +46,6 @@ import { fail, isPlayerError, type PlayerError } from '../errors';
 import type { Lobby } from '../online/lobby';
 import { playableDeck } from '../online/routes';
 import { tournamentSpoilerSet } from '../spoiler-set';
-import { TIME_BANK_MS } from '../online/room';
 import type { ApiCard } from '../present';
 import { isFormat, isPlayFormat, tierFor } from '../stats/catalog';
 import { ensurePlayer, findPlayer } from '../stats/store';
@@ -67,9 +66,13 @@ import {
   CHECK_IN_MS,
   checkInOpen,
   checkInOpensAt,
+  clockMs,
+  DEFAULT_CLOCK_MIN,
   DEFAULT_TOLERANCE_MIN,
   deckIssue,
+  MAX_CLOCK_MIN,
   MAX_TOLERANCE_MIN,
+  MIN_CLOCK_MIN,
   MIN_TOLERANCE_MIN,
   nextStep,
   pendingWarnings,
@@ -244,6 +247,8 @@ export type TournamentBody = TicketBody & {
   /** Minutos desconectado, na própria vez, até a derrota automática no jogo (vazio = só o Judge ou o organizador decide). */
   disconnectMin?: unknown;
   toleranceMin?: unknown;
+  /** Relógio de cada jogador em cada jogo, em minutos (vazio = o padrão). */
+  clockMin?: unknown;
   /** Só admin: torneio do time, prêmio, loja patrocinadora e inscrição antecipada para Almirantes. */
   official?: unknown;
   prize?: unknown;
@@ -304,6 +309,10 @@ export function parseInput(b: TournamentBody | undefined): ParsedInput | PlayerE
   if (!Number.isInteger(toleranceMin) || toleranceMin < MIN_TOLERANCE_MIN || toleranceMin > MAX_TOLERANCE_MIN) {
     return fail('invalidTolerance', `Tolerância inválida (${MIN_TOLERANCE_MIN} a ${MAX_TOLERANCE_MIN} minutos).`, { min: MIN_TOLERANCE_MIN, max: MAX_TOLERANCE_MIN });
   }
+  const clockMin = int(b.clockMin) ?? DEFAULT_CLOCK_MIN;
+  if (!Number.isInteger(clockMin) || clockMin < MIN_CLOCK_MIN || clockMin > MAX_CLOCK_MIN) {
+    return fail('invalidClockMin', `Tempo de cada jogador inválido (${MIN_CLOCK_MIN} a ${MAX_CLOCK_MIN} minutos).`, { min: MIN_CLOCK_MIN, max: MAX_CLOCK_MIN });
+  }
   return {
     name,
     description,
@@ -323,6 +332,7 @@ export function parseInput(b: TournamentBody | undefined): ParsedInput | PlayerE
     maxWarnings,
     disconnectMin,
     toleranceMin,
+    clockMin,
     official: Boolean(b.official),
     prize: typeof b.prize === 'string' && b.prize.trim() ? b.prize.trim().replace(/\s+/g, ' ').slice(0, 200) : null,
     sponsorId: typeof b.sponsorId === 'string' && b.sponsorId.trim() ? b.sponsorId.trim().slice(0, 40) : null,
@@ -1146,8 +1156,9 @@ export function registerTournamentRoutes(
       /** Rodadas do suíço (só no suíço). */
       swissRounds: t.structure === 'swiss' ? (t.rounds ?? swissRounds(t.chamber ? (t.chamberSize ?? all.length) : players.length)) : null,
       roundsAuto: t.rounds === null,
-      /** Relógio de cada jogador em cada jogo: quem zera o tempo perde. */
-      clockMs: TIME_BANK_MS,
+      /** Relógio de cada jogador em cada jogo: quem zera o tempo perde (escolha do organizador). */
+      clockMs: clockMs(t),
+      clockMin: t.clockMin,
       maxPlayers: t.maxPlayers,
       startsAt: t.startsAt,
       /** Torneio com hora marcada: check-in, início automático (opção) e W.O. por ausência. */
@@ -1454,7 +1465,7 @@ export function registerTournamentRoutes(
       roundAt: t.roundAt,
       roundStartedAt: t.roundStartedAt,
       deadline: roundDeadline(t),
-      clockMs: TIME_BANK_MS,
+      clockMs: clockMs(t),
       startsAt: t.startsAt,
       checkIn: t.checkIn,
       autoStart: t.autoStart,
@@ -2713,6 +2724,7 @@ export function registerTournamentRoutes(
       firstUserId: m.nextFirst,
       liveHands: t.liveHands,
       disconnectMs: t.disconnectMin === null ? null : t.disconnectMin * 60_000,
+      clockMs: clockMs(t),
     };
     let r: ReturnType<typeof lobby.tournamentRoom>;
     if (virtual) {
