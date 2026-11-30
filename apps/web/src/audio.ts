@@ -86,7 +86,7 @@ class GameAudio {
   private ctx: AudioContext | null = null;
   private sfxBus: GainNode | null = null;
   private musicBus: GainNode | null = null;
-  private volumes = { sfx: 0.8, music: 0.5 };
+  private volumes = { sfx: 0.2, music: 0.2 };
   private readonly variants = groupVariants();
   private readonly buffers = new Map<string, Promise<AudioBuffer | null>>();
   private readonly lastVariant = new Map<SfxName, number>();

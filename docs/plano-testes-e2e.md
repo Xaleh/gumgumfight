@@ -123,6 +123,15 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   a classificação final (1º lugar com 1V 0D e 2º com 0V 1D).
 - `@iphone`: a inscrição pelo convite no celular (o organizador cria, o jogador escolhe o deck e se inscreve, o
   organizador vê o inscrito). E, desde 2026-11-27, o torneio inteiro, com a partida na sala online.
+- Quem assiste e o oponente desconectado (só no desktop, onde existe a mesa de quem assiste; 2026-11-30): com a partida
+  no primeiro turno, um visitante sem conta abre a mesa por "Assistir partidas" e vê a mão de cada jogador num leque
+  de 5 cartas de verso, sem nenhuma carta de frente e sem botão para virá-las. Depois uma jogadora sai da mesa
+  (`goto('about:blank')`): a outra vê o aviso de desconexão e, passados os 30 s do servidor (o teste espera de
+  verdade), o aviso ganha o botão **Chamar o Judge**; ela chama, a partida pausa, o organizador entra na mesa como
+  Judge, vê o chamado com o motivo e **aplica a derrota**; quem ficou vê a vitória e o resultado entra no torneio.
+  `openLiveMatch` (`e2e/support/tournament.ts`) vai sempre pela lista: na tela inicial, o botão "Assistir" do bloco
+  "ao vivo" abre a mesa direto, mas só existe depois que a lista de partidas chega (foi a causa de uma falha intermitente).
+  `seatFirstRound` leva do torneio criado até as duas na sala.
 - Chat do lobby (`@iphone` também): a inscrita escreve, o organizador encontra a mensagem e responde, a resposta
   chega para ela sozinha com o papel "Organizador", o visitante sem conta lê e não tem onde escrever, e o organizador
   apaga a mensagem dela (some para os três). Só no celular: a barra de baixo mostra a última mensagem e a contagem das

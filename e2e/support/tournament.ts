@@ -46,6 +46,38 @@ export async function register(page: Page, id: string, deck: string) {
   await expect(page.getByRole('button', { name: label('tour.cancelRegistration'), exact: true })).toBeVisible();
 }
 
+/**
+ * Do torneio criado à mesa: os dois se inscrevem (decks prontos diferentes), o organizador começa o torneio, os dois
+ * marcam "Estou pronto", o organizador abre a rodada e cada um entra na sala da própria mesa.
+ */
+export async function seatFirstRound(organizer: Page, [a, b]: [Page, Page], id: string) {
+  await register(a, id, 'Kid Roxo/Vermelho (ST10)');
+  await register(b, id, 'Luffy Roxo/Vermelho (ST10)');
+  // O organizador fecha as inscrições e começa (a confirmação do navegador é aceita).
+  await organizer.goto(inviteUrl(id));
+  await expect(organizer.getByRole('button', { name: label('tour.tabPlayers', { n: 2 }), exact: true })).toBeVisible();
+  organizer.once('dialog', (d) => d.accept());
+  await organizer.getByRole('button', { name: label('tour.start'), exact: true }).click();
+  // Os dois marcam "Estou pronto" e o organizador abre a rodada com a mesa pronta.
+  await markReady(a, id);
+  await markReady(b, id);
+  const begin = organizer.getByRole('button', { name: label('tour.beginRound', { ready: 1, tables: 1 }), exact: true });
+  await expect(begin).toBeVisible({ timeout: 20_000 });
+  organizer.once('dialog', (d) => d.accept());
+  await begin.click();
+  for (const p of [a, b]) await p.getByRole('button', { name: label('tour.playMatch'), exact: true }).click({ timeout: 20_000 });
+}
+
+/**
+ * Do menu à mesa da única partida ao vivo, assistindo: "Assistir partidas" → a partida da lista. (O botão "Assistir"
+ * do bloco "ao vivo" da tela inicial abre a mesa direto, mas só aparece depois que a lista chega: a lista é o caminho certo.)
+ */
+export async function openLiveMatch(page: Page) {
+  await page.getByRole('button', { name: label('menu.watchMatches'), exact: true }).click();
+  await page.locator('.watch-room').first().click();
+  await expect(page.locator('.hand-fan.watch')).toHaveCount(2);
+}
+
 /** O jogador abre o torneio pelo convite e marca "Estou pronto" para a rodada. */
 export async function markReady(page: Page, id: string) {
   await page.goto(inviteUrl(id));

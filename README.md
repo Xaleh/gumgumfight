@@ -730,7 +730,8 @@ só troca pelo botão e nada pulsa.
   partidas locais poderia ser descoberta por força bruta a partir da mão inicial. Replays e estatísticas antigos não mudam.
 - **Relógio:** cada jogador tem **17:30** na partida inteira. O tempo só corre quando a ação ou a decisão (incluindo
   mulligan, Blocker, Counter e escolhas de efeitos) é daquele jogador. Sem tempo, ele perde. Se o jogador da vez ficar
-  2 minutos desconectado, perde por abandono.
+  2 minutos desconectado, perde por abandono (nas partidas de torneio não: lá o Judge decide, veja
+  **Oponente desconectado** em [Torneios](#torneios)).
 - **Ranqueada:** só com login Google, só nos formatos oficiais (o All Blue não tem ranqueada) e só com decks sem
   cartas ⚙ (efeito ainda não automatizado). O pareamento junta recompensas parecidas e a faixa abre com o tempo de espera.
 - **Sem desfazer, Auto ou pausa** no online. Chat da partida (mensagens curtas, com palavrões censurados no servidor, e
@@ -803,10 +804,14 @@ da sala. Jogadores e espectadores veem quantas pessoas estão assistindo (👁);
 espectadores seguem para a partida nova.
 
 - **O que o espectador vê:** a visão pública da mesa (`viewFor` com `viewer = null`): campo, descarte, Vida virada para
-  cima, cartas reveladas e o log público. Mãos, decks e Vida virada para baixo chegam escondidas.
+  cima, cartas reveladas e o log público. Mãos, decks e Vida virada para baixo chegam escondidas. No computador, a mão
+  de cada jogador aparece num **leque de cartas de verso** (nas bordas da tela na mesa lateral; em cima e embaixo, só a
+  ponta, na mesa em pé): dá para ver quantas cartas cada um tem, nunca quais. Na mesa lateral as zonas ficam juntas,
+  perto do meio, para as bordas ficarem com os leques.
 - **Ver mãos (Streamer, Organizador e Admin, só em torneio e em sala privada liberada):** nas partidas de torneio e nas salas
   privadas em que quem criou marcou **Liberar as mãos para transmissão** (no card de Sala privada), a lista e a mesa
-  têm o botão **Ver mãos**, que mostra as mãos dos dois jogadores (decks e Vida continuam escondidos). Assim um streamer
+  têm o botão **Ver mãos**, que mostra as mãos dos dois jogadores (decks e Vida continuam escondidos): os leques de
+  verso viram para a frente pelo botão **Ver mão** de cada jogador, ou clicando no leque. Assim um streamer
   combina uma partida entre dois amigos e transmite com as mãos. Os dois jogadores veem o aviso "📡 Mãos liberadas" na
   mesa, e a revanche mantém a escolha. Fora disso, ninguém vê a mão do oponente. O servidor confere o perfil da conta,
   a partida e recusa para quem está jogando a própria partida. Com as mãos, a mesa chega **atrasada** (ações, relógio, chat, emotes e resultado): o atraso escolhido nas
@@ -1065,7 +1070,7 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
   painel do Judge, no canto da mesa, tem o guia **"O que posso fazer como Judge?"**:
   - **⏸ Pausar** congela a partida (relógio parado, nenhuma jogada aceita, o chat continua). Os jogadores também
     podem **⚖ Chamar o Judge**: escolhem com um toque o que aconteceu (uma carta não fez o que devia, escolhi e não
-    aconteceu o esperado, cliquei errado, a partida travou, dúvida de regra, problema com o oponente), tocam na linha
+    aconteceu o esperado, a partida travou, dúvida de regra, problema com o oponente), tocam na linha
     do histórico da jogada do problema e, se quiserem, escrevem uma frase. O Judge e o organizador recebem a
     notificação, e o chamado aparece no topo do painel do Judge com **📜 Ver a jogada** (a lista abre na jogada
     apontada, em destaque).
@@ -1076,22 +1081,29 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
     descarte: o Perospero estava entre as opções? Ele foi o escolhido? Ele voltou ao campo?). Há filtro por carta ou
     jogador e "Só escolhas e respostas". Depois do jogo, o mesmo vale em **📜 Jogadas**, em Jogos gravados.
   - **🛠 Modo manual** (pausa a partida; os jogadores não confirmam nada e cada correção pede o motivo, que vai para
-    as Ocorrências do torneio):
-    - **Voltar jogada:** "Escolher a jogada para voltar" abre as jogadas da partida inteira; "Voltar para antes desta"
-      desfaz a jogada e todas as seguintes (a partida é refeita até ali, com as mesmas compras e embaralhamentos).
-      Depois de retomar, o jogador refaz a jogada.
+    as Ocorrências do torneio). **Não há desfazer:** jogada feita não volta (o Judge não refaz a partida para antes de
+    uma jogada, e "cliquei errado" não é mais um motivo de chamado).
     - **No lugar do jogador:** responde a pergunta aberta (escolher os alvos, bloquear ou não, usar ou não Counter,
       sim/não, uma opção, a carta da Vida, concluir um efeito manual) ou encerra o turno, quando o app travou ou não
       ofereceu a opção certa. A resposta fica marcada nas jogadas como dada pelo Judge.
     - **Corrigir a mesa** pelo lado de cada jogador: comprar, embaralhar, mover uma carta entre as zonas, K.O., virar e
       desvirar, ±1000 de poder e DON!!.
   - **▶ Retomar** libera a partida (e sai do modo manual): o Judge fecha o chamado escolhendo o desfecho, sem precisar
-    escrever (sem problema no app / erro do jogador, jogada refeita / erro do app, com ou sem correção na mesa /
-    dúvida de regra / conduta / outro, este com o relato). Depois de voltar jogadas ou corrigir a mesa, "erro do app"
-    já vem marcado. **Erro do app abre sozinho um chamado de ajuste da plataforma** em Administração → Relatos de
+    escrever (sem problema no app / erro do app, com ou sem correção na mesa / dúvida de regra / conduta /
+    desconexão / outro, este com o relato). Depois de corrigir a mesa, "erro do app" já vem marcado. **Erro do app abre sozinho um chamado de ajuste da plataforma** em Administração → Relatos de
     partidas (e na aba Relatos do torneio) assim que o jogo termina, com o replay, a jogada apontada, o relato do
     jogador e o que o Judge fez. **Warnings** valem o torneio
     inteiro; só o organizador elimina. Tudo fica na aba **Ocorrências** do torneio.
+- **Oponente desconectado:** numa partida de torneio não existe mais a derrota automática com 2 minutos fora. Se um
+  jogador desconecta e **não volta em 30 segundos**, quem ficou na mesa vê o aviso com o botão **⚖ Chamar o Judge** (a
+  partida pausa e o Judge é avisado de quem saiu). No painel do Judge aparece há quanto tempo o jogador está fora, e é
+  ele (ou o organizador) quem decide: **esperar** a volta (com a partida pausada, o relógio do jogador fica parado) ou
+  **Aplicar derrota**, que encerra aquele jogo a favor de quem ficou (numa série melhor de 3, vale o jogo, não a série).
+  A derrota só pode ser aplicada enquanto o jogador segue desconectado, fica nas Ocorrências e ele é avisado. Ao criar
+  ou editar o torneio, o organizador escolhe em **Jogador desconectado no meio da partida** entre **Só o Judge ou o
+  organizador decide** (o padrão) e uma **derrota automática** com 2, 3, 5, 10 ou 15 minutos fora na própria vez; com
+  o tempo marcado, o aviso e a decisão do Judge continuam valendo antes dele. A [Sala do Tempo](#sala-do-tempo), que é
+  contra o bot, segue com os 2 minutos.
 - **Correção de resultados:** um placar lançado errado pode ser corrigido em qualquer rodada, inclusive passadas (a
   classificação é recalculada). Na chave, corrigir quem venceu troca o jogador da partida seguinte, desde que ela
   ainda não tenha começado (senão, corrija ou zere antes a partida seguinte). Resultados do suíço não mudam depois
@@ -1777,7 +1789,8 @@ carregar, sem piscar o tema claro. As cores das cartas, dos DON!! e dos dados n�
 
 O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e duas músicas originais:
 "Brisa do Leste" no menu e "Valsa do Mar" na partida. Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
-com botão de mudo, guardados no navegador. O som só começa depois do primeiro toque na página (regra dos
+com botão de mudo, guardados no navegador. Os dois começam em **20%** (quem já tinha as configurações salvas fica com o
+volume que estava). O som só começa depois do primeiro toque na página (regra dos
 navegadores) e, no iPhone, respeita a chave de silencioso. Os efeitos são CC0 (Kenney e OpenGameArt) e a música foi
 composta para o projeto: veja `apps/web/src/assets/audio/CREDITS.md`.
 

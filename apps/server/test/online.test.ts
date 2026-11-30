@@ -22,7 +22,7 @@ import { broadcastView, DEFAULT_SETTINGS, handsDelayFor } from '../src/online/br
 import type { ServerOptions } from '../src/config';
 import { type DB, getCards, getDeck, openDb, upsertCards } from '../src/db';
 import { LEADER_PICK_MS, Lobby, type SeatRequest } from '../src/online/lobby';
-import { ABANDON_MS, type Connection, HANDS_DELAY_MS, Room, TIME_BANK_MS } from '../src/online/room';
+import { ABANDON_MS, AWAY_NOTICE_MS, type Connection, HANDS_DELAY_MS, Room, TIME_BANK_MS } from '../src/online/room';
 import { seed } from '../src/seed';
 
 const ALICE = { 'x-deck-owner': 'alice-0123456789abcdef' };
@@ -103,7 +103,7 @@ describe('partidas online: salas privadas', () => {
     const v1 = c1.view!;
     expect(c0.room.status).toBe('playing');
     expect(c1.room.players.map((p: { connected: boolean }) => p.connected)).toEqual([true, true]);
-    expect(c0.events.filter((e) => e.event === 'presence').pop()!.data).toEqual({ connected: [true, true], spectators: 0 });
+    expect(c0.events.filter((e) => e.event === 'presence').pop()!.data).toEqual({ connected: [true, true], away: [null, null], spectators: 0 });
     // Antes da escolha de quem começa, nem a própria mão aparece; os decks, nunca.
     expect(v0.players[0].hand.every((u) => v0.cards[u].cardId === HIDDEN_CARD)).toBe(true);
     expect(v0.players[0].deck.every((u) => v0.cards[u].cardId === HIDDEN_CARD)).toBe(true);
@@ -981,6 +981,88 @@ describe('partidas online: relógio', () => {
     l.dispose();
   });
 
+  it('partida de torneio: sem o limite de 2 minutos; a sala diz há quanto tempo o jogador está fora e o Judge aplica a derrota', () => {
+    vi.useFakeTimers();
+    let t = 0;
+    const db = freshDb();
+    const l = lobby(db, () => t);
+    const r = l.createPrivate(seat('a', 'st01-luffy', db), { format: 'standard', spoilers: true });
+    if ('error' in r) throw new Error(r.error);
+    l.joinPrivate(r.room.data.code!, seat('b', 'st02-kid', db));
+    const room = r.room;
+    room.data.queue = 'tournament';
+    room.data.tournament = { id: 't-1', name: 'Copa', round: 1, label: 'Rodada 1', matchId: 1, game: 1, bestOf: 1, wins: {} };
+    expect(room.abandonMs).toBeNull();
+    const first = actingPlayer(room.state!)!;
+    const other = (1 - first) as PlayerId;
+    // Só o oponente está na mesa: o jogador da vez saiu.
+    const here = client(other);
+    room.attach(here.conn);
+    expect(here.room.tournament).toMatchObject({ awayNoticeMs: AWAY_NOTICE_MS, abandonMs: null });
+    expect(here.room.players[other].awayMs).toBeNull();
+    t += ABANDON_MS + 10;
+    vi.advanceTimersByTime(ABANDON_MS + 10);
+    // Passou o limite antigo e a partida segue: só o relógio dele correu.
+    expect(room.state!.phase).not.toBe('gameover');
+    expect(room.clock().remaining[first]).toBe(TIME_BANK_MS - ABANDON_MS - 10);
+    // Quem chega (ou reconecta) recebe há quanto tempo cada um está fora; o aviso de presença também.
+    const watcher = client(null);
+    room.attach(watcher.conn);
+    expect(watcher.room.players[first].awayMs).toBe(ABANDON_MS + 10);
+    expect(here.events.filter((e) => e.event === 'presence').at(-1)!.data).toMatchObject({ connected: first === 0 ? [false, true] : [true, false] });
+    expect(here.events.filter((e) => e.event === 'presence').at(-1)!.data.away[first]).toBe(ABANDON_MS + 10);
+    // A derrota aplicada pelo Judge só vale para quem está fora da mesa.
+    expect(room.judgeLoss(other)).toMatchObject({ ok: false, errorCode: 'playerBackOnline' });
+    expect(room.judgeLoss(first).ok).toBe(true);
+    expect(room.state!.phase).toBe('gameover');
+    expect(room.state!.winner).toBe(other);
+    expect(room.state!.winReason).toContain('abandonou');
+    l.dispose();
+  });
+
+  it('partida de torneio: com o tempo marcado pelo organizador, a derrota por desconexão é automática; pausada, a derrota aplicada retoma a sala', () => {
+    vi.useFakeTimers();
+    let t = 0;
+    const db = freshDb();
+    const l = lobby(db, () => t);
+    const mk = () => {
+      const r = l.createPrivate(seat('a', 'st01-luffy', db), { format: 'standard', spoilers: true });
+      if ('error' in r) throw new Error(r.error);
+      l.joinPrivate(r.room.data.code!, seat('b', 'st02-kid', db));
+      r.room.data.queue = 'tournament';
+      return r.room;
+    };
+    const auto = mk();
+    auto.data.tournament = { id: 't-1', name: 'Copa', round: 1, label: 'Rodada 1', matchId: 1, game: 1, bestOf: 1, wins: {}, disconnectMs: 5 * 60_000 };
+    const first = actingPlayer(auto.state!)!;
+    auto.attach(client((1 - first) as PlayerId).conn);
+    expect(auto.abandonMs).toBe(5 * 60_000);
+    t += ABANDON_MS + 10;
+    vi.advanceTimersByTime(ABANDON_MS + 10);
+    expect(auto.state!.phase).not.toBe('gameover');
+    t += 3 * 60_000;
+    vi.advanceTimersByTime(3 * 60_000);
+    expect(auto.state!.phase).toBe('gameover');
+    expect(auto.state!.winReason).toContain('abandonou');
+    // Fora dos torneios nada muda: a sala privada segue com os 2 minutos.
+    const casual = l.createPrivate(seat('c', 'st01-luffy', db), { format: 'standard', spoilers: true });
+    if ('error' in casual) throw new Error(casual.error);
+    expect(casual.room.abandonMs).toBe(ABANDON_MS);
+    expect(casual.room.judgeLoss(0)).toMatchObject({ ok: false, errorCode: 'judgeLossTournamentOnly' });
+    // Chamado de Judge aberto (partida pausada): a derrota aplicada termina o jogo e solta a pausa.
+    const paused = mk();
+    paused.data.tournament = { id: 't-1', name: 'Copa', round: 1, label: 'Rodada 1', matchId: 2, game: 1, bestOf: 1, wins: {} };
+    const gone = actingPlayer(paused.state!)!;
+    const stay = client((1 - gone) as PlayerId);
+    paused.attach(stay.conn);
+    expect(paused.pause((1 - gone) as PlayerId).ok).toBe(true);
+    expect(paused.judgeLoss(gone).ok).toBe(true);
+    expect(paused.isPaused).toBe(false);
+    expect(stay.room).toMatchObject({ status: 'finished', pause: null });
+    expect(stay.view!.winner).toBe(1 - gone);
+    l.dispose();
+  });
+
   it('quem vê as mãos assiste à mesa atrasada: ações, chat e resultado chegam depois do atraso', () => {
     vi.useFakeTimers();
     let t = 1_000_000;
@@ -1068,8 +1150,12 @@ describe('partidas online: relógio', () => {
     restored.attach(streamer.conn);
     expect(restored.state!.actionCount).toBe(2);
     expect(streamer.view!.actionCount).toBe(0);
-    t += HANDS_DELAY_MS + 1;
-    vi.advanceTimersByTime(HANDS_DELAY_MS + 1);
+    // Nada antes do atraso; passado ele (o timer da mesa atrasada tem 5 ms de folga), as duas ações chegam.
+    t += HANDS_DELAY_MS - 1000;
+    vi.advanceTimersByTime(HANDS_DELAY_MS - 1000);
+    expect(streamer.view!.actionCount).toBe(0);
+    t += 1010;
+    vi.advanceTimersByTime(1010);
     expect(streamer.view!.actionCount).toBe(2);
     restored.dispose();
     l.dispose();
@@ -1248,7 +1334,7 @@ describe('modo espectador', () => {
     expect(Object.keys(a.last().defs).length).toBeGreaterThan(0);
     expect(a.last().log.from).toBe(0);
     // presence e emotes também vão prontos.
-    expect(JSON.parse(a.got.filter((e) => e.event === 'presence').at(-1)!.json)).toEqual({ connected: [true, false], spectators: 2 });
+    expect(JSON.parse(a.got.filter((e) => e.event === 'presence').at(-1)!.json)).toEqual({ connected: [true, false], away: [null, expect.any(Number)], spectators: 2 });
 
     // Uma jogada: a visão pública (`actionCount` + `cards`) é serializada uma vez para os dois espectadores e uma para o jogador.
     const stringify = vi.spyOn(JSON, 'stringify');
@@ -1270,7 +1356,9 @@ describe('modo espectador', () => {
     expect(Object.keys(c.last().defs)).toEqual(Object.keys(a.states()[0].defs));
     expect(c.last().log.from).toBe(0);
     expect(c.last().view).toEqual(a.last().view);
-    expect(c.last().room).toEqual({ ...a.last().room, spectators: 3, clock: c.last().room.clock });
+    // O resumo da sala é o mesmo, fora o que depende da hora do envio: o relógio e há quanto tempo o jogador está fora.
+    const timeless = (r: { players: Array<{ awayMs: number | null }> }) => ({ ...r, clock: null, players: r.players.map((p) => ({ ...p, awayMs: p.awayMs === null ? null : 0 })) });
+    expect(timeless(c.last().room)).toEqual(timeless({ ...a.last().room, spectators: 3 }));
     // Uma conexão de teste sem `sendJson` continua recebendo o objeto por `send`.
     const plain = client(null);
     room.attach(plain.conn);

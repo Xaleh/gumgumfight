@@ -1,7 +1,7 @@
 // Judge na mesa: a faixa de "partida pausada" (para todos) e o painel do Judge (quem entrou
 // na sala como Judge do torneio ou organizador): pausar, retomar com o relato, conferir as jogadas
-// e o que cada jogador escolheu, dar warnings e o modo manual (voltar a partida para antes de uma
-// jogada, corrigir a mesa e responder no lugar do jogador quando uma carta não fez o que devia).
+// e o que cada jogador escolheu, dar warnings e o modo manual (corrigir a mesa e responder no lugar
+// do jogador quando uma carta não fez o que devia). Não há desfazer: jogada feita não volta.
 
 import { cardDef, type ManualOp, type ManualZone, type PlayerId } from '@gumgum/engine';
 import { useEffect, useRef, useState } from 'react';
@@ -21,7 +21,7 @@ import {
 } from '../api';
 import { logText } from '../game/engineText';
 import { askText, citedName, optionText } from '../game/judgePlays';
-import type { OnlineGame } from '../game/useOnlineGame';
+import { formatClock, type OnlineGame } from '../game/useOnlineGame';
 import { type MessageKey, useLocale, useT, useTryT } from '../i18n';
 import { PlaysSheet } from './JudgePlays';
 
@@ -29,6 +29,14 @@ const errorText = (e: unknown) => (e instanceof ApiError ? errorMessage(e.data, 
 
 /** Turnos do histórico mostrados de cada vez na escolha da jogada (os mais recentes primeiro). */
 const CALL_TURNS = 3;
+
+/**
+ * Motivos e desfechos oferecidos. "Cliquei errado e quero voltar a jogada" (`misclick`) saiu junto com o
+ * desfazer do Judge: os dois continuam só como rótulo dos chamados antigos, nas ocorrências do torneio.
+ */
+const OFFERED_REASONS = CALL_REASONS.filter((r) => r !== 'misclick');
+/** "Derrota aplicada ao desconectado" (`disconnect_loss`) também não se escolhe: o chamado fecha com ele quando o Judge aplica a derrota. */
+const OFFERED_OUTCOMES = CALL_OUTCOMES.filter((o) => o !== 'misclick' && o !== 'disconnect_loss');
 
 /**
  * "Chamar o Judge" do jogador: o que aconteceu (um toque), a jogada do problema (uma linha do próprio
@@ -82,7 +90,7 @@ export function CallJudgeSheet({ online, onClose }: { online: OnlineGame; onClos
           <p className="muted small">{t('judge.callIntro')}</p>
           <h4>{t('judge.callReasonTitle')}</h4>
           <div className="call-reasons">
-            {CALL_REASONS.map((r) => (
+            {OFFERED_REASONS.map((r) => (
               <button key={r} className={['btn', 'small', reason === r ? 'on' : ''].join(' ')} aria-pressed={reason === r} onClick={() => (setReason(r), setMissing(false))}>
                 {t(`judge.reason.${r}`)}
               </button>
@@ -192,12 +200,57 @@ function useJudgeCall(tour: { id: string; matchId: number }, paused: boolean, ac
 }
 
 /**
- * O desfecho que o painel sugere: depois de voltar jogadas ou corrigir a mesa, erro do app (ou, se o próprio
- * jogador disse que clicou errado, a jogada refeita); sem correção, nenhum (o Judge escolhe).
+ * O desfecho que o painel sugere: depois de corrigir a mesa, erro do app; chamado por oponente desconectado,
+ * "esperei e a partida seguiu" (se o Judge aplicar a derrota, o chamado fecha sozinho); fora disso, nenhum.
  */
 function suggestedOutcome(call: JudgeCall | null): CallOutcome | null {
-  if (!call || (!call.undone && !call.fixes)) return null;
-  return call.reason === 'misclick' && !call.fixes ? 'misclick' : 'app_fixed';
+  if (call?.fixes) return 'app_fixed';
+  return call?.reason === 'disconnect' ? 'disconnect_back' : null;
+}
+
+/** Re-renderiza a cada segundo enquanto `on` (o tempo fora do jogador desconectado). */
+function useSecondTick(on: boolean) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [on]);
+}
+
+/**
+ * Jogadores desconectados da mesa, no painel do Judge: há quanto tempo cada um está fora e as duas saídas.
+ * Esperar não precisa de botão (com a partida pausada o relógio dele não corre; sem pausa, corre); "Aplicar
+ * derrota" encerra este jogo como abandono dele. O servidor só aceita enquanto o jogador segue fora da mesa.
+ */
+function AwayPlayers({ online, tour, busy, run }: { online: OnlineGame; tour: { id: string; matchId: number; abandonMs?: number | null }; busy: boolean; run: Run }) {
+  const t = useT();
+  const room = online.room!;
+  const away = room.players.map((p, i) => ({ p, since: online.awaySince[i] })).filter(({ p, since }) => !p.connected && !p.bot && p.userId && since !== null);
+  useSecondTick(away.length > 0);
+  if (!away.length) return null;
+  return (
+    <div className="judge-away">
+      {away.map(({ p, since }) => (
+        <div key={p.userId} className="judge-away-row">
+          <span className="small">
+            <b>{t('judge.awayPlayer', { name: p.name, time: formatClock(performance.now() - since!) })}</b>
+          </span>
+          <button
+            className="btn small danger"
+            disabled={busy}
+            onClick={() => {
+              if (!window.confirm(t('judge.lossConfirm', { name: p.name }))) return;
+              void run(() => api.tournaments.loss(tour.id, tour.matchId, p.userId!), t('judge.lossDone', { name: p.name }));
+            }}
+          >
+            {t('judge.lossBtn', { name: p.name })}
+          </button>
+        </div>
+      ))}
+      <p className="muted small">{tour.abandonMs ? t('judge.awayHintAuto', { n: Math.round(tour.abandonMs / 60_000) }) : t('judge.awayHint')}</p>
+    </div>
+  );
 }
 
 /** Painel do Judge na sala: pausar/retomar (com o relato ao organizador), as jogadas, o modo manual e warnings. */
@@ -216,7 +269,7 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
   const [playsFocus, setPlaysFocus] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<{ call: number; value: CallOutcome } | null>(null);
   const [outcomeMissing, setOutcomeMissing] = useState(false);
-  // Motivo do modo manual: o mesmo no painel e na lista de jogadas (desfazer e corrigir pedem o motivo).
+  // Motivo do modo manual (cada correção pede o motivo).
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
   const tour = room?.tournament ?? null;
@@ -263,14 +316,6 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
     setMissing(false);
     void run(fn, after);
   };
-  const undo = (count: number) => {
-    if (reason.trim().length < 3) {
-      setMissing(true);
-      return;
-    }
-    if (!window.confirm(t('judge.undoConfirm', { n: seq - count }))) return;
-    act(() => api.tournaments.undo(tour.id, tour.matchId, seq, count, reason.trim()), t('judge.undone'));
-  };
   return (
     <div className={['judge-panel', open ? '' : 'closed', paused ? 'paused' : ''].join(' ')}>
       <button className="judge-panel-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
@@ -279,14 +324,15 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
       </button>
       {open && (
         <div className="judge-panel-body">
+          {playing && <AwayPlayers online={online} tour={tour} busy={busy} run={run} />}
           {paused ? (
             <>
               {call && <CallBox call={call} onSeePlay={() => openPlays(call.play)} />}
               {call && (
                 <fieldset className="judge-outcomes">
                   <legend className="small judge-label">{t('judge.outcomeTitle')}</legend>
-                  {(call.undone > 0 || call.fixes > 0) && <p className="muted small">{t('judge.outcomeDone', { n: call.undone, f: call.fixes })}</p>}
-                  {CALL_OUTCOMES.map((o) => (
+                  {call.fixes > 0 && <p className="muted small">{t('judge.outcomeDone', { f: call.fixes })}</p>}
+                  {OFFERED_OUTCOMES.map((o) => (
                     <label key={o} className={['judge-outcome', 'small', chosen === o ? 'on' : ''].join(' ')}>
                       <input
                         type="radio"
@@ -345,7 +391,6 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
               setReason={setReason}
               missing={missing}
               plays={plays.data}
-              onOpenPlays={() => openPlays(call?.play ?? null)}
             />
           )}
           <div className="judge-warn-row">
@@ -402,7 +447,6 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
           message={error ? { ok: false, text: error } : done ? { ok: true, text: done } : null}
           focus={playsFocus !== null && call ? { count: playsFocus, by: call.byName } : undefined}
           onClose={() => setPlaysOpen(false)}
-          undo={manual ? { busy, note: reason, setNote: setReason, missing, onUndo: undo } : undefined}
         />
       )}
     </div>
@@ -432,7 +476,7 @@ function CallBox({ call, onSeePlay }: { call: JudgeCall; onSeePlay: () => void }
   );
 }
 
-const HELP: MessageKey[] = ['judge.helpPause', 'judge.helpPlays', 'judge.helpManual', 'judge.helpUndo', 'judge.helpFix', 'judge.helpBehalf', 'judge.helpResume', 'judge.helpWarnings'];
+const HELP: MessageKey[] = ['judge.helpPause', 'judge.helpPlays', 'judge.helpManual', 'judge.helpFix', 'judge.helpBehalf', 'judge.helpAway', 'judge.helpResume', 'judge.helpWarnings'];
 
 /** O que o Judge e o organizador podem fazer na mesa, na ordem em que costuma acontecer. */
 function JudgeHelp() {
@@ -459,10 +503,10 @@ const MOVE_TO: Array<[ManualZone, MessageKey]> = [
 ];
 
 /**
- * Modo manual (a partida está pausada e só o Judge mexe na mesa): voltar a partida para antes de uma
- * jogada (escolhida na lista de jogadas), corrigir a mesa pelo lado de cada jogador, com as ferramentas
- * manuais do motor, e responder a pergunta aberta no lugar do jogador. As cartas das ferramentas vêm da
- * visão do Judge (as duas mãos à vista); o motivo é obrigatório e vai para as ocorrências do torneio.
+ * Modo manual (a partida está pausada e só o Judge mexe na mesa): corrigir a mesa pelo lado de cada
+ * jogador, com as ferramentas manuais do motor, e responder a pergunta aberta no lugar do jogador. As
+ * cartas das ferramentas vêm da visão do Judge (as duas mãos à vista); o motivo é obrigatório e vai para
+ * as ocorrências do torneio.
  */
 function ManualTools({
   online,
@@ -474,7 +518,6 @@ function ManualTools({
   setReason,
   missing,
   plays,
-  onOpenPlays,
 }: {
   online: OnlineGame;
   tour: { id: string; matchId: number };
@@ -485,7 +528,6 @@ function ManualTools({
   setReason: (r: string) => void;
   missing: boolean;
   plays: JudgePlays | null;
-  onOpenPlays: () => void;
 }) {
   const t = useT();
   const room = online.room!;
@@ -530,12 +572,6 @@ function ManualTools({
         onChange={(e) => setReason(e.target.value)}
       />
       {missing && <div className="error small">{t('judge.manualNoteMissing')}</div>}
-
-      <h4>{t('judge.undoTitle')}</h4>
-      <p className="muted small">{t('judge.undoHint')}</p>
-      <button className="btn small" onClick={onOpenPlays}>
-        {t('judge.playsOpenUndo')}
-      </button>
 
       <OnBehalf plays={plays} seq={seq} active={state.activePlayer} busy={busy} name={actingName} answer={(action, p) => send({ action }, p)} />
 

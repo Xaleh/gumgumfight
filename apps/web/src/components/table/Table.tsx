@@ -33,7 +33,7 @@ import { enteredWithoutRush } from '../../game/freshCharacter';
 import { useMatchAudio } from '../../game/useMatchAudio';
 import { type OnlineGame } from '../../game/useOnlineGame';
 import { useSettings } from '../../settings';
-import { Board, HandFan, handIsKnown, vars } from '../Board';
+import { Board, handIsKnown, vars, WatchHand } from '../Board';
 import { WideBoard } from '../WideBoard';
 import { BoardLayoutEditor } from '../BoardLayoutEditor';
 import { effectiveLayout, panelWidth } from '../../game/boardLayout';
@@ -164,7 +164,7 @@ export function Table({
   const wide = useMediaQuery('(min-width: 1000px)');
   /**
    * Visão do Streamer (quem assiste, no desktop): a mesa em pé como num tablet, a Vida grande na
-   * lateral, o histórico junto do menu e as mãos minimizadas, abertas só ao clicar (sem o olho).
+   * lateral, o histórico junto do menu e as mãos em leques de verso, viradas só por quem pode vê-las.
    */
   // O replay embutido com `layout=` usa a mesma visão (em pé ou lateral, conforme o link).
   const streamer = (watching || Boolean(embed?.layout)) && !broadcast && wide;
@@ -179,8 +179,10 @@ export function Table({
   const shortcutsOn = shortcuts && !tutorial && !broadcast;
   /** Visão do Streamer: a mesa lateral (jogadores à esquerda e à direita, vista de cima) é o padrão; o menu troca para a mesa em pé. */
   const lateral = streamer && (embed?.layout ? embed.layout === 'lateral' : streamerLayout === 'lateral');
-  /** Visão do Streamer: as mãos minimizadas abrem ao clicar quando são conhecidas (no replay, as duas). */
+  /** Visão do Streamer: quem assiste pode pedir as mãos ao servidor ("Ver mãos"), ou elas já vêm (no replay, as duas). */
   const canOpenHands = Boolean(online?.hands || spectator?.canHands || kind === 'replay');
+  /** O leque de `p` vira para a frente: dá para pedir as mãos, ou a dele já veio (o Judge do torneio as recebe ao vivo). */
+  const canOpenHand = (p: PlayerId) => canOpenHands || handIsKnown(state, p);
   const bare = Boolean(embed?.bare);
   /**
    * Quem joga no desktop escolhe a mesa em Configurações › Layout da mesa: a clássica (o padrão) ou a mesa
@@ -918,7 +920,7 @@ export function Table({
             corner={corner}
             center={centerBand}
             bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
-            miniHands={{ open: openHands, canOpen: canOpenHands, onToggle: toggleHand }}
+            miniHands={{ open: openHands, canOpen: canOpenHand, onToggle: toggleHand }}
             {...handlers}
           />
         ) : wideBoard ? (
@@ -953,7 +955,7 @@ export function Table({
           corner={corner}
           sideTools={sideTools}
           bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
-          miniHands={streamer ? { open: openHands, canOpen: canOpenHands, onToggle: toggleHand } : undefined}
+          miniHands={streamer ? { open: openHands, canOpen: canOpenHand, onToggle: toggleHand } : undefined}
           lifeAside={streamer}
           handOrder={handView}
           onExpandHand={human !== null && !handsSecret ? () => setSheet('hand') : undefined}
@@ -968,22 +970,25 @@ export function Table({
         )}
 
         {streamer &&
-          fanPlayers.map(
-            (p) =>
-              handIsKnown(state, p) && (
-                <HandFan
-                  key={p}
-                  state={state}
-                  player={p}
-                  position={lateral ? (p === bottom ? 'left' : 'right') : p === bottom ? 'bottom' : 'top'}
-                  closing={!openHands.includes(p)}
-                  highlight={highlight}
-                  onCard={onCard}
-                  onCardDouble={onCardDouble}
-                  onHover={setHovered}
-                />
-              ),
-          )}
+          ([bottom, bottom === 0 ? 1 : 0] as PlayerId[]).map((p) => {
+            const known = handIsKnown(state, p);
+            return (
+              <WatchHand
+                key={p}
+                state={state}
+                player={p}
+                position={lateral ? (p === bottom ? 'left' : 'right') : p === bottom ? 'bottom' : 'top'}
+                open={known && openHands.includes(p)}
+                faces={known && fanPlayers.includes(p)}
+                onToggle={canOpenHand(p) ? () => toggleHand(p) : undefined}
+                still={!animate}
+                highlight={highlight}
+                onCard={onCard}
+                onCardDouble={onCardDouble}
+                onHover={setHovered}
+              />
+            );
+          })}
 
         {banner && state.phase === 'main' && (
           <div key={banner.key} className={['turn-banner', banner.mine ? 'mine' : 'theirs', showy ? 'sweep' : ''].join(' ')}>

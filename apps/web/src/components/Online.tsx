@@ -1,7 +1,7 @@
 import type { PlayerId } from '@gumgum/engine';
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio';
-import { errorMessage, modeLabel, type OnlineRoomInfo, type RoomQueue } from '../api';
+import { api, ApiError, errorMessage, modeLabel, type OnlineRoomInfo, type RoomQueue } from '../api';
 import { formatClock, type OnlineGame, remainingNow } from '../game/useOnlineGame';
 import { type MessageKey, type Translate, useLocale, useT, useTryT } from '../i18n';
 import { fmtBerries, fmtNumber } from '../i18n/format';
@@ -108,11 +108,71 @@ export function OnlineStatus({ online }: { online: OnlineGame }) {
     const away = room.players.find((p) => !p.connected && !p.bot);
     return away ? <div className="toast online-toast">{t('online.playerLeft', { name: away.name })}</div> : null;
   }
-  const opp = room.players[room.you === 0 ? 1 : 0];
+  const oppSeat = (room.you === 0 ? 1 : 0) as PlayerId;
+  const opp = room.players[oppSeat];
   if (opp && !opp.connected) {
+    // Torneio: não há derrota automática em 2 minutos; depois de um tempo fora, quem ficou chama o Judge.
+    if (room.tournament?.awayNoticeMs !== undefined) return <OpponentAway online={online} seat={oppSeat} />;
     return <div className="toast online-toast">{t('online.opponentLeft', { name: opp.name })}</div>;
   }
   return null;
+}
+
+/** Verdadeiro a partir do instante `at` (performance.now()); null = nunca. Re-renderiza quando a hora chega. */
+function useReached(at: number | null) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (at === null) return;
+    const ms = at - performance.now();
+    if (ms <= 0) return;
+    const timer = setTimeout(() => tick((n) => n + 1), ms + 30);
+    return () => clearTimeout(timer);
+  }, [at]);
+  return at !== null && performance.now() >= at;
+}
+
+/**
+ * Partida de torneio com o oponente desconectado. Nos primeiros segundos, só o aviso; se ele não volta
+ * (`awayNoticeMs`, 30 s), quem ficou na mesa é chamado a chamar o Judge, que decide se a partida espera ou
+ * se aplica a derrota. O botão abre o chamado na hora, com o motivo pronto (a partida pausa). Se o
+ * organizador marcou a derrota automática (`abandonMs`), o aviso diz depois de quanto tempo.
+ */
+function OpponentAway({ online, seat }: { online: OnlineGame; seat: PlayerId }) {
+  const t = useT();
+  const room = online.room!;
+  const tour = room.tournament!;
+  const noticeMs = tour.awayNoticeMs ?? 30_000;
+  const since = online.awaySince[seat];
+  const late = useReached(since === null ? null : since + noticeMs);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = room.players[seat]?.name ?? '?';
+  // Chamado já aberto: a faixa de "partida pausada" está na mesa; aqui fica só o que o Judge vai decidir.
+  if (room.pause) return <div className="toast online-toast">{t('online.tourOpponentPaused', { name })}</div>;
+  if (!late) return <div className="toast online-toast">{t('online.tourOpponentLeft', { name, s: Math.round(noticeMs / 1000) })}</div>;
+  const call = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.tournaments.call(tour.id, tour.matchId, { reason: 'disconnect' });
+    } catch (e) {
+      setError(e instanceof ApiError ? errorMessage(e.data, e.message) : e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="toast online-toast away-call" role="alert">
+      <span>
+        {t('online.tourOpponentAway', { name })}
+        {tour.abandonMs ? ` ${t('online.tourOpponentAuto', { n: Math.round(tour.abandonMs / 60_000) })}` : ''}
+      </span>
+      <button className="btn small primary" disabled={busy} onClick={() => void call()}>
+        {t('judge.call')}
+      </button>
+      {error && <span className="away-call-error">{error}</span>}
+    </div>
+  );
 }
 
 /**

@@ -104,6 +104,8 @@ const clock = (tr: Translate, ms: number) => {
 
 /** Fases da eliminatória que o organizador pode escolher (vagas; 256 = toda a eliminatória). */
 const PHASES = [256, 32, 16, 8, 4, 2];
+/** Derrota automática por desconexão: os minutos oferecidos no formulário (o servidor aceita de 1 a 30). */
+const DISCONNECT_MINUTES = [2, 3, 5, 10, 15];
 export const TOP_CUTS = [2, 4, 8, 16, 32, 64];
 
 /** Sala do Tempo: "Piloto 17" no idioma da interface (o servidor grava o nome em português); os humanos ficam como são. */
@@ -522,6 +524,7 @@ function TournamentForm({
     autoStart: initial?.autoStart ?? false,
     liveHands: initial?.liveHands ?? false,
     maxWarnings: initial?.maxWarnings ?? null,
+    disconnectMin: initial?.disconnectMin ?? null,
     toleranceMin: initial?.toleranceMin ?? 5,
     official: initial?.official ?? false,
     prize: initial?.prize ?? null,
@@ -754,6 +757,23 @@ function TournamentForm({
               ))}
             </select>
             <p className="muted small">{tr('tour.maxWarningsHint')}</p>
+          </div>
+          <div className="field">
+            <label htmlFor="tour-disconnect">{tr('tour.disconnect')}</label>
+            <select
+              id="tour-disconnect"
+              className="admin-search"
+              value={form.disconnectMin ?? ''}
+              onChange={(e) => set('disconnectMin', e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">{tr('tour.disconnectJudge')}</option>
+              {DISCONNECT_MINUTES.map((n) => (
+                <option key={n} value={n}>
+                  {tr('tour.disconnectAuto', { n })}
+                </option>
+              ))}
+            </select>
+            <p className="muted small">{tr('tour.disconnectHint')}</p>
           </div>
           <div className="field">
             <label className="check">
@@ -1050,6 +1070,10 @@ function TournamentPage({
               )}
               {t.checkIn && t.status === 'running' && <p className="muted small">{tr('tour.toleranceInfo', { tolerance: minutes(tr, t.toleranceMs) })}</p>}
               {t.maxWarnings !== null && <p className="muted small">{tr('tour.maxWarningsInfo', { n: t.maxWarnings })}</p>}
+              {/* A Sala do Tempo é contra o bot (sem oponente para chamar o Judge): lá a regra não aparece. */}
+              {t.status !== 'finished' && !t.chamber && t.disconnectMin !== undefined && (
+                <p className="muted small">{t.disconnectMin ? tr('tour.disconnectInfoAuto', { n: t.disconnectMin }) : tr('tour.disconnectInfoJudge')}</p>
+              )}
               {t.liveHands && <p className="muted small">{tr('tour.liveHandsInfo')}</p>}
               {(t.judges.length > 0 || t.isJudge) && (
                 <p className="small tour-judges-line">
@@ -2576,7 +2600,9 @@ function Incidents({
             {(data.interventions ?? []).map((i) => (
               <li key={i.id}>
                 <b>{dots(where(i.match), tr('tour.interventionBy', { name: i.byName, role: tr(`tour.interventionRole.${i.role}`) }))}</b>
-                <span className="small">{dots(tr(`tour.intervention.${i.kind}`, { n: i.removedCount }), time(i.at, locale))}</span>
+                <span className="small">
+                  {dots(tr(`tour.intervention.${i.kind}`, { n: i.removedCount, name: (i.payload as { name?: string } | null)?.name ?? '?' }), time(i.at, locale))}
+                </span>
                 {i.note && <span className="small tour-incident-note">{i.note}</span>}
               </li>
             ))}
