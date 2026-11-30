@@ -22,13 +22,15 @@ import { encodeSandbox, parseSandboxLink, SANDBOX_PARAM } from './game/sandboxLi
 import type { GameSetup } from './game/useGame';
 import type { YonkoSetup } from './game/useYonkoGame';
 import { PROFILE_PARAM, parseProfileParam } from './profileLink';
+import type { PendingTour } from './tourPending';
 
 export type Screen =
   /** `friendLink`: veio de um link de amigo ou de um aviso de pedido ou convite (Friends.tsx). */
   | { name: 'menu'; friendLink?: FriendLink }
   /** `link`: lista vinda de um deep link (`/?deck=`); `linkInvalid`: havia um link, mas sem lista legível. */
   /** `open`: id de um deck salvo para abrir direto no editor (vindo do seletor de deck). */
-  | { name: 'builder'; link?: DeckLink; linkInvalid?: boolean; open?: string; yonko?: boolean; back?: Screen }
+  /** `tour`: montando um deck para se inscrever num torneio (a inscrição ficou pendente; `back` leva de volta a ele). */
+  | { name: 'builder'; link?: DeckLink; linkInvalid?: boolean; open?: string; yonko?: boolean; tour?: PendingTour; back?: Screen }
   | { name: 'coverage' }
   | { name: 'stats' }
   /** Perfil público de um jogador (`/?perfil=<id>`); `back`: tela para onde "Voltar" leva. */

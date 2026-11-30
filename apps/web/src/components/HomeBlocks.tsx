@@ -20,6 +20,7 @@ import { poll } from '../poll';
 import { CrewBadge, CrewName } from './CrewBadge';
 import { Icon } from './Icons';
 import { LeaderArt } from './LeaderArt';
+import type { PendingTour } from '../tourPending';
 
 /**
  * Busca `load` agora e a cada `ms` enquanto a aba está visível (e de novo ao voltar
@@ -210,6 +211,31 @@ export function TournamentBanner({
   );
 }
 
+/**
+ * Inscrição deixada pela metade (tourPending.ts): o jogador foi montar o deck para um torneio e ainda
+ * não confirmou. Some quando ele se inscreve, quando o torneio fecha as inscrições ou ao dispensar.
+ */
+export function PendingTourBanner({ pending, onOpen, onDismiss }: { pending: PendingTour; onOpen: () => void; onDismiss: () => void }) {
+  const t = useT();
+  return (
+    <div className="home-banner tournament pending" role="status">
+      <span className="play-ico">
+        <Icon name="deck" size={16} />
+      </span>
+      <div className="home-banner-text">
+        <strong>{t('home.pendingTour', { name: pending.name })}</strong>
+        <span>{t(pending.deckId ? 'home.pendingTourConfirm' : 'home.pendingTourBuild')}</span>
+      </div>
+      <button type="button" className="btn primary" onClick={onOpen}>
+        {t('home.pendingTourContinue')}
+      </button>
+      <button type="button" className="btn" onClick={onDismiss}>
+        {t('home.pendingTourDismiss')}
+      </button>
+    </div>
+  );
+}
+
 function when(iso: string | null, locale: Locale) {
   if (!iso) return null;
   const d = new Date(iso);
@@ -279,6 +305,9 @@ export function TournamentsBlock({
   );
 }
 
+/** As seis cores de carta (com nome traduzido em `deck.color.*`). */
+const CARD_COLORS = new Set(['red', 'green', 'blue', 'purple', 'black', 'yellow']);
+
 export function MetaBlock({ onStats }: { onStats: () => void }) {
   const t = useT();
   const stats = usePoll(() => api.stats({ days: '7' }), 5 * 60_000);
@@ -300,11 +329,21 @@ export function MetaBlock({ onStats }: { onStats: () => void }) {
         top.map((l, i) => {
           const info = stats.cards[l.leader];
           const color = info?.colors[0] === 'blue' ? 'blue-card' : (info?.colors[0] ?? 'red');
+          const colorNames = (info?.colors ?? []).filter((c) => CARD_COLORS.has(c)).map((c) => t(`deck.color.${c}` as MessageKey));
           return (
             <div key={l.leader} className="meta-row" style={{ ['--card-color' as string]: `var(--${color})` }}>
               <span className="meta-rank">{i + 1}</span>
               <div className="meta-name">
-                <span>{info?.name ?? l.leader}</span>
+                <span className="meta-name-line">
+                  <span className="meta-leader">{info?.name ?? l.leader}</span>
+                  {/* Com a cor ao lado: o mesmo Líder aparece em cores diferentes (Luffy Roxo, Luffy Verde). */}
+                  {colorNames.length > 0 && (
+                    <span className="meta-color">
+                      <i aria-hidden="true" />
+                      {colorNames.join('/')}
+                    </span>
+                  )}
+                </span>
                 <div className="meta-bar">
                   <i style={{ width: `${Math.max(4, Math.round((l.games / max) * 100))}%` }} />
                 </div>

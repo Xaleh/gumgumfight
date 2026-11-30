@@ -1,14 +1,13 @@
-// Barra superior do site: logo, seções, contador de conectados, tema e conta.
+// Barra superior do site: logo, seções, contador de conectados, doação e conta (com idioma e tema no menu dela).
 // No desktop as seções ficam na barra; abaixo de 1024 px elas vão para o menu ☰
 // (gaveta lateral), junto com a conta e os atalhos de admin/dev.
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ROLE_LABEL, TIER_LABEL } from '../api';
 import { GoogleButton, useAuth } from '../auth';
-import { LOCALES, useT } from '../i18n';
+import { useT } from '../i18n';
 import { squarePicture } from '../picture';
 import { LocaleSeg, useSettings } from '../settings';
-import { Flag } from './Flags';
 import { Icon, type IconName } from './Icons';
 
 export interface NavItem {
@@ -242,40 +241,6 @@ function ThemeButton({ className, withLabel }: { className: string; withLabel?: 
   );
 }
 
-/**
- * Idioma na barra superior: botão com a bandeira atual que abre as seis bandeiras (mesmo padrão do
- * menu da conta). Na gaveta ☰ as bandeiras aparecem direto (`LocaleSeg`).
- */
-function LocaleButton({ className }: { className: string }) {
-  const { locale } = useSettings();
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEscape(open, () => setOpen(false));
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
-  }, [open]);
-  const name = LOCALES.find((l) => l.code === locale)?.name ?? locale;
-  const label = `${t('topbar.language')}: ${name}`;
-  return (
-    <div className={['locale-wrap', className].join(' ')} ref={ref}>
-      <button type="button" className="icon-btn locale-btn" aria-label={label} title={label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <Flag locale={locale} width={24} />
-      </button>
-      {open && (
-        <div className="locale-pop">
-          <LocaleSeg onChange={() => setOpen(false)} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function SignOutButton({ className, onDone }: { className: string; onDone?: () => void }) {
   const { user, signOut } = useAuth();
   const t = useT();
@@ -297,17 +262,29 @@ function SignOutButton({ className, onDone }: { className: string; onDone?: () =
 
 export function TopBar({
   nav,
+  more = [],
   extra,
   online,
   onHome,
+  support,
+  name,
+  alert = 0,
 }: {
   /** Seções principais (na barra no desktop; na gaveta no celular). */
   nav: NavItem[];
+  /** As outras seções: no menu da conta e, na gaveta, na lista principal logo depois das da barra. */
+  more?: NavItem[];
   /** Configurações e atalhos de admin/dev (no menu da conta e na gaveta). */
   extra: NavItem[];
   /** Pessoas conectadas agora (null = ainda sem número). */
   online: number | null;
   onHome: () => void;
+  /** Botão de doação à direita (só no desktop; no celular ele fica na gaveta, entre os `extra`). */
+  support?: { label: string; title: string; onClick: () => void };
+  /** Nome mostrado sem login (o apelido deste navegador). */
+  name?: string | null;
+  /** Avisos dentro do menu da conta (ex.: pedidos de amizade): um número sobre o avatar e o ☰. */
+  alert?: number;
 }) {
   const { user, clientId } = useAuth();
   const t = useT();
@@ -364,8 +341,11 @@ export function TopBar({
             <span>{online ?? '–'}</span>
             <span className="live-pill-label">{t('topbar.onlineWord', { n: online ?? 0 })}</span>
           </div>
-          <LocaleButton className="desktop-only" />
-          <ThemeButton className="icon-btn desktop-only" />
+          {support && (
+            <button type="button" className="support-pill desktop-only" title={support.title} onClick={support.onClick}>
+              {support.label}
+            </button>
+          )}
           <div className="account-wrap desktop-only" ref={accountRef}>
             <button
               type="button"
@@ -375,23 +355,36 @@ export function TopBar({
               onClick={() => setAccount((v) => !v)}
             >
               <Avatar />
-              <span className="account-btn-name">{user ? (user.name?.split(' ')[0] ?? t('topbar.account')) : clientId ? t('topbar.signIn') : t('topbar.account')}</span>
+              <span className="account-btn-name">{user ? (user.name?.split(' ')[0] ?? t('topbar.account')) : (name ?? (clientId ? t('topbar.signIn') : t('topbar.account')))}</span>
+              {alert > 0 && <span className="topbar-alert" aria-hidden="true">{alert}</span>}
               <Icon name="chevron" size={16} />
             </button>
             {account && (
               <div className="account-pop">
                 <AccountBlock />
+                {more.length > 0 && (
+                  <div className="nav-list">
+                    {more.map((item) => (
+                      <NavButton key={item.key} item={item} className="nav-item" onDone={() => setAccount(false)} />
+                    ))}
+                  </div>
+                )}
                 <div className="nav-list">
                   {extra.map((item) => (
                     <NavButton key={item.key} item={item} className="nav-item" onDone={() => setAccount(false)} />
                   ))}
                   <SignOutButton className="nav-item" onDone={() => setAccount(false)} />
                 </div>
+                <div className="account-prefs">
+                  <LocaleSeg flagWidth={24} />
+                  <ThemeButton className="pill-btn" withLabel />
+                </div>
               </div>
             )}
           </div>
           <button type="button" className="icon-btn menu-toggle" aria-label={t('topbar.openMenu')} aria-expanded={drawer} onClick={() => setDrawer(true)}>
             <Icon name="menu" size={22} stroke={2.2} />
+            {alert > 0 && <span className="topbar-alert" aria-hidden="true">{alert}</span>}
           </button>
         </div>
       </div>
@@ -409,7 +402,7 @@ export function TopBar({
             </div>
             <AccountBlock />
             <div className="nav-list">
-              {nav.map((item) => (
+              {[...nav, ...more].map((item) => (
                 <NavButton key={item.key} item={item} className="nav-item" onDone={() => setDrawer(false)} />
               ))}
             </div>
