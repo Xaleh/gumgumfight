@@ -206,6 +206,43 @@ test('chat do lobby: inscrito e organizador conversam, o visitante só lê e o o
   }
 });
 
+test('primeira inscrição: nada travado sem deck, e montar o deck deixa a inscrição pendente até voltar @iphone', async ({ page: organizer, newPlayer }) => {
+  const ana = await newPlayer();
+  await login(organizer, 'Org Passo', 'organizer');
+  await login(ana, 'Ana Passo');
+  await openHome(organizer);
+  const name = `Torneio Passo ${Date.now()}`;
+  const id = await createTournament(organizer, name);
+
+  // Sem deck escolhido, "Inscrever-se" não fica travado: abre a escolha do deck.
+  await ana.goto(inviteUrl(id));
+  await ana.getByRole('button', { name: label('tour.register'), exact: true }).click();
+  const picker = ana.getByRole('dialog', { name: label('decks.choose'), exact: true });
+  await expect(picker).toBeVisible();
+  await ana.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+
+  // Ir montar um deck: o construtor diz para que torneio é e leva de volta para ele.
+  await ana.getByRole('button', { name: label('tour.buildNewDeck') }).click();
+  const goal = ana.locator('.tour-goal');
+  await expect(goal).toContainText(label('tour.goal.title', { name }));
+  await goal.getByRole('button', { name: label('tour.goal.back'), exact: true }).click();
+  await expect(ana.getByRole('button', { name: label('tour.register'), exact: true })).toBeVisible();
+
+  // A inscrição ficou pendente: o menu lembra e leva de volta ao torneio; inscrever-se tira o lembrete.
+  await openHome(ana);
+  const banner = ana.locator('.home-banner.pending');
+  await expect(banner).toContainText(label('home.pendingTour', { name }));
+  await banner.getByRole('button', { name: label('home.pendingTourContinue'), exact: true }).click();
+  await ana.getByRole('button', { name: label('tour.step.deck', { format: 'Standard' }), exact: true }).click();
+  await picker.getByRole('button', { name: 'Luffy Roxo/Vermelho (ST10)' }).dblclick();
+  await expect(picker).toBeHidden();
+  await ana.getByRole('button', { name: label('tour.register'), exact: true }).click();
+  await expect(ana.getByRole('button', { name: label('tour.cancelRegistration'), exact: true })).toBeVisible();
+  await openHome(ana);
+  await expect(ana.getByRole('button', { name: label('home.pendingTourContinue'), exact: true })).toHaveCount(0);
+});
+
 test('chat do lobby no celular: a barra de baixo conta as mensagens que chegam com ele fechado @iphone', async ({ page: organizer, newPlayer }, testInfo) => {
   test.skip(testInfo.project.name !== 'iphone', 'na tela larga o chat é uma coluna sempre aberta');
   const ana = await newPlayer();

@@ -43,13 +43,15 @@ import type { SandboxSpec } from '@gumgum/engine';
 import { usePushSync, useWakeLock } from './pwa';
 import { canTurnScreen, turnScreen } from './screenTurn';
 import { useSettings } from './settings';
+import type { PendingTour } from './tourPending';
 
 type Screen =
   /** `friendLink`: veio de um link de amigo ou de um aviso de pedido ou convite (Friends.tsx). */
   | { name: 'menu'; friendLink?: FriendLink }
   /** `link`: lista vinda de um deep link (`/?deck=`); `linkInvalid`: havia um link, mas sem lista legível. */
   /** `open`: id de um deck salvo para abrir direto no editor (vindo do seletor de deck). */
-  | { name: 'builder'; link?: DeckLink; linkInvalid?: boolean; open?: string; yonko?: boolean; back?: Screen }
+  /** `tour`: montando um deck para se inscrever num torneio (a inscrição ficou pendente; `back` leva de volta a ele). */
+  | { name: 'builder'; link?: DeckLink; linkInvalid?: boolean; open?: string; yonko?: boolean; tour?: PendingTour; back?: Screen }
   | { name: 'coverage' }
   | { name: 'stats' }
   /** Perfil público de um jogador (`/?perfil=<id>`); `back`: tela para onde "Voltar" leva. */
@@ -357,6 +359,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
         linkInvalid={screen.linkInvalid}
         openId={screen.open}
         startYonko={screen.yonko}
+        tour={screen.tour}
       />
     );
   }
@@ -466,6 +469,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
         onWatch={(target, tournament, lobby) => setScreen({ name: 'watch', target, tournament, ...(lobby ? { lobby } : {}) })}
         onReplay={(setup, tournament) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'tournaments', id: tournament } })}
         onLeague={(id) => setScreen({ name: 'league', id })}
+        onBuildDeck={(tour, open) => setScreen({ name: 'builder', tour, ...(open ? { open } : {}), back: { name: 'tournaments', id: tour.id } })}
       />
     );
   }

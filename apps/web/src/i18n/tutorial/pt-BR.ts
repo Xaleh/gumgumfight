@@ -7,7 +7,6 @@ const tutorialPtBR = {
   'menu.navLearn': 'Aprender',
   'menu.learnLink': 'Novo no jogo? Faça o tutorial',
   'menu.learnKicker': 'Primeira vez aqui?',
-  'menu.learnTitle': 'Aprenda One Piece Card Game do zero',
   'menu.learnSub': '{n} lições curtas na mesa de verdade, com um deck pronto. Não precisa de login.',
   'menu.learnStart': 'Começar o tutorial',
   'menu.learnContinue': 'Continuar o tutorial',

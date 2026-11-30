@@ -47,7 +47,7 @@ export async function createTournament(page: Page, name: string, { bestOf3 = fal
 /** Pelo link de convite: escolhe o deck pronto `deck` (o nome no seletor) e se inscreve. */
 export async function register(page: Page, id: string, deck: string) {
   await page.goto(inviteUrl(id));
-  await page.getByRole('button', { name: label('tour.deckLabel', { format: 'Standard' }), exact: true }).click();
+  await page.getByRole('button', { name: label('tour.step.deck', { format: 'Standard' }), exact: true }).click();
   const picker = page.getByRole('dialog', { name: label('decks.choose'), exact: true });
   // Dois cliques num deck: escolhe e fecha o seletor.
   await picker.getByRole('button', { name: deck }).dblclick();
