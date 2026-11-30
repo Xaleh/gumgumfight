@@ -25,7 +25,8 @@ import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
 import { NICKNAME_EVENT, SettingsModal, useSettings } from '../settings';
 import { type NavItem, TopBar } from './AppShell';
-import { LeagueBlock, LiveNow, MetaBlock, TournamentBanner, TournamentsBlock, usePoll } from './HomeBlocks';
+import { LeagueBlock, LiveNow, MetaBlock, PendingTourBanner, TournamentBanner, TournamentsBlock, usePoll } from './HomeBlocks';
+import { clearPendingTour, pendingTour } from '../tourPending';
 import { Icon, type IconName } from './Icons';
 import { InstallBanner } from './Install';
 import { LearnBanner } from './LearnBanner';
@@ -582,6 +583,16 @@ export function Menu({
   const mine = usePoll(() => (user ? api.tournaments.me() : Promise.resolve({ entries: [] })), 10_000);
   const [myEntry, setMyEntry] = useState<TournamentMine | null>(null);
   useEffect(() => setMyEntry(mine?.entries[0] ?? null), [mine]);
+  /** Inscrição em torneio deixada pela metade (foi montar o deck): lembrete no alto da tela. */
+  const [pendingEntry, setPendingEntry] = useState(() => pendingTour());
+  // Já inscrito (em outro aparelho) ou inscrições fechadas: a pendência já não serve.
+  useEffect(() => {
+    const p = pendingEntry && tournaments?.tournaments.find((x) => x.id === pendingEntry.id);
+    if (p && (p.registered || p.status !== 'registration')) {
+      clearPendingTour(p.id);
+      setPendingEntry(null);
+    }
+  }, [pendingEntry, tournaments]);
 
   const refreshActive = useCallback(() => {
     api.online
@@ -1025,6 +1036,16 @@ export function Menu({
             onReady={(ready) =>
               api.tournaments.ready(myEntry.id, myEntry.match!.id, ready).then(() => setMyEntry({ ...myEntry, match: { ...myEntry.match!, ready } }))
             }
+          />
+        )}
+        {!playing && user && pendingEntry && (
+          <PendingTourBanner
+            pending={pendingEntry}
+            onOpen={() => onTournaments(pendingEntry.id)}
+            onDismiss={() => {
+              clearPendingTour(pendingEntry.id);
+              setPendingEntry(null);
+            }}
           />
         )}
         {!playing && friends.data && friends.data.invites.length > 0 && (
