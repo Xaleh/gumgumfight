@@ -225,7 +225,8 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   configurada só pelo admin, com duração, torneios, pontos de cada atividade e classificação individual e por bando)
   em 2026-11-30, [PR #268](https://github.com/Xaleh/gumgumfight/pull/268); fase 2 de 3 (a mini logo na mesa, no replay,
   no Yonko, no chat do lobby e no kit; avisos da liga por notificação; resultado congelado no fim, com a arte do pódio e
-  os troféus no perfil; a liga na página do bando e o convite de amigos para o bando) em 2026-11-30. Falta o torneio da
+  os troféus no perfil; a liga na página do bando e o convite de amigos para o bando) em 2026-11-30,
+  [PR #270](https://github.com/Xaleh/gumgumfight/pull/270). Falta o torneio da
   semana criado sozinho com as ligas de loja (fase 3).
   *Feito em:* —
 
