@@ -348,8 +348,8 @@ function DailyHistory({ data, result }: { data: DailyToday; result: DailyResult 
   );
 }
 
-/** Cartão da home: o desafio de hoje, a sequência e o botão para jogar. */
-export function DailyBanner({ onOpen }: { onOpen: () => void }) {
+/** Desafio do dia na coluna da direita da home: título, como foi hoje, a sequência de dias e o link para jogar (ou ver de novo). */
+export function DailyCard({ onOpen }: { onOpen: () => void }) {
   const t = useT();
   const [data, setData] = useState<DailyToday | null>(null);
   useEffect(() => {
@@ -364,23 +364,22 @@ export function DailyBanner({ onOpen }: { onOpen: () => void }) {
   }, []);
   if (!data) return null;
   return (
-    <section className="learn-banner daily-banner" aria-labelledby="daily-banner-title">
-      <span className="learn-banner-ico" aria-hidden="true">
-        <Icon name="star" size={30} />
-      </span>
-      <div className="learn-banner-text">
-        <span className="kicker">
-          {t('daily.kicker', { n: data.number })}
-          {data.streak.current > 0 ? ` · 🔥 ${t('daily.streak', { n: data.streak.current })}` : ''}
+    <section className="daily-card" aria-labelledby="daily-card-title">
+      <div className="daily-card-top">
+        <span className="daily-card-ico" aria-hidden="true">
+          <Icon name="star" size={18} />
         </span>
-        <h2 id="daily-banner-title">{t(GOAL_TITLE[data.challenge.goal])}</h2>
-        <p>{data.result.solved ? t('daily.homeSolved', { n: data.result.attempts }) : t('daily.homeSub', { n: data.stats.solvers })}</p>
+        <span className="daily-card-kicker">{t('daily.kicker', { n: data.number })}</span>
+        {data.streak.current > 0 && <span className="daily-card-streak">🔥 {t('daily.streak', { n: data.streak.current })}</span>}
       </div>
-      <div className="learn-banner-actions">
-        <button type="button" className="learn-cta" onClick={onOpen}>
-          {data.result.solved ? t('daily.homeAgain') : t('daily.homeCta')}
-        </button>
-      </div>
+      <h2 id="daily-card-title" className="daily-card-title">
+        {t(GOAL_TITLE[data.challenge.goal])}
+      </h2>
+      <p className="daily-card-sub">{data.result.solved ? t('daily.homeSolved', { n: data.result.attempts }) : t('daily.homeSub', { n: data.stats.solvers })}</p>
+      <button type="button" className="daily-card-link" onClick={onOpen}>
+        {data.result.solved ? t('daily.homeAgain') : t('daily.homeCta')}
+        <Icon name="chevron" size={16} />
+      </button>
     </section>
   );
 }
