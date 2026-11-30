@@ -28,6 +28,7 @@ import { accountOwnerKey, isAdmin, type User } from '../auth/store';
 import type { DB } from '../db';
 import { fail } from '../errors';
 import { censor, hasProfanity } from '../online/profanity';
+import { hiddenProfiles } from '../profiles/store';
 import { tierFor } from '../stats/catalog';
 import { ensurePlayer } from '../stats/store';
 import {
@@ -132,9 +133,11 @@ export function registerCrewRoutes(app: FastifyInstance, { db, user, now = () =>
 
   /** A página do bando como quem pede a vê. */
   const detail = (crew: Crew, me: User | null) => {
+    const hidden = hiddenProfiles(db);
     const members = crewMembers(db, crew.id).map((m) => {
       const p = ensurePlayer(db, accountOwnerKey(m.userId));
-      return { userId: m.userId, playerId: p.id, name: p.name, bounty: p.bounty, tier: tierFor(p.bounty).id, captain: m.userId === crew.captainId, joinedAt: m.joinedAt };
+      // Quem escondeu o perfil aparece no bando, mas sem o link do perfil.
+      return { userId: m.userId, playerId: hidden.has(p.id) ? null : p.id, name: p.name, bounty: p.bounty, tier: tierFor(p.bounty).id, captain: m.userId === crew.captainId, joinedAt: m.joinedAt };
     });
     const mine = Boolean(me && members.some((m) => m.userId === me.id));
     return {

@@ -234,6 +234,10 @@ describe('Bandos: logo e mini logo ao lado do nome', () => {
 
     const playerId = crew.members[0].playerId;
     expect((await call(app, 'GET', `/api/profiles/${playerId}`)).json().crew).toEqual(badge);
+    // Quem esconde o perfil continua no bando, mas a lista não entrega o id do perfil escondido.
+    await call(app, 'PUT', '/api/players/me/profile', a, { visible: false });
+    expect((await call(app, 'GET', `/api/crews/${crew.id}`, b)).json().members[0]).toMatchObject({ userId: a.id, playerId: null });
+    await call(app, 'PUT', '/api/players/me/profile', a, { visible: true });
 
     const codeB = (await call(app, 'GET', '/api/friends', b)).json().code;
     await call(app, 'POST', '/api/friends/requests', a, { code: codeB });

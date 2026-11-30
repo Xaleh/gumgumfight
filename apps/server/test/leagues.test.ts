@@ -82,7 +82,7 @@ async function playout(app: App) {
 }
 
 /** Grava uma partida online entre duas contas, vencida por `winner`. */
-async function record(db: DB, app: App, winner: Who, loser: Who, queue: 'ranked' | 'casual' | 'private' = 'ranked') {
+async function record(db: DB, app: App, winner: Who, loser: Who, queue: 'ranked' | 'casual' | 'tournament' = 'ranked') {
   const p = await playout(app);
   const seat = (who: Who) => ({ controller: 'human' as const, ownerHash: `user:${who.id}`, deckId: null });
   const seats = (p.winner === 0 ? [seat(winner), seat(loser)] : [seat(loser), seat(winner)]) as [ReturnType<typeof seat>, ReturnType<typeof seat>];
@@ -193,6 +193,11 @@ describe('Liga: pontuação', () => {
       [3, 1],
     ]);
     expect(champion.name).toMatch(/^Pirata /);
+    expect(champion.playerId).toMatch(/^p-[0-9a-f]{12}$/);
+    // Perfil escondido: o jogador segue na classificação, sem o link do perfil.
+    await call(app, 'PUT', '/api/players/me/profile', ps.find((p) => p.id === t.champion)!, { visible: false });
+    await call(app, 'PUT', `/api/admin/leagues/${id}`, admin, {});
+    expect((await league(app, id)).standings.players[0]).toMatchObject({ userId: t.champion, playerId: null });
     // A página do torneio mostra a liga.
     expect((await call(app, 'GET', `/api/tournaments/${t.id}`)).json().leagues).toEqual([{ id, name: 'Liga Grand Line' }]);
 
@@ -244,9 +249,9 @@ describe('Liga: pontuação', () => {
     const [a, b, c] = [login(db), login(db), login(db)];
     const id = await newLeague(app, admin);
     for (let i = 0; i < 6; i++) await record(db, app, a, b, 'ranked');
+    // Partida rápida e sala privada são gravadas como "casual"; a de torneio pontua pelo torneio, não por aqui.
     await record(db, app, c, a, 'casual');
-    // Sala privada (com amigos) não entra.
-    await record(db, app, c, a, 'private');
+    await record(db, app, c, login(db), 'tournament');
     const l = await league(app, id);
     // a: 4 vitórias contam (teto) x 0,25 + a primeira partida do dia.
     expect(row(l, a)).toMatchObject({ points: 1.25, breakdown: { rankedWin: { count: 4, points: 1 }, firstMatch: { count: 1, points: 0.25 } } });

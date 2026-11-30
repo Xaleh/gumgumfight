@@ -56,6 +56,8 @@ import {
 
 /** A classificação fica pronta em memória por este tempo (ou até mudar uma liga ou um bando). */
 export const TABLE_TTL_MS = 15_000;
+/** Liga encerrada: quase nada muda mais (só um torneio marcado que ainda termine), então a tabela dura mais. */
+export const FINISHED_TTL_MS = 10 * 60_000;
 /** Linhas da classificação de jogadores e de bandos que a página recebe. */
 const TOP_ROWS = 100;
 /** Atividades no extrato "Meus pontos". */
@@ -73,7 +75,8 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
     const key = `${leaguesVersion()}:${crewsVersion()}`;
     const at = now();
     const hit = tables.get(league.id);
-    if (hit && hit.key === key && at - hit.at < TABLE_TTL_MS && at >= hit.at) return hit.table;
+    const ttl = leagueStatus(league, dayOf(at)) === 'finished' ? FINISHED_TTL_MS : TABLE_TTL_MS;
+    if (hit && hit.key === key && at - hit.at < ttl && at >= hit.at) return hit.table;
     const table = computeLeague(db, league);
     tables.set(league.id, { key, at, table });
     return table;

@@ -34,7 +34,7 @@ export const ADJUSTMENT_REASON_MAX = 200;
  *   daily               resolveu o desafio do dia
  *   dailyStreak         bônus a cada 7 dias seguidos de desafio resolvido, dentro da liga
  *   rankedWin           vitória na ranqueada (com teto por dia, `rankedWinsPerDay`)
- *   firstMatch          primeira partida online do dia contra outro jogador (casual ou ranqueada)
+ *   firstMatch          primeira partida online do dia contra outro jogador (partida rápida, sala privada ou ranqueada)
  */
 export const ACTIVITIES = ['tournamentJoin', 'tournamentWin', 'tournamentFinal', 'tournamentTop4', 'tournamentMatchWin', 'daily', 'dailyStreak', 'rankedWin', 'firstMatch'] as const;
 export type Activity = (typeof ACTIVITIES)[number];

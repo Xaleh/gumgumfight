@@ -38,6 +38,7 @@ import { type Locale, type MessageKey, type Translate, tryT, useLocale, useT } f
 import { fmtDateTime, fmtTime } from '../i18n/format';
 import { poll } from '../poll';
 import { prizePhoto } from '../picture';
+import { CrewName } from './CrewBadge';
 import { DeckPicker } from './DeckPicker';
 import { DeckStateChip, LeaderBanner, useFavoriteToggle } from './DeckTile';
 import { useNow } from './HomeBlocks';
@@ -184,10 +185,13 @@ export function Tournaments({
   onPlay,
   onWatch,
   onReplay,
+  onLeague,
 }: {
   initialId?: string;
   /** Abre direto o lobby do torneio (toque na notificação de chamado de Judge). */
   initialLobby?: boolean;
+  /** Abre a liga por pontos de que o torneio faz parte. */
+  onLeague?: (leagueId: string) => void;
   onExit: () => void;
   /** Entra na sala online da partida do torneio (`lobby`: a partida foi aberta do lobby, e "Voltar" leva para ele). */
   onPlay: (seat: OnlineSeat, tournamentId: string, lobby?: boolean) => void;
@@ -243,6 +247,7 @@ export function Tournaments({
         onPlay={(seat, lobby) => onPlay(seat, openId, lobby)}
         onWatch={(t, lobby) => onWatch(t, openId, lobby)}
         onReplay={(setup) => onReplay(setup, openId)}
+        onLeague={onLeague}
       />
     );
   }
@@ -870,9 +875,11 @@ function TournamentPage({
   onPlay,
   onWatch,
   onReplay,
+  onLeague,
 }: {
   id: string;
   initialLobby?: boolean;
+  onLeague?: (leagueId: string) => void;
   /** Acabou de ser criado: o convite para os grupos aparece em destaque. */
   justCreated?: boolean;
   /** Volta para o menu principal. */
@@ -1110,8 +1117,27 @@ function TournamentPage({
                 </div>
               )}
               {t.description && <p className="tour-desc">{t.description}</p>}
+              {t.leagues?.map((l) => (
+                <p key={l.id} className="tour-league">
+                  {onLeague ? (
+                    <button type="button" className="text-link" onClick={() => onLeague(l.id)}>
+                      {tr('league.tourTag', { name: l.name })}
+                    </button>
+                  ) : (
+                    tr('league.tourTag', { name: l.name })
+                  )}
+                </p>
+              ))}
               {t.status === 'finished' && t.standings[0] && (
-                <p className="tour-champion">{rich(tr('tour.champion'), { name: <b>{t.standings[0].name}</b> })}</p>
+                <p className="tour-champion">
+                  {rich(tr('tour.champion'), {
+                    name: (
+                      <b>
+                        <CrewName crew={t.standings[0].crew}>{t.standings[0].name}</CrewName>
+                      </b>
+                    ),
+                  })}
+                </p>
               )}
             </section>
 
@@ -1808,7 +1834,9 @@ function MatchRow({
   const name = (p: TournamentMatchInfo['p1'] | null, won: boolean) =>
     p ? (
       <span className="tour-side">
-        <span className={['tour-player', won ? 'won' : m.result ? 'lost' : ''].join(' ')}>{virtualName(tr, p)}</span>
+        <span className={['tour-player', won ? 'won' : m.result ? 'lost' : ''].join(' ')}>
+          <CrewName crew={p.crew}>{virtualName(tr, p)}</CrewName>
+        </span>
         {p.virtual && <span className="tour-badge chamber-virtual">{tr('chamber.virtualTag')}</span>}
         {p.leaderName && <span className="muted small chamber-leader-tag">{p.leaderName}</span>}
       </span>
@@ -1958,7 +1986,7 @@ function Standings({ t }: { t: TournamentDetail }) {
             <tr key={s.userId} className={[s.dropped ? 'muted' : '', s.virtual ? 'chamber-virtual-row' : t.chamber ? 'chamber-human-row' : ''].join(' ')}>
               <td>{s.rank}</td>
               <td>
-                {virtualName(tr, s)}
+                <CrewName crew={s.crew}>{virtualName(tr, s)}</CrewName>
                 {s.virtual && <span className="tour-badge chamber-virtual">{tr('chamber.virtualTag')}</span>}
                 {s.userId === champion && <span className="tour-badge gold">{tr('tour.badgeChampion')}</span>}
                 {s.dropped && <span className="tour-badge">{tr('tour.badgeDropped')}</span>}
@@ -2027,7 +2055,7 @@ function Players({
               <LeaderArt name={p.leader ? (p.leaderName ?? p.leader) : undefined} image={p.leaderImage} colors={p.colors} size="small" />
               <span className="watch-name">
                 <b>
-                  {p.name}
+                  <CrewName crew={p.crew}>{p.name}</CrewName>
                   {p.supporter && (
                     <span className="supporter-tag" title={tr('support.tagTitleTier', { tier: TIER_LABEL[p.supporter] })}>
                       ❤ {TIER_LABEL[p.supporter]}

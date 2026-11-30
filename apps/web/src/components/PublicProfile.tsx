@@ -12,6 +12,7 @@ import type { GameSetup } from '../game/useGame';
 import { useLocale, useT } from '../i18n';
 import { fmtBerries, fmtDate, fmtDateTime, fmtNumber } from '../i18n/format';
 import { profileUrl } from '../profileLink';
+import { CrewBadge } from './CrewBadge';
 import { LeaderArt } from './LeaderArt';
 import { QUEUE_LABEL, tierName } from './Online';
 
@@ -25,11 +26,14 @@ export function PublicProfile({
   onExit,
   onReplay,
   onOpenDeck,
+  onCrew,
 }: {
   id: string;
   onExit: () => void;
   onReplay: (setup: GameSetup) => void;
   onOpenDeck: (link: DeckLink) => void;
+  /** Abre a página do bando do jogador. */
+  onCrew?: (crewId: string) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -107,6 +111,18 @@ export function PublicProfile({
               </div>
               <div className="profile-info">
                 <div className="tier-badge">{tierName(t, profile.tier)}</div>
+                {profile.crew && (
+                  <p className="profile-crew">
+                    <CrewBadge crew={profile.crew} />{' '}
+                    {onCrew ? (
+                      <button type="button" className="text-link" onClick={() => onCrew(profile.crew!.id)}>
+                        {profile.crew.name}
+                      </button>
+                    ) : (
+                      <b>{profile.crew.name}</b>
+                    )}
+                  </p>
+                )}
                 <p className="muted small">
                   {t('profile.rankedGames', { n: profile.rankedGames })} · {t('profile.since', { date: fmtDate(profile.since, locale) })}
                 </p>

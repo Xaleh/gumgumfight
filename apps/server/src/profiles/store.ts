@@ -70,6 +70,14 @@ export interface ProfilePlayer {
   createdAt: string;
 }
 
+/**
+ * Jogadores com o perfil escondido. As telas que listam jogadores (liga, bandos) não mandam o id do perfil deles:
+ * o link de um perfil escondido responde como inexistente, e a lista não deve confirmar que ele existe.
+ */
+export function hiddenProfiles(db: DB): Set<string> {
+  return new Set((db.prepare('SELECT player_id FROM player_profiles WHERE visible = 0').all() as Array<{ player_id: string }>).map((r) => r.player_id));
+}
+
 export function playerById(db: DB, id: string): ProfilePlayer | null {
   const r = db.prepare('SELECT id, owner_hash, name, bounty, ranked_games, created_at FROM players WHERE id = ?').get(id) as
     | { id: string; owner_hash: string; name: string; bounty: number; ranked_games: number; created_at: string }

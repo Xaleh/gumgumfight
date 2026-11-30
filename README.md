@@ -1116,6 +1116,71 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
 - **Desistência:** o jogador (ou o organizador) pode tirá-lo do torneio; a partida pendente dele na rodada atual vai
   para o oponente e ele não é mais pareado.
 
+## Bandos e liga por pontos
+
+O plano, as fases e as ideias para movimentar a comunidade estão em
+[`docs/plano-bandos-e-liga.md`](docs/plano-bandos-e-liga.md). O que existe hoje (fase 1):
+
+### Bandos (os times dos jogadores)
+
+"Time", aqui, já é a equipe do projeto (o Bot do Time), então o time dos jogadores se chama **Bando**. Menu →
+**Bandos** (ou `/?bando`):
+
+- **Criar:** qualquer conta cria um bando e vira o **capitão**: nome (3 a 24 letras, único, sem palavrões), descrição,
+  um **emblema** (um símbolo de uma lista sobre uma cor de uma paleta) e se o bando é **aberto** (qualquer um entra
+  pela lista) ou **fechado** (só com convite). Até 3 criações por conta a cada 24 h.
+- **Entrar:** pela lista (com busca) ou pelo convite do capitão: um código de 8 letras e o link `/?bando=CÓDIGO`, que
+  abre a página do bando com o botão **Entrar no bando**. Cada conta fica em um bando por vez, e um bando tem até 50
+  membros.
+- **Mini logo:** quem está num bando ganha a mini logo dele, do tamanho de um emoji, **na frente do nome**: na
+  classificação da liga, na página do bando, nos torneios (inscritos, mesas, classificação e campeão), na lista de
+  amigos, no perfil público e na tela inicial. É o emblema ou, se o capitão enviar, a **logo** do bando (recortada
+  quadrada e reduzida no navegador; PNG, JPEG ou WebP até 128 KB). A logo é pública.
+- **Capitão:** edita o bando, envia e tira a logo, remove membros, passa o posto, troca o código de convite (o link
+  antigo deixa de valer) e desfaz o bando. Se o capitão sai, o membro mais antigo assume; se era o último, o bando é
+  desfeito e o nome fica livre. Admins também gerenciam qualquer bando (moderação).
+- O link `/?bando=<id>` abre a página pública de um bando: membros (pelo nome público de jogador, nunca o da conta
+  Google), cada um com o link do perfil.
+
+### Liga
+
+Menu → **Liga** (ou `/?liga=<id>`). **Só administradores** criam e configuram a liga, na aba **Gerenciar** da própria
+tela ou em **Administração → Liga**:
+
+- **nome, descrição e período** (dia de início e de fim, os dois inclusive, no horário de Brasília; até 366 dias);
+- **quantos torneios** a liga terá (vira a barra "Torneios: 3 de 8") e **quais torneios contam** (o admin marca cada
+  um, antes ou depois de acontecer; a Sala do Tempo não entra);
+- **quantos pontos vale cada atividade** (zero desliga):
+
+  | Atividade | Padrão |
+  |---|---|
+  | Participar de um torneio da liga (W.O. por ausência não conta) | 1 |
+  | Vencer o torneio (soma com a participação) | 2 |
+  | Vice-campeão (torneios com 4 jogadores ou mais) | 1 |
+  | 3º ou 4º lugar (torneios com 8 ou mais) | 0,5 |
+  | Vitória em partida de torneio | 0 |
+  | Resolver o desafio do dia | 0,5 |
+  | Bônus a cada 7 dias seguidos de desafio resolvido | 1 |
+  | Vitória na ranqueada (até 4 por dia; o teto é configurável) | 0,25 |
+  | Primeira partida online do dia contra outro jogador (partida rápida, sala privada ou ranqueada) | 0,25 |
+
+- **ajustes manuais**: bônus ou desconto para um jogador ou para um bando, com o motivo, que aparece no extrato de
+  quem recebeu (um evento presencial, um prêmio de fair play, uma punição);
+- **publicada ou rascunho** (o rascunho só os admins veem). Pode haver mais de uma liga ao mesmo tempo.
+
+A tela tem as abas **Jogadores** e **Bandos** (as duas classificações, com empates dividindo a posição), **Como
+pontuar**, **Torneios** e **Meus pontos**, o extrato de cada atividade que deu ponto. A pontuação do bando é a soma do
+que cada jogador fez **enquanto estava nele** (trocar de bando não leva os pontos junto); o admin pode fazer contar só
+os N membros que mais pontuaram, para bando grande não ganhar pelo tamanho.
+
+Os pontos não são gravados nem vêm do navegador: o servidor refaz a classificação a partir dos torneios, dos desafios
+resolvidos e das partidas que já ficam no banco. Por isso mudar a pontuação no meio da liga vale para o período
+inteiro, e nenhuma atividade conta duas vezes. Só contas (login Google) pontuam. A tela inicial mostra o bloco
+**Liga** enquanto houver uma em andamento ou por começar, e a página de um torneio marcado diz "Vale pontos na liga".
+
+Código: `apps/server/src/crews/`, `apps/server/src/leagues/` (`points.ts` é o cálculo), e no web
+`components/Crews.tsx`, `League.tsx`, `LeagueAdmin.tsx` e `CrewBadge.tsx`.
+
 ## Contas (login com Google)
 
 O único login é com a conta Google, pelo botão oficial do [Google Identity Services](https://developers.google.com/identity/gsi/web).
@@ -1847,7 +1912,9 @@ partida é jogada na sala do torneio, o resultado entra sozinho e o torneio term
 carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. O gibi das
 lições sem mesa do tutorial também (`e2e/tutorial.spec.ts`): virar a página pelo botão e puxando a ponta. E a tela
 virando como página ao entrar e sair das seções do menu (`e2e/screen-turn.spec.ts`). E o painel do desafio do dia no
-celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). As
+celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). E os bandos com a liga
+(`e2e/league.spec.ts`): o capitão cria o bando, o amigo entra pelo convite, o admin cria a liga e dá pontos, e a
+classificação aparece com a mini logo na frente do nome. As
 contas de teste são criadas direto no banco temporário, com as funções do servidor (`e2e/support/account-cli.ts`): não
 há rota de login de teste. Os testes marcados com `@iphone` rodam também no iPhone 13 com o WebKit, o motor do Safari
 (onde os boosters abertos já saíram do lugar), entre eles a inscrição num torneio pelo celular.
@@ -1886,6 +1953,8 @@ pode chamar sem login nem token:
 | GET · POST | `/api/yonko/active` · `/api/yonko/tables` · `/api/yonko/tables/join` · `/api/yonko/tables/:id/…` | Mesas online do Yonko: as suas (com o token), criar, entrar pelo código, o canal `events` (SSE) e os pedidos da mesa (`deck`, `ready`, `rules`, `bot`, `clear`, `start`, `action`, `reopen`, `leave`), todos com o token do lugar |
 | GET | `/api/tournaments` · `/api/tournaments/:id` | Torneios e o detalhe de um torneio (o que quem pede pode fazer vem na resposta) |
 | GET | `/api/sponsors` · `/api/support` · `/api/support/supporters` | Lojas parceiras, apoio ao projeto e lista pública de apoiadores |
+| GET | `/api/crews?q=` · `/api/crews/:id` · `/api/crews/code/:code` · `/api/crews/:id/logo` | Bandos: a lista (com busca), a página de um bando, o bando de um convite e a logo |
+| GET | `/api/leagues` · `/api/leagues/:id` | Ligas publicadas e uma liga: regras, torneios e as classificações de jogadores e de bandos (com login, também a posição e o extrato de quem pede) |
 | POST | `/api/monitor/errors` | Relato de erro do navegador para o monitoramento (`{kind, message, stack?, url?, release?}`; 20 por IP a cada 10 min) |
 | GET · POST | `/api/daily[?brief=1]` · `/api/daily/play` | Desafio do dia: enunciado, mesa (visão do jogador), resultado e sequência; e a tentativa (as jogadas), conferida no servidor (com o código do navegador) |
 

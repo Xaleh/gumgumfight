@@ -9,6 +9,7 @@
 import { accountOwnerKey } from '../auth/store';
 import { type CrewBadge, type CrewStint, badgeOf, crewBadges, crewStints, getCrew, sqlTime, timeMs } from '../crews/store';
 import type { DB } from '../db';
+import { hiddenProfiles } from '../profiles/store';
 import { ensurePlayer } from '../stats/store';
 import { standings, type TMatch } from '../tournaments/pairing';
 import { getTournament, isVirtualId, listMatches, listPlayers, type Tournament, type TournamentMatch } from '../tournaments/store';
@@ -38,8 +39,8 @@ export const TOP4_MIN_PLAYERS = 8;
 export interface LeaguePlayerRow {
   rank: number;
   userId: string;
-  /** Id do perfil público (`/?perfil=`). */
-  playerId: string;
+  /** Id do perfil público (`/?perfil=`); null = o jogador escondeu o perfil. */
+  playerId: string | null;
   name: string;
   /** Bando atual (a mini logo ao lado do nome). */
   crew: CrewBadge | null;
@@ -108,7 +109,10 @@ export function dailyEvents(db: DB, league: League): PointEvent[] {
   return out;
 }
 
-/** Partidas online do período contra outro jogador: a primeira do dia e as vitórias na ranqueada (até o teto do dia). */
+/**
+ * Partidas online do período contra outro jogador: a primeira do dia e as vitórias na ranqueada (até o teto do dia).
+ * A fila `casual` das estatísticas junta a partida rápida e a sala privada; a partida de torneio pontua pelo torneio.
+ */
 export function matchEvents(db: DB, league: League): PointEvent[] {
   const { rankedWin, firstMatch } = league.rules.points;
   if (!rankedWin && !firstMatch) return [];
@@ -245,12 +249,13 @@ export function computeLeague(db: DB, league: League): LeagueTable {
   ];
 
   const badges = crewBadges(db);
-  const names = new Map<string, { playerId: string; name: string }>();
+  const hidden = hiddenProfiles(db);
+  const names = new Map<string, { playerId: string | null; name: string }>();
   const person = (userId: string) => {
     let p = names.get(userId);
     if (!p) {
       const found = ensurePlayer(db, accountOwnerKey(userId));
-      names.set(userId, (p = { playerId: found.id, name: found.name }));
+      names.set(userId, (p = { playerId: hidden.has(found.id) ? null : found.id, name: found.name }));
     }
     return p;
   };
