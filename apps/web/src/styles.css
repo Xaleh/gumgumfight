@@ -6008,21 +6008,64 @@ button.hint-pill::after,
   font-size: 18px;
   flex: 1;
 }
+/* Catálogo e deck meio a meio: o deck tem espaço para a lista em duas colunas. */
 .builder-body {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
+/* Painel do deck: topo fixo (nome, Líder, curva, formatos, modos), o conteúdo do modo rola e as ações ficam no pé. */
 .builder-deck {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
-  overflow-y: auto;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   background: var(--bg2);
   border-left: 1px solid var(--line);
+}
+.dk-deck-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 8px 16px -12px rgba(var(--shadow-rgb), 0.5);
+  position: relative;
+  z-index: 1;
+}
+.dk-deck-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dk-deck-title .deck-name {
+  flex: 1;
+  min-width: 0;
+}
+.dk-deck-title .deck-total {
+  flex: none;
+  white-space: nowrap;
+}
+.dk-deck-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.dk-deck-head .format-legality {
+  margin: 0;
+}
+.dk-deck-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 14px;
 }
 /* Painel de detalhes no toque (sem hover): carta em cima, texto embaixo. */
 .builder-deck .detail {
@@ -6273,61 +6316,62 @@ button.hint-pill::after,
 }
 .leader-slot {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  --cw: 70px;
+  min-width: 0;
+  --cw: 84px;
+}
+.leader-slot > .card {
+  flex: none;
+}
+.leader-info {
+  min-width: 0;
+  line-height: 1.3;
 }
 .leader-slot .btn {
   margin-top: 6px;
 }
+/* Sem Líder: uma moldura do tamanho da carta, com o aviso ao lado. */
+.leader-empty {
+  flex: none;
+  width: var(--cw);
+  aspect-ratio: 600 / 838;
+  border: 2px dashed var(--line);
+  border-radius: 8px;
+}
 .deck-stats {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 .deck-total {
   font-size: 13px;
   color: var(--muted);
 }
 .deck-total b {
-  font-size: 22px;
+  font-size: 24px;
   color: var(--danger);
 }
 .deck-total.ok b {
   color: var(--ok);
 }
-.curve {
-  display: flex;
-  gap: 3px;
-  align-items: flex-end;
-  height: 60px;
-}
-.curve-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  height: 100%;
-  font-size: 9px;
-  color: var(--muted);
-}
-.curve-bar {
-  width: 100%;
-  background: var(--gold);
-  border-radius: 2px 2px 0 0;
-  min-height: 1px;
-}
+/* A lista ocupa a largura do painel em colunas (uma no celular); o título de cada grupo pega a linha toda. */
 .deck-entries {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 2px 18px;
+  align-content: start;
 }
 .entry-group {
+  grid-column: 1 / -1;
   font-size: 11px;
   text-transform: uppercase;
   color: var(--muted);
   margin: 8px 0 2px;
+}
+.entry-group:first-child {
+  margin-top: 0;
 }
 .entry {
   display: flex;
@@ -6492,10 +6536,9 @@ button.hint-pill::after,
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  position: sticky;
-  bottom: 0;
+  padding: 8px 14px;
   background: var(--panel);
-  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 /* Importar / exportar lista: a caixa de texto grande e, ao importar, a prévia ao lado (embaixo no celular). */
 .modal-card.text-modal {
@@ -6623,6 +6666,10 @@ button.hint-pill::after,
   .builder-deck {
     border: 0;
     border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+  .dk-deck-body {
+    overflow: visible;
   }
   .builder-catalog {
     order: 1;
@@ -6676,6 +6723,19 @@ button.hint-pill::after,
   }
   .builder-tools .wide {
     display: none;
+  }
+}
+@media (max-width: 560px) {
+  /* Celular: Líder em cima, curva embaixo. */
+  .dk-deck-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .dk-deck-head,
+  .dk-deck-body,
+  .deck-actions {
+    padding-left: 10px;
+    padding-right: 10px;
   }
 }
 
@@ -16412,7 +16472,7 @@ div.dk-tile-main {
   gap: 4px;
 }
 .dk-deck-grid {
-  --cw: 70px;
+  --cw: 84px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(var(--cw) + 6px), 1fr));
   gap: 10px 6px;

@@ -22,7 +22,7 @@ import {
   withArt,
   YONKO_DECK_SIZE,
 } from '@gumgum/engine';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type ApiCard, ApiError, type DeckDuplicate, type DeckSummary, isAdmin, spoilerText } from '../api';
 import { useAuth } from '../auth';
 import { matchesCardQuery, parseCardQuery } from '../cardSearch';
@@ -636,7 +636,6 @@ export function DeckBuilder({
     for (const e of entries) if (e.card?.cost !== undefined) buckets[Math.min(e.card.cost, 10)] += e.count;
     return buckets;
   }, [entries]);
-  const maxCurve = Math.max(1, ...curve);
 
   const counters = useMemo(() => {
     let c1 = 0;
@@ -859,25 +858,33 @@ export function DeckBuilder({
 
         {/* ------------------------------------------------ deck atual */}
         <aside className="builder-deck">
-          <input
-            className="deck-name"
-            value={draft.name}
-            maxLength={60}
-            onChange={(e) => {
-              const name = e.target.value;
-              if (!renaming) return edit((d) => ({ ...d, name }), { record: false });
-              setDraft((d) => ({ ...d, name }));
-              setDirty(true);
-            }}
-            aria-label={t('deck.nameLabel')}
-          />
+          {/* Topo do painel (não rola): nome e total, Líder ao lado da curva, formatos e modos. */}
+          <div className="dk-deck-head">
+          <div className="dk-deck-title">
+            <input
+              className="deck-name"
+              value={draft.name}
+              maxLength={60}
+              onChange={(e) => {
+                const name = e.target.value;
+                if (!renaming) return edit((d) => ({ ...d, name }), { record: false });
+                setDraft((d) => ({ ...d, name }));
+                setDirty(true);
+              }}
+              aria-label={t('deck.nameLabel')}
+            />
+            <div className={['deck-total', report.total === target ? 'ok' : ''].join(' ')}>
+              <b>{report.total}</b>/{target}
+            </div>
+          </div>
           {notice && <div className="notice">{notice}</div>}
 
+          <div className="dk-deck-summary">
           <div className="leader-slot">
             {leader ? (
               <>
                 <StaticCard card={shown(leader)} onHover={setHovered} onLongPress={setZoom} />
-                <div>
+                <div className="leader-info">
                   <div className="muted small">{t('deck.leader')}</div>
                   <b>{leader.name}</b>
                   <div className="small">
@@ -904,24 +911,42 @@ export function DeckBuilder({
                 </div>
               </>
             ) : (
-              <div className="muted">{t('deck.noLeader')}</div>
+              <>
+                <div className="leader-empty" aria-hidden="true" />
+                <div className="leader-info muted small">{t('deck.noLeader')}</div>
+              </>
             )}
           </div>
 
-          <div className="deck-stats">
-            <div className={['deck-total', report.total === target ? 'ok' : ''].join(' ')}>
-              <b>{report.total}</b>/{target}
-            </div>
-            <div className="curve" title={t('deck.costCurve')}>
-              {curve.map((n, i) => (
-                <div key={i} className="curve-col">
-                  <div className="curve-bar" style={{ height: `${(n / maxCurve) * 100}%` }} title={t('deck.curveCards', { n })} />
-                  <span>{i === 10 ? '10+' : i}</span>
-                </div>
-              ))}
-            </div>
+          <div className="deck-stats" title={t('deck.costCurve')}>
+            <CostCurve curve={curve} />
             <div className="small muted">{t('deck.counters', { c1: counters.c1, c2: counters.c2 })}</div>
           </div>
+          </div>
+
+          {(draft.leader || entries.length > 0) && (
+            <div className="format-legality">
+              {yonko && (
+                <span className={['format-chip', report.valid ? 'ok' : 'bad'].join(' ')} title={report.valid ? t('deck.yonkoReady') : t('deck.yonkoNotReady')}>
+                  {report.valid ? '✓' : '🚫'} {t('yonko.title')}
+                </span>
+              )}
+              {!yonko && legality.map((f) => (
+                <span
+                  key={f.id}
+                  className={['format-chip', f.issues.length ? 'bad' : 'ok'].join(' ')}
+                  title={f.texts.join('\n') || t('deck.allowedIn', { format: f.label })}
+                >
+                  {f.issues.length ? '🚫' : '✓'} {f.label}
+                </span>
+              ))}
+              {!yonko && spoilers.length > 0 && (
+                <span className="format-chip bad" title={spoilerText(spoilers)}>
+                  🚫 {t('deck.rankedChip')}
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="seg small dk-modes" role="group" aria-label={t('decks.builder.modeLabel')}>
             {(['list', 'grid', 'curve', 'hand', 'tips', ...(draft.id ? (['versions'] as const) : [])] as const).map((m) => (
@@ -931,7 +956,10 @@ export function DeckBuilder({
               </button>
             ))}
           </div>
+          </div>
 
+          {/* Só o conteúdo do modo rola; o topo e as ações ficam à vista. */}
+          <div className="dk-deck-body">
           {mode === 'grid' && (
             <div className="dk-deck-grid">
               {entries.length === 0 && <div className="muted small">{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</div>}
@@ -1023,7 +1051,7 @@ export function DeckBuilder({
             {entries.map((e, i) => {
               const prev = entries[i - 1]?.card?.category;
               return (
-                <div key={e.id}>
+                <Fragment key={e.id}>
                   {e.card && e.card.category !== prev && (
                     <div className="entry-group">{t(CATEGORY_LABEL[e.card.category])}</div>
                   )}
@@ -1065,35 +1093,12 @@ export function DeckBuilder({
                       +
                     </button>
                   </div>
-                </div>
+                </Fragment>
               );
             })}
           </div>
           )}
 
-          {(draft.leader || entries.length > 0) && (
-            <div className="format-legality">
-              {yonko && (
-                <span className={['format-chip', report.valid ? 'ok' : 'bad'].join(' ')} title={report.valid ? t('deck.yonkoReady') : t('deck.yonkoNotReady')}>
-                  {report.valid ? '✓' : '🚫'} {t('yonko.title')}
-                </span>
-              )}
-              {!yonko && legality.map((f) => (
-                <span
-                  key={f.id}
-                  className={['format-chip', f.issues.length ? 'bad' : 'ok'].join(' ')}
-                  title={f.texts.join('\n') || t('deck.allowedIn', { format: f.label })}
-                >
-                  {f.issues.length ? '🚫' : '✓'} {f.label}
-                </span>
-              ))}
-              {!yonko && spoilers.length > 0 && (
-                <span className="format-chip bad" title={spoilerText(spoilers)}>
-                  🚫 {t('deck.rankedChip')}
-                </span>
-              )}
-            </div>
-          )}
           {formatProblems.length > 0 && (
             <ul className="issues">
               {formatProblems.map((m) => (
@@ -1113,30 +1118,31 @@ export function DeckBuilder({
               ))}
             </ul>
           )}
+          </div>
 
           <div className="deck-actions">
             {draft.id && (
-              <button className="btn" onClick={duplicate}>
+              <button className="btn small" onClick={duplicate}>
                 {t('deck.duplicate')}
               </button>
             )}
             {canDelete && (
-              <button className="btn danger" onClick={del}>
+              <button className="btn small danger" onClick={del}>
                 {t('deck.delete')}
               </button>
             )}
             <button
-              className="btn"
+              className="btn small"
               onClick={toggleArts}
               disabled={artCards.length === 0 || renaming}
               title={artCards.length ? t('deck.artsApplyTitle', { n: artCards.length }) : t('deck.artsNone')}
             >
               <Icon name="palette" size={16} /> {allArts ? t('deck.artsRemove') : t('deck.artsApply')}
             </button>
-            <button className="btn" onClick={() => setTextModal('export')} disabled={!draft.leader && !entries.length}>
+            <button className="btn small" onClick={() => setTextModal('export')} disabled={!draft.leader && !entries.length}>
               {t('deck.exportList')}
             </button>
-            <button className="btn" onClick={() => setTextModal('import')}>
+            <button className="btn small" onClick={() => setTextModal('import')}>
               {t('deck.importList')}
             </button>
           </div>
