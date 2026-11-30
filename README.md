@@ -52,7 +52,8 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `DATA_DIR`      | `data`                        | Decks prontos, cartas provisórias e traduções |
 | `CARD_IMAGES`   | `on`                          | `off` desliga as imagens oficiais das cartas |
 | `CARD_API_BASE` | `https://optcgapi.com/api`    | API usada pelo importador                   |
-| `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `cardkaizoku,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
+| `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `punkrecords,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
+| `PUNK_RECORDS_BASE`, `PUNK_RECORDS_LANG` | repositório no GitHub, `english` | Espelho e idioma do Punk Records (`english-asia`, `japanese`, `chinese-taiwan`…; veja [Cadeia de fontes](#cadeia-de-fontes)) |
 | `SPOILER_SOURCES` | `optcgleaks`                | Fontes dos spoilers, em ordem de prioridade (ex.: `cardkaizoku,optcgleaks`) |
 | `CARD_CDN_URL`  | (vazio)                       | Endereço público da CDN própria das imagens (ex.: `https://cards.gumgumfight.cloud`); vazio = imagens direto das fontes (veja [CDN própria](#cdn-própria-das-imagens-cloudflare-r2)) |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | (vazio) | Conta (o Account ID ou o endpoint S3 inteiro), bucket e token do Cloudflare R2 da CDN (segredos: só no `deploy.env`) |
@@ -896,12 +897,12 @@ Cada carta pode vir de mais de uma fonte, numa ordem de prioridade definida no `
 precisam da mesma cadeia, senão as bases ficam diferentes):
 
 ```bash
-CARD_SOURCES=cardkaizoku,optcgapi        # cartas lançadas (padrão: optcgapi)
+CARD_SOURCES=punkrecords,optcgapi        # cartas lançadas (padrão: optcgapi)
 SPOILER_SOURCES=cardkaizoku,optcgleaks   # spoilers (padrão: optcgleaks)
 ```
 
-Fontes disponíveis: `optcgapi` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp` entra na
-frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
+Fontes disponíveis: `optcgapi` e `punkrecords` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp`
+entra na frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
 
 - **Por carta:** vale a primeira fonte da cadeia que tem a carta (gravada em `cards.source`, ex.: `api:cardkaizoku.com`).
   Campo **vazio** (atributo `""`, Vida do Líder, tipo cortado) é completado pela fonte seguinte; valor **diferente** não é
@@ -923,6 +924,25 @@ frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card
   em "Coleções para importar".
 - **Termos de uso:** os termos do Cardkaizoku pedem autorização por escrito para reproduzir o conteúdo do site. Peça antes
   de ligar a fonte na produção.
+
+**Punk Records** (`card-sources/punkrecords.ts`): [github.com/buhbbl/punk-records](https://github.com/buhbbl/punk-records) é um
+espelho estático, em JSON, da lista oficial de cartas da Bandai (gerado pelo vegapull, atualizado toda semana e no dia de cada
+lançamento), servido pelo GitHub sem API nem chave. Tem as mesmas cartas da optcgapi com o texto oficial, as artes alternativas
+e as imagens nos domínios da Bandai (já aceitos pela CDN própria), em sete idiomas. Recomendado na frente da optcgapi
+(`CARD_SOURCES=punkrecords,optcgapi`): a optcgapi deixa de ser ponto único de falha e completa o que faltar.
+
+- **Como lê:** `<PUNK_RECORDS_BASE>/<idioma>/packs.json` (coleções, com o código "OP-01" em `title_parts.label`) e um arquivo
+  por coleção pedida em `<idioma>/data/<pacote>.json`; `--all` baixa os 62. "P" são os pacotes "Promotion card" e "Other Product
+  Card". Coleção que ainda não existe no repositório simplesmente não vem (sem erro).
+- **Mapeamento:** cada impressão é uma linha; `OP01-016_p1`, `_p2`… viram artes da carta (rótulo "Parallel" na mesma coleção,
+  "SP", "Treasure Rare" ou o produto de origem: "Promo", "Other Product Card", "ONE PIECE CARD THE BEST (PRB-01)"); `_r1` é
+  reimpressão com a mesma ilustração e fica de fora. Promo de carta de outra coleção só entra se a carta veio junto (como na
+  optcgapi). Nos Líderes o custo é a Vida; raridade por extenso vira sigla (`SuperRare` → `SR`, `SecretRare` → `SEC`,
+  `Promo` → `PR`…); `null` em poder e custo é 0 (poder 0 da Otama, Evento de custo 0). No texto, o custo "➁" vira "②",
+  "<Slash>" vira `"Slash"`, e o `[Trigger]` que vem junto do efeito é separado.
+- Só lista o que a Bandai já publicou: serve em `CARD_SOURCES`, não em `SPOILER_SOURCES`.
+- `PUNK_RECORDS_LANG` troca o idioma dos dados (`english-asia` tem 32 promos a mais, `japanese` 16 promos só japonesas);
+  `PUNK_RECORDS_BASE` aponta para um fork ou espelho.
 
 ### Spoilers (coleções ainda não lançadas)
 

@@ -50,6 +50,8 @@ module.exports = {
         CARD_IMAGES: env.CARD_IMAGES || 'on',
         // Fontes das cartas em ordem de prioridade (vazio = optcgapi / optcgleaks). Ex.: cardkaizoku,optcgapi
         CARD_SOURCES: env.CARD_SOURCES || '',
+        PUNK_RECORDS_BASE: env.PUNK_RECORDS_BASE || '',
+        PUNK_RECORDS_LANG: env.PUNK_RECORDS_LANG || '',
         // CDN própria das imagens (Cloudflare R2): endereço público + credenciais do bucket (segredos só aqui).
         CARD_CDN_URL: env.CARD_CDN_URL || '',
         R2_ACCOUNT_ID: env.R2_ACCOUNT_ID || '',

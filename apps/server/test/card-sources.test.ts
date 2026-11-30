@@ -8,6 +8,18 @@ import { type CardSource, chainNames, type Layer, resolveChain, saveDiffReport }
 import { cardkaizokuManifestUrl, cardkaizokuSource, type KaizokuCard, mapKaizokuCard } from '../src/card-sources/cardkaizoku';
 import { optcgleaksSource } from '../src/card-sources/optcgleaks';
 import { apiEndpoints } from '../src/card-sources/optcgapi';
+import {
+  mapPunkCard,
+  mapPunkRows,
+  normalizePunkText,
+  packsOf,
+  type PunkCard,
+  type PunkPack,
+  punkrecordsSource,
+  punkRecordsPackUrl,
+  punkRecordsPacksUrl,
+  selectPacks,
+} from '../src/card-sources/punkrecords';
 import { getCards, openDb, pendingSpoilers, upsertCards } from '../src/db';
 import { optcgLeaksDataUrl } from '../src/spoiler-feed';
 import { refreshSpoilerFeeds, syncSpoilers } from '../src/spoiler-sync';
@@ -236,6 +248,148 @@ describe('cadeia de fontes', () => {
   });
 });
 
+// Linhas no formato do Punk Records (uma por impressão), com os pacotes do packs.json.
+const PUNK = 'https://punk.test';
+const punkPacks: Record<string, PunkPack> = {
+  '569001': { id: '569001', raw_title: 'STARTER DECK -Straw Hat Crew- [ST-01]', title_parts: { prefix: 'STARTER DECK', title: 'Straw Hat Crew', label: 'ST-01' } },
+  '569101': { id: '569101', raw_title: 'BOOSTER PACK -ROMANCE DAWN- [OP-01]', title_parts: { prefix: 'BOOSTER PACK', title: 'ROMANCE DAWN', label: 'OP-01' } },
+  '569301': { id: '569301', raw_title: 'PREMIUM BOOSTER -ONE PIECE CARD THE BEST- [PRB-01]', title_parts: { prefix: 'PREMIUM BOOSTER', title: 'ONE PIECE CARD THE BEST', label: 'PRB-01' } },
+  '569801': { id: '569801', raw_title: 'Other Product Card', title_parts: { prefix: null, title: 'Other Product Card', label: null } },
+  '569901': { id: '569901', raw_title: 'Promotion card', title_parts: { prefix: null, title: 'Promotion card', label: null } },
+};
+const pk = (id: string, pack_id: string, extra: Partial<PunkCard> = {}): PunkCard => ({
+  id,
+  pack_id,
+  name: 'Nami',
+  rarity: 'Rare',
+  category: 'Character',
+  img_full_url: `https://en.onepiece-cardgame.com/images/cardlist/card/${id}.png`,
+  colors: ['Red'],
+  cost: 1,
+  attributes: ['Special'],
+  power: 2000,
+  counter: 1000,
+  types: ['Straw Hat Crew'],
+  effect: '[On Play] Look at 5 cards from the top of your deck; reveal up to 1 {Straw Hat Crew} type card other than [Nami] and add it to your hand.',
+  trigger: null,
+  block_number: 1,
+  ...extra,
+});
+const punkRows: PunkCard[] = [
+  pk('OP01-016', '569101'),
+  pk('OP01-016_p1', '569101'), // Parallel da mesma coleção
+  pk('OP01-016_p2', '569801'), // outro produto
+  pk('OP01-016_p3', '569301', { rarity: 'Special' }), // SP no Premium Booster
+  pk('OP01-016_r1', '569001'), // reimpressão: mesma ilustração
+  pk('OP01-001', '569101', { name: 'Roronoa Zoro', rarity: 'Leader', category: 'Leader', cost: 5, power: 5000, counter: null, attributes: ['Slash'], effect: '[DON!! x1] [Your Turn] All of your Characters gain +1000 power.' }),
+  pk('OP01-006', '569101', { name: 'Otama', cost: 1, power: null, counter: 2000, effect: '[On Play] Give up to 1 of your opponent\'s Characters −2000 power during this turn.' }),
+  pk('OP01-009', '569101', { name: 'Gum-Gum Pistol', category: 'Event', cost: null, power: null, counter: null, attributes: [], effect: '[Main] K.O. up to 1 of your opponent\'s Characters with 3000 power or less. [Trigger] Play this card.' }),
+  pk('P-001', '569901', { name: 'Monkey.D.Luffy', rarity: 'Promo', cost: 6, power: 7000, counter: null, attributes: ['Strike'], effect: '[DON!! x2] This Character gains [Rush].' }),
+  pk('EB01-003_p2', '569901', { rarity: 'Promo' }), // promo de carta de outra coleção, sem a carta base
+  pk('ST01-001', '569001', { name: 'Monkey.D.Luffy', rarity: 'Leader', category: 'Leader', cost: 5, power: 5000, counter: null, effect: '[Activate: Main] [Once Per Turn] Give this Leader or 1 of your Characters up to 1 rested DON!! card.' }),
+  pk('OP01-016', '569901'), // linha repetida: vale a primeira
+  pk('OP01-999', '569101', { category: 'Don' }),
+];
+const punkRoutes = (rows = punkRows, lang = 'english') => {
+  const routes: Record<string, unknown> = { [punkRecordsPacksUrl(PUNK, lang)]: punkPacks };
+  for (const id of Object.keys(punkPacks)) routes[punkRecordsPackUrl(PUNK, lang, id)] = rows.filter((r) => r.pack_id === id);
+  return routes;
+};
+
+describe('Punk Records: mapeamento', () => {
+  it('texto no padrão do motor: custo ➁, <Slash> e ＜Slash＞, menos e aspas tipográficas, opções com "-" e "-" de carta sem efeito', () => {
+    expect(normalizePunkText('[Activate: Main] ➁ (You may rest…): Give −2000 power to a ＜Strike＞ or <Slash> attribute Character that isn’t “rested”.')).toBe(
+      '[Activate: Main] ② (You may rest…): Give -2000 power to a "Strike" or "Slash" attribute Character that isn\'t "rested".',
+    );
+    expect(normalizePunkText('[On Play] Your opponent chooses one: - Trash 1 card from the top of your opponent\'s Life cards. - Add 1 card from the top of your deck to the top of your Life cards.')).toBe(
+      '[On Play] Your opponent chooses one: • Trash 1 card from the top of your opponent\'s Life cards. • Add 1 card from the top of your deck to the top of your Life cards.',
+    );
+    expect(normalizePunkText('-')).toBe('');
+    expect(normalizePunkText(null)).toBe('');
+  });
+
+  it('Líder com a Vida no custo, raridade por sigla, null que é 0, atributo Unknown fora, [Trigger] separado do efeito', () => {
+    const zoro = mapPunkCard(punkRows[5])!;
+    expect(zoro).toMatchObject({ id: 'OP01-001', category: 'leader', life: 5, cost: undefined, power: 5000, counter: undefined, rarity: 'L', set: 'OP01', colors: ['red'] });
+    expect(mapPunkCard(punkRows[6])).toMatchObject({ id: 'OP01-006', power: 0, counter: 2000, text: "[On Play] Give up to 1 of your opponent's Characters -2000 power during this turn." });
+    expect(mapPunkCard(punkRows[7])).toMatchObject({ id: 'OP01-009', category: 'event', cost: 0, power: undefined, text: "[Main] K.O. up to 1 of your opponent's Characters with 3000 power or less.", trigger: 'Play this card.' });
+    expect(mapPunkCard(pk('OP01-010', '569101', { trigger: '[Trigger] Draw 1 card.', effect: '[Main] Draw 1 card. [Trigger] Draw 1 card.', attributes: ['Unknown', 'Strike'], rarity: 'SuperRare' }))).toMatchObject({
+      text: '[Main] Draw 1 card.',
+      trigger: 'Draw 1 card.',
+      attributes: ['Strike'],
+      rarity: 'SR',
+    });
+    expect(mapPunkCard(pk('OP01-121', '569101', { effect: "Also treat this card's name as [Kouzuki Oden] according to the rules. [Double Attack]", rarity: 'SecretRare' }))).toMatchObject({ aliases: ['Kouzuki Oden'], rarity: 'SEC' });
+    expect(mapPunkCard(pk('OP01-999', '569101', { category: 'Don' }))).toBeNull();
+    expect(mapPunkCard(pk('nada', '569101'))).toBeNull();
+    expect(mapPunkCard(punkRows[8])).toMatchObject({ id: 'P-001', set: 'P', rarity: 'PR', imageUrl: 'https://en.onepiece-cardgame.com/images/cardlist/card/P-001.png' });
+  });
+
+  it('junta as impressões em artes com rótulo: Parallel, SP, outro produto; reimpressão e linha repetida ficam de fora', () => {
+    const packs = packsOf(punkPacks);
+    const { cards, raw, ignored } = mapPunkRows(punkRows, packs);
+    const nami = cards.find((c) => c.id === 'OP01-016')!;
+    expect(nami.imageUrl).toBe('https://en.onepiece-cardgame.com/images/cardlist/card/OP01-016.png');
+    expect(nami.arts).toEqual([
+      { id: 'OP01-016_P1', imageUrl: 'https://en.onepiece-cardgame.com/images/cardlist/card/OP01-016_p1.png', label: 'Parallel' },
+      { id: 'OP01-016_P2', imageUrl: 'https://en.onepiece-cardgame.com/images/cardlist/card/OP01-016_p2.png', label: 'Other Product Card' },
+      { id: 'OP01-016_P3', imageUrl: 'https://en.onepiece-cardgame.com/images/cardlist/card/OP01-016_p3.png', label: 'SP' },
+    ]);
+    expect((raw.get('OP01-016') as { prints: string[] }).prints).toEqual(['OP01-016_p1', 'OP01-016_p2', 'OP01-016_p3', 'OP01-016_r1']);
+    // Sem filtro de coleções, a promo sem carta base vira a carta (a primeira impressão); o DON!! é ignorado.
+    expect(cards.map((c) => c.id).sort()).toEqual(['EB01-003', 'OP01-001', 'OP01-006', 'OP01-009', 'OP01-016', 'P-001', 'ST01-001']);
+    expect(ignored).toBe(1);
+    // Pedindo só promocionais, a promo de carta de outra coleção é ignorada, como na optcgapi.
+    const promos = mapPunkRows(punkRows.filter((r) => r.pack_id === '569901'), packs, ['P']);
+    expect(promos.cards.map((c) => c.id)).toEqual(['P-001']);
+    expect(promos.ignored).toBe(2);
+  });
+
+  it('coleções pedidas viram pacotes: ST01, op-01 e P (Promotion card + Other Product Card)', () => {
+    const packs = packsOf(punkPacks);
+    expect(selectPacks(packs, ['ST01', 'op-01']).map((p) => p.id)).toEqual(['569001', '569101']);
+    expect(selectPacks(packs, ['P']).map((p) => p.id)).toEqual(['569801', '569901']);
+    expect(selectPacks(packs, ['OP-99'])).toEqual([]);
+    expect(selectPacks(packs).length).toBe(5);
+    expect(packsOf(Object.values(punkPacks)).size).toBe(5);
+  });
+
+  it('baixa packs.json e um arquivo por pacote pedido; outro idioma muda o caminho', async () => {
+    const net = fakeNet(punkRoutes());
+    const bodies: string[] = [];
+    const src = punkrecordsSource({ fetchJson: net.fetchJson, base: `${PUNK}/`, onBody: (l, n) => bodies.push(`${l}: ${n}`) });
+    expect(src).toMatchObject({ id: 'punkrecords', host: 'github.com/buhbbl/punk-records' });
+    const got = (await src.fetch({ sets: ['OP-01', 'P'] })) as { cards: CardData[]; ignored?: number };
+    expect(net.calls).toEqual([punkRecordsPacksUrl(PUNK, 'english'), punkRecordsPackUrl(PUNK, 'english', '569101'), punkRecordsPackUrl(PUNK, 'english', '569801'), punkRecordsPackUrl(PUNK, 'english', '569901')]);
+    expect(bodies).toHaveLength(3);
+    expect(got.cards.map((c) => c.id).sort()).toEqual(['OP01-001', 'OP01-006', 'OP01-009', 'OP01-016', 'P-001']);
+    // A arte do "Other Product Card" veio junto, porque a carta base está em OP-01; a do PRB-01 não foi baixada.
+    expect(got.cards.find((c) => c.id === 'OP01-016')!.arts?.map((a) => a.label)).toEqual(['Parallel', 'Other Product Card']);
+    expect(got.ignored).toBe(2);
+
+    const jp = fakeNet(punkRoutes(punkRows, 'japanese'));
+    await punkrecordsSource({ fetchJson: jp.fetchJson, base: PUNK, lang: 'japanese' }).fetch({ sets: ['ST-01'] });
+    expect(jp.calls).toEqual([punkRecordsPacksUrl(PUNK, 'japanese'), punkRecordsPackUrl(PUNK, 'japanese', '569001')]);
+
+    await expect(punkrecordsSource({ fetchJson: fakeNet({}).fetchJson, base: PUNK }).fetch({})).rejects.toThrow(/404/);
+  });
+
+  it('na frente da optcgapi na cadeia: vence nos dados, a optcgapi completa o que faltar', () => {
+    const packs = packsOf(punkPacks);
+    const punk = mapPunkRows(punkRows, packs);
+    const layers: Layer[] = [
+      { source: source('punkrecords'), cards: punk.cards, raw: punk.raw },
+      { source: source('optcgapi'), cards: [card('OP01-016', { name: 'Nami', cost: 1, counter: 1000, text: punk.cards.find((c) => c.id === 'OP01-016')!.text, imageUrl: 'https://optcgapi.com/media/static/Card_Images/OP01-016.jpg' })] },
+    ];
+    const { cards, report } = resolveChain(layers, { kind: 'official' });
+    const nami = cards.find((r) => r.card.id === 'OP01-016')!;
+    expect(nami.source.id).toBe('punkrecords');
+    expect(nami.card.imageUrl).toBe('https://en.onepiece-cardgame.com/images/cardlist/card/OP01-016.png');
+    expect(nami.card.arts).toHaveLength(3);
+    expect(report.bySet.OP01).toEqual({ punkrecords: 4 });
+  });
+});
+
 describe('CARD_SOURCES e SPOILER_SOURCES', () => {
   it('padrão: optcgapi e optcgleaks', () => {
     expect(chainNames('official', {})).toEqual({ names: ['optcgapi'], warnings: [] });
@@ -244,6 +398,8 @@ describe('CARD_SOURCES e SPOILER_SOURCES', () => {
 
   it('lê a ordem, ignora repetidas e avisa as desconhecidas, as previstas e as do tipo errado', () => {
     expect(chainNames('official', { CARD_SOURCES: 'Cardkaizoku, optcgapi,cardkaizoku' }).names).toEqual(['cardkaizoku', 'optcgapi']);
+    expect(chainNames('official', { CARD_SOURCES: 'punkrecords,optcgapi' }).names).toEqual(['punkrecords', 'optcgapi']);
+    expect(chainNames('spoiler', { SPOILER_SOURCES: 'punkrecords,optcgleaks' })).toMatchObject({ names: ['optcgleaks'], warnings: ['SPOILER_SOURCES=punkrecords,optcgleaks', 'punkrecords: não serve para SPOILER_SOURCES'] });
     const r = chainNames('official', { CARD_SOURCES: 'sweetapp,cardkaizoku,optcgleaks,xyz' });
     expect(r.names).toEqual(['cardkaizoku']);
     expect(r.warnings).toEqual([

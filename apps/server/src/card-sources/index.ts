@@ -1,5 +1,5 @@
 // Fontes das cartas e a ordem de prioridade de cada cadeia (deploy.env):
-//   CARD_SOURCES=cardkaizoku,optcgapi       cartas lançadas (padrão: optcgapi)
+//   CARD_SOURCES=punkrecords,optcgapi       cartas lançadas (padrão: optcgapi)
 //   SPOILER_SOURCES=cardkaizoku,optcgleaks  coleções anunciadas (padrão: optcgleaks)
 // Como a cadeia junta as fontes: chain.ts.
 
@@ -12,6 +12,7 @@ import { cardkaizokuSource } from './cardkaizoku';
 import type { CardSource, ChainReport, ResolvedCard, SourceKind } from './chain';
 import { optcgapiSource } from './optcgapi';
 import { optcgleaksSource } from './optcgleaks';
+import { punkrecordsSource } from './punkrecords';
 
 export * from './chain';
 
@@ -25,12 +26,24 @@ export interface ChainContext {
   /** Respostas da optcgapi salvas em arquivo (cards:import --file). */
   files?: string[];
   onBody?: (label: string, entries: number) => void;
+  /** Punk Records: outro espelho ou idioma (padrão: PUNK_RECORDS_BASE e PUNK_RECORDS_LANG do ambiente). */
+  punkRecords?: { base?: string; lang?: string };
 }
 
 const FACTORIES: Record<string, { kinds: SourceKind[]; make: (ctx: ChainContext) => CardSource }> = {
   optcgapi: { kinds: ['official'], make: (ctx) => optcgapiSource(ctx) },
   cardkaizoku: { kinds: ['official', 'spoiler'], make: (ctx) => cardkaizokuSource(ctx.fetchJson) },
   optcgleaks: { kinds: ['spoiler'], make: (ctx) => optcgleaksSource(ctx.fetchJson) },
+  punkrecords: {
+    kinds: ['official'],
+    make: (ctx) =>
+      punkrecordsSource({
+        fetchJson: ctx.fetchJson,
+        base: ctx.punkRecords?.base ?? process.env.PUNK_RECORDS_BASE,
+        lang: ctx.punkRecords?.lang ?? process.env.PUNK_RECORDS_LANG,
+        onBody: ctx.onBody,
+      }),
+  },
 };
 /** Fontes previstas e ainda sem adaptador. */
 const PLANNED = ['sweetapp'];
