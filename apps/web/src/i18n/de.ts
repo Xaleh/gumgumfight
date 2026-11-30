@@ -599,6 +599,7 @@ export default {
   'deck.searchHelp.phrase': 'Genaue Wortfolge',
   'deck.searchHelp.field': 'Nur im Namen · nur im Typ',
   'deck.filters': 'Filter',
+  'deck.moreFilters': 'Weitere Filter',
   'deck.color.red': 'Rot',
   'deck.color.green': 'Grün',
   'deck.color.blue': 'Blau',

@@ -600,6 +600,7 @@ const ptBR = {
   'deck.searchHelp.phrase': 'Frase exata',
   'deck.searchHelp.field': 'Só no nome · só no tipo',
   'deck.filters': 'Filtros',
+  'deck.moreFilters': 'Mais filtros',
   'deck.color.red': 'Vermelho',
   'deck.color.green': 'Verde',
   'deck.color.blue': 'Azul',

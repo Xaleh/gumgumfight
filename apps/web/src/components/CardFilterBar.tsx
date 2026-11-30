@@ -1,7 +1,8 @@
 // A barra de busca e filtros de cartas, a mesma no construtor de decks e na montagem do Selado:
 // a busca com atalhos (c3, c2000, blocker…; `cardSearch.ts`) e o painel "?" que os explica, as
 // cores, a categoria, o custo e a coleção. Em tela estreita os filtros ficam atrás do botão
-// "Filtros". Quem usa guarda o estado e decide o que mais filtra (`children`: caixas extras).
+// "Filtros". Quem usa guarda o estado e decide o que mais filtra (`children`: caixas extras, que na
+// tela larga ficam atrás do botão "Mais filtros").
 
 import type { CardData, Color } from '@gumgum/engine';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -93,6 +94,8 @@ export function CardFilterBar({
   const t = useT();
   const [open, setOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  /** Tela larga: as caixas extras (`children`) aparecem só com "Mais filtros" aberto. */
+  const [moreOpen, setMoreOpen] = useState(false);
   const active = activeFilterCount(value) + extraActive;
   return (
     <>
@@ -160,7 +163,18 @@ export function CardFilterBar({
               ))}
             </select>
           )}
-          {children}
+          {children && !narrow && (
+            <button
+              type="button"
+              className={['btn small filters-toggle', moreOpen ? 'on' : ''].join(' ')}
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              {t('deck.moreFilters')}
+              {extraActive > 0 && <span className="filters-count">{extraActive}</span>}
+            </button>
+          )}
+          {children && (narrow ? children : moreOpen && <div className="filters-extra">{children}</div>)}
         </div>
       </div>
       {helpOpen && <CardSearchHelp query={value.query} onQuery={(query) => onChange({ query })} />}

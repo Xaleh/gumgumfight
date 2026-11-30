@@ -6125,6 +6125,14 @@ button.hint-pill::after,
 .filters-toggle.on {
   border-color: var(--gold);
 }
+/* Caixas extras de quem usa a barra (construtor), abertas pelo "Mais filtros": linha própria embaixo. */
+.filters-extra {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
 .filters-count {
   min-width: 18px;
   height: 18px;
