@@ -10,6 +10,7 @@ import { useT } from '../i18n';
 import { deckTabs, DeckTabs, DeckToolbar } from './DeckPicker';
 import { DeckTile } from './DeckTile';
 import { Icon } from './Icons';
+import { PageMenu } from './AppShell';
 
 const TABS: DeckTab[] = ['mine', 'favorites', 'community', 'meta', 'builtin'];
 const SORTS: DeckSort[] = ['updated', 'recent', 'name', 'color', 'leader', 'games'];
@@ -81,6 +82,7 @@ export function DeckLibrary({
         <button className="btn primary" onClick={onNew}>
           <Icon name="plus" size={16} stroke={3} /> {t('decks.library.new')}
         </button>
+        <PageMenu />
       </header>
       {error && <div className="error">{error}</div>}
 

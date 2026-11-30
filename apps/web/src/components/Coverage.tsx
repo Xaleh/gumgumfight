@@ -3,6 +3,7 @@ import { api, type CoverageRow, type EngineReading, type EngineTextItem, type Ga
 import { useLocale, useT } from '../i18n';
 import { EngineTextEditor } from './EngineTextEditor';
 import { Lines, stageKey, StatusChip } from './GapLines';
+import { PageMenu } from './AppShell';
 
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -374,6 +375,7 @@ export function Coverage({ onExit }: { onExit: () => void }) {
           {t('admin.coverage.menu')}
         </button>
         <h2>{t('admin.coverage.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <div className="seg small cov-tabs" role="tablist" aria-label={t('admin.coverage.title')}>

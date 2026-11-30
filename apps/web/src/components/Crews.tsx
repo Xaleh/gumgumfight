@@ -12,6 +12,7 @@ import { crewLogo } from '../picture';
 import { CrewBadge, CrewName } from './CrewBadge';
 import { useFriends } from './Friends';
 import { tierName } from './Online';
+import { PageMenu } from './AppShell';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -66,6 +67,7 @@ export function Crews({
           {t('watch.menu')}
         </button>
         <h2>{t('crew.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <section className="menu-card crew-intro">
@@ -320,6 +322,7 @@ function CrewPage({
           {t('crew.allCrews')}
         </button>
         <h2>{t('crew.pageTitle')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         {error && <div className="error">{error}</div>}

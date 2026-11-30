@@ -10123,6 +10123,26 @@ html.queue-pill-open #root::after {
 .builder-header .header-menu {
   margin-left: auto;
 }
+/*
+ * ☰ no fim do cabeçalho das páginas (PageMenu): a gaveta da barra do topo, com as configurações.
+ * Vai para a direita sozinho, a não ser que outro botão do cabeçalho já tenha ido (aí vai junto dele).
+ */
+.builder-header .page-menu,
+.dk-library-head .page-menu {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text);
+}
+.builder-header .page-menu:hover,
+.dk-library-head .page-menu:hover {
+  background: var(--panel2);
+}
+.builder-header:not(:has(.header-menu, .tour-create)) > .page-menu {
+  margin-left: auto;
+}
 .tour-page {
   display: flex;
   flex-direction: column;
@@ -16524,6 +16544,47 @@ div.dk-tile-main {
 .dk-picker-head > div {
   flex: 1;
   min-width: 0;
+}
+/* Atualizar a lista (deck montado em outra aba): o ícone gira enquanto busca. */
+.dk-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dk-refresh:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.dk-refresh:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.dk-refresh.busy svg {
+  animation: dk-refresh-spin 0.8s linear infinite;
+}
+@keyframes dk-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 640px) {
+  .dk-refresh {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .dk-refresh-label {
+    display: none;
+  }
 }
 .dk-picker-head h3,
 .dk-viewer-head h3 {

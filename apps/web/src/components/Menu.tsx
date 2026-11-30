@@ -18,6 +18,7 @@ import {
   whyNotPlayable,
   type YonkoSeatRef,
 } from '../api';
+import { useDeckSync } from '../deckSync';
 import jollyRoger from '../assets/jolly-roger.svg';
 import { useAuth } from '../auth';
 import { buildSetup, setupFromReplayText } from '../game/setup';
@@ -439,6 +440,9 @@ export function Menu({
   /** Erro de uma ação dos modos (fila, sala, bot). */
   const [actionError, setActionError] = useState<string | null>(null);
   const toggleFavorite = useFavoriteToggle(setDecks, setActionError);
+  // Deck montado em outra aba aparece sem recarregar (só a lista: as escolhas de deck ficam como estão).
+  const reloadDecks = useCallback(() => api.decks().then(setDecks), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined));
   const [showSettings, setShowSettings] = useState(false);
   const [showTests, setShowTests] = useState(false);
   const [showReplay, setShowReplay] = useState(false);
@@ -1514,6 +1518,7 @@ export function Menu({
           onClose={() => setPicking(null)}
           onFavorite={toggleFavorite}
           onEdit={(id) => onBuildDecks(id)}
+          onRefresh={reloadDecks}
         />
       )}
     </div>

@@ -30,6 +30,7 @@ import {
   winsNeeded,
   whyNotPlayable,
 } from '../api';
+import { useDeckSync } from '../deckSync';
 import { useAuth } from '../auth';
 import { playsFromSetup } from '../game/judgePlays';
 import { setupFromReplay } from '../game/setup';
@@ -51,6 +52,7 @@ import { SupportModal } from './Support';
 import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
 import { ChoiceCards, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
+import { PageMenu } from './AppShell';
 import { clearPendingTour, type PendingTour, pendingTour, setPendingTour } from '../tourPending';
 
 /** Kit de divulgação: carregado só quando aberto (desenho em canvas e geradores de ZIP/PDF). */
@@ -426,6 +428,7 @@ function TournamentList({
             {tr('tour.create')}
           </button>
         )}
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <div className="seg tour-tabs tour-views">
@@ -1025,6 +1028,7 @@ function TournamentPage({
         <button className="btn small header-menu" onClick={onExit}>
           {tr('tour.menu')}
         </button>
+        <PageMenu />
       </header>
       <div className="coverage-body tour-page">
         {error && <div className="error">{error}</div>}
@@ -1471,8 +1475,9 @@ function MyArea({
   /** Inscrição atrasada liberada (suíço, rodada 1): o mesmo formulário, entrando com uma derrota. */
   const late = t.status === 'running' && !t.me && t.canLateRegister;
 
+  const wantsDecks = (t.status === 'registration' || late) && Boolean(user);
   useEffect(() => {
-    if ((t.status !== 'registration' && !late) || !user) return;
+    if (!wantsDecks) return;
     let stop = false;
     api
       .decks()
@@ -1481,7 +1486,10 @@ function MyArea({
     return () => {
       stop = true;
     };
-  }, [t.status, late, user, setError]);
+  }, [wantsDecks, user, setError]);
+  // Deck montado em outra aba (ou outro aparelho, pelo botão do seletor) aparece sem recarregar a página.
+  const reloadDecks = useCallback(() => api.decks().then(setDecks), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined), wantsDecks);
 
   // Inscrito (aqui ou em outro aparelho): a pendência já não serve.
   const registered = Boolean(t.me);
@@ -1605,6 +1613,7 @@ function MyArea({
             onClose={() => setPicking(false)}
             onFavorite={toggleFavorite}
             onEdit={build ? (id) => build(id) : undefined}
+            onRefresh={reloadDecks}
           />
         )}
       </>
