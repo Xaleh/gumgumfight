@@ -52,6 +52,7 @@ import { askText, type Confirm, hasCost, PromptBackdrop, useSkipGuard } from './
 import type { Drag, Mode } from './table/shared';
 import { CurveModal, MulliganModal, OptionModal, PickModal, RevealModal } from './YonkoPrompts';
 import { useTableGestures } from './table/useTableGestures';
+import { useArrange } from './table/ArrangeCards';
 
 type TryT = ReturnType<typeof useTryT>;
 /** O que a mesa precisa do jogo: a visão de quem joga, a jogada e o último erro. */
@@ -1019,6 +1020,8 @@ export function YonkoTable({
   };
 
   const select = myPending?.kind === 'selectTargets' ? myPending : null;
+  // Escolha só da ordem (as cartas que voltam para o fundo do deck…): a ordem arrastada na janela da escolha.
+  const arrange = useArrange(myPending, picked, setPicked);
   const pickOrder = useMemo(() => (select?.ordered ? new Map(picked.map((u, i) => [u, i + 1])) : null), [select?.ordered, picked]);
   /**
    * As cartas de uma escolha que não estão na mesa nem na mão de quem joga (a busca no deck, o descarte, a Vida, a
@@ -1198,10 +1201,12 @@ export function YonkoTable({
           const buttons: Btn[] = [];
           if (p.max === 0) buttons.push({ label: t('game.continue'), kind: 'primary', onClick: () => choose([]) });
           else {
+            // Escolha só da ordem: confirmar sem mexer manda a ordem mostrada (a da esquerda fica mais acima).
+            if (arrange.arrange === p) buttons.push({ label: t('game.confirmOrder'), kind: 'primary', onClick: () => choose(arrange.order) });
             // "Não escolher" à parte do "Confirmar", e com o segundo toque: a escolha vazia não sai sem querer.
-            if (p.min === 0 && p.ordered) buttons.push({ label: t('game.keepOrder'), onClick: () => choose([]) });
+            else if (p.min === 0 && p.ordered) buttons.push({ label: t('game.keepOrder'), onClick: () => choose([]) });
             else if (p.min === 0) buttons.push({ label: skip.armed ? t('game.skipChoiceArmed') : t('game.skipChoice'), small: skip.armed ? t('game.skipChoiceArmedSub') : undefined, onClick: () => skip.press(() => choose([])) });
-            buttons.push({
+            if (arrange.arrange !== p) buttons.push({
               label: p.max > 1 ? t('game.confirmCount', { n, max: p.max }) : t('game.confirm'),
               kind: 'primary',
               disabled: n < need || (n === 0 && p.options.length > 0),
@@ -1762,6 +1767,7 @@ export function YonkoTable({
             prompt={promptText(tryT, select)}
             cards={offTable}
             picked={picked}
+            arrange={arrange}
             quick={quickChoice}
             highlight={highlight}
             onCard={onCard}

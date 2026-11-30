@@ -9,6 +9,7 @@ import type { YonkoReveal } from '../game/useYonkoNotices';
 import type { Translate } from '../i18n';
 import { CardView, type Highlight, StaticCard } from './CardView';
 import { PromptBackdrop, useSkipGuard } from './table/Prompt';
+import { ArrangeCards, type useArrange } from './table/ArrangeCards';
 import { orderText } from './table/shared';
 
 type Option = Extract<Pending, { kind: 'option' }>;
@@ -209,6 +210,7 @@ export function PickModal({
   prompt,
   cards,
   picked,
+  arrange,
   quick,
   highlight,
   onCard,
@@ -225,6 +227,8 @@ export function PickModal({
   /** As cartas da janela: as mostradas pela busca, ou as opções fora da mesa. */
   cards: string[];
   picked: string[];
+  /** Escolha só da ordem: a ordem mostrada na fileira e a que vai na resposta (`useArrange`). */
+  arrange: ReturnType<typeof useArrange>;
   /** "Confirmar ações" desligado: a escolha completa sai no toque. */
   quick: boolean;
   highlight: (uid: string) => Highlight;
@@ -237,12 +241,16 @@ export function PickModal({
 }) {
   const skip = useSkipGuard(pending);
   const blocked = cards.filter((u) => !pending.options.includes(u)).length;
+  // Escolha só da ordem: as cartas se arrastam, e confirmar sem mexer manda a ordem mostrada.
+  const arranging = arrange.arrange === pending;
   const hint =
     pending.max === 0
       ? cards.length
         ? t('game.tapToRead')
         : t('game.opponentSeesChoice')
-      : pending.ordered
+      : arranging
+        ? t('game.dragInOrder')
+        : pending.ordered
         ? t('game.tapInOrder')
         : pending.max === 1
           ? t(quick ? 'game.tapOneQuick' : 'game.tapOneConfirm')
@@ -256,15 +264,29 @@ export function PickModal({
         {hint}
         {blocked > 0 && pending.max > 0 && ` ${t('game.dimmedUnavailable')}`}
       </p>
-      <div className="yk-modal-cards">
-        {cards.map((uid) => (
-          <CardView key={uid} state={s} uid={uid} highlight={highlight(uid)} onClick={() => onCard(uid)} />
-        ))}
-      </div>
-      {pending.ordered && picked.length > 0 && <p className="muted small">{t('game.order', { order: orderText(t, s, picked) })}</p>}
+      {arranging ? (
+        <ArrangeCards
+          className="yk-modal-cards"
+          cards={arrange.shown}
+          onMove={arrange.move}
+          render={(uid) => <CardView state={s} uid={uid} highlight={highlight(uid)} onClick={() => onCard(uid)} />}
+        />
+      ) : (
+        <div className="yk-modal-cards">
+          {cards.map((uid) => (
+            <CardView key={uid} state={s} uid={uid} highlight={highlight(uid)} onClick={() => onCard(uid)} />
+          ))}
+        </div>
+      )}
+      {arranging ? (
+        <p className="muted small arrange-order">{t('game.order', { order: orderText(t, s, arrange.order) })}</p>
+      ) : (
+        pending.ordered && picked.length > 0 && <p className="muted small">{t('game.order', { order: orderText(t, s, picked) })}</p>
+      )}
       <div className="yk-modal-answers">
         {pending.max > 0 &&
           pending.min === 0 &&
+          !arranging &&
           (pending.ordered ? (
             <button type="button" className="yk-btn skip" onClick={() => onChoose([])}>
               {t('game.keepOrder')}
@@ -278,6 +300,10 @@ export function PickModal({
         {pending.max === 0 ? (
           <button type="button" className="yk-btn primary" onClick={() => onChoose([])}>
             {t('game.continue')}
+          </button>
+        ) : arranging ? (
+          <button type="button" className="yk-btn primary" onClick={() => onChoose(arrange.order)}>
+            {t('game.confirmOrder')}
           </button>
         ) : (
           <button
