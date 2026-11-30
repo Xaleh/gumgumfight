@@ -935,6 +935,7 @@ export function Menu({
     { key: 'builder', label: t('menu.navDecks'), icon: 'deck', onClick: () => onBuildDecks() },
     { key: 'tournaments', label: t('menu.navTournaments'), icon: 'crown', onClick: () => onTournaments() },
     { key: 'league', label: t('league.nav'), icon: 'trophy', onClick: () => onLeague() },
+    { key: 'crews', label: t('crew.nav'), icon: 'flag', onClick: onCrews },
     {
       key: 'friends',
       label: friendsBadge(friends.data) ? t('friends.navCount', { n: friendsBadge(friends.data) }) : t('friends.nav'),
@@ -945,7 +946,6 @@ export function Menu({
     { key: 'stats', label: t('menu.navStats'), icon: 'chart', onClick: onStats },
   ];
   const extra: NavItem[] = [
-    { key: 'crews', label: t('crew.nav'), icon: 'flag', onClick: onCrews },
     { key: 'settings', label: t('menu.navSettings'), icon: 'sliders', onClick: () => setShowSettings(true) },
     { key: 'replay', label: t('menu.navReplay'), icon: 'play', onClick: () => setShowReplay(true) },
     { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: onSandbox },
