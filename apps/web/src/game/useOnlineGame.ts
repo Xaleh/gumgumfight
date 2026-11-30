@@ -26,6 +26,12 @@ interface Snapshot {
 
 export type Connection = 'connecting' | 'open' | 'lost' | 'gone';
 
+/** `awayMs` de cada assento (como veio do servidor) → o instante local em que ele saiu (null = conectado). */
+function awayFrom(ms: Array<number | null | undefined>): [number | null, number | null] {
+  const now = performance.now();
+  return [0, 1].map((i) => (typeof ms[i] === 'number' ? now - (ms[i] as number) : null)) as [number | null, number | null];
+}
+
 export interface DiceThrow {
   seat: PlayerId;
   vx: number;
@@ -91,6 +97,11 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
   const [room, setRoom] = useState<OnlineRoomInfo | null>(null);
   /** performance.now() de quando o relógio da sala chegou. */
   const [clockAt, setClockAt] = useState(0);
+  /**
+   * Desde quando cada jogador está sem conexão com a sala, no relógio deste navegador (performance.now());
+   * null = conectado. O servidor manda há quanto tempo ele está fora (`awayMs`) no estado e no aviso de presença.
+   */
+  const [awaySince, setAwaySince] = useState<[number | null, number | null]>([null, null]);
   const [conn, setConn] = useState<Connection>('connecting');
   const [error, setError] = useState<string | null>(null);
   const [emotes, setEmotes] = useState<Emote[]>([]);
@@ -153,9 +164,10 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
         log.current = [...log.current.slice(0, s.log.from), ...s.log.entries];
         setRoom(s.room);
         setClockAt(performance.now());
+        setAwaySince(awayFrom(s.room.players.map((p) => p.awayMs)));
         if (s.view) {
           if (s.lastAction && s.view.actionCount > seq.current) setActions((a) => [...a, s.lastAction!]);
-          // O Judge desfez jogadas (modo manual de torneio): as ações vistas até aqui não valem mais.
+          // A mesa voltou para trás (o servidor refez a partida): as ações vistas até aqui não valem mais.
           else if (s.view.actionCount < seq.current) setActions([]);
           seq.current = s.view.actionCount;
           finished.current = s.view.phase === 'gameover';
@@ -163,7 +175,9 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
         }
       });
       es.addEventListener('presence', (e) => {
-        const { connected, spectators } = JSON.parse((e as MessageEvent).data) as { connected: boolean[]; spectators?: number };
+        const { connected, away, spectators } = JSON.parse((e as MessageEvent).data) as { connected: boolean[]; away?: Array<number | null>; spectators?: number };
+        // Servidor antigo (sem `away`): quem está fora conta a partir de agora.
+        setAwaySince((cur) => (away ? awayFrom(away) : (connected.slice(0, 2).map((on, i) => (on ? null : (cur[i] ?? performance.now()))) as [number | null, number | null])));
         setRoom((r) =>
           r
             ? { ...r, spectators: spectators ?? r.spectators, players: r.players.map((p, i) => ({ ...p, connected: connected[i] ?? false })) }
@@ -332,6 +346,7 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     state,
     room,
     clockAt,
+    awaySince,
     conn,
     error,
     setError,

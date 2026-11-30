@@ -7,7 +7,7 @@ import { openHome } from './support/app';
 import { expect, test } from './support/fixtures';
 import { label, t } from './support/i18n';
 import { concede, expectResult, playToFirstTurn } from './support/online';
-import { createTournament, inviteUrl, markReady, openLobbyChat, register } from './support/tournament';
+import { createTournament, inviteUrl, openLiveMatch, openLobbyChat, register, seatFirstRound } from './support/tournament';
 
 test('torneio suíço: criar, inscrever, jogar a rodada e encerrar @iphone', async ({ page: organizer, newPlayer }) => {
   test.setTimeout(3 * 60_000);
@@ -21,26 +21,9 @@ test('torneio suíço: criar, inscrever, jogar a rodada e encerrar @iphone', asy
   await openHome(organizer);
   const id = await createTournament(organizer, `Torneio E2E ${Date.now()}`);
 
-  // Os jogadores entram pelo link de convite e se inscrevem com decks prontos diferentes.
-  await register(ana, id, 'Kid Roxo/Vermelho (ST10)');
-  await register(bia, id, 'Luffy Roxo/Vermelho (ST10)');
-
-  // O organizador fecha as inscrições e começa (a confirmação do navegador é aceita).
-  await organizer.goto(inviteUrl(id));
-  await expect(organizer.getByRole('button', { name: label('tour.tabPlayers', { n: 2 }), exact: true })).toBeVisible();
-  organizer.once('dialog', (d) => d.accept());
-  await organizer.getByRole('button', { name: label('tour.start'), exact: true }).click();
-
-  // Os dois marcam "Estou pronto" e o organizador abre a rodada com a mesa pronta.
-  await markReady(ana, id);
-  await markReady(bia, id);
-  const begin = organizer.getByRole('button', { name: label('tour.beginRound', { ready: 1, tables: 1 }), exact: true });
-  await expect(begin).toBeVisible({ timeout: 20_000 });
-  organizer.once('dialog', (d) => d.accept());
-  await begin.click();
-
-  // Cada um entra na sala da mesa e joga; quem não começou desiste.
-  for (const p of [ana, bia]) await p.getByRole('button', { name: label('tour.playMatch'), exact: true }).click({ timeout: 20_000 });
+  // Os jogadores entram pelo link de convite e se inscrevem, o organizador começa e abre a rodada, e cada um entra
+  // na sala da mesa. Eles jogam; quem não começou desiste.
+  await seatFirstRound(organizer, [ana, bia], id);
   const [winner, loser] = await playToFirstTurn(ana, bia);
   await concede(loser);
   await expectResult(winner, 'victory', 'game.backToTournament');
@@ -62,6 +45,56 @@ test('torneio suíço: criar, inscrever, jogar a rodada e encerrar @iphone', asy
     await p.goto(inviteUrl(id));
     await expect(p.getByText(t('tour.finishedPlaceSwiss', { rank: t('tour.ordinal', { n: rank }), wins, losses }), { exact: true })).toBeVisible();
   }
+});
+
+test('torneio no desktop: quem assiste vê as mãos de verso; oponente desconectado, o jogador chama o Judge, que aplica a derrota', async ({ page: organizer, newPlayer }) => {
+  test.setTimeout(4 * 60_000);
+  const ana = await newPlayer();
+  const bia = await newPlayer();
+  const viewer = await newPlayer();
+  await login(organizer, 'Org Judge', 'organizer');
+  await login(ana, 'Ana Mesa');
+  await login(bia, 'Bia Mesa');
+  await openHome(organizer);
+  const id = await createTournament(organizer, `Torneio Judge ${Date.now()}`);
+  // Sem a opção de derrota automática, a página do torneio diz que é o Judge quem decide.
+  await expect(organizer.getByText(label('tour.disconnectInfoJudge'), { exact: true })).toBeVisible();
+  await seatFirstRound(organizer, [ana, bia], id);
+  const [stay, leave] = await playToFirstTurn(ana, bia);
+
+  // Quem assiste (sem conta), na mesa lateral: a mão de cada jogador num leque de cartas de verso, uma por carta, e
+  // nenhuma carta de frente nem botão para virá-las.
+  await openHome(viewer);
+  await openLiveMatch(viewer);
+  const fans = viewer.locator('.hand-fan.watch');
+  await expect(fans).toHaveCount(2);
+  for (const side of ['left', 'right']) await expect(viewer.locator(`.hand-fan.watch.${side} .hand-card .card.back`)).toHaveCount(5);
+  await expect(viewer.locator('.hand-fan.watch .card:not(.back)')).toHaveCount(0);
+  await expect(viewer.locator('.mini-hand-btn')).toHaveCount(0);
+
+  // O oponente sai da mesa: primeiro só o aviso; sem a volta dele em 30 s, o aviso ganha o botão de chamar o Judge.
+  await leave.goto('about:blank');
+  const away = stay.locator('.online-toast');
+  await expect(away).toContainText(t('online.tourOpponentLeft', { name: '', s: 30 }).trim(), { timeout: 15_000 });
+  const call = stay.locator('.away-call').getByRole('button', { name: label('judge.call'), exact: true });
+  await expect(call).toBeVisible({ timeout: 45_000 });
+  await call.click();
+  await expect(stay.getByText(label('judge.paused'), { exact: true })).toBeVisible();
+
+  // O organizador entra na mesa como Judge: vê quem está fora, o chamado com o motivo, e aplica a derrota.
+  await organizer.goto('/');
+  await openLiveMatch(organizer);
+  await organizer.getByRole('button', { name: label('tour.watchAsJudge'), exact: true }).click();
+  await expect(organizer.getByText(label('judge.reason.disconnect'), { exact: true })).toBeVisible();
+  const loss = organizer.locator('.judge-away').getByRole('button');
+  await expect(loss).toBeVisible();
+  organizer.once('dialog', (d) => d.accept());
+  await loss.click();
+
+  // O jogo termina a favor de quem ficou, e o resultado entra no torneio.
+  await expectResult(stay, 'victory', 'game.backToTournament');
+  await stay.getByRole('button', { name: label('game.backToTournament'), exact: true }).click();
+  await expect(stay.locator('.tour-my-result')).toHaveText(`${label('tour.resultWin')} ${label('tour.waitNextRound')}`, { timeout: 20_000 });
 });
 
 test('inscrição pelo link de convite no celular @iphone', async ({ page: organizer, newPlayer }) => {

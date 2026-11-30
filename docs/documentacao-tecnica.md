@@ -876,7 +876,7 @@ As URLs apontam para `https://optcgapi.com/media/static/Card_Images/<ID>.jpg` (o
 ### Áudio
 
 `audio.ts` (Web Audio API) tem dois canais com volume próprio, efeitos e música, ligados às configurações
-`sfxVolume` e `musicVolume`. O primeiro toque ou tecla destrava o áudio (os navegadores exigem um gesto) e
+`sfxVolume` e `musicVolume` (os dois começam em 20%). O primeiro toque ou tecla destrava o áudio (os navegadores exigem um gesto) e
 pré-carrega os efeitos; a música só é baixada quando pedida e toca num `AudioBufferSourceNode` em loop (emenda
 sem corte), com crossfade na troca. Com a aba escondida o contexto é suspenso; na volta, e a cada gesto enquanto não
 estiver `running`, o `resume()` é tentado de novo, e a recusa do aparelho é engolida (no iPhone, com uma ligação em
@@ -1375,7 +1375,10 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
    traduz apelidos (`actionFromView`), aplica (`applyAction`), empilha em `data.actions`, regrava `live_matches`,
    **faz broadcast** (um `state` por conexão, cada um com a própria visão).
 4. **Relógio**: 17:30 por jogador, corre só para `actingPlayer`. Um `setTimeout` por sala agenda o próximo vencimento
-   (tempo ou abandono: 2 min sem conexão do jogador da vez). Vencimento aplica a ação `timeout`.
+   (tempo ou abandono: 2 min sem conexão do jogador da vez, `Room.abandonMs`). Vencimento aplica a ação `timeout`.
+   **Partidas de torneio não têm o limite de 2 min** (`abandonMs` = `RoomTournament.disconnectMs`, o tempo que o
+   organizador marcou, ou null: sem derrota automática); ver "Oponente desconectado" nos torneios. A sala guarda
+   desde quando cada jogador está sem conexão, seja a vez de quem for (`gone`, em memória).
    **Espera da animação**: a cada jogada o servidor calcula quanto a mesa leva animando a passagem de um estado ao
    outro (`motionHoldMs`, `packages/engine/src/motion.ts`: as mesmas contas do plano de `Motion.tsx`, só pelo estado)
    e o tempo de quem fica na vez só volta a contar depois disso (`Room.since` no futuro; `clock.hold` diz quanto
@@ -1442,8 +1445,11 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
 | `closed` | `{}` | sala cancelada/expirada (não reconectar) |
 | `ping` | `{}` | a cada 20 s (keep-alive) |
 
-`room` inclui: id, código, fila, formato, torneio (nome, fase, jogo, placar), `status`, `you`, jogadores (nome, bounty,
-tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, total, awaySince, paused, hold}`, `result`, `rematch`.
+`room` inclui: id, código, fila, formato, torneio (nome, fase, jogo, placar e, na sala de torneio, `awayNoticeMs` e
+`abandonMs`), `status`, `you`, jogadores (nome, bounty, tier, Líder, conectado, `awayMs` = há quanto tempo está sem
+conexão, bot), espectadores, `clock {remaining[2], running, total, awaySince, paused, hold}`, `result`, `rematch`. O
+evento `presence` leva `connected[2]`, `away[2]` (os mesmos `awayMs`) e `spectators`; o navegador converte `awayMs`
+para o próprio relógio (`useOnlineGame`: `awaySince`).
 
 ### Espectador ("transmissão")
 
@@ -1452,6 +1458,14 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   cada 5 s.
 - `GET /api/online/rooms/:id/watch` abre o SSE do espectador com `viewFor(state, null)`: campo, lixo, Vida virada para
   cima, cartas reveladas e log público. Mãos, decks e Vida virada chegam como `?`.
+- **As mãos na mesa de quem assiste** (visão do Streamer, no desktop; `WatchHand` em `Board.tsx`): cada mão é um leque
+  de cartas **de verso** sempre na tela (dá para ver quantas cartas cada jogador tem, nunca quais), no lugar em que o
+  leque abre para quem transmite: nas bordas esquerda e direita na mesa lateral e, na mesa em pé, só a ponta em cima e
+  embaixo. Quem recebe as mãos (`?hands=1`, o Judge, o replay) vira as cartas para a frente pelo botão "Ver mão" ou
+  clicando no leque (`useOpenHands`); a virada é uma transição CSS que respeita a opção "Animações" (`still`). Na mesa
+  lateral as bordas ficam reservadas para os leques (`--fan-w`) e as zonas ficam mais juntas, perto do meio (espaços
+  de 0,8 a 1 carta entre as colunas, fileira de Vida mais curta); as três caixas de cada jogador no HUD (faixa,
+  contadores de DON!! e botão da mão) têm a mesma altura e a mesma curva.
 - `?judge=1` (**Judge do torneio**, organizador ou admin, via `actsAsJudge`): entra em qualquer sala do torneio (até em
   espera) vendo as duas mãos **ao vivo**, sem atraso (`Connection.judge`, `lateDelay` = 0), com o log inteiro desde o
   começo (toda conexão nova recebe o log do 0). Fora de sala de torneio, `judge` é ignorado. Cada entrada vai para o log do servidor.
@@ -1572,8 +1586,9 @@ tem, e `lastAction`.
   relato do Judge ao organizador). **`tournament_warnings`**: `user_id`, `given_by`, `given_at`, `round`, `match_id`,
   `call_id` (o chamado de origem, se houver), `reason`, `revoked_at`/`revoked_by` (anulado pelo organizador).
   **`tournament_interventions`**: a auditoria do modo manual (`match_id`, `room_id`, `game`, `user_id`, `role` =
-  `admin | dev | organizer | judge` no momento, `kind` = `manual_on | manual_off | undo | judge_action`, `payload` JSON
-  (a ação `judge`/a resposta no lugar do jogador, ou `{ to }` no desfazer), `removed` JSON (as ações desfeitas), `note`, `at`).
+  `admin | dev | organizer | judge` no momento, `kind` = `manual_on | manual_off | judge_action | loss` (e `undo` nos
+  registros antigos: o desfazer do Judge não existe mais), `payload` JSON (a ação `judge`/a resposta no lugar do jogador,
+  ou `{ userId, name }` na derrota aplicada a um desconectado), `removed` JSON (as ações desfeitas, só nos antigos), `note`, `at`).
   **`tournament_chat`**: o chat do lobby (`user_id`, `name` e `role` = `organizer | judge | player` na hora da
   mensagem, `text` já censurado, `sent_at`, `removed_at`/`removed_by` da mensagem apagada, que fica na tabela).
 - **`tournament_matches`**: uma linha por série (`best_of`, `wins1`, `wins2`, `result` ∈ `p1 | p2 | bye | none | loss`
@@ -1591,21 +1606,23 @@ tem, e `lastAction`.
   nas rotas, `judged()` faz as vezes de `managed()` para o que o Judge pode fazer. O detalhe traz `isJudge` e `judges`.
 - **Chamar o Judge** (`POST …/matches/:m/call {reason?, details?, logIndex?}`, por um dos jogadores, pelo Judge ou pelo
   organizador, com a sala em jogo). O jogador conta o que aconteceu com um toque (`reason` ∈ `CALL_REASONS`: `effect`,
-  `choice`, `misclick`, `stuck`, `rules`, `conduct`, `other`), um texto opcional e a jogada do problema, tocando numa
+  `choice`, `stuck`, `rules`, `conduct`, `other`; `disconnect` vem do aviso de oponente desconectado; `misclick`,
+  "quero voltar a jogada", saiu da tela junto com o desfazer e fica só nos chamados antigos), um texto opcional e a jogada do problema, tocando numa
   linha do próprio histórico (`logIndex`: o log da visão tem as mesmas linhas, na mesma ordem); `Room.playAtLine` acha a
   jogada que gerou a linha e o chamado guarda `play`/`play_turn` e `play_text` (a jogada e as 3 seguintes em texto,
-  porque o Judge pode desfazê-las). Tudo opcional (cliente antigo chama sem nada).
+  como estavam ao chamar). Tudo opcional (cliente antigo chama sem nada).
   `Room.pause(by)` congela a sala (`RoomData.pause`, gravado em `live_matches`: sobrevive a reinício): o relógio de quem
   jogava para (`settle` não desconta, `schedule` não agenda), o abandono não conta, toda jogada é recusada (409
   `roomPaused`); **chat e emotes continuam**. `tournament_calls` ganha o chamado e os Judges + o organizador recebem a
   notificação (`judgeCallBody`, abre `?torneio=…&lobby=1`). `GET …/matches/:m/call` (Judge/organizador): o chamado
-  aberto (`byName`, `byPlayer`, `reason`, `details`, `play`, `playTurn`) e o que o Judge já fez desde então (`undone`,
-  `fixes`, das intervenções). `POST …/matches/:m/resume {outcome?, note?}` (só Judge/organizador): `Room.resume()` volta
-  o relógio de onde parou, dá 2 min novos de abandono e fecha o chamado com o desfecho (`outcome` ∈ `CALL_OUTCOMES`:
-  `no_issue`, `misclick`, `app_fixed`, `app_unfixed`, `rules`, `conduct`, `other`; `other` pede a `note`) e a nota.
+  aberto (`byName`, `byPlayer`, `reason`, `details`, `play`, `playTurn`) e quantas correções o Judge já fez na mesa desde
+  então (`fixes`, das intervenções). `POST …/matches/:m/resume {outcome?, note?}` (só Judge/organizador): `Room.resume()` volta
+  o relógio de onde parou, recomeça do zero a contagem do abandono (onde ela existe) e fecha o chamado com o desfecho
+  (`outcome` ∈ `CALL_OUTCOMES`: `no_issue`, `app_fixed`, `app_unfixed`, `rules`, `conduct`, `disconnect_back`, `other`;
+  `other` pede a `note`; `disconnect_loss` fecha sozinho quando o Judge aplica a derrota e `misclick` é dos chamados antigos) e a nota.
   **Chamado de ajuste da plataforma**: com erro do app (`APP_OUTCOMES`; também quando a correção do Judge termina a
   partida, como `app_fixed`), `fixTicket` (`tournaments/calls.ts`) monta o texto (desfecho, relato do jogador, a jogada
-  apontada com a pergunta, as opções e o histórico, as seguintes, o que o Judge voltou e corrigiu, a nota) e a carta
+  apontada com a pergunta, as opções e o histórico, as seguintes, o que o Judge corrigiu, a nota) e a carta
   suspeita, guardados em `tournament_calls.fix`. Como `match_reports` precisa da partida gravada (o replay),
   `fileFixReports` cria o relato (`source = 'judge'`, `play`, `reporter_id` = o Judge; um por Judge e partida, um segundo
   chamado soma o texto) assim que o jogo da sala do chamado está em `tournament_games` (ao fechar o chamado e em
@@ -1613,8 +1630,8 @@ tem, e `lastAction`.
   torneio, com "⚖ Chamado de ajuste (Judge)", "Jogada #N" e "📜 Jogadas" (aberta na jogada).
   Web: "Chamar o Judge" abre `CallJudgeSheet` (`Judge.tsx`); o painel do Judge mostra o chamado (`CallBox`, com
   "📜 Ver a jogada", que abre a lista de jogadas destacando a apontada) e o desfecho em botões, com o sugerido marcado
-  (`suggestedOutcome`: depois de voltar jogadas ou corrigir, `app_fixed`, ou `misclick` se o jogador disse que clicou
-  errado e só houve desfazer). O lobby mostra o motivo; as Ocorrências, o motivo, a jogada, o desfecho e o relato aberto. Resultado
+  (`suggestedOutcome`: depois de corrigir a mesa, `app_fixed`; num chamado por oponente desconectado,
+  `disconnect_back`). O lobby mostra o motivo; as Ocorrências, o motivo, a jogada, o desfecho e o relato aberto. Resultado
   lançado, derrota dupla ou desistência numa partida com sala pausada (`releaseRoom`) retoma a sala e fecha o chamado.
   A mesa atrasada desconta as pausas no relógio (`RoomData.pauses`, `lateClock`).
 - **Warnings** (`POST …/players/:userId/warnings {reason, matchId?}`, Judge ou organizador; motivo obrigatório; nunca a
@@ -1623,8 +1640,24 @@ tem, e `lastAction`.
   decisão **pendente** (`warningsPending` no detalhe) e **`next` recusa (409 `warningsPending`)** até o organizador
   **manter** (`POST …/players/:userId/warnings/keep` → `warnings_reviewed_at`; um warning novo pede decisão de novo),
   **anular** um warning (`DELETE …/warnings/:id`) ou **eliminar** (`drop`). Só o organizador elimina; o Judge relata.
-- **Modo manual** (enquanto nem toda carta faz exatamente o que deveria): quem responde pela partida desfaz jogadas e
-  corrige a mesa, para o jogador não perder por falta de automação. **Quem**: Admin e Dev em qualquer torneio, o
+- **Oponente desconectado** (só nas salas de torneio, `queue === 'tournament'`; a Sala do Tempo é contra o bot e segue
+  com os 2 min). A sala não aplica mais a derrota sozinha: com o oponente sem conexão há `AWAY_NOTICE_MS` (30 s,
+  `room.tournament.awayNoticeMs`), a mesa de quem ficou troca o aviso "desconectou" por um com o botão
+  **⚖ Chamar o Judge** (`OpponentAway` em `Online.tsx`), que abre o chamado na hora com `reason: 'disconnect'` (a partida
+  pausa; os Judges recebem `judgeCallAwayBody`, com o nome de quem saiu). O painel do Judge mostra quem está fora e há
+  quanto tempo (`AwayPlayers` em `Judge.tsx`, pelo `awaySince` de `useOnlineGame`) e ele decide: **esperar** (pausada,
+  o relógio do jogador não corre; retomada, corre) ou **aplicar a derrota** (`POST …/matches/:m/loss {userId, note?}`,
+  Judge ou organizador: `Room.judgeLoss(seat)` encerra o jogo com `timeout`/`abandoned` do jogador, solta a pausa, a
+  auditoria ganha a intervenção `loss`, o chamado aberto fecha com `disconnect_loss` e o jogador recebe
+  `judgeLossBody`). `judgeLoss` só aceita com o jogador ainda sem conexão (409 `playerBackOnline`) e só em sala de
+  torneio (`judgeLossTournamentOnly`). É a derrota **no jogo**: numa série, o resultado entra como o de qualquer jogo.
+  **Opção do organizador** (`tournaments.disconnect_min`, `disconnectMin` no formulário: vazio, o padrão, ou 1 a 30
+  minutos; 400 `invalidDisconnectMin`): com um tempo marcado, a sala leva `disconnectMs` e o jogador que ficar esse
+  tempo desconectado **na própria vez** perde o jogo sozinho (o mesmo mecanismo do abandono das outras filas); o aviso
+  e a decisão do Judge continuam valendo antes disso.
+- **Modo manual** (enquanto nem toda carta faz exatamente o que deveria): quem responde pela partida corrige a mesa e
+  responde no lugar do jogador, para ele não perder por falta de automação. **Não há desfazer**: a rota `…/undo` e
+  `Room.judgeUndo` saíram (pedido dos organizadores: jogada feita não volta). **Quem**: Admin e Dev em qualquer torneio, o
   organizador no dele e os Judges da lista só no torneio deles (`judged()`), sempre com o torneio em `running` e a
   partida da rodada atual em jogo (`liveMatch`): a permissão do Judge acaba sozinha quando o torneio termina ou quando ele
   sai da lista. Só em partidas de torneio (`Room.enterManual` recusa as outras filas, `manualTournamentOnly`), e **os
@@ -1633,7 +1666,7 @@ tem, e `lastAction`.
     pelo Judge) e grava `RoomData.manual = {by, name, at}` (sobrevive a reinício; `room.manual` vai para todos, a faixa
     "X está corrigindo a mesa"). `on: false` (`leaveManual`) sai, e a partida continua pausada; `resume` também sai.
   - `GET …/matches/:m/plays` (**não** precisa do modo manual nem pausa a mesa; os jogadores recebem 403): `Room.plays()`
-    devolve **todas** as jogadas, para conferir o que cada jogador fez e escolheu e, no modo manual, até onde voltar:
+    devolve **todas** as jogadas, para conferir o que cada jogador fez e escolheu:
     `plays[]` = `{count, turn, player, action, pending, lines, by?}` (`action` com os uids reais; `pending` = a pergunta
     aberta antes dela, completa: as opções que havia, as cartas vistas, a carta da Vida; `lines` = as linhas do log que
     ela gerou, com as secretas; `by` = o Judge que respondeu no lugar do jogador, de `RoomData.answeredBy`), o `pending`
@@ -1641,30 +1674,25 @@ tem, e `lastAction`.
     para prever o deck). As jogadas são registradas pela própria mesa, enquanto ela anda (`rebuild` e `commit`), e não
     refeitas depois: refazer a partida com as cartas como estão no banco naquele momento podia dar outra mesa (uma carta
     corrigida no meio do jogo) e o motor recusava uma jogada gravada ("Aguardando o outro jogador.").
-  - `POST …/matches/:m/undo {seq, to, note}`: `Room.judgeUndo` corta `actions`/`timeline` nas primeiras `to` e chama
-    `rebuild()` (mesmos apelidos, mesma seed: refazer a jogada dá o mesmo resultado, inclusive compras e embaralhamentos).
-    O relógio fica como está. Os clientes recebem o estado com `actionCount` menor e o log encolhe sozinho
-    (`log.from` = o tamanho novo); as mesas atrasadas que passaram do novo fim são refeitas.
   - `POST …/matches/:m/judge-action {seq, player, op | action, note}`: `Room.judgeAct` aplica `{type:'judge', player, op, by}`
     ou, no lugar do jogador, a resposta à pergunta aberta (`JUDGE_ANSWERS`): `choose {uids}` (alvos, bloqueador),
     `answer {yes}` (sim/não, carta da Vida), `option {index}`, `pass` (Counter), `manualDone` ou `endTurn`. As cartas vêm
     pelo apelido da visão do Judge, pela posição de uma carta virada (`~0:life:2`) ou pelo uid de `plays` (as opções de
-    uma escolha podem estar no deck). A resposta fica marcada em `RoomData.answeredBy` (posição → nome; o desfazer tira
-    as marcas que passaram do novo fim). Se a correção terminar a partida, a sala sai da pausa e o chamado fecha.
+    uma escolha podem estar no deck). A resposta fica marcada em `RoomData.answeredBy` (posição → nome). Se a correção
+    terminar a partida, a sala sai da pausa e o chamado fecha.
   - `seq` é a versão da mesa que o Judge viu (409 `boardChanged` se mudou); `note` é obrigatória (≥ 3 caracteres,
-    `manualNoteRequired`) no desfazer e nas correções. Tudo vai para `tournament_interventions`.
+    `manualNoteRequired`) nas correções. Tudo vai para `tournament_interventions`.
   - Web: painel do Judge (`Judge.tsx`) com "📜 Jogadas e escolhas" sempre à mão (`JudgePlays.tsx`, `PlaysSheet`: da mais
     recente para a mais antiga, por turno, com a pergunta, as opções com ✔ no que foi escolhido, as cartas vistas, as
     linhas do log e o aviso quando uma escolha não gerou linha nenhuma; filtro por carta/jogador e "só escolhas"; o texto
     de cada jogada é o `describeReplayAction` dos replays, sobre o pedaço do estado que veio em `plays`), o guia
-    "O que posso fazer como Judge?" e o "🛠 Modo manual" (`ManualTools`): um motivo só para tudo, "Escolher a jogada
-    para voltar" (a mesma lista, com "Voltar para antes desta" em cada jogada), "No lugar de" (`OnBehalf`, conforme o
-    `pending` de `plays`) e as ferramentas por lado (comprar, embaralhar, DON!!) e por carta (mover, K.O., virar,
+    "O que posso fazer como Judge?" e o "🛠 Modo manual" (`ManualTools`): um motivo só para tudo, "No lugar de"
+    (`OnBehalf`, conforme o `pending` de `plays`) e as ferramentas por lado (comprar, embaralhar, DON!!) e por carta (mover, K.O., virar,
     ±1000, dar DON!!). Quem é Judge/organizador e abriu a mesa como espectador comum (lista "Ao vivo") vê
     "⚖ Entrar como Judge" na faixa do espectador. Na página do torneio, cada jogo gravado tem "📜 Jogadas" para o Judge
     e o organizador (o replay gravado refeito no navegador, `playsFromSetup`).
-- **Ocorrências** (`GET …/incidents`, Judge/organizador): chamados (com nota), warnings e intervenções do modo manual
-  (`interventions`: quem, com que papel, o quê, `removedCount`, nota), com nomes.
+- **Ocorrências** (`GET …/incidents`, Judge/organizador): chamados (com nota), warnings e intervenções do Judge na mesa
+  (`interventions`: modo manual e derrotas aplicadas; quem, com que papel, o quê, `removedCount` nos desfazer antigos, nota), com nomes.
 
 ### Início das rodadas e lobby
 
@@ -2345,7 +2373,8 @@ Quem chama, na coluna da direita:
 | GET | `/api/tournaments/:id/matches/:m/call` | O chamado aberto (motivo, texto, jogada apontada, o que o Judge já fez) | Judge |
 | POST | `/api/tournaments/:id/matches/:m/manual` | Entra/sai do modo manual (`{ on, note? }`) | Judge (torneio em andamento) |
 | GET | `/api/tournaments/:id/matches/:m/plays` | Todas as jogadas da partida em andamento, com a pergunta aberta e o que foi escolhido (sem a seed) | Judge (torneio em andamento) |
-| POST | `/api/tournaments/:id/matches/:m/undo` · `/judge-action` | Desfaz jogadas (`{ seq, to, note }`); corrige a mesa ou responde no lugar do jogador (`{ seq, player, op \| action, note }`) | Judge (torneio em andamento) |
+| POST | `/api/tournaments/:id/matches/:m/judge-action` | Corrige a mesa ou responde no lugar do jogador (`{ seq, player, op \| action, note }`) | Judge (torneio em andamento) |
+| POST | `/api/tournaments/:id/matches/:m/loss` | Aplica a derrota no jogo ao jogador desconectado (`{ userId, note? }`) | Judge (torneio em andamento) |
 | DELETE | `/api/tournaments/:id/warnings/:w` · POST `/players/:userId/warnings/keep` | Anula um warning; mantém o jogador no limite | Organizador |
 | PUT | `/api/tournaments/:id/matches/:m/result` | Placar da série (`{ wins }` ou `{ result }`) | Organizador |
 | POST | `/api/tournaments/:id/players/:userId/{drop,reinstate}` · PUT `/late` | Tira / devolve um jogador; libera a inscrição atrasada | Organizador |

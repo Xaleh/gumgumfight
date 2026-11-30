@@ -200,6 +200,9 @@ export const MAX_PLAYERS = 256;
 const MAX_SWISS_ROUNDS = 15;
 /** Teto do limite de warnings por jogador. */
 export const MAX_WARNINGS = 10;
+/** Derrota automática por desconexão: os minutos que o organizador pode marcar (vazio = só o Judge decide). */
+export const MIN_DISCONNECT_MIN = 1;
+export const MAX_DISCONNECT_MIN = 30;
 /** Tamanho do motivo de um warning e da nota do Judge. */
 const REASON_MAX = 300;
 /** Tamanhos aceitos do top cut e das fases da eliminatória (vagas). */
@@ -228,6 +231,8 @@ type Body = {
   autoStart?: unknown;
   /** Warnings até o organizador decidir a eliminação (1 a 10; vazio = sem regra). */
   maxWarnings?: unknown;
+  /** Minutos desconectado, na própria vez, até a derrota automática no jogo (vazio = só o Judge ou o organizador decide). */
+  disconnectMin?: unknown;
   toleranceMin?: unknown;
   /** Só admin: torneio do time, prêmio, loja patrocinadora e inscrição antecipada para Almirantes. */
   official?: unknown;
@@ -281,6 +286,10 @@ function parseInput(b: Body | undefined): ParsedInput | PlayerError {
   if (maxWarnings !== null && (!Number.isInteger(maxWarnings) || maxWarnings < 1 || maxWarnings > MAX_WARNINGS)) {
     return fail('invalidMaxWarnings', `Limite de warnings inválido (1 a ${MAX_WARNINGS}, ou vazio).`, { max: MAX_WARNINGS });
   }
+  const disconnectMin = int(b.disconnectMin);
+  if (disconnectMin !== null && (!Number.isInteger(disconnectMin) || disconnectMin < MIN_DISCONNECT_MIN || disconnectMin > MAX_DISCONNECT_MIN)) {
+    return fail('invalidDisconnectMin', `Tempo de desconexão inválido (${MIN_DISCONNECT_MIN} a ${MAX_DISCONNECT_MIN} minutos, ou vazio).`, { min: MIN_DISCONNECT_MIN, max: MAX_DISCONNECT_MIN });
+  }
   const toleranceMin = int(b.toleranceMin) ?? DEFAULT_TOLERANCE_MIN;
   if (!Number.isInteger(toleranceMin) || toleranceMin < MIN_TOLERANCE_MIN || toleranceMin > MAX_TOLERANCE_MIN) {
     return fail('invalidTolerance', `Tolerância inválida (${MIN_TOLERANCE_MIN} a ${MAX_TOLERANCE_MIN} minutos).`, { min: MIN_TOLERANCE_MIN, max: MAX_TOLERANCE_MIN });
@@ -302,6 +311,7 @@ function parseInput(b: Body | undefined): ParsedInput | PlayerError {
     checkIn,
     autoStart,
     maxWarnings,
+    disconnectMin,
     toleranceMin,
     official: Boolean(b.official),
     prize: typeof b.prize === 'string' && b.prize.trim() ? b.prize.trim().replace(/\s+/g, ' ').slice(0, 200) : null,
@@ -1109,6 +1119,8 @@ export function registerTournamentRoutes(
       maxWarnings: t.maxWarnings,
       /** Quem transmite vê as mãos dos jogadores ao vivo, sem o atraso mínimo. */
       liveHands: t.liveHands,
+      /** Minutos desconectado, na própria vez, até a derrota automática no jogo (null = só o Judge ou o organizador decide). */
+      disconnectMin: t.disconnectMin,
       checkInMs: CHECK_IN_MS,
       toleranceMin: t.toleranceMin,
       toleranceMs: toleranceMs(t),
@@ -1900,7 +1912,7 @@ export function registerTournamentRoutes(
     me.role === 'admin' || me.role === 'dev' ? me.role : me.id === t.organizerId ? 'organizer' : 'judge';
   /** Nome público de quem intervém (vai para o log da partida). */
   const publicName = (me: User) => findPlayer(db, accountOwnerKey(me.id))?.name ?? 'Judge';
-  /** Nota obrigatória do desfazer e das correções: o motivo, para o organizador e para corrigirmos a carta. */
+  /** Nota obrigatória das correções: o motivo, para o organizador e para corrigirmos a carta. */
   const manualNote = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, REASON_MAX) : '');
   const gameOf = (m: TournamentMatch) => m.wins[0] + m.wins[1] + 1;
 
@@ -1943,18 +1955,29 @@ export function registerTournamentRoutes(
     const call = createCall(db, t.id, { matchId: m.id, roomId: room.id, game: m.wins[0] + m.wins[1] + 1, openedBy: me.id, at: nowIso(), reason, details, play });
     const names = listPlayers(db, t.id);
     const name = (id: string | null) => names.find((p) => p.userId === id)?.name ?? '?';
-    app.log.info(`torneio ${t.id}: chamado de Judge ${call.id} na partida ${m.id} (mesa ${m.table}) por ${me.id}`);
+    app.log.info(`torneio ${t.id}: chamado de Judge ${call.id} na partida ${m.id} (mesa ${m.table}) por ${me.id}${reason ? ` (${reason})` : ''}`);
+    // Oponente desconectado: o aviso já diz quem saiu e o que o Judge tem a decidir.
+    const away = reason === 'disconnect' && player ? (m.p1 === me.id ? m.p2 : m.p1) : null;
     for (const id of judgeIds(t)) {
       if (id === me.id) continue;
-      tournamentNotice(t, id, (locale) => pushText(locale, 'judgeCallBody', { table: m.table, a: name(m.p1), b: name(m.p2) }), 1800, `/?torneio=${encodeURIComponent(t.id)}&lobby=1`);
+      tournamentNotice(
+        t,
+        id,
+        (locale) =>
+          away
+            ? pushText(locale, 'judgeCallAwayBody', { table: m.table, a: name(m.p1), b: name(m.p2), away: name(away) })
+            : pushText(locale, 'judgeCallBody', { table: m.table, a: name(m.p1), b: name(m.p2) }),
+        1800,
+        `/?torneio=${encodeURIComponent(t.id)}&lobby=1`,
+      );
     }
     return { callId: call.id };
   });
 
-  /** Intervenções do Judge na partida desde que o chamado abriu (desfazer e correções). */
+  /** Correções do Judge na mesa desde que o chamado abriu. */
   const callFixes = (t: Tournament, m: TournamentMatch, call: TournamentCall) =>
     listInterventions(db, t.id)
-      .filter((i) => i.matchId === m.id && i.at >= call.openedAt && (i.kind === 'undo' || i.kind === 'judge_action'))
+      .filter((i) => i.matchId === m.id && i.at >= call.openedAt && i.kind === 'judge_action')
       .reverse();
 
   /** O chamado de ajuste da plataforma do chamado aberto (null sem chamado ou sem a partida). */
@@ -1978,7 +2001,7 @@ export function registerTournamentRoutes(
 
   /**
    * O chamado aberto da partida, para o painel do Judge: quem chamou, o motivo, o texto e a jogada apontada,
-   * e o que o Judge já fez desde então (`undone`/`fixes`: o desfecho "erro do app" já vem sugerido).
+   * e quantas correções o Judge já fez na mesa desde então (`fixes`: o desfecho "erro do app" já vem sugerido).
    */
   app.get<{ Params: { id: string; matchId: string } }>('/api/tournaments/:id/matches/:matchId/call', async (req, reply) => {
     const found = judged(req, reply);
@@ -2001,8 +2024,7 @@ export function registerTournamentRoutes(
         details: call.details,
         play: call.play,
         playTurn: call.playTurn,
-        undone: fixes.filter((f) => f.kind === 'undo').reduce((n, f) => n + (f.removed?.length ?? 0), 0),
-        fixes: fixes.filter((f) => f.kind === 'judge_action').length,
+        fixes: fixes.length,
       },
     };
   });
@@ -2063,8 +2085,8 @@ export function registerTournamentRoutes(
 
   /**
    * Todas as jogadas da partida em andamento (`Room.plays`), para o Judge e o organizador conferirem o
-   * que cada jogador fez e escolheu (a pergunta aberta, as opções que havia e a resposta) e, no modo
-   * manual, escolherem até onde desfazer. Não precisa do modo manual: conferir não pausa a mesa.
+   * que cada jogador fez e escolheu (a pergunta aberta, as opções que havia e a resposta). Não precisa
+   * do modo manual: conferir não pausa a mesa.
    */
   app.get<{ Params: { id: string; matchId: string } }>('/api/tournaments/:id/matches/:matchId/plays', async (req, reply) => {
     const found = judged(req, reply);
@@ -2074,37 +2096,6 @@ export function registerTournamentRoutes(
     const plays = live.room.plays();
     return plays ?? reply.code(409).send(fail('matchNotStarted', 'A partida ainda não começou.'));
   });
-
-  /** Desfaz as jogadas: ficam só as primeiras `to` ações (`seq`: a versão da mesa que o Judge viu). */
-  app.post<{ Params: { id: string; matchId: string }; Body: { seq?: unknown; to?: unknown; note?: unknown } }>(
-    '/api/tournaments/:id/matches/:matchId/undo',
-    async (req, reply) => {
-      const found = judged(req, reply);
-      if (!found) return reply;
-      const { t, me } = found;
-      const live = liveMatch(t, Number(req.params.matchId));
-      if ('code' in live) return reply.code(live.code).send(fail(live.errorCode, live.error, live.errorParams));
-      const { m, room } = live;
-      const note = manualNote(req.body?.note);
-      if (note.length < 3) return reply.code(400).send(fail('manualNoteRequired', 'Escreva o motivo da correção.'));
-      const r = room.judgeUndo(req.body?.seq, req.body?.to);
-      if (!r.ok) return reply.code(r.code).send(fail(r.errorCode ?? 'invalidAction', r.error, r.errorParams));
-      addIntervention(db, t.id, {
-        matchId: m.id,
-        roomId: room.id,
-        game: gameOf(m),
-        userId: me.id,
-        role: interventionRole(t, me),
-        kind: 'undo',
-        payload: { to: req.body?.to },
-        removed: r.removed,
-        note,
-        at: nowIso(),
-      });
-      app.log.info(`torneio ${t.id}: partida ${m.id}: ${r.removed?.length ?? 0} jogada(s) desfeita(s) por ${me.id} (${note})`);
-      return { actionCount: r.actionCount };
-    },
-  );
 
   /**
    * Correção do Judge pelo lado de `player`: `op` (ferramenta manual: comprar, mover, K.O., poder, DON!!…)
@@ -2131,6 +2122,35 @@ export function registerTournamentRoutes(
       return { actionCount: r.actionCount };
     },
   );
+
+  /**
+   * Derrota por desconexão (`{ userId, note? }`): o Judge ou o organizador decide que o jogador que saiu da
+   * mesa e não voltou perde este jogo (a alternativa é esperar: a partida fica pausada, ou segue no relógio
+   * dele). Só vale com o jogador sem conexão com a sala. O jogo termina como abandono, o resultado entra na
+   * série como qualquer outro, o chamado aberto fecha com esse desfecho e o jogador é avisado.
+   */
+  app.post<{ Params: { id: string; matchId: string }; Body: { userId?: unknown; note?: unknown } }>('/api/tournaments/:id/matches/:matchId/loss', async (req, reply) => {
+    const found = judged(req, reply);
+    if (!found) return reply;
+    const { t, me } = found;
+    const live = liveMatch(t, Number(req.params.matchId));
+    if ('code' in live) return reply.code(live.code).send(fail(live.errorCode, live.error, live.errorParams));
+    const { m, room } = live;
+    const userId = req.body?.userId;
+    const seat = typeof userId === 'string' ? room.data.seats.findIndex((s) => !s.bot && s.userId === userId) : -1;
+    if (typeof userId !== 'string' || (seat !== 0 && seat !== 1)) return reply.code(404).send(fail('playerNotInMatch', 'Este jogador não está nesta partida.'));
+    const name = room.data.seats[seat].name;
+    const game = gameOf(m);
+    const r = room.judgeLoss(seat);
+    if (!r.ok) return reply.code(r.code).send(fail(r.errorCode ?? 'invalidAction', r.error, r.errorParams));
+    const at = nowIso();
+    const note = manualNote(req.body?.note) || null;
+    addIntervention(db, t.id, { matchId: m.id, roomId: room.id, game, userId: me.id, role: interventionRole(t, me), kind: 'loss', payload: { userId, name }, note, at });
+    if (openCall(db, t.id, m.id)) resolveCalls(db, t.id, m.id, me.id, at, note, { outcome: 'disconnect_loss', fix: null });
+    app.log.info(`torneio ${t.id}: partida ${m.id}: derrota por desconexão aplicada a ${userId} por ${me.id}${note ? ` (${note})` : ''}`);
+    tournamentNotice(t, userId, (locale) => pushText(locale, 'judgeLossBody'), 3600);
+    return reply.code(204).send();
+  });
 
   /** Partida decidida por fora (placar, derrota dupla, desistência): uma sala pausada volta a correr e o chamado fecha. */
   const releaseRoom = (t: Tournament, m: TournamentMatch, by: string) => {
@@ -2213,7 +2233,7 @@ export function registerTournamentRoutes(
         .slice()
         .reverse()
         .map((w) => ({ ...w, name: name(w.userId), byName: name(w.givenBy), match: w.matchId ? table(w.matchId) : null })),
-      // Modo manual: quem desfez ou corrigiu o quê (as ações desfeitas só contam, não vão para a tela).
+      // Modo manual: quem corrigiu o quê (o desfazer não existe mais; nos torneios antigos, as ações desfeitas só contam).
       interventions: listInterventions(db, t.id).map(({ removed, ...i }) => ({
         ...i,
         removedCount: removed?.length ?? 0,
@@ -2571,6 +2591,7 @@ export function registerTournamentRoutes(
       wins: { [m.p1]: m.wins[0], [m.p2]: m.wins[1] },
       firstUserId: m.nextFirst,
       liveHands: t.liveHands,
+      disconnectMs: t.disconnectMin === null ? null : t.disconnectMin * 60_000,
     };
     let r: ReturnType<typeof lobby.tournamentRoom>;
     if (virtual) {

@@ -7742,6 +7742,20 @@ tr.clickable:hover td {
 .online-toast.error {
   background: var(--danger);
 }
+/* Torneio: o oponente desconectou e não voltou. O aviso tem o botão de chamar o Judge (por isso aceita o clique). */
+.online-toast.away-call {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 2px solid var(--gold);
+  pointer-events: auto;
+}
+.away-call-error {
+  font-weight: 600;
+  color: #ffd0d0;
+}
 
 .emote-bar {
   position: relative;
@@ -12986,7 +13000,7 @@ a.sponsor-card:hover {
   padding-left: calc(var(--cw) * 0.5);
 }
 
-/* faixa de cima: [menu · histórico] [mão minimizada do oponente] [faixa do oponente] e, embaixo, as etiquetas de quem assiste */
+/* faixa de cima: [menu · histórico] [etiquetas de quem assiste] [botão da mão do oponente, para quem pode vê-la] [faixa do oponente] */
 .game.streamer .top-strip {
   height: auto;
   min-height: 0;
@@ -13006,9 +13020,11 @@ a.sponsor-card:hover {
   grid-row: 1;
   gap: 6px;
 }
+/* o meio da faixa é da ponta do leque de verso: o botão de quem vira as cartas encosta na faixa do jogador */
 .game.streamer .top-strip .mini-hand {
   grid-column: 3;
   grid-row: 1;
+  justify-content: flex-end;
 }
 .game.streamer .top-strip .banner.right {
   grid-column: 4;
@@ -13030,7 +13046,7 @@ a.sponsor-card:hover {
   gap: 6px;
 }
 
-/* faixa de baixo: [faixa do jogador] [mão minimizada] */
+/* faixa de baixo: [faixa do jogador] [botão da mão, para quem pode vê-la] */
 .game.streamer .bottom-strip {
   height: auto;
   min-height: 0;
@@ -13055,6 +13071,7 @@ a.sponsor-card:hover {
 }
 .game.streamer .bottom-strip .mini-hand {
   grid-column: 2;
+  justify-content: flex-start;
 }
 /* a mesma largura da faixa do outro lado, para a mão ficar no meio */
 .game.streamer .bottom-strip::after {
@@ -13330,8 +13347,9 @@ a.sponsor-card:hover {
 .fan-hand .hand-card {
   pointer-events: auto;
 }
+/* (o leque de quem assiste, enquanto está de verso, não reage ao mouse) */
 @media (hover: hover) {
-  .fan-hand .hand-card:hover {
+  .hand-fan:not(.watch:not(.revealed)) .fan-hand .hand-card:hover {
     transform: translateY(-22%) rotate(0deg) scale(1.06);
     z-index: 50;
   }
@@ -13421,6 +13439,66 @@ a.sponsor-card:hover {
   .hand-fan.closing .fan-flip {
     animation-duration: 0.01s;
     animation-delay: 0s;
+  }
+}
+
+/*
+ * ---- leque de quem assiste (`WatchHand`): fica sempre na tela, de verso; quem pode ver as mãos vira as
+ * cartas para a frente (`revealed`). A virada é uma transição, carta a carta; com as animações desligadas
+ * (`still`) as cartas trocam de lado na hora.
+ */
+.hand-fan.watch,
+.hand-fan.watch.closing {
+  animation: none;
+}
+.hand-fan.watch .fan-flip {
+  animation: none;
+  transform: rotateY(180deg);
+  transition: transform 0.35s ease-in;
+  transition-delay: calc(var(--i) * 15ms);
+}
+.hand-fan.watch.revealed .fan-flip {
+  transform: rotateY(0deg);
+  transition: transform 0.55s cubic-bezier(0.3, 0.9, 0.3, 1);
+  transition-delay: calc(var(--i) * 55ms);
+}
+/* de verso as cartas não reagem ao mouse (só o clique de quem pode abrir o leque) */
+.hand-fan.watch:not(.revealed) .hand-card {
+  pointer-events: none;
+}
+.hand-fan.watch.can-open .hand-card {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/*
+ * Mesa em pé: de verso, só a ponta das cartas aparece na borda (a do oponente em cima, girada), num leque
+ * mais fechado, para não cobrir a mesa nem as faixas; aberto, o leque desce para a mesa como antes.
+ */
+.hand-fan.watch.top,
+.hand-fan.watch.bottom {
+  --tip: calc(var(--hcw) * 0.5);
+  transition: top 0.3s ease-out, bottom 0.3s ease-out;
+}
+.hand-fan.watch.top:not(.revealed) {
+  top: calc(var(--tip) - var(--hcw) * 1.396 - 12px);
+}
+.hand-fan.watch.bottom:not(.revealed) {
+  bottom: calc(var(--tip) - var(--hcw) * 1.396 - 12px);
+}
+.hand-fan.watch.top:not(.revealed) .hand-card,
+.hand-fan.watch.bottom:not(.revealed) .hand-card {
+  left: calc(50% - var(--hcw) / 2 + var(--o) * min(var(--hcw) * 0.42, (100% - var(--hcw) - 34px) / max(var(--n) - 1, 1)));
+}
+.hand-fan.watch.still,
+.hand-fan.watch.still .fan-flip,
+.hand-fan.watch.still .hand-card {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hand-fan.watch,
+  .hand-fan.watch .fan-flip,
+  .hand-fan.watch .hand-card {
+    transition: none;
   }
 }
 
@@ -13621,14 +13699,16 @@ a.sponsor-card:hover {
   /*
    * Pela altura: a coluna do Líder (Líder na altura do 3º Personagem, a folga do Líder virado com DON!!,
    * o Stage e o deck) mede 6.85 cartas, mais o respiro das pontas (0.4) e o da mesa (16px).
-   * Pela largura: as duas metades (3 cartas deitadas e os dois espaços mínimos) e a faixa central.
+   * Pela largura: as duas metades (3 cartas deitadas e os dois espaços mínimos), a faixa central e, em
+   * cada borda, a parte do leque da mão que aparece (`--fan-w`).
    */
-  --cw: max(38px, min(calc((var(--lat-h) - 16px) / 7.25), calc((var(--bw, 100vw) - 132px) / 14.4), 160px));
+  --cw: max(38px, min(calc((var(--lat-h) - 16px) / 7.25), calc((var(--bw, 100vw) - 2 * var(--fan-w) - 52px) / 13.6), 160px));
   /*
-   * espaçamentos de cada lado: cost area → Líder e Líder → Personagens (crescem até o limite com a tela
+   * espaçamentos de cada lado: cost area → Líder e Líder → Personagens (crescem um pouco com a tela
    * larga). Iguais, para a coluna do Líder ficar no meio da metade; cabem a ponta da fileira de Vida e o nome da área.
+   * São curtos de propósito: as zonas ficam juntas, perto do meio, e as bordas ficam para os leques das mãos.
    */
-  --g1: var(--cw);
+  --g1: calc(var(--cw) * 0.8);
   --g2: var(--g1);
   --ch: calc(var(--cw) * 1.396);
   --hcw: var(--cw);
@@ -13639,6 +13719,15 @@ a.sponsor-card:hover {
   background: transparent;
   border: 0;
   box-shadow: none;
+}
+/*
+ * Os leques das mãos nas bordas (`.hand-fan.left/.right`): a carta do leque (`--fcw`) e quanto dela fica
+ * à vista (`--fan-w`, 60% da carta deitada). Medidos na coluna, com a carta de quem joga, e não na mesa
+ * (que mede a própria carta contando com esse espaço).
+ */
+.game.streamer.lateral .board-col {
+  --fcw: calc(var(--cw) * 1.25);
+  --fan-w: calc(var(--fcw) * 0.84);
 }
 /* o playmat: a cor escolhida pelo Streamer (ver "O desenho do playmat"), nos dois temas */
 .game.streamer.lateral {
@@ -13671,11 +13760,18 @@ a.sponsor-card:hover {
   gap: 6px;
   margin-left: 4px;
 }
+/* as caixas de cada jogador (faixa, contadores de DON!! e o botão da mão): a mesma altura e a mesma curva */
+.lateral .lat-hud .banner,
+.lateral .lat-hud .don-stats,
+.lateral .lat-hud .mini-hand-btn {
+  box-sizing: border-box;
+  height: 40px;
+  border-radius: 999px;
+}
 .lateral .lat-hud .banner {
   position: static;
   max-width: none;
-  border-radius: 999px;
-  padding: 5px 12px;
+  padding: 0 12px;
   pointer-events: auto;
 }
 .lateral .lat-hud .banner.right {
@@ -13683,29 +13779,35 @@ a.sponsor-card:hover {
 }
 .lateral .lat-hud .don-stats {
   grid-template-columns: auto auto;
+  align-content: center;
   column-gap: 12px;
-  padding: 4px 10px;
+  padding: 0 16px;
   font-size: 11px;
 }
 .lateral .lat-hud .mini-hand {
   margin: 0 2px;
 }
+.lateral .lat-hud .mini-hand-btn {
+  padding-top: 0;
+  padding-bottom: 0;
+}
 
-/* ---- a mesa, vista de cima ---- */
+/* ---- a mesa, vista de cima: nas bordas fica o espaço dos leques das mãos; as zonas, juntas no meio ---- */
 .lat-scene {
   flex: 1;
   min-height: 0;
-  padding: 0 48px;
+  padding: 0 calc(var(--fan-w) + 16px);
 }
 .lat-table {
   position: relative;
   height: var(--lat-h);
-  width: min(100%, calc(var(--cw) * 16.8));
+  /* as duas metades com os espaços no máximo (uma carta) e a faixa central: na tela mais larga que isso a mesa não se espalha */
+  width: min(100%, calc(var(--cw) * 14.4 + 20px));
   margin: 0 auto;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding: 8px 18px;
+  padding: 8px 10px;
 }
 
 /* ---- cada lado: [cost area] [Líder] [Personagens]; o da direita girado 180° ---- */
@@ -13718,7 +13820,7 @@ a.sponsor-card:hover {
   box-sizing: border-box;
   display: grid;
   /* os espaços entre as colunas crescem com a tela, até um limite; a sobra fica nas pontas */
-  grid-template-columns: var(--ch) minmax(var(--g1), calc(var(--cw) * 1.3)) var(--ch) minmax(var(--g2), calc(var(--cw) * 1.3)) var(--ch);
+  grid-template-columns: var(--ch) minmax(var(--g1), var(--cw)) var(--ch) minmax(var(--g2), var(--cw)) var(--ch);
   grid-template-areas: 'cost . mid . chars';
   justify-content: space-between;
   align-items: stretch;
@@ -13905,10 +14007,10 @@ a.sponsor-card:hover {
 
 /* Vida: fileira deitada no alto da coluna do Líder (centrada nela, ao lado do 1º Personagem), com a conta */
 .lat-life {
-  --lstep: min(calc(var(--cw) * 0.45), calc(var(--cw) * 1.1 / max(var(--n) - 1, 1)));
+  --lstep: min(calc(var(--cw) * 0.4), calc(var(--cw) * 0.8 / max(var(--n) - 1, 1)));
   position: absolute;
-  /* a fileira cheia mede ch + 1.1 cartas; a coluna do Líder fica no meio da metade (espaços iguais) */
-  left: calc(50% - (var(--ch) + var(--cw) * 1.1) / 2);
+  /* a fileira cheia mede ch + 0.8 carta (a ponta de cada lado cabe no espaço até a coluna vizinha, com o nome da área); a coluna do Líder fica no meio da metade (espaços iguais) */
+  left: calc(50% - (var(--ch) + var(--cw) * 0.8) / 2);
   top: calc(var(--cw) * 0.2);
   width: calc(var(--ch) + (var(--n) - 1) * var(--lstep));
   height: var(--cw);
@@ -14129,6 +14231,7 @@ a.sponsor-card:hover {
 /* ---- as mãos abertas: leque segurado na borda da tela, 60% da carta visível ---- */
 .hand-fan.left,
 .hand-fan.right {
+  --hcw: var(--fcw);
   left: auto;
   right: auto;
   top: 50%;
@@ -14172,14 +14275,24 @@ a.sponsor-card:hover {
 }
 /* no hover a carta é puxada da mão para a mesa, por cima das vizinhas, e aparece inteira */
 @media (hover: hover) {
-  .hand-fan.left .fan-hand .hand-card:hover {
+  .hand-fan.left:not(.watch:not(.revealed)) .fan-hand .hand-card:hover {
     transform: translateX(calc(var(--hcw) * 0.5)) rotate(calc(90deg + var(--o) * var(--ang))) scale(1.05);
     z-index: 50;
   }
-  .hand-fan.right .fan-hand .hand-card:hover {
+  .hand-fan.right:not(.watch:not(.revealed)) .fan-hand .hand-card:hover {
     transform: translateX(calc(var(--hcw) * -0.5)) rotate(calc(-90deg - var(--o) * var(--ang))) scale(1.05);
     z-index: 50;
   }
+}
+/* mão vazia aberta: o aviso encostado na borda (o leque lateral não tem largura) */
+.hand-fan.left .hand-fan-empty {
+  left: 12px;
+  translate: 0 -50%;
+}
+.hand-fan.right .hand-fan-empty {
+  left: auto;
+  right: 12px;
+  translate: 0 -50%;
 }
 .hand-fan.left .hand-card > .fan-flip > .fan-face .card,
 .hand-fan.right .hand-card > .fan-flip > .fan-face .card {
@@ -14413,6 +14526,25 @@ a.sponsor-card:hover {
   width: 100%;
   margin: 0;
 }
+/* jogador desconectado da mesa: há quanto tempo está fora e o botão da derrota */
+.judge-away {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--danger);
+}
+.judge-away p {
+  margin: 0;
+}
+.judge-away-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
 .judge-warn-row {
   display: flex;
   gap: 6px;
@@ -14516,20 +14648,6 @@ a.sponsor-card:hover {
 .plays-tools .admin-search {
   flex: 1 1 220px;
   margin: 0;
-}
-.plays-undo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border-radius: 12px;
-  border: 1px solid var(--danger);
-}
-.plays-undo p {
-  margin: 0;
-}
-.plays-undo textarea.invalid {
-  border-color: var(--danger);
 }
 .plays-list {
   display: flex;

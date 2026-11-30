@@ -735,6 +735,9 @@ function migrateTournaments(db: DB) {
   if (!tCols.includes('max_warnings')) db.exec('ALTER TABLE tournaments ADD COLUMN max_warnings INTEGER');
   // live_hands: o organizador libera as mãos ao vivo para quem transmite (sem o atraso mínimo de 1 min).
   if (!tCols.includes('live_hands')) db.exec('ALTER TABLE tournaments ADD COLUMN live_hands INTEGER NOT NULL DEFAULT 0');
+  // disconnect_min: minutos desconectado, na própria vez, até a derrota automática no jogo (null = só o Judge
+  // ou o organizador decide; é o padrão, e vale para os torneios criados antes da coluna).
+  if (!tCols.includes('disconnect_min')) db.exec('ALTER TABLE tournaments ADD COLUMN disconnect_min INTEGER');
   // round_started_at: quando o organizador iniciou a rodada atual (as salas abrem e a tolerância conta daqui);
   // null = rodada gerada, à espera do início. Rodadas em andamento antes da coluna contam como iniciadas.
   if (!tCols.includes('round_started_at')) {
@@ -816,9 +819,9 @@ function migrateTournaments(db: DB) {
       game          INTEGER NOT NULL DEFAULT 1,
       user_id       TEXT NOT NULL,              -- quem fez
       role          TEXT NOT NULL,              -- papel naquele momento: admin | dev | organizer | judge
-      kind          TEXT NOT NULL,              -- manual_on | manual_off | undo | judge_action
-      payload       TEXT,                       -- JSON: a correção (ação do motor) ou { to } no desfazer
-      removed       TEXT,                       -- JSON: as ações desfeitas
+      kind          TEXT NOT NULL,              -- manual_on | manual_off | judge_action | loss (e undo, nos registros antigos)
+      payload       TEXT,                       -- JSON: a correção (ação do motor), { userId, name } na derrota aplicada ou { to } no desfazer antigo
+      removed       TEXT,                       -- JSON: as ações desfeitas (desfazer antigo)
       note          TEXT,
       at            TEXT NOT NULL
     );

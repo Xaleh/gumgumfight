@@ -52,6 +52,12 @@ export interface Tournament {
   autoStart: boolean;
   /** Warnings que um jogador pode receber antes de o organizador decidir eliminá-lo (null = sem regra). */
   maxWarnings: number | null;
+  /**
+   * Jogador desconectado no meio de um jogo: minutos fora, na própria vez, até a derrota automática naquele
+   * jogo. null (o padrão) = não há derrota automática: o oponente chama o Judge, que decide se espera ou
+   * aplica a derrota (ver `Room.judgeLoss`).
+   */
+  disconnectMin: number | null;
   /** Minutos para entrar na sala em cada rodada (W.O. depois disso). */
   toleranceMin: number;
   status: TournamentStatus;
@@ -140,6 +146,7 @@ export type TournamentInput = Pick<
   | 'checkIn'
   | 'autoStart'
   | 'maxWarnings'
+  | 'disconnectMin'
   | 'toleranceMin'
   | 'official'
   | 'prize'
@@ -166,6 +173,7 @@ type TournamentRow = {
   check_in: number;
   auto_start: number;
   max_warnings: number | null;
+  disconnect_min: number | null;
   tolerance_min: number;
   status: TournamentStatus;
   round: number;
@@ -208,6 +216,7 @@ const toTournament = (r: TournamentRow): Tournament => ({
   checkIn: Boolean(r.check_in),
   autoStart: Boolean(r.auto_start),
   maxWarnings: r.max_warnings ?? null,
+  disconnectMin: r.disconnect_min ?? null,
   toleranceMin: r.tolerance_min,
   status: r.status,
   round: r.round,
@@ -251,8 +260,8 @@ export function createTournament(
   db.prepare(
     `INSERT INTO tournaments (id, name, description, format, structure, rounds, swiss_best_of, top_cut, bo3_from, bo5_from,
        max_players, starts_at, check_in, tolerance_min, official, prize, sponsor_id, priority_until, spoilers, auto_start, max_warnings,
-       live_hands, organizer_id, quota, chamber, chamber_size)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       live_hands, disconnect_min, organizer_id, quota, chamber, chamber_size)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, ...inputValues(input), organizerId, quota ? 1 : 0, chamber?.preset ?? null, chamber?.size ?? null);
   if (quota) db.prepare('INSERT INTO tournament_quota (tournament_id, organizer_id, created_at) VALUES (?, ?, ?)').run(id, organizerId, quota.at);
   return getTournament(db, id)!;
@@ -276,7 +285,7 @@ export function updateTournament(db: DB, id: string, input: TournamentInput) {
     `UPDATE tournaments SET name = ?, description = ?, format = ?, structure = ?, rounds = ?, swiss_best_of = ?, top_cut = ?,
        bo3_from = ?, bo5_from = ?, max_players = ?, starts_at = ?, check_in = ?, tolerance_min = ?,
        official = ?, prize = ?, sponsor_id = ?, priority_until = ?, spoilers = ?, auto_start = ?, max_warnings = ?,
-       live_hands = ?
+       live_hands = ?, disconnect_min = ?
      WHERE id = ?`,
   ).run(...inputValues(input), id);
 }
@@ -304,6 +313,7 @@ const inputValues = (i: TournamentInput) =>
     i.autoStart ? 1 : 0,
     i.maxWarnings,
     i.liveHands ? 1 : 0,
+    i.disconnectMin,
   ] as const;
 
 export function deleteTournament(db: DB, id: string): boolean {
@@ -911,8 +921,12 @@ export function actsAsJudge(db: DB, t: Pick<Tournament, 'id' | 'organizerId'>, u
 
 // ------------------------------------------------------------------ chamados de Judge
 
-/** O que o jogador relata ao chamar o Judge (um toque, em vez de escrever). */
-export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'other'] as const;
+/**
+ * O que o jogador relata ao chamar o Judge (um toque, em vez de escrever). `disconnect` = o oponente
+ * desconectou e não voltou (o chamado do aviso da mesa). `misclick` ("quero voltar a jogada") não é mais
+ * oferecido desde que o desfazer saiu: fica para os chamados antigos.
+ */
+export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'disconnect', 'other'] as const;
 export type CallReason = (typeof CALL_REASONS)[number];
 
 /**
@@ -920,8 +934,10 @@ export type CallReason = (typeof CALL_REASONS)[number];
  * (erro de escolha do jogador), `misclick` = o jogador errou e o Judge voltou a jogada para ele refazer,
  * `app_fixed`/`app_unfixed` = erro do app, com ou sem correção na mesa (os dois abrem o chamado de ajuste
  * da plataforma, `APP_OUTCOMES`), `rules` = dúvida de regra, `conduct` = conduta, `other` = outro (com o relato).
+ * Oponente desconectado: `disconnect_back` = o Judge esperou e a partida seguiu; `disconnect_loss` = o Judge
+ * aplicou a derrota no jogo a quem não voltou (o chamado fecha sozinho com ele).
  */
-export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'other'] as const;
+export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'other'] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 export const APP_OUTCOMES: readonly CallOutcome[] = ['app_fixed', 'app_unfixed'];
 
@@ -1079,7 +1095,8 @@ export function fileFixReports(db: DB, tournamentId: string, matchId: number) {
 
 // ------------------------------------------------------------------ modo manual do Judge (auditoria)
 
-export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action';
+/** `loss` = derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`); `undo` só existe nos registros antigos. */
+export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss';
 /** Papel de quem interveio naquele momento (o Judge da lista perde o modo manual quando o torneio termina). */
 export type InterventionRole = 'admin' | 'dev' | 'organizer' | 'judge';
 
@@ -1091,9 +1108,9 @@ export interface TournamentIntervention {
   userId: string;
   role: InterventionRole;
   kind: InterventionKind;
-  /** A correção (ação do motor) ou `{ to }` no desfazer. */
+  /** A correção (ação do motor); `{ to }` no desfazer (que não existe mais: só nos registros antigos). */
   payload: unknown;
-  /** As ações desfeitas. */
+  /** As ações desfeitas (registros antigos). */
   removed: unknown[] | null;
   note: string | null;
   at: string;

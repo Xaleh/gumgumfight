@@ -1025,6 +1025,9 @@ export const api = {
      */
     call: (id: string, matchId: number, report?: { reason?: CallReason; details?: string; logIndex?: number }) =>
       send<{ callId: number }>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/call`, report ?? {}),
+    /** O Judge (ou o organizador) aplica a derrota neste jogo ao jogador que desconectou e não voltou. */
+    loss: (id: string, matchId: number, userId: string, note?: string) =>
+      send<void>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/loss`, { userId, ...(note ? { note } : {}) }),
     /** O chamado aberto da partida, para o painel do Judge (null = nenhum). */
     callInfo: (id: string, matchId: number) => get<{ call: JudgeCall | null }>(`/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/call`),
     /** O Judge (ou o organizador) retoma a partida, com o desfecho do chamado e o relato ao organizador. */
@@ -1039,9 +1042,6 @@ export const api = {
       ),
     /** Todas as jogadas da partida em andamento, com o que cada jogador escolheu (Judge e organizador). */
     plays: (id: string, matchId: number) => get<JudgePlays>(`/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/plays`),
-    /** Desfaz as jogadas: ficam só as primeiras `to` (`seq`: a versão da mesa que o Judge vê). */
-    undo: (id: string, matchId: number, seq: number, to: number, note: string) =>
-      send<{ actionCount: number }>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/undo`, { seq, to, note }),
     /** Correção do Judge pelo lado de `player`: ferramenta manual (`op`) ou resposta no lugar dele (`action`). */
     judgeAction: (id: string, matchId: number, body: { seq: number; player: PlayerId; note: string; op?: ManualOp; action?: JudgeAnswer }) =>
       send<{ actionCount: number }>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/judge-action`, body),
@@ -1368,13 +1368,18 @@ export interface OnlineRoomInfo {
     game: number;
     bestOf: number;
     score: number[];
+    /** Oponente desconectado há tanto tempo (ms): a mesa avisa quem ficou para chamar o Judge (servidores antigos não mandam). */
+    awayNoticeMs?: number;
+    /** Derrota automática do desconectado, na própria vez, marcada pelo organizador (ms); null = só o Judge ou o organizador decide. */
+    abandonMs?: number | null;
   } | null;
   status: 'waiting' | 'playing' | 'finished';
   /** Seu assento; null = você está assistindo. */
   you: PlayerId | null;
   /** De quem é a visão: o seu assento, ou o do streamer que transmite a própria partida (null = pública). */
   pov?: PlayerId | null;
-  players: Array<{ name: string; userId?: string | null; bounty: number; tier: string; leader: string; connected: boolean; bot: boolean; apprentice?: boolean }>;
+  /** `awayMs`: há quanto tempo o jogador está sem conexão (ms, na hora em que o estado saiu do servidor); null ou ausente = conectado. */
+  players: Array<{ name: string; userId?: string | null; bounty: number; tier: string; leader: string; connected: boolean; awayMs?: number | null; bot: boolean; apprentice?: boolean }>;
   spectators: number;
   /** `hold`: por quantos ms (a partir deste estado) o tempo do jogador da vez ainda fica parado pela animação da última jogada. */
   clock: { remaining: [number, number]; running: PlayerId | null; total: number; awaySince: number | null; paused?: boolean; hold?: number };
@@ -1448,6 +1453,8 @@ export interface TournamentInput {
   liveHands: boolean;
   /** Warnings que um jogador pode receber antes de o organizador ter de decidir a eliminação (null = sem regra). */
   maxWarnings: number | null;
+  /** Minutos desconectado, na própria vez, até a derrota automática no jogo (1 a 30); null = só o Judge ou o organizador decide. */
+  disconnectMin: number | null;
   /** Minutos para entrar na sala em cada rodada (1 a 60). */
   toleranceMin: number;
   /** Só admin: torneio do time (Torneio da Tripulação), prêmio, loja patrocinadora e inscrição antecipada de 48 h para Almirantes. */
@@ -1764,10 +1771,12 @@ export interface LobbyChat {
 }
 
 /** O motivo de quem chama o Judge (um toque). */
-export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'other'] as const;
+/** `disconnect`: o oponente desconectou e não voltou (o chamado do aviso da mesa). `misclick` só existe nos chamados antigos. */
+export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'disconnect', 'other'] as const;
 export type CallReason = (typeof CALL_REASONS)[number];
 /** O desfecho com que o Judge fecha o chamado; os de erro do app abrem o chamado de ajuste da plataforma. */
-export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'other'] as const;
+/** `disconnect_back`: o Judge esperou o desconectado e a partida seguiu; `disconnect_loss`: aplicou a derrota no jogo (o chamado fecha sozinho). */
+export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'other'] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 export const APP_OUTCOMES: readonly CallOutcome[] = ['app_fixed', 'app_unfixed'];
 
@@ -1783,8 +1792,7 @@ export interface JudgeCall {
   /** A jogada apontada (posição da ação, a mesma de `JudgePlay.count`) e o turno dela. */
   play: number | null;
   playTurn: number | null;
-  /** O que o Judge já fez desde que o chamado abriu: jogadas desfeitas e correções na mesa. */
-  undone: number;
+  /** Correções que o Judge já fez na mesa desde que o chamado abriu. */
   fixes: number;
 }
 
@@ -1820,13 +1828,14 @@ export interface TournamentIncidents {
     revokedAt: string | null;
     match: { round: number; table: number; names: Array<string | null> } | null;
   }>;
-  /** Modo manual do Judge: entrar/sair, desfazer jogadas e correções (as mais recentes primeiro). */
+  /** Modo manual do Judge: entrar/sair e correções, as mais recentes primeiro (`undo`: o desfazer, que só existe nos torneios antigos). */
   interventions?: Array<{
     id: number;
     matchId: number;
     game: number;
     role: 'admin' | 'dev' | 'organizer' | 'judge';
-    kind: 'manual_on' | 'manual_off' | 'undo' | 'judge_action';
+    /** `loss`: derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`). */
+    kind: 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss';
     payload: unknown;
     removedCount: number;
     note: string | null;
@@ -1836,7 +1845,7 @@ export interface TournamentIncidents {
   }>;
 }
 
-/** Uma jogada da partida, para o Judge: desfazer até `count` volta para antes dela. */
+/** Uma jogada da partida, para o Judge (`count`: a posição da ação na partida). */
 export interface JudgePlay {
   count: number;
   turn: number;
@@ -2135,6 +2144,8 @@ export interface TournamentDetail {
   liveHands?: boolean;
   /** Warnings até o organizador ter de decidir a eliminação (null = sem regra). */
   maxWarnings: number | null;
+  /** Minutos desconectado, na própria vez, até a derrota automática no jogo; null = só o Judge ou o organizador decide (servidores antigos não mandam). */
+  disconnectMin?: number | null;
   checkInMs: number;
   toleranceMin: number;
   toleranceMs: number;
