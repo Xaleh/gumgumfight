@@ -1,18 +1,19 @@
 // Rotas dos ingressos dos torneios: as lojas de ingressos de quem organiza, o aviso da loja (webhook do
-// Shopify), o ingresso de quem vê o torneio (resgate pelo pedido e por código) e, para o organizador, os
+// Shopify), o ingresso de quem vê o torneio (resgate por código) e, para o organizador, os
 // ingressos vendidos e a lista de convidados. A trava da inscrição e do lobby fica em tournaments/routes.ts.
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { emailVerified, getUser, isAdmin, type User, userByVerifiedEmail } from '../auth/store';
 import type { DB } from '../db';
 import { fail, type PlayerError } from '../errors';
-import { getTournament, managesTournament, type Tournament, unregisterPlayer } from '../tournaments/store';
+import { noNotifier, type Notifier } from '../push/routes';
+import { pushText } from '../push/messages';
+import { getTournament, listJudges, listPlayers, managesTournament, type Tournament, unregisterPlayer } from '../tournaments/store';
 import { buyUrl, normalizeDomain, parseOrder, parseRefund, signAccount, verifyAccount, verifyShopifyHmac } from './shopify';
 import {
   addGuests,
   canOrganize,
   claimByEmail,
-  claimByOrder,
   countGuests,
   createStore,
   deleteStore,
@@ -29,6 +30,7 @@ import {
   redeemCode,
   removeGuest,
   reseatAfterRevoke,
+  revokedEntrants,
   type Revoked,
   revokeOrder,
   revokeRefund,
@@ -45,6 +47,8 @@ interface Deps {
   user: (req: FastifyRequest) => User | null;
   /** Tarefas depois do login: aqui entram os ingressos comprados com o e-mail da conta. */
   afterLogin?: Array<(user: User) => Promise<void>>;
+  /** Notificações no celular: o organizador e os Judges sabem do ingresso reembolsado depois do início. */
+  notifier?: Notifier;
   now?: () => number;
 }
 
@@ -52,7 +56,7 @@ interface Deps {
 export const TICKET_TOPICS = ['orders/paid', 'orders/cancelled', 'refunds/create'] as const;
 /** Tamanho máximo de um aviso (um pedido grande passa de 100 KB). */
 const WEBHOOK_BODY_LIMIT = 2 * 1024 * 1024;
-/** Tentativas de resgate (pedido ou código) por conta: 8 a cada 10 minutos. */
+/** Tentativas de resgate por código, por conta: 8 a cada 10 minutos. */
 export const REDEEM_ATTEMPTS = 8;
 export const REDEEM_WINDOW_MS = 10 * 60_000;
 
@@ -99,7 +103,7 @@ function parseStore(b: { name?: unknown; domain?: unknown; secret?: unknown } | 
   return { name, domain, ...(secret ? { secret } : {}) };
 }
 
-export function registerTicketRoutes(app: FastifyInstance, { db, user, afterLogin, now = Date.now }: Deps) {
+export function registerTicketRoutes(app: FastifyInstance, { db, user, afterLogin, notifier = noNotifier, now = Date.now }: Deps) {
   const nowIso = () => new Date(now()).toISOString();
 
   // Quem comprou antes de ter conta (ou com o e-mail que acabou de confirmar) recebe os ingressos no login.
@@ -172,14 +176,35 @@ export function registerTicketRoutes(app: FastifyInstance, { db, user, afterLogi
 
   // ------------------------------------------------------------------ aviso da loja (webhook do Shopify)
 
-  /** Ingressos que deixaram de valer: a inscrição feita com eles, antes do início, cai (a menos que a conta tenha outro jeito de entrar). */
+  /**
+   * Ingressos que deixaram de valer (a conta não tem outro jeito de entrar). Antes do início, a inscrição feita com
+   * eles cai. Depois, o jogador continua na chave (tirá-lo mexe nos pareamentos): ele aparece marcado para o
+   * organizador e os Judges, que recebem um aviso para decidir.
+   */
   const afterRevoke = (revoked: Revoked[]) => {
     for (const r of revoked) {
       if (!r.holderId || !r.tournamentId) continue;
       const t = getTournament(db, r.tournamentId);
-      if (!t || t.status !== 'registration') continue;
-      if (!reseatAfterRevoke(db, t, r.holderId) && unregisterPlayer(db, t.id, r.holderId)) {
-        app.log.info(`torneio ${t.id}: inscrição de ${r.holderId} cancelada (ingresso reembolsado ou pedido cancelado)`);
+      if (!t) continue;
+      if (t.status === 'registration') {
+        if (!reseatAfterRevoke(db, t, r.holderId) && unregisterPlayer(db, t.id, r.holderId)) {
+          app.log.info(`torneio ${t.id}: inscrição de ${r.holderId} cancelada (ingresso reembolsado ou pedido cancelado)`);
+        }
+      } else if (t.status === 'running' && revokedEntrants(db, t).includes(r.holderId)) {
+        const name = listPlayers(db, t.id).find((p) => p.userId === r.holderId)?.name ?? '?';
+        app.log.info(`torneio ${t.id}: ingresso de ${r.holderId} reembolsado depois do início; o organizador decide`);
+        const to = [...new Set([t.organizerId, ...listJudges(db, t.id).map((j) => j.userId)])];
+        void notifier.notify(
+          { userIds: to },
+          {
+            category: 'tournaments',
+            text: (locale) => ({ title: t.name, body: pushText(locale, 'ticketRevokedBody', { name }) }),
+            tag: `tour-${t.id}-ticket`,
+            url: `/?torneio=${encodeURIComponent(t.id)}`,
+            ttl: 6 * 3_600,
+            urgency: 'high',
+          },
+        );
       }
     }
   };
@@ -273,26 +298,6 @@ export function registerTicketRoutes(app: FastifyInstance, { db, user, afterLogi
     return { ticket: publicTicket(db, t), myTicket: myTicket(db, t, user(req)) };
   });
 
-  /** "Já comprei": o número do pedido e o e-mail usado na compra dão os ingressos do pedido à conta. */
-  app.post<{ Params: { id: string }; Body: { order?: unknown; email?: unknown } }>('/api/tournaments/:id/ticket/claim', async (req, reply) => {
-    const found = ticketed(req, reply);
-    if (!found) return reply;
-    const { t, me } = found;
-    const order = typeof req.body?.order === 'string' ? req.body.order.trim().slice(0, 40) : '';
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().slice(0, 200) : '';
-    if (!order || !email.includes('@')) return reply.code(400).send(fail('ticketClaimIncomplete', 'Informe o número do pedido e o e-mail usado na compra.'));
-    if (tooMany(me.id)) return reply.code(429).send(fail('ticketTooManyAttempts', 'Muitas tentativas. Espere alguns minutos e tente de novo.'));
-    const r = claimByOrder(db, t, me.id, order, email);
-    if (r === 'taken') return reply.code(409).send(fail('ticketOrderTaken', 'Os ingressos deste pedido já estão em outra conta.'));
-    if (r === 'notFound') {
-      return reply
-        .code(404)
-        .send(fail('ticketOrderNotFound', 'Não encontrei um ingresso pago com esse pedido e esse e-mail. Confira os dois; o pagamento pode levar alguns minutos para ser confirmado.'));
-    }
-    app.log.info(`torneio ${t.id}: ingressos do pedido ${order} resgatados por ${me.id}`);
-    return { ticket: publicTicket(db, t), myTicket: myTicket(db, t, me) };
-  });
-
   /** "Tenho um código": o ingresso que alguém comprou a mais e repassou. */
   app.post<{ Params: { id: string }; Body: { code?: unknown } }>('/api/tournaments/:id/ticket/redeem', async (req, reply) => {
     const found = ticketed(req, reply);
@@ -328,6 +333,13 @@ export function registerTicketRoutes(app: FastifyInstance, { db, user, afterLogi
       tickets: tickets.map((k) => ({ ...k, code: k.code ? formatCode(k.code) : null })),
       guests: listGuests(db, t.id),
       maxGuests: MAX_GUESTS,
+      /** Inscritos com o ingresso reembolsado depois do início: continuam na chave até o organizador decidir. */
+      revokedPlayers: (() => {
+        const ids = new Set(revokedEntrants(db, t));
+        return listPlayers(db, t.id)
+          .filter((p) => ids.has(p.userId))
+          .map((p) => ({ userId: p.userId, name: p.name, dropped: p.dropped }));
+      })(),
     };
   };
 

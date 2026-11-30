@@ -26179,3 +26179,10 @@ div.dk-tile-main {
     font-size: 17px;
   }
 }
+
+/* Inscrito com o ingresso reembolsado depois do início (só o organizador e os Judges veem). */
+.tour-badge.tix-revoked {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-line);
+}

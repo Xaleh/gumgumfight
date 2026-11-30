@@ -1794,11 +1794,13 @@ manda, assinados. Fluxo para o usuário: README, "Torneio com ingresso (Shopify)
   `X-Shopify-Hmac-Sha256` = HMAC-SHA256 do corpo, em base64, com o segredo da loja). Assinatura errada: 401; certa:
   sempre 200. `orders/paid` cria os ingressos das linhas cujo produto é o ingresso de algum torneio da loja
   (`isTicketLine`: o resto do pedido não é guardado); `orders/cancelled` e `refunds/create` os revogam (a inscrição feita
-  com eles cai se o torneio está em `registration`). Outros tópicos só marcam a loja como ligada.
+  com eles cai se o torneio está em `registration`; em `running`, o jogador fica e `revokedEntrants` o marca, com aviso
+  no celular ao organizador e aos Judges, `ticketRevokedBody`). Outros tópicos só marcam a loja como ligada.
 - **De quem é o ingresso**: o link de compra é `https://<loja>/cart/<variante>:1?attributes[gumgumfight]=<conta>.<hmac>`
   (cart permalink do Shopify; o atributo volta em `note_attributes`). Sem o código, vale o e-mail do pedido contra o
-  e-mail verificado de uma conta, na hora ou no login seguinte (`afterLogin` → `claimByEmail`). `claimByOrder` (número
-  do pedido + e-mail da compra) e `redeemCode` cobrem o resto, com 8 tentativas a cada 10 min por conta. O comprador
+  e-mail verificado de uma conta, na hora ou no login seguinte (`afterLogin` → `claimByEmail`). Comprou com outro
+  e-mail: o ingresso fica sem dono e o organizador passa o código (`redeemCode`, 8 tentativas a cada 10 min por conta).
+  Não há resgate por número do pedido + e-mail: os dois são fáceis de saber para quem não comprou. O comprador
   fica com uma unidade (`settleBuyer`); as outras ficam sem `holder_id` e o código delas aparece para ele.
 - **Uso**: a inscrição nova marca `tickets.tournament_id` (`useTicket`; o convidado da lista não gasta ingresso);
   cancelar a inscrição ou apagar o torneio antes do início solta (`releaseTicket`, `releaseTournamentTickets`).
@@ -1807,7 +1809,8 @@ manda, assinados. Fluxo para o usuário: README, "Torneio com ingresso (Shopify)
   internos são recusados, `isPrivateAddress`), sem seguir redirecionamentos, e da resposta só saem os ids e o título.
   O número da variante, informado direto, dispensa a consulta.
 - **Resposta do torneio**: `ticket` (`{ title, url, store, online }` ou null), `myTicket` (`{ has, guest, spare, buyUrl }`),
-  `lobbyAllowed` e, para quem gerencia, `ticketStoreId`/`ticketProduct`.
+  `lobbyAllowed` e, para quem gerencia, `ticketStoreId`/`ticketProduct`; em cada inscrito, `ticketRevoked` (só para o
+  organizador e os Judges). `GET …/tickets` traz também `revokedPlayers`.
 
 ### Chat do lobby (`tournaments/chat.ts`)
 
@@ -2480,7 +2483,7 @@ Quem chama, na coluna da direita:
 | GET · POST · PUT · DELETE | `/api/ticket-stores` · `/api/ticket-stores/:id` | Lojas de ingressos de quem organiza (`{ name, domain, secret }`; o segredo nunca volta) | Organizador ou apoiador Capitão/Almirante |
 | POST | `/api/tickets/shopify/:storeId` | Aviso da loja (webhook do Shopify): pedido pago, cancelado ou reembolsado | Assinatura HMAC da loja |
 | GET | `/api/tournaments/:id/ticket` | O ingresso do torneio e o de quem pede (`{ ticket, myTicket }`) | Pública |
-| POST | `/api/tournaments/:id/ticket/claim` · `/ticket/redeem` | Resgata pelo pedido (`{ order, email }`) ou por código (`{ code }`) | Sessão |
+| POST | `/api/tournaments/:id/ticket/redeem` | Resgata um ingresso por código (`{ code }`) | Sessão |
 | GET | `/api/tournaments/:id/tickets` | Ingressos vendidos e lista de convidados | Organizador |
 | PUT · DELETE | `/api/tournaments/:id/guests` | Inclui (`{ emails }`) ou tira (`?email=`) convidados | Organizador |
 | POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou apoiador Capitão/Almirante (cota) |

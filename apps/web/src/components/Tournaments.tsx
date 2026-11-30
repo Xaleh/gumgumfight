@@ -2109,6 +2109,11 @@ function Players({
                       ❤ {TIER_LABEL[p.supporter]}
                     </span>
                   )}
+                  {p.ticketRevoked && !p.dropped && (
+                    <span className="tour-badge tix-revoked" title={tr('tix.revokedTitle')}>
+                      {tr('tix.revokedBadge')}
+                    </span>
+                  )}
                 </b>
                 <span className="muted small">
                   {dots(
