@@ -2212,36 +2212,52 @@ export function registerTournamentRoutes(
   });
 
   /**
-   * Derrota por decisão do Judge (`{ userId, note }`): o Judge ou o organizador decide que o jogador perde este
-   * jogo (uma penalidade, conduta, o que for), esteja ele na mesa ou não. O motivo é obrigatório: vai para as
-   * ocorrências do torneio (intervenção `game_loss`, com quem decidiu, o papel, o jogo e o motivo), fecha o
-   * chamado aberto com o desfecho `game_loss`, aparece no histórico da partida e no aviso ao jogador. O jogo
-   * termina na hora e o resultado entra na série como o de qualquer jogo.
+   * Derrota por decisão do Judge (`{ userId, note }`): o Judge ou o organizador decide que o jogador perde (uma
+   * penalidade, conduta, o que for), esteja ele na mesa ou não. `game-loss`: este jogo; o resultado entra na série
+   * como o de qualquer jogo. `match-loss`: a partida inteira; o jogo termina e a série fecha a favor do oponente,
+   * com os jogos que faltavam para ele (o placar do jogador fica como estava). O motivo é obrigatório: vai para as
+   * ocorrências do torneio (intervenção `game_loss` ou `match_loss`, com quem decidiu, o papel, o jogo e o motivo),
+   * fecha o chamado aberto com o mesmo desfecho, aparece no histórico da partida e no aviso ao jogador.
    */
-  app.post<{ Params: { id: string; matchId: string }; Body: { userId?: unknown; note?: unknown } }>('/api/tournaments/:id/matches/:matchId/game-loss', async (req, reply) => {
-    const found = judged(req, reply);
-    if (!found) return reply;
-    const { t, me } = found;
-    const live = liveMatch(t, Number(req.params.matchId));
-    if ('code' in live) return reply.code(live.code).send(fail(live.errorCode, live.error, live.errorParams));
-    const { m, room } = live;
-    const userId = req.body?.userId;
-    const seat = typeof userId === 'string' ? room.data.seats.findIndex((s) => !s.bot && s.userId === userId) : -1;
-    if (typeof userId !== 'string' || (seat !== 0 && seat !== 1)) return reply.code(404).send(fail('playerNotInMatch', 'Este jogador não está nesta partida.'));
-    const note = manualNote(req.body?.note);
-    if (note.length < 3) return reply.code(400).send(fail('gameLossReasonRequired', 'Escreva o motivo da derrota.'));
-    const name = room.data.seats[seat].name;
-    const opponent = room.data.seats[1 - seat]?.name ?? null;
-    const game = gameOf(m);
-    const r = room.judgeLoss(seat, publicName(me));
-    if (!r.ok) return reply.code(r.code).send(fail(r.errorCode ?? 'invalidAction', r.error, r.errorParams));
-    const at = nowIso();
-    addIntervention(db, t.id, { matchId: m.id, roomId: room.id, game, userId: me.id, role: interventionRole(t, me), kind: 'game_loss', payload: { userId, name, opponent }, note, at });
-    if (openCall(db, t.id, m.id)) resolveCalls(db, t.id, m.id, me.id, at, note, { outcome: 'game_loss', fix: null });
-    app.log.info(`torneio ${t.id}: partida ${m.id} (jogo ${game}): derrota aplicada a ${userId} por decisão de ${me.id} (${note})`);
-    tournamentNotice(t, userId, (locale) => pushText(locale, 'judgeGameLossBody', { reason: note }), 3600);
-    return reply.code(204).send();
-  });
+  const judgeDecisionLoss = (scope: 'game' | 'match') =>
+    async (req: FastifyRequest<{ Params: { id: string; matchId: string }; Body: { userId?: unknown; note?: unknown } }>, reply: FastifyReply) => {
+      const found = judged(req, reply);
+      if (!found) return reply;
+      const { t, me } = found;
+      const live = liveMatch(t, Number(req.params.matchId));
+      if ('code' in live) return reply.code(live.code).send(fail(live.errorCode, live.error, live.errorParams));
+      const { m, room } = live;
+      const userId = req.body?.userId;
+      const seat = typeof userId === 'string' ? room.data.seats.findIndex((s) => !s.bot && s.userId === userId) : -1;
+      if (typeof userId !== 'string' || (seat !== 0 && seat !== 1)) return reply.code(404).send(fail('playerNotInMatch', 'Este jogador não está nesta partida.'));
+      const note = manualNote(req.body?.note);
+      if (note.length < 3) return reply.code(400).send(fail('gameLossReasonRequired', 'Escreva o motivo da derrota.'));
+      const name = room.data.seats[seat].name;
+      const opponent = room.data.seats[1 - seat]?.name ?? null;
+      const game = gameOf(m);
+      const r = room.judgeLoss(seat, publicName(me), scope === 'match');
+      if (!r.ok) return reply.code(r.code).send(fail(r.errorCode ?? 'invalidAction', r.error, r.errorParams));
+      // O fim do jogo já somou a vitória na série; no match loss, o oponente fica com os jogos que faltavam.
+      let wins: [number, number] | null = null;
+      if (scope === 'match') {
+        const after = getMatch(db, t.id, m.id)!;
+        wins = [...after.wins];
+        if (!after.result) {
+          const other = m.p1 === userId ? 1 : 0;
+          wins[other] = Math.max(wins[other], Math.floor(m.bestOf / 2) + 1);
+          setMatchScore(db, t.id, m.id, m.bestOf, wins, me.id);
+        }
+      }
+      const at = nowIso();
+      const kind = scope === 'match' ? 'match_loss' : 'game_loss';
+      addIntervention(db, t.id, { matchId: m.id, roomId: room.id, game, userId: me.id, role: interventionRole(t, me), kind, payload: { userId, name, opponent, ...(wins ? { wins } : {}) }, note, at });
+      if (openCall(db, t.id, m.id)) resolveCalls(db, t.id, m.id, me.id, at, note, { outcome: kind, fix: null });
+      app.log.info(`torneio ${t.id}: partida ${m.id} (jogo ${game}): derrota ${scope === 'match' ? 'na partida' : 'no jogo'} aplicada a ${userId} por decisão de ${me.id} (${note})`);
+      tournamentNotice(t, userId, (locale) => pushText(locale, scope === 'match' ? 'judgeMatchLossBody' : 'judgeGameLossBody', { reason: note }), 3600);
+      return reply.code(204).send();
+    };
+  app.post('/api/tournaments/:id/matches/:matchId/game-loss', judgeDecisionLoss('game'));
+  app.post('/api/tournaments/:id/matches/:matchId/match-loss', judgeDecisionLoss('match'));
 
   /** Partida decidida por fora (placar, derrota dupla, desistência): uma sala pausada volta a correr e o chamado fecha. */
   const releaseRoom = (t: Tournament, m: TournamentMatch, by: string) => {

@@ -47,6 +47,8 @@ export function seriesAfter(t: NonNullable<OnlineRoomInfo['tournament']>, winner
   const score = [t.score[0] ?? 0, t.score[1] ?? 0];
   if (winner !== null) score[winner]++;
   const need = Math.floor(t.bestOf / 2) + 1;
+  // Derrota na partida inteira pelo Judge: o oponente fica com os jogos que faltavam e a série acaba.
+  if (t.matchLoss !== undefined) score[1 - t.matchLoss] = Math.max(score[1 - t.matchLoss], need);
   return { score, decided: score.some((n) => n >= need) };
 }
 

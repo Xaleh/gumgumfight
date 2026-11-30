@@ -1785,6 +1785,59 @@ describe('torneios: Judge, chamados, warnings e início das rodadas', () => {
     await app.close();
   });
 
+  it('derrota na partida inteira (match loss): numa melhor de 3, o jogo termina e a série fecha a favor do oponente', async () => {
+    const { db, app } = setup();
+    const { org, t, who, lobby } = await arena(app, db, { swissBestOf: 3 });
+    const judge = login(db);
+    await req(app, 'PUT', '/api/players/me', judge, { name: 'Robin' });
+    await req(app, 'PUT', `/api/tournaments/${t.id}/judges`, org, { player: 'Robin' });
+    const view = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
+    const m = view.rounds[0].matches[0];
+    expect(m.bestOf).toBe(3);
+    const a = who(m.p1.userId);
+    const b = who(m.p2.userId);
+    const base = `/api/tournaments/${t.id}/matches/${m.id}`;
+    const seat = async () => {
+      const ra = (await play(app, t.id, a, m)).json();
+      await play(app, t.id, b, m);
+      const room = lobby.get(ra.roomId)!;
+      while (room.state!.phase !== 'main') {
+        const p = actingPlayer(room.state!)!;
+        expect(room.act(p, room.state!.actionCount, legalActions(room.state!, p)[0]).ok).toBe(true);
+      }
+      return room;
+    };
+    // Jogo 1: B leva um game loss; a série segue em 1 x 0 para A.
+    const g1 = await seat();
+    expect((await req(app, 'POST', `${base}/game-loss`, judge, { userId: b.id, note: 'demora excessiva' })).statusCode).toBe(204);
+    let match = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json().rounds[0].matches.find((x: { id: number }) => x.id === m.id);
+    expect(match).toMatchObject({ wins: [1, 0], result: null });
+    expect(g1.info(0).tournament!.matchLoss).toBeUndefined();
+    // Jogo 2: A leva o match loss (o motivo é obrigatório também); B fica com os 2 jogos e a série acaba.
+    const g2 = await seat();
+    expect((await req(app, 'POST', `${base}/match-loss`, judge, { userId: a.id })).json()).toMatchObject({ errorCode: 'gameLossReasonRequired' });
+    expect((await req(app, 'POST', `${base}/match-loss`, a, { userId: a.id, note: 'conduta' })).statusCode).toBe(403);
+    expect((await req(app, 'POST', `${base}/match-loss`, judge, { userId: a.id, note: 'conduta antidesportiva' })).statusCode).toBe(204);
+    const sa = g2.data.seats.findIndex((x) => x.userId === a.id) as PlayerId;
+    expect(g2.state!.winner).toBe(1 - sa);
+    expect(g2.state!.winReason).toBe(`Robin (Judge) aplicou a derrota na partida a ${m.p1.name}.`);
+    // A tela de fim mostra a série decidida: B com os 2 jogos.
+    const info = g2.info(sa).tournament!;
+    expect(info.matchLoss).toBe(sa);
+    match = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json().rounds[0].matches.find((x: { id: number }) => x.id === m.id);
+    expect(match).toMatchObject({ wins: [1, 2], result: 'p2', winner: b.id });
+    // Não há próximo jogo: a sala da série não abre mais.
+    expect((await play(app, t.id, a, m)).statusCode).toBeGreaterThanOrEqual(400);
+    // O rastro para o organizador: as duas decisões, cada uma com o jogo e o motivo.
+    const inc = (await req(app, 'GET', `/api/tournaments/${t.id}/incidents`, org)).json();
+    expect(inc.interventions.map((i: { kind: string; game: number; note: string }) => [i.kind, i.game, i.note])).toEqual([
+      ['match_loss', 2, 'conduta antidesportiva'],
+      ['game_loss', 1, 'demora excessiva'],
+    ]);
+    expect(inc.interventions[0]).toMatchObject({ byName: 'Robin', role: 'judge', payload: { userId: a.id, name: m.p1.name, opponent: m.p2.name, wins: [1, 2] } });
+    await app.close();
+  });
+
   it('warnings: Judge e organizador dão (com motivo); ao atingir o limite, a próxima rodada trava até o organizador manter ou eliminar', async () => {
     const { db, app } = setup();
     const { org, ps, t, who } = await arena(app, db, { maxWarnings: 2 });

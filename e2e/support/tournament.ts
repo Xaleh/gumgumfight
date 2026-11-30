@@ -20,11 +20,21 @@ export async function openLobbyChat(page: Page, id: string) {
   return chat;
 }
 
-/** Menu → Torneios → Criar torneio (suíço, Standard, sem data: o organizador começa à mão). Devolve o id. */
-export async function createTournament(page: Page, name: string): Promise<string> {
+/**
+ * Menu → Torneios → Criar torneio (suíço, Standard, sem data: o organizador começa à mão). `bestOf3`: as partidas
+ * do suíço em melhor de 3. Devolve o id.
+ */
+export async function createTournament(page: Page, name: string, { bestOf3 = false } = {}): Promise<string> {
   await page.getByRole('button', { name: label('menu.navTournaments'), exact: true }).first().click();
   await page.getByRole('button', { name: label('tour.create'), exact: true }).click();
   await page.getByLabel(label('tour.name'), { exact: true }).fill(name);
+  if (bestOf3) {
+    await page
+      .getByRole('group', { name: label('tour.swissMatches'), exact: true })
+      .getByRole('button')
+      .filter({ hasText: label('tour.bestOf', { n: 3 }) })
+      .click();
+  }
   await page.getByRole('button', { name: label('tour.createSubmit'), exact: true }).click();
   await expect(page.getByRole('button', { name: label('tour.start'), exact: true })).toBeVisible();
   // O id vem da lista pública (a tela não põe o torneio na URL).
@@ -48,9 +58,10 @@ export async function register(page: Page, id: string, deck: string) {
 
 /**
  * Do torneio criado à mesa: os dois se inscrevem (decks prontos diferentes), o organizador começa o torneio, os dois
- * marcam "Estou pronto", o organizador abre a rodada e cada um entra na sala da própria mesa.
+ * marcam "Estou pronto", o organizador abre a rodada e cada um entra na sala da própria mesa. `bestOf3`: o torneio
+ * foi criado em melhor de 3 (o botão de entrar diz o jogo).
  */
-export async function seatFirstRound(organizer: Page, [a, b]: [Page, Page], id: string) {
+export async function seatFirstRound(organizer: Page, [a, b]: [Page, Page], id: string, { bestOf3 = false } = {}) {
   await register(a, id, 'Kid Roxo/Vermelho (ST10)');
   await register(b, id, 'Luffy Roxo/Vermelho (ST10)');
   // O organizador fecha as inscrições e começa (a confirmação do navegador é aceita).
@@ -65,7 +76,9 @@ export async function seatFirstRound(organizer: Page, [a, b]: [Page, Page], id: 
   await expect(begin).toBeVisible({ timeout: 20_000 });
   organizer.once('dialog', (d) => d.accept());
   await begin.click();
-  for (const p of [a, b]) await p.getByRole('button', { name: label('tour.playMatch'), exact: true }).click({ timeout: 20_000 });
+  // Numa série, o botão diz qual jogo começa.
+  const play = bestOf3 ? label('tour.playGameN', { n: 1 }) : label('tour.playMatch');
+  for (const p of [a, b]) await p.getByRole('button', { name: play, exact: true }).click({ timeout: 20_000 });
 }
 
 /**

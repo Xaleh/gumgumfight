@@ -132,10 +132,12 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   `openLiveMatch` (`e2e/support/tournament.ts`) vai sempre pela lista: na tela inicial, o botão "Assistir" do bloco
   "ao vivo" abre a mesa direto, mas só existe depois que a lista de partidas chega (foi a causa de uma falha intermitente).
   `seatFirstRound` leva do torneio criado até as duas na sala.
-- Derrota por decisão do Judge (desktop; 2026-11-30): com as duas na mesa (apelidos definidos por `PUT /api/players/me`,
-  para a mesa mostrar o nome), o organizador entra como Judge, escolhe **🏳 Derrota** para quem começou, o botão de
-  aplicar só libera com o motivo escrito, e o jogo termina com a derrota dela; nas **Ocorrências** aparece a
-  intervenção com o jogo e o motivo.
+- Derrota por decisão do Judge (desktop; 2026-11-30): torneio em melhor de 3 (`createTournament`/`seatFirstRound` com
+  `{ bestOf3: true }`), com as duas na mesa (apelidos definidos por `PUT /api/players/me`, para a mesa mostrar o nome).
+  O organizador entra como Judge, escolhe **🏳 Derrota** para quem começou e **a partida inteira** (match loss); o botão
+  de aplicar só libera com o motivo escrito. O jogo termina com a derrota dela e a série acaba ("série encerrada", sem
+  próximo jogo); nas **Ocorrências** aparece a intervenção com o jogo e o motivo. O game loss é coberto nos testes do
+  servidor.
 - Chat do lobby (`@iphone` também): a inscrita escreve, o organizador encontra a mensagem e responde, a resposta
   chega para ela sozinha com o papel "Organizador", o visitante sem conta lê e não tem onde escrever, e o organizador
   apaga a mensagem dela (some para os três). Só no celular: a barra de baixo mostra a última mensagem e a contagem das

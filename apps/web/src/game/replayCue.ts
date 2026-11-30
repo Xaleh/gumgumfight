@@ -136,7 +136,7 @@ export function describeReplayAction(state: GameState, a: Action, locale: Locale
     case 'concede':
       return cue(tr('replay.concede'));
     case 'timeout':
-      if (a.judge) return cue(tr('replay.judgeLoss'), [], tr('replay.judgeDecision', { name: a.judge }));
+      if (a.judge) return cue(tr(a.match ? 'replay.judgeMatchLoss' : 'replay.judgeLoss'), [], tr('replay.judgeDecision', { name: a.judge }));
       return cue(tr(a.abandoned ? 'replay.abandoned' : 'replay.timeout'), [], tr('replay.byServer'));
     case 'manual': {
       const m = manualLabel(a.op, name, tr);

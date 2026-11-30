@@ -128,6 +128,8 @@ export interface RoomTournament {
   bestOf: number;
   /** Jogos já vencidos na série, por conta (userId). */
   wins: Record<string, number>;
+  /** O assento que levou a derrota na partida inteira (match loss) pelo Judge: a série acabou com este jogo. */
+  matchLoss?: PlayerId;
   /** Conta que começa este jogo (quem perdeu o anterior); ausente = sorteio. */
   firstUserId?: string | null;
   /** O organizador liberou as mãos ao vivo para quem transmite (sem o atraso mínimo; ver `Room.handsLive`). */
@@ -889,16 +891,21 @@ export class Room {
    * Sem `judge`: derrota por desconexão, só enquanto o jogador está sem conexão (se ele voltou, a partida
    * segue); o jogo termina como abandono dele (o mesmo fim da derrota automática). Com `judge` (o nome de
    * quem decidiu): derrota por decisão do Judge (uma penalidade, por exemplo), conectado ou não; o histórico
-   * diz quem aplicou. Só em partida de torneio.
+   * diz quem aplicou. `match`: a derrota vale a série inteira (match loss): a sala anota o assento
+   * (`tournament.matchLoss`, para a tela de fim mostrar a série decidida) e quem chamou fecha o placar.
+   * Só em partida de torneio.
    */
-  judgeLoss(seat: unknown, judge?: string): ActResult {
+  judgeLoss(seat: unknown, judge?: string, match = false): ActResult {
     if (this.data.queue !== 'tournament') return { ok: false, code: 409, ...fail('judgeLossTournamentOnly', 'A derrota aplicada pelo Judge só existe nas partidas de torneio.') };
     if (!this.state || this.state.phase === 'gameover') return { ok: false, code: 409, ...fail('matchNotStarted', 'A partida ainda não começou.') };
     if (seat !== 0 && seat !== 1) return { ok: false, code: 400, ...fail('invalidAction', 'Ação inválida.') };
     if (!judge && this.connected(seat)) return { ok: false, code: 409, ...fail('playerBackOnline', 'Este jogador está conectado: a derrota por desconexão só vale para quem está fora da mesa.') };
+    if (match && (!judge || !this.data.tournament)) return { ok: false, code: 400, ...fail('invalidAction', 'Ação inválida.') };
     try {
-      this.commit(judge ? { type: 'timeout', player: seat, judge } : { type: 'timeout', player: seat, abandoned: true });
+      if (match) this.data.tournament!.matchLoss = seat;
+      this.commit(judge ? { type: 'timeout', player: seat, judge, ...(match ? { match: true } : {}) } : { type: 'timeout', player: seat, abandoned: true });
     } catch (e) {
+      if (this.data.tournament) delete this.data.tournament.matchLoss;
       this.deps.log(`Partida online ${this.id}: falha na derrota aplicada pelo Judge: ${e instanceof Error ? e.message : e}`);
       return { ok: false, code: 422, ...fail('invalidAction', 'Ação inválida.') };
     }
@@ -1403,6 +1410,8 @@ export class Room {
               const id = s.bot ? this.data.tournament!.virtualId : s.userId;
               return id ? (this.data.tournament!.wins[id] ?? 0) : 0;
             }),
+            /** O assento que levou a derrota na partida inteira pelo Judge (a série acabou com este jogo). */
+            ...(this.data.tournament.matchLoss !== undefined && over ? { matchLoss: this.data.tournament.matchLoss } : {}),
             /**
              * Oponente desconectado (só na sala de torneio; a Sala do Tempo é contra o bot): depois de quanto
              * tempo fora a mesa avisa para chamar o Judge, e a derrota automática marcada pelo organizador
