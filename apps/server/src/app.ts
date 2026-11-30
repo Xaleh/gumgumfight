@@ -539,8 +539,9 @@ export function buildApp(
   // Amigos e convite direto para partida ou mesa do Yonko (só com login; o status vem do lobby e das mesas).
   registerFriendRoutes(app, { db, user: auth.viewer, lobby, yonko: yonkoTables, notifier, now: opts.now });
   // Bandos (os times de jogadores) e a liga por pontos, que só admins configuram.
-  registerCrewRoutes(app, { db, user: auth.viewer, now: opts.now });
-  registerLeagueRoutes(app, { db, user: auth.viewer, now: opts.now });
+  registerCrewRoutes(app, { db, user: auth.viewer, now: opts.now, notifier });
+  // Com relógio injetado (testes), o relógio da liga não roda sozinho: os testes chamam `app.leagueTick()`.
+  registerLeagueRoutes(app, { db, user: auth.viewer, now: opts.now, notifier, tickMs: opts.now ? 0 : undefined });
   // Com relógio injetado (testes), o relógio dos torneios não roda sozinho: os testes chamam `app.tournamentTick()`.
   registerTournamentRoutes(app, {
     db,

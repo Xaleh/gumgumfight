@@ -1227,8 +1227,25 @@ resolvidos e das partidas que já ficam no banco. Por isso mudar a pontuação n
 inteiro, e nenhuma atividade conta duas vezes. Só contas (login Google) pontuam. A tela inicial mostra o bloco
 **Liga** enquanto houver uma em andamento ou por começar, e a página de um torneio marcado diz "Vale pontos na liga".
 
-Código: `apps/server/src/crews/`, `apps/server/src/leagues/` (`points.ts` é o cálculo), e no web
-`components/Crews.tsx`, `League.tsx`, `LeagueAdmin.tsx` e `CrewBadge.tsx`.
+### A mini logo em toda parte, avisos, pódio e troféus
+
+- **Na mesa:** a mini logo do bando aparece na faixa do nome na partida online (para quem joga e para quem assiste),
+  no replay (o bando da época da partida), na sala de espera e na mesa do Yonko e no chat do lobby do torneio. O kit
+  de divulgação do torneio põe o emblema e o nome do bando embaixo do nome do campeão.
+- **Avisos** (nova opção **Liga** em Configurações → Notificações): "a liga começou", "última semana", "você foi
+  ultrapassado" (para quem estava entre os 10 primeiros), "seu bando subiu" (quando chega ao pódio) e o resultado
+  final de cada um. Cada aviso sai uma vez, e os de posição no máximo um por dia.
+- **Fim da liga:** depois do último dia, o resultado fica **congelado**. A tela da liga mostra o **pódio final** de
+  jogadores e de bandos e gera a **arte do pódio** para compartilhar (feed ou stories). Os 3 primeiros jogadores e quem
+  pontuou pelos 3 primeiros bandos ganham **troféus no perfil público**. Se o admin mexer numa liga já encerrada, o
+  resultado é refeito.
+- **Página do bando:** a posição do bando nas ligas em andamento e quanto cada membro trouxe (quem saiu continua na
+  lista: os pontos ficam com o bando), e **Chamar amigos**: qualquer membro chama um amigo com um toque, e ele recebe a
+  notificação com o convite (que vale mesmo num bando fechado).
+
+Código: `apps/server/src/crews/`, `apps/server/src/leagues/` (`points.ts` é o cálculo; `clock.ts`, os avisos e o
+congelamento do fim), e no web `components/Crews.tsx`, `League.tsx`, `LeagueAdmin.tsx`, `LeaguePodium.tsx` e
+`CrewBadge.tsx`.
 
 ## Contas (login com Google)
 
@@ -1961,8 +1978,10 @@ O site é um PWA: dá para instalar na tela de início e ele abre em tela cheia,
     (no máximo um aviso a cada 30 s). O app conta ao servidor quando sai da tela; com ele na tela, nada é enviado.
   - **Torneios:** check-in aberto (para quem ainda não confirmou), rodada nova (com o oponente e o prazo de
     tolerância, ou o aviso de bye) e oponente esperando você na sala.
-  - **Amigos:** pedido de amizade, amizade aceita e convite para partida (veja
-    [Amigos e convite direto](#amigos-e-convite-direto)).
+  - **Amigos:** pedido de amizade, amizade aceita, convite para partida (veja
+    [Amigos e convite direto](#amigos-e-convite-direto)) e convite para um bando.
+  - **Liga:** a liga começou, última semana, você foi ultrapassado, seu bando subiu e o resultado final (veja
+    [Bandos e liga por pontos](#bandos-e-liga-por-pontos)).
 
   Tocar no aviso abre o app direto na partida ou na página do torneio. Desligar cancela a inscrição deste navegador no
   servidor. No iPhone/iPad, as notificações só funcionam com o app instalado na tela de início (iOS 16.4 ou mais novo).
@@ -2003,7 +2022,8 @@ lições sem mesa do tutorial também (`e2e/tutorial.spec.ts`): virar a página 
 virando como página ao entrar e sair das seções do menu (`e2e/screen-turn.spec.ts`). E o painel do desafio do dia no
 celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). E os bandos com a liga
 (`e2e/league.spec.ts`): o capitão cria o bando, o amigo entra pelo convite, o admin cria a liga e dá pontos, e a
-classificação aparece com a mini logo na frente do nome. As
+classificação aparece com a mini logo na frente do nome; a mini logo na faixa do nome numa partida online, o convite de
+amigo para o bando, o pódio de uma liga encerrada e o troféu no perfil. As
 contas de teste são criadas direto no banco temporário, com as funções do servidor (`e2e/support/account-cli.ts`): não
 há rota de login de teste. Os testes marcados com `@iphone` rodam também no iPhone 13 com o WebKit, o motor do Safari
 (onde os boosters abertos já saíram do lugar), entre eles a inscrição num torneio pelo celular.
@@ -2042,7 +2062,7 @@ pode chamar sem login nem token:
 | GET · POST | `/api/yonko/active` · `/api/yonko/tables` · `/api/yonko/tables/join` · `/api/yonko/tables/:id/…` | Mesas online do Yonko: as suas (com o token), criar, entrar pelo código, o canal `events` (SSE) e os pedidos da mesa (`deck`, `ready`, `rules`, `bot`, `clear`, `start`, `action`, `reopen`, `leave`), todos com o token do lugar |
 | GET | `/api/tournaments` · `/api/tournaments/:id` | Torneios e o detalhe de um torneio (o que quem pede pode fazer vem na resposta) |
 | GET | `/api/sponsors` · `/api/support` · `/api/support/supporters` | Lojas parceiras, apoio ao projeto e lista pública de apoiadores |
-| GET | `/api/crews?q=` · `/api/crews/:id` · `/api/crews/code/:code` · `/api/crews/:id/logo` | Bandos: a lista (com busca), a página de um bando, o bando de um convite e a logo |
+| GET | `/api/crews?q=` · `/api/crews/:id` · `/api/crews/code/:code` · `/api/crews/:id/logo` · `/api/crews/:id/league` | Bandos: a lista (com busca), a página de um bando, o bando de um convite, a logo e a posição nas ligas em andamento |
 | GET | `/api/leagues` · `/api/leagues/:id` | Ligas publicadas e uma liga: regras, torneios e as classificações de jogadores e de bandos (com login, também a posição e o extrato de quem pede) |
 | POST | `/api/monitor/errors` | Relato de erro do navegador para o monitoramento (`{kind, message, stack?, url?, release?}`; 20 por IP a cada 10 min) |
 | GET · POST | `/api/daily[?brief=1]` · `/api/daily/play` | Desafio do dia: enunciado, mesa (visão do jogador), resultado e sequência; e a tentativa (as jogadas), conferida no servidor (com o código do navegador) |

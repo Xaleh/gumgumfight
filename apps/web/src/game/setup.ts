@@ -92,7 +92,8 @@ export async function setupFromReplay(r: ReplayFile, cards?: CardData[]): Promis
   const names: [string, string] = r.names ?? [t('replay.player1'), t('replay.player2')];
   // Com os textos para o motor da partida (replays online gravados com eles), as cartas jogam como jogaram.
   const known = r.engineTexts && lists ? pinEngineTexts(cards ?? (await api.cards()), r.engineTexts) : cards;
-  return buildSetup('replay', r.deckIds, names, r.seed, 'standard', first, r.actions, lists, Boolean(r.chooseFirst), r.version ?? 1, known);
+  const setup = await buildSetup('replay', r.deckIds, names, r.seed, 'standard', first, r.actions, lists, Boolean(r.chooseFirst), r.version ?? 1, known);
+  return Array.isArray(r.crews) ? { ...setup, crews: r.crews.slice(0, 2) } : setup;
 }
 
 /** As cartas com os textos para o motor fixados na partida: a que não tinha texto fixado joga sem nenhum (como no servidor). */

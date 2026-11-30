@@ -11,6 +11,7 @@ import { setupFromReplay } from '../game/setup';
 import type { GameSetup } from '../game/useGame';
 import { useLocale, useT } from '../i18n';
 import { fmtBerries, fmtDate, fmtDateTime, fmtNumber } from '../i18n/format';
+import { fmtPoints } from '../crewLink';
 import { profileUrl } from '../profileLink';
 import { CrewBadge } from './CrewBadge';
 import { LeaderArt } from './LeaderArt';
@@ -27,6 +28,7 @@ export function PublicProfile({
   onReplay,
   onOpenDeck,
   onCrew,
+  onLeague,
 }: {
   id: string;
   onExit: () => void;
@@ -34,6 +36,8 @@ export function PublicProfile({
   onOpenDeck: (link: DeckLink) => void;
   /** Abre a página do bando do jogador. */
   onCrew?: (crewId: string) => void;
+  /** Abre a liga de um troféu. */
+  onLeague?: (leagueId: string) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -140,6 +144,36 @@ export function PublicProfile({
             </section>
 
             {profile.mine && profile.settings && <ProfileEditor settings={profile.settings} onSaved={load} />}
+
+            {profile.trophies && profile.trophies.length > 0 && (
+              <section className="menu-card">
+                <h3>{t('league.trophiesTitle')}</h3>
+                <ul className="profile-trophies">
+                  {profile.trophies.map((tr) => (
+                    <li key={`${tr.leagueId}-${tr.kind}`}>
+                      <span className="profile-trophy-medal" aria-hidden="true">
+                        {['🥇', '🥈', '🥉'][tr.rank - 1] ?? '🏆'}
+                      </span>
+                      <span className="profile-trophy-info">
+                        <b>{tr.kind === 'crew' && tr.crew ? t('league.trophyCrew', { rank: tr.rank, crew: tr.crew.name }) : t('league.trophyPlayer', { rank: tr.rank })}</b>
+                        <span className="muted small">
+                          {onLeague ? (
+                            <button type="button" className="text-link" onClick={() => onLeague(tr.leagueId)}>
+                              {tr.leagueName}
+                            </button>
+                          ) : (
+                            tr.leagueName
+                          )}
+                          {' · '}
+                          {t('league.trophyPoints', { points: fmtPoints(tr.points, locale) })}
+                        </span>
+                      </span>
+                      {tr.crew && <CrewBadge crew={{ ...tr.crew, logo: null }} />}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {profile.leaders && (
               <section className="menu-card">

@@ -3,6 +3,7 @@
 // com as cartas, líderes do top 8 e de todos os inscritos). As peças são desenhadas no
 // navegador de quem organiza (ver apps/web/src/components/TournamentRecap.tsx).
 
+import { type CrewBadge, crewBadgeOf } from '../crews/store';
 import { proxiedImageUrl } from '../card-images';
 import { type DB, getCards } from '../db';
 import type { ApiCard } from '../present';
@@ -35,6 +36,8 @@ export interface RecapPlayer {
   rank: number;
   userId: string;
   name: string;
+  /** Bando do jogador agora (roadmap E5): o emblema e o nome entram no cartaz do campeão. */
+  crew: CrewBadge | null;
   dropped: boolean;
   deckName: string;
   leader: RecapCard;
@@ -179,6 +182,7 @@ export function buildRecap(db: DB, t: Tournament, { present, cardImages, sponsor
     rank,
     userId: p.userId,
     name: p.name,
+    crew: crewBadgeOf(db, p.userId),
     dropped: p.dropped,
     deckName: p.deck.name,
     leader: card(p.deck.leader),

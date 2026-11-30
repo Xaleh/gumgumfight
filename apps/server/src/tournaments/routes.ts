@@ -1498,7 +1498,9 @@ export function registerTournamentRoutes(
     const role = u ? chatRole(t, u)?.role : undefined;
     const post = !lobbyChatOpen(t, now()) ? ('closed' as const) : !u ? ('login' as const) : role ? ('ok' as const) : ('participants' as const);
     const moderate = Boolean(u && (role === 'organizer' || role === 'judge' || isAdmin(u.role)));
-    return { rev: feed.rev, post, moderate, max: LOBBY_CHAT_MAX_LENGTH, messages: feed.messages };
+    // A mini logo do bando de quem escreveu é a de agora (o bando não fica gravado na mensagem).
+    const messages = feed.messages.map((m) => ({ ...m, crew: crewBadgeOf(db, m.userId) }));
+    return { rev: feed.rev, post, moderate, max: LOBBY_CHAT_MAX_LENGTH, messages };
   };
   /** O torneio do chat, ou responde 404 (torneio inexistente ou sem chat, como a Sala do Tempo). */
   const chatTournament = (id: string, req: FastifyRequest, reply: FastifyReply): Tournament | null => {

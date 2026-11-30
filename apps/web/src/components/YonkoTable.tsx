@@ -10,6 +10,7 @@
 // o jogo de fora: a partida local contra bots (`useYonkoGame`, em `LocalYonkoTable`) ou a mesa online
 // (`useYonkoOnline`, em `YonkoOnline.tsx`).
 
+import { CrewName, TableCrews } from './CrewBadge';
 import {
   type Action,
   cancelAllowed,
@@ -32,7 +33,7 @@ import {
   type PlayerId,
   type PlayerState,
 } from '@gumgum/engine';
-import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type PointerEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { audio } from '../audio';
 import { abilityCostLabel, abilityText, abilityTitle } from '../game/abilityText';
 import { listText, logText, msgText, winReasonText } from '../game/engineText';
@@ -415,6 +416,7 @@ function Opponent({
   onTrash: (id: PlayerId) => void;
 }) {
   const ps = s.players[id];
+  const crews = useContext(TableCrews);
   const leader = cardDef(s, ps.leader.uid);
   const card = (fc: FieldCard) => (
     <div key={fc.uid} className="field-card">
@@ -429,7 +431,9 @@ function Opponent({
     >
       <header className="yk-plate">
         <span className="yk-ord">{t('yonko.place', { n: place })}</span>
-        <b className="yk-name">{ps.name}</b>
+        <b className="yk-name">
+          <CrewName crew={crews?.[id]}>{ps.name}</CrewName>
+        </b>
         <span className="yk-leader-name">{leader.name}</span>
         {ps.out ? <span className="yk-tag out">{t('yonko.tagOut')}</span> : targeted ? <span className="yk-tag">{t('yonko.tagTarget')}</span> : playing ? <span className="yk-tag turn">{t('yonko.tagTurn')}</span> : null}
         {!ps.out && <SeatClock status={status} t={t} />}
@@ -795,6 +799,8 @@ export function YonkoTable({
   onRematch?: () => void;
   extras?: TableExtras;
 }) {
+  /** O bando de cada jogador da mesa (online; a mesa local contra bots não tem). */
+  const crews = useContext(TableCrews);
   const { state: s, dispatch } = game;
   const t = useT();
   const tryT = useTryT();
@@ -1507,7 +1513,9 @@ export function YonkoTable({
                   >
                     <Avatar s={s} id={id} />
                     <span className="yk-tab-text">
-                      <b>{ps.name}</b>
+                      <b>
+                        <CrewName crew={crews?.[id]}>{ps.name}</CrewName>
+                      </b>
                       <small>
                         {ps.out ? (
                           t('yonko.tagOut')

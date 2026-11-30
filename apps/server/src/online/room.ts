@@ -30,6 +30,7 @@
 // Salas de treino contra o bot (queue 'bot'): o assento do bot é jogado pelo próprio
 // servidor, que decide olhando só a visão do bot (como um jogador de verdade).
 
+import type { CrewBadge } from '../crews/store';
 import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import {
   type Action,
@@ -321,6 +322,8 @@ export interface RoomDeps {
    * com esse Líder, sem as partidas do próprio oponente e sem nunca ler a lista dele.
    */
   botHandGuess?: (leader: string | null, ownerHash: string | null) => DeckGuess | null;
+  /** A mini logo do bando de uma conta (roadmap E5), para a faixa do nome na mesa; sem isso, nenhuma. */
+  crewOf?: (userId: string) => CrewBadge | null;
 }
 
 /**
@@ -1413,6 +1416,8 @@ export class Room {
         name: s.name,
         /** Conta do jogador (para o Judge dar warning); null sem login ou bot. */
         userId: s.bot ? null : s.userId,
+        /** Bando do jogador (a mini logo na frente do nome); null sem bando, sem login ou bot. */
+        crew: !s.bot && s.userId ? (this.deps.crewOf?.(s.userId) ?? null) : null,
         bounty: s.bounty,
         tier: s.tier,
         apprentice: Boolean(s.apprentice),
@@ -1529,6 +1534,7 @@ export class Room {
       // Houve a escolha do vencedor do sorteio (não quando a sala já definia quem começa).
       ...(this.state.rollWinner !== undefined ? { chooseFirst: true } : {}),
       names: this.data.seats.map((s) => s.name),
+      crews: this.data.seats.map((s) => (!s.bot && s.userId ? (this.deps.crewOf?.(s.userId) ?? null) : null)),
       deckIds: this.data.seats.map((s) => s.deckId),
       decks: this.data.seats.map((s) => s.deck),
       actions: this.data.actions,
