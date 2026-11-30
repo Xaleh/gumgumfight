@@ -107,6 +107,7 @@ export function execLifeStep(state: GameState, frame: EffectFrame, step: LifeSte
         askCards(state, frame, [...owner.life].reverse(), owner.life.length, pr('arrangeLife', `${srcName}: ordene as cartas de Vida (a primeira escolhida fica no topo).`, { source: srcName }), {
           min: owner.life.length,
           ordered: true,
+          arrange: true,
         });
         return false;
       }
@@ -177,7 +178,7 @@ export function execLifeStep(state: GameState, frame: EffectFrame, step: LifeSte
       }
       if (ps.life.length < 2) return true;
       if (!frame.choice) {
-        askCards(state, frame, [...ps.life].reverse(), ps.life.length, pr('arrangeLife', `${srcName}: ordene as cartas de Vida (a primeira escolhida fica no topo).`, { source: srcName }), { min: ps.life.length, ordered: true });
+        askCards(state, frame, [...ps.life].reverse(), ps.life.length, pr('arrangeLife', `${srcName}: ordene as cartas de Vida (a primeira escolhida fica no topo).`, { source: srcName }), { min: ps.life.length, ordered: true, arrange: true });
         return false;
       }
       const order = frame.choice.filter((u) => ps.life.includes(u));

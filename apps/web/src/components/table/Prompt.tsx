@@ -11,6 +11,7 @@ import { CardView, type Highlight } from '../CardView';
 import { type Keyed, type KeyedOptions, orderText, promptText, type TryT, useMediaQuery } from './shared';
 import { battleClash } from './CenterBand';
 import { OFF_TABLE } from './decisions';
+import { ArrangeCards, type useArrange } from './ArrangeCards';
 
 // ------------------------------------------------------------------ prompts
 
@@ -57,6 +58,8 @@ export function Prompt(props: {
   state: GameState;
   human: PlayerId | null;
   picked: string[];
+  /** Escolha só da ordem: a ordem mostrada na fileira e a que vai na resposta (`useArrange`). */
+  arrange: ReturnType<typeof useArrange>;
   onDispatch: (a: Action) => void;
   /** Desfaz no motor a ação que abriu esta escolha (só enquanto o motor permite). */
   onCancel?: () => void;
@@ -67,7 +70,7 @@ export function Prompt(props: {
   onCard: (uid: string) => void;
   highlight: (uid: string) => Highlight;
 }) {
-  const { state, human, picked, onDispatch, onCancel, cancelHint } = props;
+  const { state, human, picked, arrange, onDispatch, onCancel, cancelHint } = props;
   const { locale } = useSettings();
   const t = useT();
   const tryT = useTryT();
@@ -168,7 +171,9 @@ export function Prompt(props: {
       // "Não escolher" numa linha própria, à esquerda e acima: longe do "Confirmar" (embaixo, à direita, na
       // zona do polegar), para o toque sem querer não sair como escolha vazia.
       // Numa escolha ordenada (pôr as cartas de volta), "Manter a ordem" é a resposta comum: sem a proteção.
-      const skipRow = pending.max > 0 && pending.min === 0 && (
+      // Escolha só da ordem: as cartas se arrastam, e confirmar sem mexer manda a ordem mostrada.
+      const arranging = arrange.arrange === pending;
+      const skipRow = pending.max > 0 && pending.min === 0 && !arranging && (
         <div className="btn-row skip-row">
           {pending.ordered ? (
             <button className="btn" onClick={() => onDispatch({ type: 'choose', player: human, uids: [] })}>
@@ -195,6 +200,10 @@ export function Prompt(props: {
               <button className="btn primary" data-hotkey="confirm" onClick={() => onDispatch({ type: 'choose', player: human, uids: [] })}>
                 {t('game.continue')}
               </button>
+            ) : arranging ? (
+              <button className="btn primary" data-hotkey="confirm" onClick={() => onDispatch({ type: 'choose', player: human, uids: arrange.order })}>
+                {t('game.confirmOrder')}
+              </button>
             ) : (
               <button
                 className="btn primary"
@@ -209,15 +218,17 @@ export function Prompt(props: {
           </div>
         </>
       );
-      const order = pending.ordered && picked.length > 0 && (
-        <p className="muted small">{t('game.order', { order: orderText(t, state, picked) })}</p>
+      const order = arranging ? (
+        <p className="muted small arrange-order">{t('game.order', { order: orderText(t, state, arrange.order) })}</p>
+      ) : (
+        pending.ordered &&
+        picked.length > 0 && <p className="muted small">{t('game.order', { order: orderText(t, state, picked) })}</p>
       );
-      const options = (
-        <div className="prompt-options">
-          {offBoard.map((uid) => (
-            <CardView key={uid} state={state} uid={uid} highlight={props.highlight(uid)} onClick={() => props.onCard(uid)} />
-          ))}
-        </div>
+      const card = (uid: string) => <CardView key={uid} state={state} uid={uid} highlight={props.highlight(uid)} onClick={() => props.onCard(uid)} />;
+      const options = arranging ? (
+        <ArrangeCards className="prompt-options" cards={arrange.shown} onMove={arrange.move} render={card} />
+      ) : (
+        <div className="prompt-options">{offBoard.map(card)}</div>
       );
       if (shown || offBoard.length === pending.options.length) {
         return (
@@ -231,8 +242,10 @@ export function Prompt(props: {
                   ? offBoard.length
                     ? t('game.tapToRead')
                     : t('game.opponentSeesChoice')
-                  : pending.ordered
-                    ? t('game.tapInOrder')
+                  : arranging
+                    ? t('game.dragInOrder')
+                    : pending.ordered
+                      ? t('game.tapInOrder')
                     : pending.max === 1
                       ? t(props.quick ? 'game.tapOneQuick' : 'game.tapOneConfirm')
                       : t('game.tapToChoose')}

@@ -4073,6 +4073,30 @@ button.hint-pill::after,
 .prompt-options .card {
   flex: none;
 }
+/* Escolha só da ordem (ArrangeCards): as cartas se arrastam; o dedo em cima delas não rola a janela. */
+.arrange {
+  position: relative;
+}
+.arrange-slot {
+  position: relative;
+  flex: none;
+  touch-action: none;
+  cursor: grab;
+}
+.arrange-slot.dragging {
+  z-index: 5;
+  /* A carta arrastada não recebe o mouse (nem o destaque de quem passa por cima). */
+  pointer-events: none;
+}
+.arrange-slot.dragging .card {
+  scale: 1.06;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+}
+.arranging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
 
 .modal-backdrop {
   position: absolute;

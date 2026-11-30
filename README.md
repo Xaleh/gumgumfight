@@ -52,7 +52,8 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `DATA_DIR`      | `data`                        | Decks prontos, cartas provisórias e traduções |
 | `CARD_IMAGES`   | `on`                          | `off` desliga as imagens oficiais das cartas |
 | `CARD_API_BASE` | `https://optcgapi.com/api`    | API usada pelo importador                   |
-| `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `cardkaizoku,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
+| `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `punkrecords,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
+| `PUNK_RECORDS_BASE`, `PUNK_RECORDS_LANG` | repositório no GitHub, `english` | Espelho e idioma do Punk Records (`english-asia`, `japanese`, `chinese-taiwan`…; veja [Cadeia de fontes](#cadeia-de-fontes)) |
 | `SPOILER_SOURCES` | `optcgleaks`                | Fontes dos spoilers, em ordem de prioridade (ex.: `cardkaizoku,optcgleaks`) |
 | `CARD_CDN_URL`  | (vazio)                       | Endereço público da CDN própria das imagens (ex.: `https://cards.gumgumfight.cloud`); vazio = imagens direto das fontes (veja [CDN própria](#cdn-própria-das-imagens-cloudflare-r2)) |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | (vazio) | Conta (o Account ID ou o endpoint S3 inteiro), bucket e token do Cloudflare R2 da CDN (segredos: só no `deploy.env`) |
@@ -1644,12 +1645,12 @@ npm run cards:import -- --file resp.json  # importa uma resposta da optcgapi sal
 Cada carta pode vir de mais de uma fonte, numa ordem de prioridade definida no `deploy.env`:
 
 ```bash
-CARD_SOURCES=cardkaizoku,optcgapi        # cartas lançadas (padrão: optcgapi)
+CARD_SOURCES=punkrecords,optcgapi        # cartas lançadas (padrão: optcgapi)
 SPOILER_SOURCES=cardkaizoku,optcgleaks   # spoilers (padrão: optcgleaks)
 ```
 
-Fontes disponíveis: `optcgapi` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp` entra na
-frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
+Fontes disponíveis: `optcgapi` e `punkrecords` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp`
+entra na frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
 
 - **Por carta:** vale a primeira fonte da cadeia que tem a carta (gravada em `cards.source`, ex.: `api:cardkaizoku.com`).
   Campo **vazio** (atributo `""`, Vida do Líder, tipo cortado) é completado pela fonte seguinte; valor **diferente** não é
@@ -1671,6 +1672,25 @@ frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card
   em "Coleções para importar".
 - **Termos de uso:** os termos do Cardkaizoku pedem autorização por escrito para reproduzir o conteúdo do site. Peça antes
   de ligar a fonte na produção.
+
+**Punk Records** (`card-sources/punkrecords.ts`): [github.com/buhbbl/punk-records](https://github.com/buhbbl/punk-records) é um
+espelho estático, em JSON, da lista oficial de cartas da Bandai (gerado pelo vegapull, atualizado toda semana e no dia de cada
+lançamento), servido pelo GitHub sem API nem chave. Tem as mesmas cartas da optcgapi com o texto oficial, as artes alternativas
+e as imagens nos domínios da Bandai (já aceitos pela CDN própria), em sete idiomas. Recomendado na frente da optcgapi
+(`CARD_SOURCES=punkrecords,optcgapi`): a optcgapi deixa de ser ponto único de falha e completa o que faltar.
+
+- **Como lê:** `<PUNK_RECORDS_BASE>/<idioma>/packs.json` (coleções, com o código "OP-01" em `title_parts.label`) e um arquivo
+  por coleção pedida em `<idioma>/data/<pacote>.json`; `--all` baixa os 62. "P" são os pacotes "Promotion card" e "Other Product
+  Card". Coleção que ainda não existe no repositório simplesmente não vem (sem erro).
+- **Mapeamento:** cada impressão é uma linha; `OP01-016_p1`, `_p2`… viram artes da carta (rótulo "Parallel" na mesma coleção,
+  "SP", "Treasure Rare" ou o produto de origem: "Promo", "Other Product Card", "ONE PIECE CARD THE BEST (PRB-01)"); `_r1` é
+  reimpressão com a mesma ilustração e fica de fora. Impressões de uma carta de outra coleção (a promo de uma carta de coleção,
+  a SP de uma carta antiga) só somam artes à carta já gravada (`artOnly`, como na optcgapi). Nos Líderes o custo é a Vida; raridade por extenso vira sigla (`SuperRare` → `SR`, `SecretRare` → `SEC`,
+  `Promo` → `PR`…); `null` em poder e custo é 0 (poder 0 da Otama, Evento de custo 0). No texto, o custo "➁" vira "②",
+  "<Slash>" vira `"Slash"`, e o `[Trigger]` que vem junto do efeito é separado.
+- Só lista o que a Bandai já publicou: serve em `CARD_SOURCES`, não em `SPOILER_SOURCES`.
+- `PUNK_RECORDS_LANG` troca o idioma dos dados (`english-asia` tem 32 promos a mais, `japanese` 16 promos só japonesas);
+  `PUNK_RECORDS_BASE` aponta para um fork ou espelho.
 
 ### Spoilers (coleções ainda não lançadas)
 
@@ -1788,6 +1808,25 @@ da Ásia (`asia-en.onepiece-cardgame.com`) e japonês (`www.onepiece-cardgame.co
   mesmo com o site de spoilers mandando a foto de novo; o que a lista ainda não tem continua com a do site. No
   lançamento, a importação oficial manda a imagem dela, como sempre. Para trocar na hora: `npm run cards:import -- --images`.
 - Tudo roda junto da cópia para a CDN (importação, sincronização dos spoilers e `--images`).
+
+**Imagens que vêm por fora** (`card-cdn/local.ts`): promos que nenhuma fonte tem (as da China, por exemplo) entram de
+uma pasta de PNG/JPEG/WebP:
+
+```bash
+npm run cards:import -- --images-from ./promos-cn --images-lang cn --images-label "Promo China"
+```
+
+- Nome do arquivo: `<número da carta>[_<sufixo>].png` (ou `.jpg`, `.webp`), ex.: `P-123.png` para a impressão base e
+  `P-123_cn1.png` para uma variante. A carta precisa já existir no banco; arquivo com nome fora do padrão, de carta
+  desconhecida, que não é imagem ou acima de 4 MB é ignorado (com aviso). `--images-lang` é o idioma da chave na CDN
+  (padrão `cn`); `--images-label` é o rótulo das artes (opcional).
+- Chave no bucket: `<coleção>/<idioma>/<nome>.<ext>` (ex.: `/P/cn/P-123.png`), com o mesmo cache de um ano e `?v=`.
+  Rodar de novo com a mesma pasta não sobe nada; um arquivo que mudou sobe e troca o `?v=`.
+- A impressão base vira a imagem da carta quando ela não tem nenhuma (a carta ganha `imageLang`); se a carta já tem
+  imagem (fonte de dados ou lista oficial da Bandai), vira arte alternativa, como as variantes. O id da arte é o nome
+  do arquivo (`P-123_cn1`), e `P-123_cn` para a base.
+- O que entrou fica em `card_local_images` e é reaplicado em toda rodada da CDN: reimportar a carta ou sincronizar os
+  spoilers não desfaz nada. O `index.json` dos parceiros passa a listar essas imagens na mesma rodada.
 
 **Configuração no Cloudflare (uma vez):**
 
