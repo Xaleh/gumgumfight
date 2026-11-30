@@ -134,7 +134,7 @@ function usePictureChange() {
 
 /** Nome, perfil e login/saída da conta (no menu da conta e na gaveta). */
 function AccountBlock() {
-  const { ready, user, clientId, signIn } = useAuth();
+  const { ready, user, clientId } = useAuth();
   const t = useT();
   const picture = usePictureChange();
   if (!ready) return null;
@@ -200,7 +200,7 @@ function AccountBlock() {
       ) : clientId ? (
         <div className="account-who">
           <span className="muted small">{t('account.signInHint')}</span>
-          <GoogleButton clientId={clientId} onCredential={signIn} />
+          <GoogleButton clientId={clientId} />
         </div>
       ) : (
         <div className="account-who">

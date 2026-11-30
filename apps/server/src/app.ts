@@ -204,11 +204,11 @@ export function buildApp(
    * Código do navegador: cada navegador gera um código aleatório e o envia no
    * header x-deck-owner. Só guardamos o hash.
    */
-  const browserHash = (req: FastifyRequest): string | null => {
-    const token = req.headers['x-deck-owner'];
+  const ownerHash = (token: unknown): string | null => {
     if (typeof token !== 'string' || token.length < 16 || token.length > 128) return null;
     return createHash('sha256').update(token).digest('hex');
   };
+  const browserHash = (req: FastifyRequest): string | null => ownerHash(req.headers['x-deck-owner']);
   /** Tarefas depois do login (as rotas de apoio põem aqui a consulta à Apoia.se). */
   const afterLogin: Array<(user: User) => Promise<void>> = [];
   // API para parceiros: `Authorization: Bearer` vale como a conta dona do token (antes de todas as rotas).
@@ -218,6 +218,7 @@ export function buildApp(
     clientId: server.googleClientId ?? null,
     keys: opts.googleKeys ?? googleKeyStore(),
     browserHash,
+    ownerHash,
     adminEmails: server.adminEmails,
     afterLogin,
   });

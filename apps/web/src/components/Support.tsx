@@ -119,14 +119,14 @@ function Goal({ info }: { info: SupportInfo }) {
 function VerifyApoiase() {
   const t = useT();
   const locale = useLocale();
-  const { user, clientId, signIn, refresh } = useAuth();
+  const { user, clientId, refresh } = useAuth();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   if (!user) {
     return (
       <div className="support-verify">
         <p className="muted small">{t('support.loginToReceive')}</p>
-        {clientId && <GoogleButton clientId={clientId} onCredential={signIn} />}
+        {clientId && <GoogleButton clientId={clientId} />}
       </div>
     );
   }

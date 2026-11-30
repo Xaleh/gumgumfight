@@ -93,8 +93,52 @@ type Screen =
 
 /** Partida online aberta nesta aba: ao recarregar a página, volta direto para ela. */
 const OPEN_MATCH = 'gumgum.openMatch';
+/**
+ * Tela de navegar aberta nesta aba (torneio, liga, bando…): o login com Google leva a página ao
+ * Google e volta, e a pessoa deve cair na mesma tela, não no menu.
+ */
+const LOGIN_SCREEN = 'gumgum.loginScreen';
+
+/** A parte da tela que dá para reabrir depois do login (só telas de navegar, sem `back`), ou null. */
+function loginScreen(s: Screen): Screen | null {
+  const str = (v: unknown) => (typeof v === 'string' && v.length <= 200 ? v : undefined);
+  switch (s.name) {
+    case 'stats':
+    case 'learn':
+    case 'team':
+    case 'watch-list':
+    case 'admin':
+    case 'coverage':
+      return { name: s.name };
+    case 'tournaments':
+      return { name: 'tournaments', ...(str(s.id) ? { id: s.id } : {}), ...(s.lobby === true ? { lobby: true } : {}) };
+    case 'league':
+      return { name: 'league', ...(str(s.id) ? { id: s.id } : {}) };
+    case 'profile':
+      return str(s.id) ? { name: 'profile', id: s.id } : null;
+    case 'crews': {
+      const link = s.link && (str(s.link.id) || str(s.link.code)) ? { ...(str(s.link.id) ? { id: s.link.id } : {}), ...(str(s.link.code) ? { code: s.link.code } : {}) } : undefined;
+      return { name: 'crews', ...(link ? { link } : {}) };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Voltando do login com Google (o servidor deixou o resultado num cookie): a tela de antes, ou null. */
+function screenBeforeLogin(): Screen | null {
+  if (!document.cookie.split(';').some((p) => p.trim().startsWith('gg_login_result='))) return null;
+  try {
+    const s = JSON.parse(sessionStorage.getItem(LOGIN_SCREEN) ?? 'null') as Screen | null;
+    return s && typeof s === 'object' && typeof s.name === 'string' ? loginScreen(s) : null;
+  } catch {
+    return null;
+  }
+}
 
 function savedScreen(): Screen {
+  const beforeLogin = screenBeforeLogin();
+  if (beforeLogin) return beforeLogin;
   try {
     const s = JSON.parse(sessionStorage.getItem(OPEN_MATCH) ?? 'null') as Screen | null;
     const tournament = s && 'tournament' in s && typeof s.tournament === 'string' ? s.tournament : undefined;
@@ -221,6 +265,9 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
     try {
       if (screen.name === 'online' || screen.name === 'watch' || screen.name === 'yonko-online') sessionStorage.setItem(OPEN_MATCH, JSON.stringify(screen));
       else sessionStorage.removeItem(OPEN_MATCH);
+      const forLogin = loginScreen(screen);
+      if (forLogin) sessionStorage.setItem(LOGIN_SCREEN, JSON.stringify(forLogin));
+      else sessionStorage.removeItem(LOGIN_SCREEN);
     } catch {
       /* sem armazenamento */
     }

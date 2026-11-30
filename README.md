@@ -1286,6 +1286,17 @@ assinatura (com as chaves públicas do Google), o emissor, o Client ID e a valid
 cookie `HttpOnly` / `SameSite=Lax` (e `Secure` em HTTPS). O banco guarda só o id da conta Google, nome, e-mail e foto
 (`users`) e o hash do token de cada sessão (`sessions`). O login é opcional: sem ele tudo continua funcionando como antes.
 
+O botão funciona **por redirecionamento**, sem popup (o popup ficava em branco em navegadores de dentro de apps, como
+o do WhatsApp e o do Instagram, e em alguns celulares): a página vai ao Google, que volta com um formulário para
+`POST /api/auth/google/redirect`. Antes de sair, a página grava o cookie `gg_login` (só para `/api/auth/google`) com
+um `nonce` aleatório, que também vai no pedido ao Google e volta dentro do ID token, a página de onde saiu e o código
+do navegador. O servidor só abre a sessão se o `nonce` do token bater com o do cookie (ou, na falta dele, o
+`g_csrf_token` do formulário com o cookie do Google): assim um site de fora não consegue entrar com outra conta no
+seu navegador. Depois redireciona de volta (só para caminhos do próprio site) com o resultado no cookie
+`gg_login_result`, que a página lê e apaga. A tela aberta (torneio, liga, estatísticas…) fica guardada na aba
+(`sessionStorage`) e volta junto. A exceção é a janela de reportar um problema na mesa, que usa o popup
+(`POST /api/auth/google` com o ID token) para não sair da partida.
+
 - **No primeiro login**, os decks e o perfil de estatísticas criados naquele navegador passam para a conta. Se a conta
   já tinha perfil, as partidas do navegador vão para ele.
 - **Foto da conta**: no menu da conta, "Trocar foto" (ou o clique no avatar) envia uma imagem própria no lugar da
@@ -1306,14 +1317,17 @@ cookie `HttpOnly` / `SameSite=Lax` (e `Secure` em HTTPS). O banco guarda só o i
    configure a **tela de consentimento OAuth** (tipo *Externo*; só os escopos básicos: e-mail, perfil e openid).
 2. **Credenciais → Criar credenciais → ID do cliente OAuth**, tipo **Aplicativo da Web**. Em **Origens JavaScript
    autorizadas**, inclua `https://gumgumfight.app`, `http://localhost:5173` e `http://localhost` (o botão do
-   Google exige as duas formas do localhost). Não é preciso URI de redirecionamento nem a chave secreta.
+   Google exige as duas formas do localhost). Em **URIs de redirecionamento autorizados**, inclua
+   `https://gumgumfight.app/api/auth/google/redirect` e `http://localhost:5173/api/auth/google/redirect` (o login
+   volta por elas; sem isso o Google mostra o erro `redirect_uri_mismatch`). Não é preciso a chave secreta.
 3. Copie o **ID do cliente** (termina em `.apps.googleusercontent.com`). Ele não é segredo: vai para todo navegador.
    - **Desenvolvimento:** crie um arquivo `.env` na raiz do projeto com `GOOGLE_CLIENT_ID=...` (o arquivo é ignorado
      pelo git) e reinicie o `npm run dev`.
    - **Produção:** no GitHub → Settings → Secrets and variables → Actions → aba **Variables** → *New
      repository variable* `GOOGLE_CLIENT_ID`. O próximo deploy grava o valor em `shared/deploy.env` na VM.
 
-Sem `GOOGLE_CLIENT_ID`, o botão não aparece e `POST /api/auth/google` responde 503.
+Sem `GOOGLE_CLIENT_ID`, o botão não aparece, `POST /api/auth/google` responde 503 e a volta do Google por
+`/api/auth/google/redirect` mostra o aviso de login desligado.
 
 ## API para parceiros (apps que agem em nome do usuário)
 

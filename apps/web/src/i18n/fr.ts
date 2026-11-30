@@ -2930,6 +2930,7 @@ export default {
   'errors.loginExpired': 'Connexion expirée ; réessayez.',
   'errors.googleLoginOff': 'La connexion Google n’est pas configurée sur ce serveur.',
   'errors.googleCredentialMissing': 'Identifiant Google manquant.',
+  'errors.loginCsrf': 'Impossible de confirmer la connexion dans ce navigateur. Réessayez.',
   'errors.googleKeysUnavailable': 'Clés Google indisponibles ({status})',
   'errors.googleTokenMalformed': 'Jeton Google mal formé.',
   'errors.googleTokenBadAlg': 'Le jeton Google a une signature inattendue.',
