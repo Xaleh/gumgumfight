@@ -1354,8 +1354,12 @@ export function listYonkoTables(db: DB): Array<{ id: string; data: string }> {
  *   oficial com outro identificador); sem arte nova, continuam até a fonte oficial ter as dela;
  * - nova rodada do feed de spoilers (`feed`): quem manda nas artes do feed é o feed (as que ele
  *   não traz mais saem).
+ *
+ * A gravada que é a mesma impressão de uma nova (mesmo id, ou o mesmo arquivo: `imageHashes`) não
+ * se repete: o id dela vira apelido da nova (`CardArt.aliases`), e a escolha feita nos decks com
+ * ele continua valendo. Os apelidos já gravados passam adiante.
  */
-function keepArts(card: CardData, storedData: string, from: { official: boolean; feed: boolean }): CardData {
+function keepArts(db: DB, card: CardData, storedData: string, from: { official: boolean; feed: boolean }): CardData {
   let stored: CardArt[] | undefined;
   try {
     stored = (JSON.parse(storedData) as CardData).arts;
@@ -1363,15 +1367,61 @@ function keepArts(card: CardData, storedData: string, from: { official: boolean;
     return card;
   }
   if (!stored?.length) return card;
-  // Pelo id da arte, não pela URL: a mesma arte já copiada para a CDN própria tem outro endereço.
-  const seen = new Set([card.imageUrl, ...(card.arts ?? []).flatMap((a) => [a.imageUrl, a.id, printKey(a.id)])]);
-  let extra = stored.filter((a) => !seen.has(a.imageUrl) && !seen.has(a.id) && !seen.has(printKey(a.id)));
+  const hashOf = imageHashes(db);
+  const fresh = (card.arts ?? []).map((a) => ({ ...a }));
+  const mainHash = hashOf(card.imageUrl);
+  const keys = (id: string) => [id, printKey(id)];
+  /** A arte nova que é a gravada `a`; null = é a imagem principal; undefined = nenhuma. */
+  const twinOf = (a: CardArt): CardArt | null | undefined => {
+    if (a.imageUrl === card.imageUrl) return null;
+    // Pelo id da arte, não só pela URL: a mesma arte já copiada para a CDN própria tem outro endereço.
+    const byId = fresh.find((f) => f.imageUrl === a.imageUrl || keys(f.id).some((k) => keys(a.id).includes(k)));
+    if (byId) return byId;
+    // Pelo conteúdo: a lista oficial e a optcgapi dão ids diferentes ao mesmo arquivo ("OP05-067_P1" e "OP05-067_p1").
+    const hash = hashOf(a.imageUrl);
+    if (!hash) return undefined;
+    if (hash === mainHash) return null;
+    return fresh.find((f) => hashOf(f.imageUrl) === hash);
+  };
+  const addAliases = (to: CardArt, from: CardArt) => {
+    const ids = [...(to.aliases ?? []), ...(from.id !== to.id ? [from.id] : []), ...(from.aliases ?? [])].filter((id) => id !== to.id);
+    if (ids.length) to.aliases = [...new Set(ids)];
+  };
+  let extra: CardArt[] = [];
+  for (const a of stored) {
+    const twin = twinOf(a);
+    if (twin) addAliases(twin, a);
+    if (twin !== undefined) continue;
+    // Duas gravadas com o mesmo arquivo: fica a primeira.
+    const hash = hashOf(a.imageUrl);
+    const same = hash ? extra.find((e) => hashOf(e.imageUrl) === hash) : undefined;
+    if (same) {
+      const copy = { ...same };
+      addAliases(copy, a);
+      extra = extra.map((e) => (e === same ? copy : e));
+    } else extra.push(a);
+  }
+  if (fresh.some((f) => f.aliases)) card = { ...card, arts: fresh };
   // Arte oficial com a imagem de outra carta (gravada antes de `imageOfOtherCard` existir): sai.
   if (from.official) extra = extra.filter((a) => a.spoiler || !imageOfOtherCard(card.id, a.id));
   const storedIds = new Set(stored.flatMap((a) => [a.id, printKey(a.id)]));
   const newOfficialArt = from.official && (card.arts ?? []).some((a) => !a.spoiler && !storedIds.has(a.id) && !storedIds.has(printKey(a.id)));
   if (newOfficialArt || from.feed) extra = extra.filter((a) => !a.spoiler);
   return extra.length ? { ...card, arts: [...(card.arts ?? []), ...extra] } : card;
+}
+
+/**
+ * Hash do conteúdo de uma imagem: o `?v=` do endereço na CDN própria, ou o da cópia já feita do
+ * endereço de origem (`card_images`). Sem cópia, undefined.
+ */
+function imageHashes(db: DB): (url: string | undefined) => string | undefined {
+  const query = db.prepare("SELECT hash FROM card_images WHERE source_url = ? AND object_key <> '' AND hash <> ''");
+  const memo = new Map<string, string | undefined>();
+  return (url) => {
+    if (!url) return undefined;
+    if (!memo.has(url)) memo.set(url, url.match(/[?&]v=([0-9a-f]+)/)?.[1] ?? (query.get(url) as { hash: string } | undefined)?.hash);
+    return memo.get(url);
+  };
 }
 
 /**
@@ -1415,7 +1465,7 @@ function keepMirrored(db: DB, card: CardData, storedData: string): CardData {
  * uma carta antiga que sai numa coleção nova. Devolve o JSON novo da carta, ou null se não há
  * arte nova. Arte oficial nova tira as do site de spoilers (ver `keepArts`).
  */
-function addArts(storedData: string, arts: CardArt[]): string | null {
+function addArts(db: DB, storedData: string, arts: CardArt[]): string | null {
   let stored: CardData;
   try {
     stored = JSON.parse(storedData) as CardData;
@@ -1424,7 +1474,10 @@ function addArts(storedData: string, arts: CardArt[]): string | null {
   }
   // A imagem principal também pelo id: a cópia na CDN própria tem outro endereço e o mesmo nome de arquivo.
   const have = new Set([stored.imageUrl, stored.imageUrl && artId(stored.imageUrl), ...(stored.arts ?? []).flatMap((a) => [a.imageUrl, a.id, printKey(a.id)])]);
-  const fresh = arts.filter((a) => !have.has(a.imageUrl) && !have.has(a.id) && !have.has(printKey(a.id)));
+  // E pelo conteúdo: o mesmo arquivo com outro id (ver `keepArts`).
+  const hashOf = imageHashes(db);
+  const hashes = new Set([stored.imageUrl, ...(stored.arts ?? []).map((a) => a.imageUrl)].map(hashOf).filter(Boolean));
+  const fresh = arts.filter((a) => !have.has(a.imageUrl) && !have.has(a.id) && !have.has(printKey(a.id)) && !hashes.has(hashOf(a.imageUrl)));
   if (!fresh.length) return null;
   const official = fresh.some((a) => !a.spoiler);
   const kept = (stored.arts ?? []).filter((a) => !official || !a.spoiler);
@@ -1567,7 +1620,7 @@ export function upsertCards(
       }
       if (!opts.provisional && opts.artOnly?.has(c.id)) {
         if (row && !row.provisional) {
-          const data = addArts(row.data, c.arts ?? []);
+          const data = addArts(db, row.data, c.arts ?? []);
           if (data) {
             setData.run(data, c.id);
             written++;
@@ -1583,7 +1636,7 @@ export function upsertCards(
         const stored = JSON.parse(row.data) as CardData;
         if (stored.imageUrl) c = { ...c, imageUrl: stored.imageUrl, ...(stored.imageLang ? { imageLang: stored.imageLang } : {}) };
       }
-      if (row) c = keepArts(c, row.data, from);
+      if (row) c = keepArts(db, c, row.data, from);
       if (row && opts.provisional) c = keepOfficialImage(db, c, row.data);
       else if (row) c = keepMirrored(db, c, row.data);
       write.run({

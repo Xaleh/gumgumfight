@@ -4,17 +4,23 @@
 // instância leva a URL da arte escolhida (`CardInstance.art`), e a visão de cada jogador só copia
 // a arte das cartas que ele vê: a arte não revela nada da mão ou do deck do oponente.
 
-import type { CardData, DeckList, GameState } from './types';
+import type { CardArt, CardData, DeckList, GameState } from './types';
 
 type ArtSource = Pick<CardData, 'imageUrl' | 'arts'>;
 type Lookup = Map<string, ArtSource> | ((id: string) => ArtSource | undefined);
 
 const lookup = (cards: Lookup, id: string) => (typeof cards === 'function' ? cards(id) : cards.get(id));
 
+/** A arte `artId` da carta, também por um identificador antigo da mesma imagem (`CardArt.aliases`). */
+export function findArt(card: Pick<CardData, 'arts'> | undefined, artId: string | null | undefined): CardArt | undefined {
+  if (!artId || !card?.arts) return undefined;
+  return card.arts.find((a) => a.id === artId) ?? card.arts.find((a) => a.aliases?.includes(artId));
+}
+
 /** Imagem da carta com a arte `artId` (arte inexistente = a imagem normal; carta sem imagem = imagens desligadas). */
 export function artImage(card: ArtSource, artId?: string): string | undefined {
   if (!card.imageUrl) return undefined;
-  return (artId ? card.arts?.find((a) => a.id === artId)?.imageUrl : undefined) ?? card.imageUrl;
+  return findArt(card, artId)?.imageUrl ?? card.imageUrl;
 }
 
 /** A carta com a imagem da arte escolhida (a mesma carta, se não muda nada). */
@@ -36,7 +42,8 @@ const deckIds = (deck: Pick<DeckList, 'leader' | 'cards'>) => new Set([deck.lead
 
 /**
  * Só as escolhas que valem: carta que está no deck e arte que a carta tem. Uma arte que sumiu
- * (carta reimportada) volta para a imagem normal sem impedir nada. Sem escolhas = `undefined`.
+ * (carta reimportada) volta para a imagem normal sem impedir nada; a escolha feita com um
+ * identificador antigo da mesma imagem passa para o atual. Sem escolhas = `undefined`.
  */
 export function cleanArts(deck: Pick<DeckList, 'leader' | 'cards' | 'arts'>, cards: Lookup): Record<string, string> | undefined {
   if (!deck.arts || typeof deck.arts !== 'object') return undefined;
@@ -44,7 +51,8 @@ export function cleanArts(deck: Pick<DeckList, 'leader' | 'cards' | 'arts'>, car
   const out: Record<string, string> = {};
   for (const [id, art] of Object.entries(deck.arts)) {
     if (typeof art !== 'string' || !ids.has(id)) continue;
-    if (lookup(cards, id)?.arts?.some((a) => a.id === art)) out[id] = art;
+    const found = findArt(lookup(cards, id), art);
+    if (found) out[id] = found.id;
   }
   return Object.keys(out).length ? out : undefined;
 }

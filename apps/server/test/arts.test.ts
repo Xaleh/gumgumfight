@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CardData } from '@gumgum/engine';
+import { type CardData, cleanArts } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { importBodies } from '../src/card-import';
@@ -118,6 +118,62 @@ describe('importação das artes alternativas', () => {
 // A resposta de uma coleção só (o que a sincronização dos spoilers baixa no lançamento) traz as
 // cartas antigas reimpressas nela com arte nova (SP) sem a impressão original: foi assim que a
 // optcgapi publicou o OP-17 (EB04-007_p2, OP12-056_p2, ST27-005_p1…).
+describe('a mesma arte gravada com outro id (lista oficial x optcgapi)', () => {
+  const CDN = 'https://cards.test/OP05/en';
+  const BANDAI = 'https://en.onepiece-cardgame.com/images/cardlist/card';
+  const API = { provisional: false, source: 'api:teste' };
+  const zoro = (arts: CardData['arts']): CardData => ({
+    id: 'OP05-067', name: 'Zoro-Juurou', category: 'character', colors: ['purple'], cost: 3, power: 4000, types: [], text: '', set: 'OP05',
+    imageUrl: `${BANDAI}/OP05-067.png`, arts,
+  });
+  // Lista oficial (Punk Records): ids "_P", imagens na Bandai.
+  const official = zoro([
+    { id: 'OP05-067_P1', imageUrl: `${BANDAI}/OP05-067_p1.png`, label: 'Parallel' },
+    { id: 'OP05-067_P2', imageUrl: `${BANDAI}/OP05-067_p2.png`, label: 'Promo' },
+    { id: 'OP05-067_P4', imageUrl: `${BANDAI}/OP05-067_p4.png`, label: 'SP' },
+  ]);
+
+  function setup() {
+    const db = openDb(':memory:');
+    const copy = db.prepare("INSERT INTO card_images (source_url, object_key, hash, lang, content_type, bytes) VALUES (?, ?, ?, 'en', 'image/png', 1)");
+    copy.run(`${BANDAI}/OP05-067.png`, 'OP05/en/OP05-067.png', 'aaaa00000000');
+    copy.run(`${BANDAI}/OP05-067_p1.png`, 'OP05/en/OP05-067_p1.png', 'aaaa11111111');
+    copy.run(`${BANDAI}/OP05-067_p2.png`, 'OP05/en/OP05-067_p2.png', 'aaaa22222222');
+    copy.run(`${BANDAI}/OP05-067_p4.png`, 'OP05/en/OP05-067_p4.png', 'aaaa44444444');
+    // Gravadas antes pela optcgapi, já na CDN: ids "_p" (e um com sufixo), o hash do arquivo no `?v=`.
+    upsertCards(db, [zoro([
+      { id: 'OP05-067_p1', imageUrl: `${CDN}/OP05-067_p1.png?v=aaaa11111111`, label: 'Alternate Art' },
+      { id: 'OP05-067_p4', imageUrl: `${CDN}/OP05-067_p4.png?v=aaaa44444444`, label: 'SP' },
+      // Mesmo número, outra arte: fica.
+      { id: 'OP05-067_p2', imageUrl: `${CDN}/OP05-067_p2.jpg?v=bbbb22222222`, label: 'Alternate Art' },
+      { id: 'OP05-067_p1_xYz1234', imageUrl: `${CDN}/OP05-067_p1_xYz1234.png?v=aaaa11111111`, label: 'Dash Pack' },
+      // A imagem principal repetida como arte: sai.
+      { id: 'OP05-067_p9', imageUrl: `${CDN}/OP05-067_p9.png?v=aaaa00000000` },
+    ])], API);
+    return db;
+  }
+  const summary = (db: ReturnType<typeof openDb>) =>
+    getCards(db, ['OP05-067'])[0].arts?.map((a) => `${a.id}${a.aliases ? ` <- ${a.aliases.join(',')}` : ''}`);
+
+  it('a importação oficial tira a cópia com o mesmo arquivo e guarda o id dela como apelido', () => {
+    const db = setup();
+    upsertCards(db, [official], API);
+    expect(summary(db)).toEqual(['OP05-067_P1 <- OP05-067_p1,OP05-067_p1_xYz1234', 'OP05-067_P2', 'OP05-067_P4 <- OP05-067_p4', 'OP05-067_p2']);
+    // A próxima importação não traz os apelidos, e eles continuam.
+    upsertCards(db, [official], API);
+    expect(summary(db)).toEqual(['OP05-067_P1 <- OP05-067_p1,OP05-067_p1_xYz1234', 'OP05-067_P2', 'OP05-067_P4 <- OP05-067_p4', 'OP05-067_p2']);
+  });
+
+  it('o deck com a escolha antiga continua com a mesma imagem', () => {
+    const db = setup();
+    upsertCards(db, [official], API);
+    const known = new Map(getCards(db, ['OP05-067']).map((c) => [c.id, c]));
+    const deck = { leader: 'OP01-001', cards: [{ id: 'OP05-067', count: 4 }] };
+    expect(cleanArts({ ...deck, arts: { 'OP05-067': 'OP05-067_p1_xYz1234' } }, known)).toEqual({ 'OP05-067': 'OP05-067_P1' });
+    expect(cleanArts({ ...deck, arts: { 'OP05-067': 'OP05-067_p2' } }, known)).toEqual({ 'OP05-067': 'OP05-067_p2' });
+  });
+});
+
 describe('carta antiga reimpressa numa coleção nova (SP)', () => {
   const zoro = [
     row({ card_set_id: 'EB04-007', card_name: 'Roronoa Zoro', set_name: 'Extra Booster 04', set_id: 'OP15-EB04', card_image_id: 'EB04-007', card_image: `${IMG}/EB04-007_TLnEm4i.jpg` }),

@@ -7,6 +7,7 @@ import {
   type Color,
   DECK_SIZE,
   FORMATS,
+  findArt,
   formatIssues,
   formatDeckList,
   formatLabel,
@@ -1154,7 +1155,7 @@ export function DeckBuilder({
       {artPicker && (
         <ArtPicker
           card={artPicker}
-          current={draft.arts.get(artPicker.id) ?? null}
+          current={findArt(artPicker, draft.arts.get(artPicker.id))?.id ?? null}
           onChoose={(artId) => {
             chooseArt(artPicker.id, artId);
             setArtPicker(null);
