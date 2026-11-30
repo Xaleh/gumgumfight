@@ -305,6 +305,9 @@ export function TournamentsBlock({
   );
 }
 
+/** As seis cores de carta (com nome traduzido em `deck.color.*`). */
+const CARD_COLORS = new Set(['red', 'green', 'blue', 'purple', 'black', 'yellow']);
+
 export function MetaBlock({ onStats }: { onStats: () => void }) {
   const t = useT();
   const stats = usePoll(() => api.stats({ days: '7' }), 5 * 60_000);
@@ -326,11 +329,21 @@ export function MetaBlock({ onStats }: { onStats: () => void }) {
         top.map((l, i) => {
           const info = stats.cards[l.leader];
           const color = info?.colors[0] === 'blue' ? 'blue-card' : (info?.colors[0] ?? 'red');
+          const colorNames = (info?.colors ?? []).filter((c) => CARD_COLORS.has(c)).map((c) => t(`deck.color.${c}` as MessageKey));
           return (
             <div key={l.leader} className="meta-row" style={{ ['--card-color' as string]: `var(--${color})` }}>
               <span className="meta-rank">{i + 1}</span>
               <div className="meta-name">
-                <span>{info?.name ?? l.leader}</span>
+                <span className="meta-name-line">
+                  <span className="meta-leader">{info?.name ?? l.leader}</span>
+                  {/* Com a cor ao lado: o mesmo Líder aparece em cores diferentes (Luffy Roxo, Luffy Verde). */}
+                  {colorNames.length > 0 && (
+                    <span className="meta-color">
+                      <i aria-hidden="true" />
+                      {colorNames.join('/')}
+                    </span>
+                  )}
+                </span>
                 <div className="meta-bar">
                   <i style={{ width: `${Math.max(4, Math.round((l.games / max) * 100))}%` }} />
                 </div>

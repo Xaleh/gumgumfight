@@ -358,16 +358,16 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
   const pageNav: { nav: NavItem[]; extra: NavItem[] } = {
     nav: [
       { key: 'play', label: t('menu.navPlay'), icon: 'swords', onClick: () => flip(-1, { name: 'menu' }) },
+      { key: 'builder', label: t('menu.navMyDecks'), icon: 'deck', current: screen.name === 'builder', onClick: () => setScreen({ name: 'builder' }) },
+      { key: 'watch', label: t('menu.navWatch'), icon: 'eye', current: screen.name === 'watch-list', onClick: () => setScreen({ name: 'watch-list' }) },
+      { key: 'stats', label: t('menu.navStats'), icon: 'chart', current: screen.name === 'stats', onClick: () => setScreen({ name: 'stats' }) },
       { key: 'learn', label: t('menu.navLearn'), icon: 'learn', current: screen.name === 'learn', onClick: () => setScreen({ name: 'learn' }) },
       { key: 'daily', label: t('daily.nav'), icon: 'star', onClick: () => setScreen({ name: 'daily' }) },
-      { key: 'builder', label: t('menu.navDecks'), icon: 'deck', current: screen.name === 'builder', onClick: () => setScreen({ name: 'builder' }) },
       { key: 'tournaments', label: t('menu.navTournaments'), icon: 'crown', current: screen.name === 'tournaments', onClick: () => setScreen({ name: 'tournaments' }) },
       { key: 'league', label: t('league.nav'), icon: 'trophy', current: screen.name === 'league', onClick: () => setScreen({ name: 'league' }) },
       { key: 'crews', label: t('crew.nav'), icon: 'flag', current: screen.name === 'crews', onClick: () => setScreen({ name: 'crews' }) },
       // A folha de amigos mora na tela inicial: abre lá.
       { key: 'friends', label: t('friends.nav'), icon: 'user', onClick: () => setScreen({ name: 'menu', friendLink: { open: true, at: Date.now() } }) },
-      { key: 'watch', label: t('menu.navWatch'), icon: 'eye', current: screen.name === 'watch-list', onClick: () => setScreen({ name: 'watch-list' }) },
-      { key: 'stats', label: t('menu.navStats'), icon: 'chart', current: screen.name === 'stats', onClick: () => setScreen({ name: 'stats' }) },
     ],
     extra: [
       { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: () => setScreen({ name: 'sandbox' }) },

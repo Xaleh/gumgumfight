@@ -46,7 +46,7 @@ test.describe('a tela vira como página', () => {
     const turns = await countTurns(page);
     // Pelos links do rodapé: o menu está rolado até o fim quando a página vira.
     const nav = page.getByRole('navigation', { name: label('menu.footerNav') });
-    for (const [i, section] of (['menu.navStats', 'menu.navTournaments', 'menu.navDecks'] as const).entries()) {
+    for (const [i, section] of (['menu.navStats', 'menu.navTournaments', 'menu.navMyDecks'] as const).entries()) {
       await nav.getByRole('button', { name: label(section), exact: true }).click();
       await expect(home(page)).toBeHidden();
       await expect(turning(page)).toHaveCount(0);
@@ -57,9 +57,10 @@ test.describe('a tela vira como página', () => {
       await expect(turning(page)).toHaveCount(0);
       expect(await turns()).toBe(2 * i + 2);
     }
-    // A confirmação do deck e a mesa abrem na hora.
+    // As opções do bot, a confirmação do deck e a mesa abrem na hora.
     await home(page).click();
-    await page.getByRole('dialog').getByRole('button', { name: label('menu.battle'), exact: true }).click();
+    await page.getByRole('dialog', { name: label('menu.vsBot') }).getByRole('button', { name: label('menu.battle'), exact: true }).click();
+    await page.getByRole('dialog', { name: label('deckConfirm.title') }).getByRole('button', { name: label('menu.battle'), exact: true }).click();
     await expect(page.locator('.game')).toBeVisible();
     expect(await turns()).toBe(6);
   });
@@ -77,7 +78,7 @@ test.describe('a tela vira como página', () => {
     await expect(home(page)).toBeVisible();
     expect(await turns()).toBe(0);
     // As estatísticas mantêm a fila: a tela vira e a busca minimizada continua lá.
-    await page.getByRole('button', { name: label('menu.myStats'), exact: true }).click();
+    await page.getByRole('button', { name: label('menu.navStats'), exact: true }).first().click();
     await expect(page.getByRole('button', { name: label('stats.backMenu'), exact: true })).toBeVisible();
     await expect(turning(page)).toHaveCount(0);
     expect(await turns()).toBe(1);

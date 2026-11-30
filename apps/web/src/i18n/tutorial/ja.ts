@@ -6,7 +6,6 @@ export default {
   'menu.navLearn': '遊び方',
   'menu.learnLink': 'はじめての方はチュートリアルへ',
   'menu.learnKicker': 'はじめてですか？',
-  'menu.learnTitle': 'ワンピースカードゲームをゼロから学ぼう',
   'menu.learnSub': '本物の対戦テーブルで学ぶ{n}本の短いレッスン。デッキは用意済み、ログイン不要です。',
   'menu.learnStart': 'チュートリアルを始める',
   'menu.learnContinue': 'チュートリアルの続き',

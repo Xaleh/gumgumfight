@@ -680,8 +680,11 @@ pela **OPTCG Logpose API** do Matheus (`https://optcg-api.vercel.app/docs`). É 
 
 A tela inicial tem um card para cada modo: **Ranqueada**, **Partida rápida** (casual), **Sala privada** (criar uma
 sala gera um código de 6 letras e um link `/?sala=CÓDIGO` para enviar a quem vai jogar), **Contra o bot** e
-**Torneios**. Todos usam o **deck equipado** e o formato escolhidos na faixa acima dos cards. Quem recarrega a página ou
-troca de aparelho encontra "Voltar à partida" no topo da mesma tela.
+**Torneios**. Todos usam o **deck equipado** e o formato escolhidos no card do alto da tela (junto do **Jogar agora**,
+que rola até os modos). Os cards têm a mesma estrutura e nenhum formulário: as opções da **Partida rápida** (Líder do
+oponente), da **Sala privada** (cartas, mãos liberadas, entrar com um código) e do **bot** (oponente, cartas, quem
+começa, nível e estilo) abrem numa janela depois do clique; o link de convite já abre a da sala privada. Quem recarrega
+a página ou troca de aparelho encontra "Voltar à partida" no topo da mesma tela.
 
 Os cards mostram ao vivo quantas partidas estão em andamento e quantas pessoas estão na fila de cada modo, e o
 cabeçalho mostra quantas pessoas estão conectadas. Esses números vêm de `GET /api/online/stats` (só contagens, sem

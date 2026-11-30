@@ -15,14 +15,13 @@ export async function openHome(page: Page) {
  */
 export async function startBotMatch(page: Page) {
   await openHome(page);
-  // Nível e quem começa ficam na folha "Opções do bot"; o nome do botão começa por aí e segue com o que está escolhido.
-  await page.getByRole('button', { name: new RegExp(`^${label('menu.botOptions')}`) }).click();
-  const options = page.getByRole('dialog');
+  // O card "Contra o bot" abre a janela com as opções (oponente, cartas, quem começa, nível e estilo).
+  await page.getByRole('button', { name: label('menu.battle'), exact: true }).click();
+  const options = page.getByRole('dialog', { name: label('menu.vsBot') });
   await options.getByRole('button', { name: label('menu.botEasy'), exact: true }).click();
   await options.getByRole('button', { name: label('menu.you'), exact: true }).click();
-  await options.getByRole('button', { name: label('common.ok'), exact: true }).click();
+  await options.getByRole('button', { name: label('menu.battle'), exact: true }).click();
   await expect(options).toBeHidden();
-  await page.getByRole('button', { name: label('menu.battle'), exact: true }).click();
   // Confirmação do deck equipado.
   const confirm = page.getByRole('dialog');
   await expect(confirm.getByRole('heading', { name: label('deckConfirm.title') })).toBeVisible();
