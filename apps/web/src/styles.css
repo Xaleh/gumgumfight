@@ -1765,6 +1765,24 @@ input[type='number'] {
   background: var(--brand-red);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-red) 22%, transparent);
 }
+.live-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* "Ao vivo agora" no alto da Home: largura inteira, as partidas lado a lado em tela larga. */
+.live-top .live-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.live-top .live-row {
+  padding: 10px 12px;
+  border-top: 0;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
 .live-row {
   display: flex;
   align-items: center;

@@ -1068,6 +1068,9 @@ export function Menu({
           )
         )}
 
+        {/* Sugestão da comunidade: quem chega já vê alguém jogando, antes de tudo o mais. */}
+        <LiveNow onWatch={onWatchRoom} onAll={onWatch} top />
+
         <LearnBanner onLearn={onLearn} />
         <DailyBanner onOpen={onDaily} />
         <InstallBanner />
@@ -1339,7 +1342,6 @@ export function Menu({
         </section>
 
         <div className="home-blocks">
-          <LiveNow onWatch={onWatchRoom} onAll={onWatch} />
           <TournamentsBlock list={tournaments} onOpen={onTournaments} />
           <LeagueBlock onOpen={onLeague} onCrews={onCrews} />
           <MetaBlock onStats={onStats} />

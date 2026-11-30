@@ -1,4 +1,4 @@
-// Blocos de baixo da Home: partidas ao vivo, torneios e Líderes mais jogados da semana.
+// Blocos da Home: partidas ao vivo (no alto), torneios e Líderes mais jogados da semana.
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -89,12 +89,16 @@ function LiveRow({ room, onWatch }: { room: LiveRoom; onWatch: (t: WatchTarget) 
   );
 }
 
-export function LiveNow({ onWatch, onAll }: { onWatch: (t: WatchTarget) => void; onAll: () => void }) {
+/**
+ * "Ao vivo agora": até 3 partidas públicas para assistir. `top`: no alto da Home, largura
+ * inteira, com as partidas lado a lado em tela larga.
+ */
+export function LiveNow({ onWatch, onAll, top }: { onWatch: (t: WatchTarget) => void; onAll: () => void; top?: boolean }) {
   const t = useT();
   const live = usePoll(() => api.online.live(), 15_000);
   const rooms = (live?.rooms ?? []).filter((r) => !r.mine && r.players.length === 2).slice(0, 3);
   return (
-    <section className="home-block" aria-labelledby="home-live">
+    <section className={top ? 'home-block live-top' : 'home-block'} aria-labelledby="home-live">
       <div className="block-head">
         <h2 id="home-live">
           <span className="rec-dot" />
@@ -107,7 +111,11 @@ export function LiveNow({ onWatch, onAll }: { onWatch: (t: WatchTarget) => void;
       {live === null ? (
         <p className="block-empty">{t('common.loading')}</p>
       ) : rooms.length ? (
-        rooms.map((r) => <LiveRow key={r.id} room={r} onWatch={onWatch} />)
+        <div className="live-list">
+          {rooms.map((r) => (
+            <LiveRow key={r.id} room={r} onWatch={onWatch} />
+          ))}
+        </div>
       ) : (
         <p className="block-empty">{t('home.noLive')}</p>
       )}
