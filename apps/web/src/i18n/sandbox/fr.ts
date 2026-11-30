@@ -52,6 +52,20 @@ const sandbox = {
   'sandbox.issue.tooManyCards': '{side} : les cartes de la table et la Vie dépassent {max}.',
   'sandbox.issue.tooManyDon': '{side} : plus de DON!! que les {max} du deck DON!!.',
   'sandbox.issue.life': '{side} : la Vie va jusqu’à {max}.',
+  'sandbox.fromReplay': 'Table d’un replay',
+  'sandbox.replayTitle': 'Rejouer à partir d’un tour',
+  'sandbox.replayIntro': 'Choisissez le fichier .json d’un replay téléchargé et le tour à partir duquel rejouer. La table arrive dans l’éditeur telle qu’elle était au début de ce tour (après la pioche et les DON!!), avec le deck dans le même ordre : vous pouvez la modifier avant de jouer.',
+  'sandbox.replaySides': '{sideA} est {a} ; {sideB} est {b}.',
+  'sandbox.replayTurns': 'Tours du replay',
+  'sandbox.replayTurn': 'Tour {n}',
+  'sandbox.replayPlays': '{name} joue',
+  'sandbox.replayStats': 'Vie {lifeA} × {lifeB} · Main {handA} × {handB}',
+  'sandbox.replayNoTurns': 'Le replay n’atteint le début d’aucun tour.',
+  'sandbox.replayLoaded': 'Table du début du tour {n} du replay : le Camp A est {a}, le Camp B est {b}.',
+  'sandbox.replayLingering': 'Les effets encore en cours (bonus temporaires, « une fois par tour » déjà utilisé, Vie face visible) ne sont pas repris.',
+  'sandbox.lifeExactHint': 'Les cartes de Vie, dans l’ordre. La première est celle du dessus.',
+  'sandbox.lifeLoose': 'Tirer du deck',
+  'sandbox.lifeLooseHint': 'Oublier ces cartes et prendre la même quantité de Vie sous le deck.',
 };
 
 export default sandbox;

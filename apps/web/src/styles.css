@@ -24478,6 +24478,48 @@ div.dk-tile-main {
   color: var(--muted);
 }
 
+.sandbox-zone-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+/* Começar de um turno de um replay (janela sobre o editor). */
+.sandbox-replay-turns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+  max-height: min(50dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sandbox-replay-turn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sandbox-replay-turn:hover,
+.sandbox-replay-turn:focus-visible {
+  border-color: var(--accent);
+}
+.sandbox-replay-who {
+  font-weight: 700;
+  font-size: 13px;
+}
+
 /* ---- fila do desafio do dia (Administração, fase 2) */
 .daily-admin-title {
   margin: 20px 0 4px;

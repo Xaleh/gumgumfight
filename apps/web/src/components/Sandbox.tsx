@@ -1,6 +1,7 @@
 // Sandbox de regras: editor de uma mesa livre (Líder, mão, Personagens, Stage, Vida, lixo, topo
 // do deck e DON!! de cada lado). "Jogar" abre a mesa com a mesma pessoa jogando os dois lados
-// (modo `sandbox` do useGame); "Copiar link" leva a situação inteira no endereço.
+// (modo `sandbox` do useGame); "Copiar link" leva a situação inteira no endereço; "Mesa de um
+// replay" preenche o editor com o começo de um turno de um replay (`SandboxReplay`).
 // As regras (montagem, limites, leitura do link) ficam no motor (`packages/engine/src/sandbox.ts`).
 
 import {
@@ -23,21 +24,26 @@ import { type MessageKey, useT } from '../i18n';
 import { useSearchAliases } from './CardFilterBar';
 import { StaticCard } from './CardView';
 import { Icon } from './Icons';
+import { type ReplayTable, SandboxReplay } from './SandboxReplay';
 
 /** Última mesa montada neste navegador (conveniência: reabrir o editor como estava). */
 const STORAGE_KEY = 'gumgum.sandbox';
 
-type ListZone = 'hand' | 'trash' | 'deckTop';
+type ListZone = 'hand' | 'trash' | 'deckTop' | 'lifeCards';
 type Zone = 'leader' | 'characters' | 'stage' | ListZone;
 
 /** Personagem ou Stage no editor (sempre na forma completa; o link guarda a compacta). */
 type FieldCard = ScenarioCard;
 
-/** A mesa no editor: Personagens e Stage na forma completa, Vida em número. */
+/**
+ * A mesa no editor: Personagens e Stage na forma completa, Vida em número ou, vinda do link ou de um
+ * replay, as cartas exatas (`lifeCards`, a primeira é a de cima; a `SandboxSpec` guarda o topo por último).
+ */
 interface EditorSide extends Omit<SandboxSide, 'characters' | 'stage' | 'life'> {
   characters: FieldCard[];
   stage: FieldCard | null;
   life: number;
+  lifeCards?: string[];
 }
 interface EditorSpec {
   turn: number;
@@ -52,18 +58,18 @@ function toEditor(spec: SandboxSpec, byId: Map<string, CardData>): EditorSpec {
     ...s,
     characters: (s.characters ?? []).map((c) => (typeof c === 'string' ? { id: c } : { ...c })),
     stage: s.stage ? (typeof s.stage === 'string' ? { id: s.stage } : { ...s.stage }) : null,
-    // Vida com as cartas exatas (só pelo link): o editor guarda só a quantidade.
     life: Array.isArray(s.life) ? s.life.length : (s.life ?? byId.get(s.leader.id)?.life ?? 5),
+    ...(Array.isArray(s.life) ? { lifeCards: [...s.life].reverse() } : {}),
   });
   return { turn: spec.turn, active: spec.active, sides: [side(spec.sides[0]), side(spec.sides[1])] };
 }
 
 function toSpec(e: EditorSpec): SandboxSpec {
-  const side = ({ characters, stage, life, ...rest }: EditorSide): SandboxSide => ({
+  const side = ({ characters, stage, life, lifeCards, ...rest }: EditorSide): SandboxSide => ({
     ...rest,
     characters,
     ...(stage ? { stage } : {}),
-    life,
+    life: lifeCards ? [...lifeCards].reverse() : life,
   });
   return { turn: e.turn, active: e.active, sides: [side(e.sides[0]), side(e.sides[1])] };
 }
@@ -110,6 +116,7 @@ export function Sandbox({
   const [edit, setEdit] = useState<EditorSpec | null>(null);
   const [picking, setPicking] = useState<{ side: PlayerId; zone: Zone } | null>(null);
   const [notice, setNotice] = useState<string | null>(linkInvalid ? t('sandbox.linkInvalid') : null);
+  const [fromReplay, setFromReplay] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -186,7 +193,10 @@ export function Sandbox({
       if (zone === 'characters') return s.characters.length >= SANDBOX_LIMITS.characters ? s : { ...s, characters: [...s.characters, { id }] };
       if (zone === 'stage') return { ...s, stage: { id } };
       const list = s[zone] ?? [];
-      return list.length >= SANDBOX_LIMITS.zone ? s : { ...s, [zone]: [...list, id] };
+      if (list.length >= zoneMax(zone)) return s;
+      // Vida exata: a carta nova entra por baixo, e a quantidade acompanha.
+      if (zone === 'lifeCards') return { ...s, lifeCards: [...list, id], life: list.length + 1 };
+      return { ...s, [zone]: [...list, id] };
     });
     // Líder e Stage: uma carta só, o seletor fecha.
     if (zone === 'leader' || zone === 'stage' || (zone === 'characters' && edit.sides[p].characters.length + 1 >= SANDBOX_LIMITS.characters)) setPicking(null);
@@ -207,6 +217,13 @@ export function Sandbox({
     } catch {
       window.prompt(t('sandbox.copyPrompt'), url);
     }
+  };
+
+  const loadReplay = ({ spec: table, turn, names, lingering }: ReplayTable) => {
+    setFromReplay(false);
+    setEdit(toEditor(table, byId));
+    setNotice(`${t('sandbox.replayLoaded', { n: turn, a: names[0], b: names[1] })}${lingering ? ` ${t('sandbox.replayLingering')}` : ''}`);
+    window.scrollTo(0, 0);
   };
 
   const clear = () => {
@@ -273,11 +290,16 @@ export function Sandbox({
           <button className="btn" onClick={() => void share()}>
             <Icon name="share" size={16} /> {t('sandbox.copyLink')}
           </button>
+          <button className="btn" onClick={() => setFromReplay(true)}>
+            <Icon name="history" size={16} /> {t('sandbox.fromReplay')}
+          </button>
           <button className="btn" onClick={clear}>
             <Icon name="trash" size={16} /> {t('sandbox.clear')}
           </button>
         </div>
       </div>
+
+      {fromReplay && <SandboxReplay onPick={loadReplay} onClose={() => setFromReplay(false)} />}
 
       {picking && (
         <CardPicker
@@ -304,6 +326,9 @@ function SandboxHeader({ onExit }: { onExit: () => void }) {
   );
 }
 
+/** Quantas cartas cabem numa área da lista. */
+const zoneMax = (zone: ListZone) => (zone === 'lifeCards' ? SANDBOX_LIMITS.life : SANDBOX_LIMITS.zone);
+
 function zoneLabel(t: ReturnType<typeof useT>, zone: Zone): string {
   switch (zone) {
     case 'leader':
@@ -318,6 +343,8 @@ function zoneLabel(t: ReturnType<typeof useT>, zone: Zone): string {
       return t('board.area.trash');
     case 'deckTop':
       return t('sandbox.deckTop');
+    case 'lifeCards':
+      return t('board.area.life');
   }
 }
 
@@ -354,7 +381,7 @@ function SideEditor({
   const leader = byId.get(side.leader.id);
   const setField = (i: number, patch: Partial<FieldCard>) =>
     onChange((s) => ({ ...s, characters: s.characters.map((c, n) => (n === i ? { ...c, ...patch } : c)) }));
-  const list = (zone: ListZone, hint?: string) => {
+  const list = (zone: ListZone, hint?: string, extra?: ReactNode) => {
     const ids = side[zone] ?? [];
     return (
       <div className="sandbox-zone">
@@ -362,9 +389,12 @@ function SideEditor({
           <h4>
             {zoneLabel(t, zone)} <span className="muted">({ids.length})</span>
           </h4>
-          <button className="btn small" onClick={() => onPick(zone)} disabled={ids.length >= SANDBOX_LIMITS.zone}>
-            <Icon name="plus" size={14} /> {t('sandbox.add')}
-          </button>
+          <span className="sandbox-zone-tools">
+            {extra}
+            <button className="btn small" onClick={() => onPick(zone)} disabled={ids.length >= zoneMax(zone)}>
+              <Icon name="plus" size={14} /> {t('sandbox.add')}
+            </button>
+          </span>
         </div>
         {hint && <p className="muted small">{hint}</p>}
         {ids.length === 0 ? (
@@ -372,7 +402,17 @@ function SideEditor({
         ) : (
           <div className="sandbox-row">
             {ids.map((id, i) => (
-              <MiniCard key={`${id}-${i}`} card={byId.get(id)} id={id} onRemove={() => onChange((s) => ({ ...s, [zone]: (s[zone] ?? []).filter((_, n) => n !== i) }))} />
+              <MiniCard
+                key={`${id}-${i}`}
+                card={byId.get(id)}
+                id={id}
+                onRemove={() =>
+                  onChange((s) => {
+                    const rest = (s[zone] ?? []).filter((_, n) => n !== i);
+                    return zone === 'lifeCards' ? { ...s, lifeCards: rest, life: rest.length } : { ...s, [zone]: rest };
+                  })
+                }
+              />
             ))}
           </div>
         )}
@@ -416,10 +456,17 @@ function SideEditor({
         </div>
 
         <div className="sandbox-zone sandbox-counts">
-          <label className="sandbox-field">
-            <span>{t('board.area.life')}</span>
-            <Stepper value={side.life} min={0} max={SANDBOX_LIMITS.life} label={t('board.area.life')} onChange={(life) => onChange((s) => ({ ...s, life }))} />
-          </label>
+          {side.lifeCards ? (
+            <div className="sandbox-field">
+              <span>{t('board.area.life')}</span>
+              <span className="sandbox-stepper-value">{side.lifeCards.length}</span>
+            </div>
+          ) : (
+            <label className="sandbox-field">
+              <span>{t('board.area.life')}</span>
+              <Stepper value={side.life} min={0} max={SANDBOX_LIMITS.life} label={t('board.area.life')} onChange={(life) => onChange((s) => ({ ...s, life }))} />
+            </label>
+          )}
           <label className="sandbox-field">
             <span>{t('sandbox.donActive')}</span>
             <Stepper value={side.donActive ?? 0} min={0} max={10} label={t('sandbox.donActive')} onChange={(n) => onChange((s) => ({ ...s, donActive: n }))} />
@@ -498,6 +545,14 @@ function SideEditor({
         )}
       </div>
 
+      {side.lifeCards &&
+        list(
+          'lifeCards',
+          t('sandbox.lifeExactHint'),
+          <button className="btn small" onClick={() => onChange(({ lifeCards: _, ...s }) => s)} title={t('sandbox.lifeLooseHint')}>
+            {t('sandbox.lifeLoose')}
+          </button>,
+        )}
       {list('hand')}
       {list('trash')}
       {list('deckTop', t('sandbox.deckTopHint'))}

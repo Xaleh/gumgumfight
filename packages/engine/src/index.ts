@@ -98,10 +98,13 @@ export { freshTrigger, MOTION_SPOT_MS, motionHoldMs, type TriggerHit } from './m
 export {
   createSandbox,
   parseSandboxSpec,
+  replayTurnStarts,
+  type ReplayTurnStart,
   SANDBOX_LIMITS,
   sandboxCards,
   sandboxConfig,
   sandboxDeck,
+  sandboxFromState,
   type SandboxIssue,
   type SandboxIssueCode,
   sandboxIssues,

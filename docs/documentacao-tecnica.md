@@ -295,6 +295,13 @@ O Sandbox usa uma `SandboxSpec` (turno, de quem é a vez e, por lado, o Líder e
   um Personagem da cor do Líder). Não segue as regras de construção: é só o estoque do `createScenario`.
 - `sandboxConfig(spec, cards, names, seed)` dá a `GameConfig` (os dois lados humanos, só as cartas usadas) e
   `createSandbox(spec, config)` a mesa na Main Phase do jogador ativo.
+- `replayTurnStarts(initial, actions)` refaz um replay (o roteiro já convertido) e devolve o começo de cada turno: o
+  primeiro estado em que o jogador do turno age livre na Main Phase (depois da compra, dos DON!! e dos efeitos de
+  começo de turno). Para na primeira ação que o motor recusar.
+- `sandboxFromState(state)` transforma esse estado numa `SandboxSpec`: as áreas de cada lado, a Vida exata, o deck
+  inteiro na ordem (em `deckTop`, então as compras seguintes são as da partida) e os DON!!. `lingering` avisa que
+  havia efeitos em andamento que a mesa não descreve (modificadores com duração, "uma vez por turno" já usado,
+  restrições, Vida virada para cima, turno extra…). Por isso `SANDBOX_LIMITS.zone` é o tamanho do deck (50).
 
 A partida do Sandbox roda só no navegador (`useGame` no modo `sandbox`) e não é gravada: não decide resultado nem
 recompensa, e a pessoa vê as duas mãos de propósito (joga os dois lados).
@@ -673,6 +680,10 @@ continua carregando por baixo. Um `<canvas>` não viria na cópia: as cinco tela
 `GameSetup.mode = 'sandbox'` e `setup.sandbox` (a mesa), e a volta da mesa leva de novo ao editor. No modo `sandbox`
 o `useGame` cria a partida com `createSandbox`, `human` é sempre quem tem de agir (`actingPlayer`), o desfazer volta
 uma ação de qualquer lado, e o `GameScreen` abre as duas mãos e não grava a partida, não oferece replay nem relato.
+"Mesa de um replay" (`components/SandboxReplay.tsx`) lê o mesmo .json de "Assistir replay" (`setupFromReplayText`),
+lista o começo de cada turno (`replayTurnStarts`) e põe o turno escolhido no editor (`sandboxFromState`), com o lado A
+sendo o primeiro jogador do arquivo. A Vida exata fica no editor como `lifeCards` (a de cima primeiro), com
+"Sortear do deck" para voltar a só a quantidade.
 
 ### Dados no navegador
 

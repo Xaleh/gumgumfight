@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { actingPlayer, legalActions } from '../src/actions';
 import { applyAction } from '../src/engine';
-import { createSandbox, parseSandboxSpec, sandboxConfig, sandboxDeck, sandboxIssues, type SandboxSpec } from '../src/sandbox';
-import type { GameState, PlayerId } from '../src/types';
-import { cards, countCards, countDon } from './helpers';
+import { chooseBotAction } from '../src/bot/simple';
+import { createSandbox, parseSandboxSpec, replayTurnStarts, sandboxConfig, sandboxDeck, sandboxFromState, sandboxIssues, type SandboxSpec } from '../src/sandbox';
+import type { Action, GameState, PlayerId } from '../src/types';
+import { cards, countCards, countDon, newGame, started } from './helpers';
 
 const names: [string, string] = ['Lado A', 'Lado B'];
 const idOf = (s: GameState, uid: string) => s.cards[uid].cardId;
@@ -168,4 +169,72 @@ describe('sandbox de regras', () => {
       expect(parseSandboxSpec(raw)).toBeNull();
     }
   });
+
+  describe('mesa tirada de um replay', () => {
+    /** Partida Luffy x Kid jogada pelo bot simples dos dois lados, até o começo do turno `upTo` + 1. */
+    const played = (upTo: number) => {
+      const initial = newGame(7, 0);
+      const actions: Action[] = [];
+      let s = initial;
+      while (s.phase !== 'gameover' && s.turn <= upTo && actions.length < 3000) {
+        const a = chooseBotAction(s, actingPlayer(s)!);
+        actions.push(a);
+        s = applyAction(s, a);
+      }
+      return { initial, actions };
+    };
+
+    it('acha o começo de cada turno, na Main Phase sem nada pendente', () => {
+      const { initial, actions } = played(6);
+      const starts = replayTurnStarts(initial, actions);
+      expect(starts.map((t) => t.turn)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(starts.map((t) => t.active)).toEqual([0, 1, 0, 1, 0, 1, 0]);
+      for (const t of starts) {
+        expect(t.state.phase).toBe('main');
+        expect(t.state.pending).toBeNull();
+        expect(t.at).toBeGreaterThan(0);
+      }
+      // Um roteiro com uma ação recusada: os turnos até ali continuam.
+      const broken = [...actions.slice(0, starts[3].at), { type: 'endTurn', player: 0 } as Action, ...actions.slice(starts[3].at)];
+      expect(replayTurnStarts(initial, broken).map((t) => t.turn)).toEqual([1, 2, 3, 4]);
+    });
+
+    it('a mesa montada é a do replay: as mesmas áreas, o deck na mesma ordem e os mesmos DON!!', () => {
+      const { initial, actions } = played(6);
+      const start = replayTurnStarts(initial, actions).find((t) => t.turn === 5)!;
+      const { spec: from } = sandboxFromState(start.state);
+      expect(from).toMatchObject({ turn: 5, active: 0 });
+      // O link leva a mesa inteira e o motor aceita.
+      expect(parseSandboxSpec(JSON.parse(JSON.stringify(from)))).toEqual(from);
+      expect(sandboxIssues(from, cards)).toEqual([]);
+      const s = build(from);
+      const ids = (st: GameState, uids: string[]) => uids.map((u) => idOf(st, u));
+      for (const p of [0, 1] as PlayerId[]) {
+        const a = start.state.players[p];
+        const b = s.players[p];
+        expect(ids(s, b.hand)).toEqual(ids(start.state, a.hand));
+        expect(ids(s, b.deck)).toEqual(ids(start.state, a.deck));
+        expect(ids(s, b.life)).toEqual(ids(start.state, a.life));
+        expect(ids(s, b.trash)).toEqual(ids(start.state, a.trash));
+        expect(b.characters.map((c) => [idOf(s, c.uid), c.rested, c.don])).toEqual(a.characters.map((c) => [idOf(start.state, c.uid), c.rested, c.don]));
+        expect([b.leader.don, b.leader.rested, b.donActive, b.donRested, b.donDeck]).toEqual([a.leader.don, a.leader.rested, a.donActive, a.donRested, a.donDeck]);
+        expect(countCards(s, p)).toBe(51);
+      }
+      // A próxima compra é a mesma da partida.
+      const next = (st: GameState) => {
+        const after = applyAction(st, { type: 'endTurn', player: 0 });
+        return ids(after, after.players[1].hand).slice(-1)[0];
+      };
+      expect(next(s)).toBe(next(start.state));
+    });
+
+    it('avisa quando há efeitos em andamento que a mesa não leva', () => {
+      const s = started();
+      expect(sandboxFromState(s).lingering).toBe(false);
+      const t = JSON.parse(JSON.stringify(s)) as GameState;
+      t.modifiers.push({ uid: t.players[0].leader.uid, kind: 'power', amount: 1000, duration: 'nextOpponentTurn', untilTurn: 2 });
+      expect(sandboxFromState(t).lingering).toBe(true);
+    });
+  });
 });
+
