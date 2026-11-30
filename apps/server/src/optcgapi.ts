@@ -291,6 +291,21 @@ export function artId(imageUrl: string): string {
   return file.replace(/\.[a-z0-9]+$/i, '') || imageUrl;
 }
 
+/**
+ * Imagem de outra carta: algum dos nomes (id da imagem, nome do arquivo, id de uma arte) traz um
+ * número de carta que não é `cardId`. A API às vezes grava uma linha no número errado: a Manga do
+ * Buggy (OP09-051_p2) veio com card_set_id OP05-067 e virou arte do Zoro-Juurou. Devolve o número
+ * que a imagem traz; nomes sem número ("Nami_Gift_Collection_2023_img") não dizem nada.
+ */
+export function imageOfOtherCard(cardId: string, ...names: Array<string | undefined>): string | undefined {
+  const own = cardId.toUpperCase();
+  for (const name of names) {
+    const nums = [...(name ?? '').toUpperCase().matchAll(/[A-Z]+\d*-\d{3}/g)].map((m) => m[0]);
+    if (nums.length && !nums.includes(own)) return nums[0];
+  }
+  return undefined;
+}
+
 /** Arte candidata de uma linha da API (antes de saber qual é a imagem principal da carta). */
 interface ArtRow {
   art: CardArt;
@@ -417,11 +432,15 @@ export function mapApiResponse(
   for (const raw of rows) {
     const card = mapApiCard(raw, types);
     const art = card && !isEventOnly(card) ? artRow(raw, card) : null;
+    // Linha com a imagem de outra carta: a arte vai para a carta da imagem, e a imagem não serve para esta.
+    const other = card ? imageOfOtherCard(card.id, String(raw.card_image_id ?? ''), card.imageUrl && artId(card.imageUrl)) : undefined;
     if (card && art) {
-      const list = artRows.get(card.id);
+      const key = other ?? card.id;
+      const list = artRows.get(key);
       if (list) list.push(art);
-      else artRows.set(card.id, [art]);
+      else artRows.set(key, [art]);
     }
+    if (card && other) delete card.imageUrl;
     if (!card || isPromoReprint(raw, card) || isEventOnly(card)) {
       ignored++;
       continue;

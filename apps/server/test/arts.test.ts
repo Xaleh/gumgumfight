@@ -55,6 +55,41 @@ describe('importação das artes alternativas', () => {
     ]);
   });
 
+  it('linha gravada no número de outra carta: a arte vai para a carta da imagem', () => {
+    // Como vem da API: a Manga do Buggy (OP09-051_p2) com card_set_id OP05-067 e os dados do Zoro-Juurou.
+    const zoro = (o: Record<string, unknown>) => row({ card_set_id: 'OP05-067', card_color: 'Purple', set_id: 'OP-05', set_name: 'Awakening of the New Era', ...o });
+    const rows = [
+      zoro({ card_name: 'Zoro-Juurou', card_image_id: 'OP05-067', card_image: `${IMG}/OP05-067.jpg` }),
+      zoro({ card_name: 'Zoro-Juurou (Alternate Art)', card_image_id: 'OP05-067_p1', card_image: `${IMG}/OP05-067_p1.jpg` }),
+      zoro({ card_name: 'Buggy (051) (Manga)', card_image_id: 'OP09-051_p2', card_image: `${IMG}/OP09-051_p2.jpg`, set_id: 'OP-09' }),
+      row({ card_set_id: 'OP09-051', card_name: 'Buggy (051)', card_color: 'Blue', set_id: 'OP-09', card_image_id: 'OP09-051', card_image: `${IMG}/OP09-051.jpg` }),
+    ];
+    const { cards } = mapApiResponse(rows);
+    const byId = Object.fromEntries(cards.map((c) => [c.id, c]));
+    expect(byId['OP05-067']).toMatchObject({ name: 'Zoro-Juurou', imageUrl: `${IMG}/OP05-067.jpg` });
+    expect(byId['OP05-067'].arts?.map((a) => a.id)).toEqual(['OP05-067_p1']);
+    expect(byId['OP09-051'].arts).toEqual([{ id: 'OP09-051_p2', imageUrl: `${IMG}/OP09-051_p2.jpg`, label: 'Manga' }]);
+  });
+
+  it('a importação oficial tira a arte de outra carta já gravada; as do site de spoilers ficam', () => {
+    const db = openDb(':memory:');
+    const zoro = mapApiResponse([
+      row({ card_set_id: 'OP05-067', card_name: 'Zoro-Juurou', card_image_id: 'OP05-067', card_image: `${IMG}/OP05-067.jpg` }),
+    ]).cards[0];
+    upsertCards(db, [
+      {
+        ...zoro,
+        arts: [
+          { id: 'OP09-051_p2', imageUrl: `${IMG}/OP09-051_p2.jpg`, label: 'Manga' },
+          { id: 'Zoro-Juurou_Event_Pack_Vol._5_img', imageUrl: `${IMG}/Zoro-Juurou_Event_Pack_Vol._5_img.jpg`, label: 'Event Pack Vol. 5' },
+          { id: 'OP05-067_p1', imageUrl: `${IMG}/OP05-067_p1.jpg`, label: 'Alternate Art' },
+        ],
+      },
+    ], { provisional: false, source: 'api:teste' });
+    upsertCards(db, [zoro], { provisional: false, source: 'api:teste' });
+    expect(getCards(db, ['OP05-067'])[0]?.arts?.map((a) => a.id)).toEqual(['Zoro-Juurou_Event_Pack_Vol._5_img', 'OP05-067_p1']);
+  });
+
   it('carta sem outra imagem não ganha lista de artes', () => {
     const { cards } = mapApiResponse([nami[0], nami[3]]);
     expect(cards[0].arts).toBeUndefined();

@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { type CardArt, type CardData, type DeckList, fixCard, needsManual } from '@gumgum/engine';
 import { DatabaseSync } from 'node:sqlite';
-import { artId, baseCardId } from './optcgapi';
+import { artId, baseCardId, imageOfOtherCard } from './optcgapi';
 import { migrateDeckVersions, recordDeckVersion } from './decks/versions';
 import { DB_PATH } from './paths';
 import { migrateSealed } from './sealed/store';
@@ -1366,6 +1366,8 @@ function keepArts(card: CardData, storedData: string, from: { official: boolean;
   // Pelo id da arte, não pela URL: a mesma arte já copiada para a CDN própria tem outro endereço.
   const seen = new Set([card.imageUrl, ...(card.arts ?? []).flatMap((a) => [a.imageUrl, a.id, printKey(a.id)])]);
   let extra = stored.filter((a) => !seen.has(a.imageUrl) && !seen.has(a.id) && !seen.has(printKey(a.id)));
+  // Arte oficial com a imagem de outra carta (gravada antes de `imageOfOtherCard` existir): sai.
+  if (from.official) extra = extra.filter((a) => a.spoiler || !imageOfOtherCard(card.id, a.id));
   const storedIds = new Set(stored.flatMap((a) => [a.id, printKey(a.id)]));
   const newOfficialArt = from.official && (card.arts ?? []).some((a) => !a.spoiler && !storedIds.has(a.id) && !storedIds.has(printKey(a.id)));
   if (newOfficialArt || from.feed) extra = extra.filter((a) => !a.spoiler);
