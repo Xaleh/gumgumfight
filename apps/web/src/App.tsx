@@ -3,6 +3,7 @@ import { api, isAdmin, isDev, isTeam, seesHands } from './api';
 import { audio } from './audio';
 import { useAuth } from './auth';
 import { Admin } from './components/Admin';
+import { type NavItem, PageNavContext } from './components/AppShell';
 import { Broadcast } from './components/Broadcast';
 import { Coverage } from './components/Coverage';
 import { Crews } from './components/Crews';
@@ -37,6 +38,7 @@ import { syncTutorialProgress } from './game/tutorial/progress';
 import { usePushSync, useWakeLock } from './pwa';
 import { canTurnScreen, turnScreen } from './screenTurn';
 import { useSettings } from './settings';
+import { useT } from './i18n';
 
 /** Partida online aberta nesta aba: ao recarregar a página, volta direto para ela. */
 const OPEN_MATCH = 'gumgum.openMatch';
@@ -284,6 +286,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
     if (!inMatch) audio.music('menu');
   }, [inMatch]);
   const settings = useSettings();
+  const t = useT();
   const user = useAuth().user;
   const role = user?.role;
   // Progresso do tutorial: junta navegador e servidor ao abrir e quando a conta muda.
@@ -347,249 +350,274 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
     const from = shown.current;
     turnScreen(dir, () => setScreen(next), () => shown.current !== from);
   };
-  if (screen.name === 'builder') {
+  /** O ☰ das páginas (PageMenu): as seções da barra do topo, com a tela aberta marcada. */
+  const pageNav: { nav: NavItem[]; extra: NavItem[] } = {
+    nav: [
+      { key: 'play', label: t('menu.navPlay'), icon: 'swords', onClick: () => flip(-1, { name: 'menu' }) },
+      { key: 'builder', label: t('menu.navMyDecks'), icon: 'deck', current: screen.name === 'builder', onClick: () => setScreen({ name: 'builder' }) },
+      { key: 'watch', label: t('menu.navWatch'), icon: 'eye', current: screen.name === 'watch-list', onClick: () => setScreen({ name: 'watch-list' }) },
+      { key: 'stats', label: t('menu.navStats'), icon: 'chart', current: screen.name === 'stats', onClick: () => setScreen({ name: 'stats' }) },
+      { key: 'learn', label: t('menu.navLearn'), icon: 'learn', current: screen.name === 'learn', onClick: () => setScreen({ name: 'learn' }) },
+      { key: 'daily', label: t('daily.nav'), icon: 'star', onClick: () => setScreen({ name: 'daily' }) },
+      { key: 'tournaments', label: t('menu.navTournaments'), icon: 'crown', current: screen.name === 'tournaments', onClick: () => setScreen({ name: 'tournaments' }) },
+      { key: 'league', label: t('league.nav'), icon: 'trophy', current: screen.name === 'league', onClick: () => setScreen({ name: 'league' }) },
+      { key: 'crews', label: t('crew.nav'), icon: 'flag', current: screen.name === 'crews', onClick: () => setScreen({ name: 'crews' }) },
+      // A folha de amigos mora na tela inicial: abre lá.
+      { key: 'friends', label: t('friends.nav'), icon: 'user', onClick: () => setScreen({ name: 'menu', friendLink: { open: true, at: Date.now() } }) },
+    ],
+    extra: [
+      { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: () => setScreen({ name: 'sandbox' }) },
+      ...(isAdmin(role) ? [{ key: 'admin', label: t('menu.navAdmin'), icon: 'shield' as const, onClick: () => setScreen({ name: 'admin' }) }] : []),
+      ...(isTeam(user) ? [{ key: 'teambot', label: t('menu.navTeamBot'), icon: 'bot' as const, onClick: () => setScreen({ name: 'team' }) }] : []),
+      ...(dev ? [{ key: 'coverage', label: t('menu.navCoverage'), icon: 'check' as const, onClick: () => setScreen({ name: 'coverage' }) }] : []),
+    ],
+  };
+  const view = () => {
+    if (screen.name === 'builder') {
+      return (
+        <DeckBuilder
+          onExit={() => (screen.back ? setScreen(screen.back) : flip(-1, { name: 'menu' }))}
+          link={screen.link}
+          linkInvalid={screen.linkInvalid}
+          openId={screen.open}
+          startYonko={screen.yonko}
+          tour={screen.tour}
+        />
+      );
+    }
+    if (screen.name === 'daily') return <DailyChallenge onExit={() => setScreen({ name: 'menu' })} />;
+    if (screen.name === 'learn') {
+      return (
+        <Learn
+          onExit={() => flip(-1, { name: 'menu' })}
+          onLesson={(id) => setScreen({ name: 'lesson', id })}
+          onSandbox={() => setScreen({ name: 'sandbox', from: 'learn' })}
+        />
+      );
+    }
+    if (screen.name === 'sandbox') {
+      const back: Screen = screen.from === 'learn' ? { name: 'learn' } : { name: 'menu' };
+      return (
+        <Sandbox
+          initial={screen.spec}
+          linkInvalid={screen.linkInvalid}
+          onExit={() => setScreen(back)}
+          onPlay={(setup, spec) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sandbox', spec, from: screen.from } })}
+        />
+      );
+    }
+    if (screen.name === 'lesson') {
+      return (
+        <Lesson
+          key={screen.id}
+          id={screen.id}
+          onHub={() => setScreen({ name: 'learn' })}
+          onLesson={(id) => setScreen({ name: 'lesson', id })}
+          onBuildDecks={() => setScreen({ name: 'builder' })}
+        />
+      );
+    }
+    if (screen.name === 'coverage' && dev) return <Coverage onExit={() => setScreen({ name: 'menu' })} />;
+    if (screen.name === 'stats') {
+      return (
+        <Stats
+          onExit={() => flip(-1, { name: 'menu' })}
+          onOpenDeck={(link) => setScreen({ name: 'builder', link })}
+          onProfile={(id) => setScreen({ name: 'profile', id, back: { name: 'stats' } })}
+        />
+      );
+    }
+    if (screen.name === 'profile') {
+      return (
+        <PublicProfile
+          key={screen.id}
+          id={screen.id}
+          onExit={() => setScreen(screen.back ?? { name: 'menu' })}
+          onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: screen })}
+          onOpenDeck={(link) => setScreen({ name: 'builder', link, back: screen })}
+          onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
+          onLeague={(id) => setScreen({ name: 'league', id })}
+        />
+      );
+    }
+    if (screen.name === 'league') {
+      return (
+        <League
+          initialId={screen.id}
+          onSelect={(id) => setScreen({ name: 'league', id })}
+          onExit={() => flip(-1, { name: 'menu' })}
+          onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
+          onCrews={() => setScreen({ name: 'crews', back: screen })}
+          onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
+          onTournament={(id) => setScreen({ name: 'tournaments', id })}
+        />
+      );
+    }
+    if (screen.name === 'crews') {
+      return (
+        <Crews
+          link={screen.link}
+          onOpen={(link) => setScreen({ name: 'crews', ...(link ? { link } : {}), ...(screen.back ? { back: screen.back } : {}) })}
+          onExit={() => (screen.back ? setScreen(screen.back) : flip(-1, { name: 'menu' }))}
+          onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
+          onLeague={(id) => setScreen({ name: 'league', ...(id ? { id } : {}) })}
+        />
+      );
+    }
+    if (screen.name === 'admin' && isAdmin(role)) {
+      return (
+        <Admin
+          onExit={() => setScreen({ name: 'menu' })}
+          onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'admin' } })}
+        />
+      );
+    }
+    if (screen.name === 'team' && isTeam(user)) {
+      return (
+        <TeamBot
+          admin={isAdmin(role)}
+          onExit={() => setScreen({ name: 'menu' })}
+          onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team' } })}
+        />
+      );
+    }
+    if (screen.name === 'tournaments') {
+      return (
+        <Tournaments
+          key={screen.lobby ? `lobby:${screen.id}` : 'tournaments'}
+          initialId={screen.id}
+          initialLobby={screen.lobby}
+          onOpen={(id) => setScreen({ name: 'tournaments', ...(id ? { id } : {}) })}
+          onExit={() => flip(-1, { name: 'menu' })}
+          onPlay={(seat, tournament, lobby) => setScreen({ name: 'online', seat, tournament, ...(lobby ? { lobby } : {}) })}
+          onWatch={(target, tournament, lobby) => setScreen({ name: 'watch', target, tournament, ...(lobby ? { lobby } : {}) })}
+          onReplay={(setup, tournament) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'tournaments', id: tournament } })}
+          onLeague={(id) => setScreen({ name: 'league', id })}
+          onBuildDeck={(tour, open) => setScreen({ name: 'builder', tour, ...(open ? { open } : {}), back: { name: 'tournaments', id: tour.id } })}
+        />
+      );
+    }
+    if (screen.name === 'watch-list') {
+      return <Watch onExit={() => setScreen({ name: 'menu' })} onWatch={(target) => setScreen({ name: 'watch', target })} />;
+    }
+    if (screen.name === 'watch') {
+      return (
+        <WatchGameScreen
+          key={screen.target.roomId}
+          target={screen.target}
+          canHands={seesHands(role)}
+          exitTo={screen.tournament ? 'tournament' : screen.home ? 'menu' : 'back'}
+          onExit={() =>
+            setScreen(
+              screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.home ? { name: 'menu' } : { name: 'watch-list' },
+            )
+          }
+          onSwitch={(target) => setScreen({ ...screen, target })}
+        />
+      );
+    }
+    if (screen.name === 'online') {
+      return (
+        <OnlineGameScreen
+          key={screen.seat.roomId}
+          seat={screen.seat}
+          onExit={() =>
+            setScreen(
+              screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.sealed ? { name: 'sealed', pool: screen.sealed } : { name: 'menu' },
+            )
+          }
+          onSwitch={(seat) => setScreen({ ...screen, seat })}
+        />
+      );
+    }
+    if (screen.name === 'sealed') {
+      return (
+        <Sealed
+          key={screen.pool ?? `hub-${screen.hub ?? 'sealed'}`}
+          openId={screen.pool}
+          hub={screen.hub}
+          onExit={() => setScreen({ name: 'menu' })}
+          onStart={(setup, pool) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sealed', pool } })}
+          onOnline={(seat, pool) => setScreen({ name: 'online', seat, sealed: pool })}
+          onDraft={(pod) => setScreen({ name: 'draft', pod })}
+        />
+      );
+    }
+    if (screen.name === 'draft') {
+      return <Draft key={screen.pod} podId={screen.pod} onExit={() => setScreen({ name: 'sealed', hub: 'draft' })} onBuild={(pool) => setScreen({ name: 'sealed', pool })} />;
+    }
+    if (screen.name === 'yonko') {
+      return (
+        <Yonko
+          again={screen.again}
+          code={screen.code}
+          onOnline={(seat) => setScreen({ name: 'yonko-online', seat })}
+          onExit={() => setScreen({ name: 'menu' })}
+          onBuildDecks={() => setScreen({ name: 'builder', yonko: true, back: { name: 'yonko' } })}
+          onStart={(setup) => setScreen({ name: 'yonko-game', setup, key: Date.now() })}
+        />
+      );
+    }
+    if (screen.name === 'yonko-online') {
+      return (
+        <YonkoOnline
+          key={screen.seat.id}
+          seat={screen.seat}
+          onExit={() => setScreen({ name: 'yonko' })}
+          onBuildDecks={() => setScreen({ name: 'builder', yonko: true, back: { name: 'yonko-online', seat: screen.seat } })}
+        />
+      );
+    }
+    if (screen.name === 'yonko-game') {
+      const { setup } = screen;
+      return <LocalYonkoTable key={screen.key} setup={setup} onExit={() => setScreen({ name: 'yonko' })} onRematch={() => setScreen({ name: 'yonko', again: setup })} />;
+    }
+    if (screen.name === 'game') {
+      const { setup } = screen;
+      return (
+        <GameScreen
+          key={screen.key}
+          setup={setup}
+          onExit={() => setScreen(screen.back ?? { name: 'menu' })}
+          onRematch={
+            setup.mode === 'replay'
+              ? undefined
+              : (next) =>
+                  setScreen({
+                    name: 'game',
+                    key: Date.now(),
+                    setup: next ?? { ...setup, notice: undefined, config: { ...setup.config, seed: Math.floor(Math.random() * 1_000_000) } },
+                  })
+          }
+        />
+      );
+    }
     return (
-      <DeckBuilder
-        onExit={() => (screen.back ? setScreen(screen.back) : flip(-1, { name: 'menu' }))}
-        link={screen.link}
-        linkInvalid={screen.linkInvalid}
-        openId={screen.open}
-        startYonko={screen.yonko}
-        tour={screen.tour}
+      <Menu
+        onStart={(setup) => setScreen({ name: 'game', setup, key: Date.now() })}
+        onBuildDecks={(id) => flip(1, { name: 'builder', ...(id ? { open: id } : {}) })}
+        onLearn={() => flip(1, { name: 'learn' })}
+        onSandbox={() => setScreen({ name: 'sandbox' })}
+        onDaily={() => setScreen({ name: 'daily' })}
+        onCoverage={dev ? () => setScreen({ name: 'coverage' }) : undefined}
+        onStats={() => flip(1, { name: 'stats' })}
+        onOnline={(seat) => setScreen({ name: 'online', seat })}
+        onWatch={() => setScreen({ name: 'watch-list' })}
+        onWatchRoom={(target) => setScreen({ name: 'watch', target, home: true })}
+        onTournaments={(id) => flip(1, { name: 'tournaments', id })}
+        onLeague={(id) => flip(1, { name: 'league', ...(id ? { id } : {}) })}
+        onCrews={() => flip(1, { name: 'crews' })}
+        onTournamentMatch={(seat, tournament) => setScreen({ name: 'online', seat, tournament })}
+        onAdmin={isAdmin(role) ? () => setScreen({ name: 'admin' }) : undefined}
+        onTeamBot={isTeam(user) ? () => setScreen({ name: 'team' }) : undefined}
+        onSealed={() => setScreen({ name: 'sealed', hub: 'sealed' })}
+        onDraft={() => setScreen({ name: 'sealed', hub: 'draft' })}
+        onYonko={(code) => setScreen({ name: 'yonko', ...(code ? { code } : {}) })}
+        onYonkoOnline={(seat) => setScreen({ name: 'yonko-online', seat })}
+        dev={dev}
+        friendLink={screen.name === 'menu' ? screen.friendLink : undefined}
       />
     );
-  }
-  if (screen.name === 'daily') return <DailyChallenge onExit={() => setScreen({ name: 'menu' })} />;
-  if (screen.name === 'learn') {
-    return (
-      <Learn
-        onExit={() => flip(-1, { name: 'menu' })}
-        onLesson={(id) => setScreen({ name: 'lesson', id })}
-        onSandbox={() => setScreen({ name: 'sandbox', from: 'learn' })}
-      />
-    );
-  }
-  if (screen.name === 'sandbox') {
-    const back: Screen = screen.from === 'learn' ? { name: 'learn' } : { name: 'menu' };
-    return (
-      <Sandbox
-        initial={screen.spec}
-        linkInvalid={screen.linkInvalid}
-        onExit={() => setScreen(back)}
-        onPlay={(setup, spec) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sandbox', spec, from: screen.from } })}
-      />
-    );
-  }
-  if (screen.name === 'lesson') {
-    return (
-      <Lesson
-        key={screen.id}
-        id={screen.id}
-        onHub={() => setScreen({ name: 'learn' })}
-        onLesson={(id) => setScreen({ name: 'lesson', id })}
-        onBuildDecks={() => setScreen({ name: 'builder' })}
-      />
-    );
-  }
-  if (screen.name === 'coverage' && dev) return <Coverage onExit={() => setScreen({ name: 'menu' })} />;
-  if (screen.name === 'stats') {
-    return (
-      <Stats
-        onExit={() => flip(-1, { name: 'menu' })}
-        onOpenDeck={(link) => setScreen({ name: 'builder', link })}
-        onProfile={(id) => setScreen({ name: 'profile', id, back: { name: 'stats' } })}
-      />
-    );
-  }
-  if (screen.name === 'profile') {
-    return (
-      <PublicProfile
-        key={screen.id}
-        id={screen.id}
-        onExit={() => setScreen(screen.back ?? { name: 'menu' })}
-        onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: screen })}
-        onOpenDeck={(link) => setScreen({ name: 'builder', link, back: screen })}
-        onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
-        onLeague={(id) => setScreen({ name: 'league', id })}
-      />
-    );
-  }
-  if (screen.name === 'league') {
-    return (
-      <League
-        initialId={screen.id}
-        onSelect={(id) => setScreen({ name: 'league', id })}
-        onExit={() => flip(-1, { name: 'menu' })}
-        onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
-        onCrews={() => setScreen({ name: 'crews', back: screen })}
-        onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
-        onTournament={(id) => setScreen({ name: 'tournaments', id })}
-      />
-    );
-  }
-  if (screen.name === 'crews') {
-    return (
-      <Crews
-        link={screen.link}
-        onOpen={(link) => setScreen({ name: 'crews', ...(link ? { link } : {}), ...(screen.back ? { back: screen.back } : {}) })}
-        onExit={() => (screen.back ? setScreen(screen.back) : flip(-1, { name: 'menu' }))}
-        onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
-        onLeague={(id) => setScreen({ name: 'league', ...(id ? { id } : {}) })}
-      />
-    );
-  }
-  if (screen.name === 'admin' && isAdmin(role)) {
-    return (
-      <Admin
-        onExit={() => setScreen({ name: 'menu' })}
-        onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'admin' } })}
-      />
-    );
-  }
-  if (screen.name === 'team' && isTeam(user)) {
-    return (
-      <TeamBot
-        admin={isAdmin(role)}
-        onExit={() => setScreen({ name: 'menu' })}
-        onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team' } })}
-      />
-    );
-  }
-  if (screen.name === 'tournaments') {
-    return (
-      <Tournaments
-        key={screen.lobby ? `lobby:${screen.id}` : 'tournaments'}
-        initialId={screen.id}
-        initialLobby={screen.lobby}
-        onOpen={(id) => setScreen({ name: 'tournaments', ...(id ? { id } : {}) })}
-        onExit={() => flip(-1, { name: 'menu' })}
-        onPlay={(seat, tournament, lobby) => setScreen({ name: 'online', seat, tournament, ...(lobby ? { lobby } : {}) })}
-        onWatch={(target, tournament, lobby) => setScreen({ name: 'watch', target, tournament, ...(lobby ? { lobby } : {}) })}
-        onReplay={(setup, tournament) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'tournaments', id: tournament } })}
-        onLeague={(id) => setScreen({ name: 'league', id })}
-        onBuildDeck={(tour, open) => setScreen({ name: 'builder', tour, ...(open ? { open } : {}), back: { name: 'tournaments', id: tour.id } })}
-      />
-    );
-  }
-  if (screen.name === 'watch-list') {
-    return <Watch onExit={() => setScreen({ name: 'menu' })} onWatch={(target) => setScreen({ name: 'watch', target })} />;
-  }
-  if (screen.name === 'watch') {
-    return (
-      <WatchGameScreen
-        key={screen.target.roomId}
-        target={screen.target}
-        canHands={seesHands(role)}
-        exitTo={screen.tournament ? 'tournament' : screen.home ? 'menu' : 'back'}
-        onExit={() =>
-          setScreen(
-            screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.home ? { name: 'menu' } : { name: 'watch-list' },
-          )
-        }
-        onSwitch={(target) => setScreen({ ...screen, target })}
-      />
-    );
-  }
-  if (screen.name === 'online') {
-    return (
-      <OnlineGameScreen
-        key={screen.seat.roomId}
-        seat={screen.seat}
-        onExit={() =>
-          setScreen(
-            screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.sealed ? { name: 'sealed', pool: screen.sealed } : { name: 'menu' },
-          )
-        }
-        onSwitch={(seat) => setScreen({ ...screen, seat })}
-      />
-    );
-  }
-  if (screen.name === 'sealed') {
-    return (
-      <Sealed
-        key={screen.pool ?? `hub-${screen.hub ?? 'sealed'}`}
-        openId={screen.pool}
-        hub={screen.hub}
-        onExit={() => setScreen({ name: 'menu' })}
-        onStart={(setup, pool) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sealed', pool } })}
-        onOnline={(seat, pool) => setScreen({ name: 'online', seat, sealed: pool })}
-        onDraft={(pod) => setScreen({ name: 'draft', pod })}
-      />
-    );
-  }
-  if (screen.name === 'draft') {
-    return <Draft key={screen.pod} podId={screen.pod} onExit={() => setScreen({ name: 'sealed', hub: 'draft' })} onBuild={(pool) => setScreen({ name: 'sealed', pool })} />;
-  }
-  if (screen.name === 'yonko') {
-    return (
-      <Yonko
-        again={screen.again}
-        code={screen.code}
-        onOnline={(seat) => setScreen({ name: 'yonko-online', seat })}
-        onExit={() => setScreen({ name: 'menu' })}
-        onBuildDecks={() => setScreen({ name: 'builder', yonko: true, back: { name: 'yonko' } })}
-        onStart={(setup) => setScreen({ name: 'yonko-game', setup, key: Date.now() })}
-      />
-    );
-  }
-  if (screen.name === 'yonko-online') {
-    return (
-      <YonkoOnline
-        key={screen.seat.id}
-        seat={screen.seat}
-        onExit={() => setScreen({ name: 'yonko' })}
-        onBuildDecks={() => setScreen({ name: 'builder', yonko: true, back: { name: 'yonko-online', seat: screen.seat } })}
-      />
-    );
-  }
-  if (screen.name === 'yonko-game') {
-    const { setup } = screen;
-    return <LocalYonkoTable key={screen.key} setup={setup} onExit={() => setScreen({ name: 'yonko' })} onRematch={() => setScreen({ name: 'yonko', again: setup })} />;
-  }
-  if (screen.name === 'game') {
-    const { setup } = screen;
-    return (
-      <GameScreen
-        key={screen.key}
-        setup={setup}
-        onExit={() => setScreen(screen.back ?? { name: 'menu' })}
-        onRematch={
-          setup.mode === 'replay'
-            ? undefined
-            : (next) =>
-                setScreen({
-                  name: 'game',
-                  key: Date.now(),
-                  setup: next ?? { ...setup, notice: undefined, config: { ...setup.config, seed: Math.floor(Math.random() * 1_000_000) } },
-                })
-        }
-      />
-    );
-  }
-  return (
-    <Menu
-      onStart={(setup) => setScreen({ name: 'game', setup, key: Date.now() })}
-      onBuildDecks={(id) => flip(1, { name: 'builder', ...(id ? { open: id } : {}) })}
-      onLearn={() => flip(1, { name: 'learn' })}
-      onSandbox={() => setScreen({ name: 'sandbox' })}
-      onDaily={() => setScreen({ name: 'daily' })}
-      onCoverage={dev ? () => setScreen({ name: 'coverage' }) : undefined}
-      onStats={() => flip(1, { name: 'stats' })}
-      onOnline={(seat) => setScreen({ name: 'online', seat })}
-      onWatch={() => setScreen({ name: 'watch-list' })}
-      onWatchRoom={(target) => setScreen({ name: 'watch', target, home: true })}
-      onTournaments={(id) => flip(1, { name: 'tournaments', id })}
-      onLeague={(id) => flip(1, { name: 'league', ...(id ? { id } : {}) })}
-      onCrews={() => flip(1, { name: 'crews' })}
-      onTournamentMatch={(seat, tournament) => setScreen({ name: 'online', seat, tournament })}
-      onAdmin={isAdmin(role) ? () => setScreen({ name: 'admin' }) : undefined}
-      onTeamBot={isTeam(user) ? () => setScreen({ name: 'team' }) : undefined}
-      onSealed={() => setScreen({ name: 'sealed', hub: 'sealed' })}
-      onDraft={() => setScreen({ name: 'sealed', hub: 'draft' })}
-      onYonko={(code) => setScreen({ name: 'yonko', ...(code ? { code } : {}) })}
-      onYonkoOnline={(seat) => setScreen({ name: 'yonko-online', seat })}
-      dev={dev}
-      friendLink={screen.name === 'menu' ? screen.friendLink : undefined}
-    />
-  );
+  };
+  return <PageNavContext.Provider value={pageNav}>{view()}</PageNavContext.Provider>;
 });

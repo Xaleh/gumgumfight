@@ -66,6 +66,8 @@ const decksPtBR = {
   'decks.leaderLine': '{colors} · {life|# vida|# vidas}',
   'decks.loading': 'Carregando o deck…',
   'decks.pickHint': 'Toque num deck para ver a prévia; dois cliques usam o deck.',
+  'decks.refresh': 'Atualizar',
+  'decks.refreshTitle': 'Buscar a lista de novo (um deck montado em outra aba ou em outro aparelho aparece aqui)',
 
   // ---- visualizador de deck ----
   'decks.viewer.copy': 'Copiar lista',

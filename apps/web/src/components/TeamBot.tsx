@@ -9,6 +9,7 @@ import { fmtDateTime, fmtNumber } from '../i18n/format';
 import { saveFile } from '../recap/export';
 import { copyText } from './CoachPanel';
 import { openReplay } from './Reports';
+import { PageMenu } from './AppShell';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -22,6 +23,7 @@ export function TeamBot({ onExit, onReplay, admin }: { onExit: () => void; onRep
           {t('admin.menu')}
         </button>
         <h2>{t('teambot.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <TeamBotPanel onReplay={onReplay} admin={admin} />

@@ -29,6 +29,7 @@ import { fmtBerries, fmtDateTime, fmtNumber } from '../i18n/format';
 import { Icon } from './Icons';
 import { LeaderArt } from './LeaderArt';
 import { SupportModal } from './Support';
+import { PageMenu } from './AppShell';
 
 /** Abaixo disso, a taxa é mostrada esmaecida (amostra pequena). */
 const MIN_GAMES = 10;
@@ -1949,6 +1950,7 @@ export function Stats({
         </button>
         <h2>{t('stats.title')}</h2>
         {loading && <span className="muted small">{t('stats.updating')}</span>}
+        <PageMenu />
       </header>
       <div className="coverage-body stats-body">
         {error && <div className="error">{error}</div>}

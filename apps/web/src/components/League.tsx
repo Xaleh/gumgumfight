@@ -12,6 +12,7 @@ import { CrewBadge, CrewName } from './CrewBadge';
 import { LeagueManager, LeagueOrganizerPanel } from './LeagueAdmin';
 import { LeaguePodium } from './LeaguePodium';
 import { ACTIVITY_LABEL, breakdownLine, LEAGUE_STATUS_LABEL } from './leagueLabels';
+import { PageMenu } from './AppShell';
 
 type Tab = 'players' | 'crews' | 'rules' | 'tournaments' | 'mine' | 'manage';
 
@@ -120,6 +121,7 @@ export function League({
           {t('watch.menu')}
         </button>
         <h2>{t('league.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         {error && <div className="error">{error}</div>}

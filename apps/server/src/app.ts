@@ -479,7 +479,7 @@ export function buildApp(
     fetchImpl: opts.fetchImpl,
   });
   registerPartnerMatchRoutes(app, { db, user: auth.viewer });
-  registerProfileRoutes(app, { db, viewerHash, present });
+  registerProfileRoutes(app, { db, viewerHash, user: auth.viewer, present });
   registerTokenRoutes(app, { db, user: auth.viewer });
   const sendIndex = existsSync(WEB_DIST) ? (reply: FastifyReply) => reply.sendFile('index.html') : undefined;
   registerOAuthRoutes(app, { db, user: auth.viewer, now: opts.now, sendIndex });

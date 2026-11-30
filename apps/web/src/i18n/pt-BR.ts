@@ -1328,6 +1328,10 @@ const ptBR = {
   'tour.maxWarningsNone': 'Sem limite (o organizador decide caso a caso)',
   'tour.maxWarningsN': '{n|# warning|# warnings}',
   'tour.maxWarningsHint': 'O Judge dá warnings aos jogadores. Ao atingir o limite, o organizador é avisado e decide se elimina o jogador; a próxima rodada só é gerada depois da decisão.',
+  'tour.clockLabel': 'Tempo de cada jogador por jogo',
+  'tour.clockOption': '{n|# minuto|# minutos}',
+  'tour.clockDefault': '{n|# minuto|# minutos} (padrão)',
+  'tour.clockHint': 'O relógio só corre na vez do jogador; quem zera o tempo perde o jogo. Cada jogo de uma melhor de 3 começa com o tempo cheio.',
   'tour.disconnect': 'Jogador desconectado no meio da partida',
   'tour.disconnectJudge': 'Só o Judge ou o organizador decide',
   'tour.disconnectAuto': 'Derrota automática com {n|# minuto|# minutos} fora',
@@ -3085,6 +3089,7 @@ const ptBR = {
   'errors.invalidStartDate': 'Data de início inválida.',
   'errors.checkInNeedsStart': 'O check-in e o início automático precisam de uma data e hora de início.',
   'errors.invalidTolerance': 'Tolerância inválida ({min} a {max} minutos).',
+  'errors.invalidClockMin': 'Tempo de cada jogador inválido ({min} a {max} minutos).',
   // ---- torneios: organizador ----
   'errors.tourNotFound': 'Torneio não encontrado.',
   'errors.tourManageForbidden': 'Só o organizador do torneio (ou um admin) pode fazer isso.',

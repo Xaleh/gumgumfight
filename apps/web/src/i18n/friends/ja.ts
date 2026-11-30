@@ -61,6 +61,8 @@ const friends = {
   'errors.tooManyFriendRequests': '短時間にフレンド申請が多すぎます。しばらくしてからもう一度お試しください。',
   'errors.friendNotFound': 'そのフレンドコードのプレイヤーはいません。',
   'errors.ownFriendCode': 'それはあなた自身のフレンドコードです。',
+  'errors.friendProfileNotFound': 'このプレイヤーにはフレンド申請を送れません。',
+  'errors.ownFriendProfile': 'それはあなた自身のプロフィールです。',
   'errors.friendLimit': 'フレンドの上限（{max}人）に達しました。',
   'errors.friendLimitOther': 'そのプレイヤーはフレンドの上限に達しています。',
   'errors.friendRequestNotFound': 'フレンド申請が見つかりません。',

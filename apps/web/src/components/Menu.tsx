@@ -18,6 +18,7 @@ import {
   whyNotPlayable,
   type YonkoSeatRef,
 } from '../api';
+import { useDeckSync } from '../deckSync';
 import jollyRoger from '../assets/jolly-roger.svg';
 import { useAuth } from '../auth';
 import { buildSetup, setupFromReplayText } from '../game/setup';
@@ -439,6 +440,9 @@ export function Menu({
   /** Erro de uma ação dos modos (fila, sala, bot). */
   const [actionError, setActionError] = useState<string | null>(null);
   const toggleFavorite = useFavoriteToggle(setDecks, setActionError);
+  // Deck montado em outra aba aparece sem recarregar (só a lista: as escolhas de deck ficam como estão).
+  const reloadDecks = useCallback(() => api.decks().then(setDecks), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined));
   const [showSettings, setShowSettings] = useState(false);
   const [showTests, setShowTests] = useState(false);
   const [showReplay, setShowReplay] = useState(false);
@@ -901,6 +905,8 @@ export function Menu({
     section.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
     section.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
   };
+  /** Quadro "partidas ao vivo": rola até o bloco "Ao vivo agora" (o de "na fila agora" usa `playNow`). */
+  const toLive = () => document.getElementById('home-live-block')?.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
   const friendsCount = friendsBadge(friends.data);
   /** Seções da barra: as do dia a dia. As outras ficam no menu da conta (e na gaveta ☰ e no rodapé). */
   const nav: NavItem[] = [
@@ -1045,14 +1051,14 @@ export function Menu({
                 <b>{stats?.online ?? '–'}</b>
                 <span>{t('menu.onlineWord', { n: stats?.online ?? 0 })}</span>
               </div>
-              <div className="hero-stat">
+              <button type="button" className="hero-stat hero-stat-link" onClick={toLive}>
                 <b>{totalPlaying ?? '–'}</b>
                 <span>{t('menu.liveMatchesWord', { n: totalPlaying ?? 0 })}</span>
-              </div>
-              <div className="hero-stat">
+              </button>
+              <button type="button" className="hero-stat hero-stat-link" onClick={playNow}>
                 <b>{totalQueue ?? '–'}</b>
                 <span>{t('menu.inQueueNow')}</span>
-              </div>
+              </button>
             </div>
             <DailyCard onOpen={onDaily} />
           </aside>
@@ -1512,6 +1518,7 @@ export function Menu({
           onClose={() => setPicking(null)}
           onFavorite={toggleFavorite}
           onEdit={(id) => onBuildDecks(id)}
+          onRefresh={reloadDecks}
         />
       )}
     </div>

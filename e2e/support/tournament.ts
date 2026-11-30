@@ -35,6 +35,8 @@ export async function createTournament(page: Page, name: string, { bestOf3 = fal
       .filter({ hasText: label('tour.bestOf', { n: 3 }) })
       .click();
   }
+  // O relógio de cada jogador por jogo vem com o padrão de 20 minutos.
+  await expect(page.getByLabel(label('tour.clockLabel'), { exact: true })).toHaveValue('20');
   await page.getByRole('button', { name: label('tour.createSubmit'), exact: true }).click();
   await expect(page.getByRole('button', { name: label('tour.start'), exact: true })).toBeVisible();
   // A página do torneio aberta fica no endereço (`/?torneio=<id>`, o mesmo link do convite).

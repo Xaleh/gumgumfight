@@ -2,12 +2,13 @@
 // No desktop as seções ficam na barra; abaixo de 1024 px elas vão para o menu ☰
 // (gaveta lateral), junto com a conta e os atalhos de admin/dev.
 
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ROLE_LABEL, TIER_LABEL } from '../api';
 import { GoogleButton, useAuth } from '../auth';
 import { useT } from '../i18n';
 import { squarePicture } from '../picture';
-import { LocaleSeg, useSettings } from '../settings';
+import { LocaleSeg, SettingsModal, useSettings } from '../settings';
 import { Icon, type IconName } from './Icons';
 
 export interface NavItem {
@@ -294,7 +295,6 @@ export function TopBar({
   const innerRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   useSqueeze(innerRef, navRef);
-  useEscape(drawer, () => setDrawer(false));
   useEscape(account, () => setAccount(false));
 
   // Menu da conta: fecha ao clicar fora.
@@ -306,16 +306,6 @@ export function TopBar({
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
   }, [account]);
-
-  // Gaveta aberta: a página atrás não rola.
-  useEffect(() => {
-    if (!drawer) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [drawer]);
 
   const onlineLabel = online === null ? t('topbar.counting') : t('topbar.online', { n: online });
 
@@ -389,40 +379,86 @@ export function TopBar({
         </div>
       </div>
 
-      {drawer && (
-        <>
-          <div className="drawer-backdrop" onClick={() => setDrawer(false)} />
-          <nav className="drawer" aria-label={t('topbar.menu')}>
-            <div className="drawer-head">
-              <img src="/brand/header-mark.svg" alt="" />
-              <span>{t('topbar.menu')}</span>
-              <button type="button" className="icon-btn" aria-label={t('topbar.closeMenu')} autoFocus onClick={() => setDrawer(false)}>
-                <Icon name="close" />
-              </button>
-            </div>
-            <AccountBlock />
-            <div className="nav-list">
-              {[...nav, ...more].map((item) => (
-                <NavButton key={item.key} item={item} className="nav-item" onDone={() => setDrawer(false)} />
-              ))}
-            </div>
-            {extra.length > 0 && (
-              <div className="nav-list">
-                {extra.map((item) => (
-                  <NavButton key={item.key} item={item} className="nav-item" onDone={() => setDrawer(false)} />
-                ))}
-              </div>
-            )}
-            <div className="drawer-locale">
-              <LocaleSeg flagWidth={28} />
-            </div>
-            <div className="drawer-foot">
-              <ThemeButton className="pill-btn" withLabel />
-              <SignOutButton className="pill-btn" onDone={() => setDrawer(false)} />
-            </div>
-          </nav>
-        </>
-      )}
+      {drawer && <NavDrawer nav={[...nav, ...more]} extra={extra} onClose={() => setDrawer(false)} />}
     </header>
+  );
+}
+
+/** A gaveta ☰: conta, seções, configurações e atalhos, idioma, tema e sair. Esc e o fundo fecham. */
+function NavDrawer({ nav, extra, onClose }: { nav: NavItem[]; extra: NavItem[]; onClose: () => void }) {
+  const t = useT();
+  useEscape(true, onClose);
+  // Gaveta aberta: a página atrás não rola.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  return createPortal(
+    <>
+      <div className="drawer-backdrop" onClick={onClose} />
+      <nav className="drawer" aria-label={t('topbar.menu')}>
+        <div className="drawer-head">
+          <img src="/brand/header-mark.svg" alt="" />
+          <span>{t('topbar.menu')}</span>
+          <button type="button" className="icon-btn" aria-label={t('topbar.closeMenu')} autoFocus onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <AccountBlock />
+        <div className="nav-list">
+          {nav.map((item) => (
+            <NavButton key={item.key} item={item} className="nav-item" onDone={onClose} />
+          ))}
+        </div>
+        {extra.length > 0 && (
+          <div className="nav-list">
+            {extra.map((item) => (
+              <NavButton key={item.key} item={item} className="nav-item" onDone={onClose} />
+            ))}
+          </div>
+        )}
+        <div className="drawer-locale">
+          <LocaleSeg flagWidth={28} />
+        </div>
+        <div className="drawer-foot">
+          <ThemeButton className="pill-btn" withLabel />
+          <SignOutButton className="pill-btn" onDone={onClose} />
+        </div>
+      </nav>
+    </>,
+    document.body,
+  );
+}
+
+/**
+ * Seções e atalhos que a gaveta ☰ das outras páginas mostra (o App monta, com a tela aberta marcada).
+ * As configurações não entram aqui: o próprio `PageMenu` abre a janela delas.
+ */
+export const PageNavContext = createContext<{ nav: NavItem[]; extra: NavItem[] } | null>(null);
+
+/**
+ * O ☰ no cabeçalho das páginas fora da tela inicial: a mesma gaveta da barra do topo (seções, conta,
+ * configurações, idioma e tema), para não precisar voltar ao menu só para mexer nas configurações.
+ * `confirmLeave`: a página tem trabalho não salvo (pergunta antes de trocar de seção).
+ */
+export function PageMenu({ confirmLeave }: { confirmLeave?: () => boolean }) {
+  const ctx = useContext(PageNavContext);
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
+  if (!ctx) return null;
+  const guard = (item: NavItem): NavItem => ({ ...item, onClick: () => (!confirmLeave || confirmLeave()) && item.onClick() });
+  const extra: NavItem[] = [{ key: 'settings', label: t('menu.navSettings'), icon: 'sliders', onClick: () => setSettings(true) }, ...ctx.extra.map(guard)];
+  return (
+    <>
+      <button type="button" className="icon-btn page-menu" aria-label={t('topbar.openMenu')} title={t('topbar.openMenu')} aria-expanded={open} onClick={() => setOpen(true)}>
+        <Icon name="menu" size={22} stroke={2.2} />
+      </button>
+      {open && <NavDrawer nav={ctx.nav.map(guard)} extra={extra} onClose={() => setOpen(false)} />}
+      {settings && <SettingsModal onClose={() => setSettings(false)} />}
+    </>
   );
 }
