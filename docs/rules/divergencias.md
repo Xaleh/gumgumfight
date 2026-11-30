@@ -55,6 +55,7 @@ Impacto: **alto** = muda o resultado de partidas comuns; **médio** = cartas esp
 | DV-43 | Auditoria das cartas, rodada 3 (starter decks, promos e spoilers EB05/OP18): 19 cartas, as 20 com atributos juntos e 3 pendências de DV-41 (**corrigido**) | texto das cartas | alto | C17 |
 | DV-46 | "If X, A. Then, B.": o B acontecia com o "if" falho (**corrigido**) | 4-10-2 | médio | — |
 | DV-48 | "Will not become active in … next Refresh Phase": o freeze acabava antes da Renovação com turno extra ou na mesa de Yonko, e o de DON!! pegava DON!! que não estava virado (**corrigido**) | 6-2-3, 6-2-4, texto das cartas | médio | — |
+| DV-49 | "Give your Leader and all of your Characters up to 2 rested DON!! cards each" (Mr.0 & Ms. All Sunday OP18-046) e os outros "up to N … each" com mais de uma carta: o motor distribuía sozinho, sem o jogador escolher (**corrigido**) | texto das cartas | médio | — |
 
 ## Cards de correção no Trello
 
@@ -506,6 +507,13 @@ Card do Trello "Testar as funcionalidades das cartas em busca de bugs" (09/10/20
 - Conferido e conforme: freeze no turno de quem congela e no turno do dono, dois freezes na mesma carta, carta que chega ativa na Renovação (o freeze acaba ali), Líder e Stage; OP18-022 (congelado mesmo passando a vez em pé: se o oponente virar o Líder, ele não desvira); OP18-027 (poder base 7000 só no turno do oponente, com o Líder ativo e 3 ou mais DON!!; some na hora em que o Personagem sai, também no meio de um ataque).
 - Limite conhecido: os DON!! não têm identidade no motor. Se o oponente tirar um DON!! virado da área de custo (DON!! −1, dar a uma carta) e virar outro antes da Renovação, o motor mantém a quantidade congelada.
 - Testes: `packages/engine/test/freeze.test.ts`.
+
+**DV-49. "Give your Leader and all of your Characters up to 2 rested DON!! cards each": o motor distribuía os DON!! sozinho** — médio — **corrigido**
+- Relato do dono do projeto (30/11/2026): no [On Play] do Mr.0 & Ms. All Sunday OP18-046, os DON!! iam para as cartas sem o jogador escolher como.
+- Regra: cada carta recebe "até 2"; quem ativa decide quanto cada uma recebe (0, 1 ou 2), e precisa decidir quando os DON!! virados não dão 2 para todas. A redação dos spoilers ("give up to 2 rested DON!! cards to your Leader and all of your Characters") é lida como a da carta impressa ("… up to 2 rested DON!! cards each").
+- O que estava errado: `giveRestedDon` com mais de um alvo dava o máximo a cada carta, na ordem do campo (Líder, depois os Personagens), até acabarem os DON!! virados, sem pergunta. Com 3 DON!! virados e 4 cartas, o Líder levava 2, o primeiro Personagem 1 e o resto nada. O mesmo valia para "give up to 2 of your Characters … up to 2 rested DON!! cards each" (ST30) e para "up to a total of 4 of your Leader or Characters 1 rested DON!! card each" sem DON!! para todos os escolhidos (levava quem foi escolhido primeiro).
+- Correção: com mais de uma carta, o passo pergunta. Com DON!! para o máximo em todas, uma pergunta só: **"Dar o máximo a todas"** ou **"Escolher quanto cada carta recebe"**. Na segunda opção, ou sem DON!! para todas, pergunta carta a carta, na ordem do campo, do máximo que ainda cabe para 0, mostrando a carta e quantos DON!! restam; carta que não tem mais o que receber é pulada. Com 1 DON!! por carta, alvos escolhidos pelo jogador e DON!! para todos, não há pergunta (escolher os alvos já foi a decisão). Replays até a versão 14 e os bots respondem com a primeira opção, o máximo, como o motor fazia (`upgradeReplayActions`, versão 15).
+- Testes: `packages/engine/test/op18-oficial.test.ts` (máximo a todas, carta a carta, DON!! insuficiente, sobra de 1, redação dos spoilers, conversão de replay).
 
 ---
 
