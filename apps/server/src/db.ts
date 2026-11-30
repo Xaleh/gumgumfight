@@ -11,8 +11,11 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { type CardArt, type CardData, type DeckList, fixCard, needsManual } from '@gumgum/engine';
 import { DatabaseSync } from 'node:sqlite';
-import { baseCardId } from './optcgapi';
+import { artId, baseCardId } from './optcgapi';
+import { migrateDeckVersions, recordDeckVersion } from './decks/versions';
 import { DB_PATH } from './paths';
+import { migrateSealed } from './sealed/store';
+import { migrateMonitor } from './monitor/store';
 
 export type DB = DatabaseSync;
 
@@ -100,6 +103,13 @@ function migrate(db: DB) {
       checked_at TEXT NOT NULL,
       PRIMARY KEY (region, series)
     );
+    -- Coleções que viraram oficiais pela lista oficial da Bandai no dia do lançamento, antes de a
+    -- optcgapi as publicar: a sincronização continua procurando na API e sai daqui quando acha.
+    CREATE TABLE IF NOT EXISTS set_releases (
+      set_code    TEXT PRIMARY KEY,
+      source      TEXT NOT NULL,
+      released_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 
     CREATE TABLE IF NOT EXISTS decks (
       id         TEXT PRIMARY KEY,
@@ -135,6 +145,9 @@ function migrate(db: DB) {
   const cols = (db.prepare('PRAGMA table_info(cards)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   // raw: resposta original da API, para poder remapear sem baixar de novo.
   if (!cols.includes('raw')) db.exec('ALTER TABLE cards ADD COLUMN raw TEXT');
+  // added_at: quando a carta entrou no banco pela primeira vez (as regravações não mexem nela). NULL = carta que já
+  // estava aqui antes desta coluna, de data desconhecida. É por ela que se sabe qual spoiler é novo (`recentSpoilers`).
+  if (!cols.includes('added_at')) db.exec('ALTER TABLE cards ADD COLUMN added_at TEXT');
   const deckCols = (db.prepare('PRAGMA table_info(decks)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   if (!deckCols.includes('kind')) db.exec("ALTER TABLE decks ADD COLUMN kind TEXT NOT NULL DEFAULT 'builtin'");
   // arts: JSON { número da carta: arte alternativa } (fora de `cards`, para não mudar o deck nas estatísticas).
@@ -142,18 +155,25 @@ function migrate(db: DB) {
   // Dono do deck: SHA-256 do código do navegador (nunca o código em si) ou
   // "user:<id>" quando o deck pertence a uma conta (ver auth/store.ts).
   if (!deckCols.includes('owner_hash')) db.exec('ALTER TABLE decks ADD COLUMN owner_hash TEXT');
+  // deck_group: 'meta' para os decks prontos de data/decks/meta (os decks do meta global, com guia e perfil
+  // para o Bot do Time); null para os Starter Decks e os decks de jogadores.
+  if (!deckCols.includes('deck_group')) db.exec('ALTER TABLE decks ADD COLUMN deck_group TEXT');
   migrateStats(db);
   migrateAuth(db);
   migratePush(db);
+  migrateFriends(db);
   migrateTournaments(db);
   migrateCardIds(db);
   migrateSupport(db);
   migrateTutorial(db);
+  migrateDaily(db);
+  migrateSealed(db);
   migratePartners(db);
   migrateEngineTexts(db);
   migrateCardGaps(db);
   migrateDecks(db);
   migrateGlobalStats(db);
+  migrateTeam(db);
 }
 
 /**
@@ -161,6 +181,74 @@ function migrate(db: DB) {
  * um resumo diário dos Líderes, para a tendência. O sync regrava a fila inteira; o histórico
  * tem uma linha por fila e dia.
  */
+/**
+ * Bot do Time (docs/plano-bot-time.md): as correções que o Time envia sobre as jogadas do bot. Cada linha é
+ * uma marcação ("nesta jogada ele deveria ter feito X") ou a nota da partida (1 a 5). A marcação guarda a
+ * visão do bot na posição (refeita do replay), a jogada que ele fez e a esperada: é a matéria-prima de um
+ * teste de posição (`packages/engine/test/bot-positions.test.ts`).
+ */
+function migrateTeam(db: DB) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS bot_feedback (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      match_id     INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+      user_id      TEXT NOT NULL REFERENCES users(id),
+      kind         TEXT NOT NULL,                 -- mark | rating
+      bot_level    TEXT,                          -- nível do bot na partida (team, hard…)
+      bot_seat     INTEGER,                       -- assento do bot
+      bot_deck     TEXT,                          -- deck do bot (decks.id, quando se sabe)
+      leader       TEXT,                          -- Líder do bot (número da carta)
+      opp_leader   TEXT,                          -- Líder do jogador
+      action_index INTEGER,                       -- marcação: posição da jogada no replay
+      turn         INTEGER,
+      bot_action   TEXT,                          -- marcação: a jogada do bot (JSON, por números de carta)
+      expected     TEXT,                          -- marcação: o que ele deveria ter feito (JSON Choice ou texto)
+      position     TEXT,                          -- marcação: a visão do bot na posição (JSON, sem o histórico)
+      rating       INTEGER,                       -- nota: 1 a 5
+      comment      TEXT,
+      status       TEXT NOT NULL DEFAULT 'open',  -- open | test | fixed | dismissed
+      note         TEXT,                          -- resposta de quem tratou
+      created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+      resolved_at  TEXT,
+      resolved_by  TEXT
+    );
+    CREATE INDEX IF NOT EXISTS bot_feedback_status ON bot_feedback(status, created_at);
+    CREATE INDEX IF NOT EXISTS bot_feedback_match ON bot_feedback(match_id);
+
+    -- Guia e perfil de um deck do meta salvos pela tela "Bot do Time" (por cima dos arquivos de data/decks/meta,
+    -- que são a semente e o que vai para o repositório). Sobrevivem ao deploy, que troca a pasta data/.
+    CREATE TABLE IF NOT EXISTS meta_profiles (
+      deck_id    TEXT PRIMARY KEY,
+      guide      TEXT,
+      profile    TEXT,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Relatório de uma partida contra o Bot do Time: o texto que a mesa monta com as jogadas marcadas como erradas
+    -- (e a nota e o comentário), pronto para ir num pacote com o guia, o perfil e o replay.
+    CREATE TABLE IF NOT EXISTS bot_reports (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      match_id   INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+      user_id    TEXT NOT NULL REFERENCES users(id),
+      bot_level  TEXT,
+      bot_deck   TEXT,                    -- deck do bot (decks.id)
+      leader     TEXT,                    -- Líder do bot
+      opp_leader TEXT,                    -- Líder do jogador
+      rating     INTEGER,                 -- 1 a 5 (opcional)
+      marks      INTEGER NOT NULL,        -- jogadas marcadas como erradas
+      report     TEXT NOT NULL,           -- o relatório (markdown)
+      used_at    TEXT,                    -- já foi usado para melhorar o bot (enviado ao Claude)
+      used_by    TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS bot_reports_created ON bot_reports(created_at);
+  `);
+  // step: qual passo da linha do bot foi marcado como errado (0 = o primeiro); a posição é a do começo da linha.
+  const cols = (db.prepare('PRAGMA table_info(bot_feedback)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
+  if (!cols.includes('step')) db.exec('ALTER TABLE bot_feedback ADD COLUMN step INTEGER');
+}
+
 function migrateGlobalStats(db: DB) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS global_stats_queues (
@@ -195,6 +283,8 @@ function migrateDecks(db: DB) {
     CREATE INDEX IF NOT EXISTS seats_deck ON match_seats(deck_id);
   `);
   db.exec("DELETE FROM decks WHERE kind = 'user' AND trim(leader) = ''");
+  migrateDeckVersions(db);
+  migrateMonitor(db);
 }
 
 /**
@@ -446,7 +536,7 @@ function migratePartners(db: DB) {
  */
 function migrateSupport(db: DB) {
   const userCols = (db.prepare('PRAGMA table_info(users)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
-  // supporter_tier: grumete | tripulante | capitao | almirante (null = sem plano).
+  // supporter_tier: grumete | capitao | almirante (null = sem plano).
   if (!userCols.includes('supporter_tier')) db.exec('ALTER TABLE users ADD COLUMN supporter_tier TEXT');
   // supporter_until: até quando o plano vale (ISO; null = sem prazo, dado à mão pelo admin).
   if (!userCols.includes('supporter_until')) db.exec('ALTER TABLE users ADD COLUMN supporter_until TEXT');
@@ -454,7 +544,10 @@ function migrateSupport(db: DB) {
   if (!userCols.includes('supporter_source')) db.exec('ALTER TABLE users ADD COLUMN supporter_source TEXT');
   // supporter_public: a pessoa aceitou aparecer na lista de Apoiadores.
   if (!userCols.includes('supporter_public')) db.exec('ALTER TABLE users ADD COLUMN supporter_public INTEGER NOT NULL DEFAULT 0');
-  // email_verified: o Google confirmou o e-mail (só e-mails confirmados recebem plano pago ou consultado pela homologação).
+  // team: faz parte do Time do bot (joga contra o Bot do Time e envia correções). Marca à parte do perfil
+  // e do plano: a sincronização da Apoia.se sobrescreve o plano, não esta coluna.
+  if (!userCols.includes('team')) db.exec('ALTER TABLE users ADD COLUMN team INTEGER NOT NULL DEFAULT 0');
+  // email_verified: o Google confirmou o e-mail (só e-mails confirmados recebem plano pago).
   if (!userCols.includes('email_verified')) {
     db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
     // Contas de antes desta coluna: endereços do Gmail são sempre confirmados pelo Google; os outros
@@ -502,6 +595,9 @@ function migrateSupport(db: DB) {
       created_at  TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+  // O plano Tripulante (R$ 15) deixou de existir: pelo valor pago, quem o tinha fica no Grumete.
+  db.exec("UPDATE users SET supporter_tier = 'grumete' WHERE supporter_tier = 'tripulante'");
+  db.exec("UPDATE supporter_payments SET tier = 'grumete' WHERE tier = 'tripulante'");
   const tCols = (db.prepare('PRAGMA table_info(tournaments)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   // official: torneio do time (Torneio da Tripulação), marcado só por admin.
   if (!tCols.includes('official')) db.exec('ALTER TABLE tournaments ADD COLUMN official INTEGER NOT NULL DEFAULT 0');
@@ -648,10 +744,16 @@ function migrateTournaments(db: DB) {
     db.exec('ALTER TABLE tournaments ADD COLUMN auto_start INTEGER NOT NULL DEFAULT 0');
     db.exec("UPDATE tournaments SET auto_start = 1 WHERE check_in = 1 AND status = 'registration'");
   }
+  // auto_hold_round: rodada completa cuja próxima rodada o início automático deixou de gerar (relatos, chamados
+  // de Judge ou warnings pendentes) e cujo aviso ao organizador já saiu (ver tournaments/clock.ts).
+  if (!tCols.includes('auto_hold_round')) db.exec('ALTER TABLE tournaments ADD COLUMN auto_hold_round INTEGER');
   // max_warnings: warnings até a eliminação (null = o organizador decide caso a caso).
   if (!tCols.includes('max_warnings')) db.exec('ALTER TABLE tournaments ADD COLUMN max_warnings INTEGER');
   // live_hands: o organizador libera as mãos ao vivo para quem transmite (sem o atraso mínimo de 1 min).
   if (!tCols.includes('live_hands')) db.exec('ALTER TABLE tournaments ADD COLUMN live_hands INTEGER NOT NULL DEFAULT 0');
+  // disconnect_min: minutos desconectado, na própria vez, até a derrota automática no jogo (null = só o Judge
+  // ou o organizador decide; é o padrão, e vale para os torneios criados antes da coluna).
+  if (!tCols.includes('disconnect_min')) db.exec('ALTER TABLE tournaments ADD COLUMN disconnect_min INTEGER');
   // round_started_at: quando o organizador iniciou a rodada atual (as salas abrem e a tolerância conta daqui);
   // null = rodada gerada, à espera do início. Rodadas em andamento antes da coluna contam como iniciadas.
   if (!tCols.includes('round_started_at')) {
@@ -663,6 +765,26 @@ function migrateTournaments(db: DB) {
   // p1_ready / p2_ready: "Estou pronto" de cada jogador na rodada (sinal para o organizador iniciar).
   if (!mCols.includes('p1_ready')) db.exec('ALTER TABLE tournament_matches ADD COLUMN p1_ready INTEGER NOT NULL DEFAULT 0');
   if (!mCols.includes('p2_ready')) db.exec('ALTER TABLE tournament_matches ADD COLUMN p2_ready INTEGER NOT NULL DEFAULT 0');
+  // Sala do Tempo (docs/plano-sala-do-tempo.md): torneio simulado do Time. chamber = id do preset do evento
+  // (data/chamber/<id>.json; null = torneio comum); chamber_size = jogadores do evento simulado, humanos + virtuais.
+  if (!tCols.includes('chamber')) db.exec('ALTER TABLE tournaments ADD COLUMN chamber TEXT');
+  if (!tCols.includes('chamber_size')) db.exec('ALTER TABLE tournaments ADD COLUMN chamber_size INTEGER');
+  db.exec(`
+    -- Jogadores virtuais da Sala do Tempo: preenchem as vagas do evento simulado. O id (v:17) entra em
+    -- tournament_matches.p1/p2 como o de um inscrito; deck_id é o deck pronto que o bot joga por ele
+    -- (do meta, quando há) e skill a força sorteada (desvios-padrão) das mesas estatísticas.
+    CREATE TABLE IF NOT EXISTS tournament_virtuals (
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      id            TEXT NOT NULL,
+      name          TEXT NOT NULL,
+      leader        TEXT NOT NULL,
+      deck_id       TEXT NOT NULL,
+      skill         REAL NOT NULL DEFAULT 0,
+      seed          INTEGER,
+      PRIMARY KEY (tournament_id, id)
+    );
+  `);
+
   db.exec(`
     -- Judges de um torneio (escolhidos pelo organizador; sem nenhum, o organizador é o Judge).
     CREATE TABLE IF NOT EXISTS tournament_judges (
@@ -713,13 +835,28 @@ function migrateTournaments(db: DB) {
       game          INTEGER NOT NULL DEFAULT 1,
       user_id       TEXT NOT NULL,              -- quem fez
       role          TEXT NOT NULL,              -- papel naquele momento: admin | dev | organizer | judge
-      kind          TEXT NOT NULL,              -- manual_on | manual_off | undo | judge_action
-      payload       TEXT,                       -- JSON: a correção (ação do motor) ou { to } no desfazer
-      removed       TEXT,                       -- JSON: as ações desfeitas
+      kind          TEXT NOT NULL,              -- manual_on | manual_off | judge_action | loss (e undo, nos registros antigos)
+      payload       TEXT,                       -- JSON: a correção (ação do motor), { userId, name } na derrota aplicada ou { to } no desfazer antigo
+      removed       TEXT,                       -- JSON: as ações desfeitas (desfazer antigo)
       note          TEXT,
       at            TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS tournament_interventions_match ON tournament_interventions(tournament_id, match_id);
+
+    -- Chat do lobby do torneio (ver tournaments/chat.ts). O texto já entra censurado; a mensagem apagada
+    -- fica na tabela (removed_at / removed_by) e some do chat.
+    CREATE TABLE IF NOT EXISTS tournament_chat (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      user_id       TEXT NOT NULL,
+      name          TEXT NOT NULL,              -- apelido na hora da mensagem
+      role          TEXT NOT NULL,              -- papel na hora: organizer | judge | player
+      text          TEXT NOT NULL,
+      sent_at       TEXT NOT NULL,
+      removed_at    TEXT,
+      removed_by    TEXT
+    );
+    CREATE INDEX IF NOT EXISTS tournament_chat_feed ON tournament_chat(tournament_id, id);
   `);
   // Chamado de Judge com o relato do jogador e o desfecho escolhido pelo Judge (ver tournaments/store.ts):
   // reason/details = o motivo (CALL_REASONS) e o texto do jogador; play/play_turn/play_text = a jogada relatada (posição
@@ -822,6 +959,51 @@ function migrateTutorial(db: DB) {
   `);
 }
 
+/**
+ * Desafio do dia (`daily/`): a fila publicada (um desafio por dia, fixo depois de publicado), o resultado de cada
+ * dono (conta `user:<id>` ou navegador) em cada dia, de onde sai a sequência de dias seguidos, e os desafios montados
+ * na Administração.
+ */
+function migrateDaily(db: DB) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS daily_schedule (
+      day          TEXT PRIMARY KEY,            -- AAAA-MM-DD (horário de Brasília)
+      challenge_id TEXT NOT NULL,               -- id em daily/catalog.ts
+      number       INTEGER NOT NULL UNIQUE,     -- "Desafio do dia #N"
+      published_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS daily_results (
+      owner_hash TEXT NOT NULL,
+      day        TEXT NOT NULL,
+      attempts   INTEGER NOT NULL DEFAULT 0,    -- tentativas terminadas (a que resolveu conta)
+      solved_at  TEXT,                          -- NULL = ainda não resolveu
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (owner_hash, day)
+    );
+    CREATE INDEX IF NOT EXISTS daily_results_day ON daily_results (day);
+
+    -- Desafios montados na Administração (o catálogo em código é a semente). Entram na fila depois de conferidos.
+    CREATE TABLE IF NOT EXISTS daily_challenges (
+      id         TEXT PRIMARY KEY,              -- 'a-' + 10 hex
+      spec       TEXT NOT NULL,                 -- JSON: ChallengeSpec com as listas dos dois decks congeladas
+      solution   TEXT NOT NULL,                 -- JSON: ações do jogador que resolvem (uids reais da mesa montada)
+      wrong      TEXT,                          -- JSON: ações de uma tentativa que falha (ou NULL)
+      note       TEXT,                          -- nota interna do admin
+      created_by TEXT,                          -- users.id
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Fila arrumada na Administração (catálogo e desafios do banco): a ordem manual dos que ainda não saíram e a data
+    -- fixa de um desafio (um por dia). Sem linha aqui, vale a ordem padrão.
+    CREATE TABLE IF NOT EXISTS daily_queue (
+      challenge_id TEXT PRIMARY KEY,
+      position     INTEGER,                     -- ordem manual (NULL = depois dos ordenados, na ordem padrão)
+      pinned_day   TEXT UNIQUE                  -- AAAA-MM-DD: sai neste dia (NULL = sem data)
+    );
+  `);
+}
+
 /** Contas (login com Google) e sessões abertas. Do token de sessão só o hash é guardado. */
 function migrateAuth(db: DB) {
   db.exec(`
@@ -852,6 +1034,15 @@ function migrateAuth(db: DB) {
       ALTER TABLE users ADD COLUMN custom_picture BLOB;
       ALTER TABLE users ADD COLUMN custom_picture_type TEXT;
       ALTER TABLE users ADD COLUMN custom_picture_at INTEGER;
+    `);
+  }
+  // Logo de quem transmite (perfis Streamer, Organizador e Admin) no centro do playmat da mesa lateral, no lugar da logo
+  // padrão e só na tela dele: a imagem, o tipo e a versão (ms).
+  if (!userCols.includes('playmat_logo')) {
+    db.exec(`
+      ALTER TABLE users ADD COLUMN playmat_logo BLOB;
+      ALTER TABLE users ADD COLUMN playmat_logo_type TEXT;
+      ALTER TABLE users ADD COLUMN playmat_logo_at INTEGER;
     `);
   }
   // Modo transmissão (streamer): o link secreto da fonte do OBS e a partida escolhida para a live.
@@ -897,6 +1088,36 @@ function migratePush(db: DB) {
       name  TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+  `);
+  // Avisos dos amigos (pedido de amizade, aceite e convite para partida).
+  const pushCols = (db.prepare('PRAGMA table_info(push_subscriptions)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
+  if (!pushCols.includes('friends')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN friends INTEGER NOT NULL DEFAULT 1');
+}
+
+/**
+ * Amigos (`friends/`): o código de amigo de cada conta (criado na primeira vez que a pessoa
+ * abre a lista) e as amizades. Uma linha por par de contas, com a menor id em `user_low`:
+ * `pending` enquanto quem não pediu não aceita, `accepted` depois. Recusar ou remover apaga a linha.
+ */
+function migrateFriends(db: DB) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS friend_codes (
+      user_id    TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      code       TEXT NOT NULL UNIQUE,         -- 8 letras do alfabeto das salas, para adicionar
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS friendships (
+      user_low     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_high    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      requested_by TEXT NOT NULL,                 -- quem pediu (user_low ou user_high)
+      status       TEXT NOT NULL DEFAULT 'pending', -- pending | accepted
+      created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+      accepted_at  TEXT,
+      PRIMARY KEY (user_low, user_high),
+      CHECK (user_low < user_high)
+    );
+    CREATE INDEX IF NOT EXISTS friendships_high ON friendships(user_high);
   `);
 }
 
@@ -978,6 +1199,25 @@ function migrateStats(db: DB) {
       data       TEXT NOT NULL,                 -- JSON (online/room.ts: RoomData)
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    -- Mesas de Yonko (todos contra todos) abertas ou em andamento: refeitas ao reiniciar o servidor.
+    CREATE TABLE IF NOT EXISTS yonko_tables (
+      id         TEXT PRIMARY KEY,
+      data       TEXT NOT NULL,                 -- JSON (yonko/table.ts: YonkoTableData)
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Perfil público (profiles/): o que cada jogador mostra na página aberta por link.
+    -- Sem linha = os padrões (visível, com Líderes e partidas, sem replays e sem decks).
+    CREATE TABLE IF NOT EXISTS player_profiles (
+      player_id  TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+      visible    INTEGER NOT NULL DEFAULT 1,    -- 0 = o link responde 404 (o dono ainda vê)
+      leaders    INTEGER NOT NULL DEFAULT 1,    -- Líderes mais jogados
+      matches    INTEGER NOT NULL DEFAULT 1,    -- partidas recentes
+      replays    INTEGER NOT NULL DEFAULT 0,    -- replays das partidas recentes
+      decks      TEXT NOT NULL DEFAULT '[]',    -- JSON: ids dos decks mostrados (só os do dono, até 6)
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
   const seatCols = (db.prepare('PRAGMA table_info(match_seats)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   if (!seatCols.includes('listed')) {
@@ -1009,14 +1249,37 @@ export function listLiveMatches(db: DB): Array<{ id: string; data: string }> {
   return db.prepare('SELECT id, data FROM live_matches').all() as Array<{ id: string; data: string }>;
 }
 
+// ------------------------------------------------------------------ mesas de Yonko
+
+export function saveYonkoTable(db: DB, id: string, data: unknown) {
+  db.prepare(
+    `INSERT INTO yonko_tables (id, data, updated_at) VALUES (?, ?, datetime('now'))
+     ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+  ).run(id, JSON.stringify(data));
+}
+
+export function deleteYonkoTable(db: DB, id: string) {
+  db.prepare('DELETE FROM yonko_tables WHERE id = ?').run(id);
+}
+
+export function listYonkoTables(db: DB): Array<{ id: string; data: string }> {
+  return db.prepare('SELECT id, data FROM yonko_tables').all() as Array<{ id: string; data: string }>;
+}
+
 // ------------------------------------------------------------------ cartas
 
 /**
  * Junta as artes alternativas já gravadas às da importação: a sincronização dos spoilers
  * importa só algumas coleções, e uma carta reimpressa nelas perderia as artes das outras (e a
  * escolha feita nos decks). As da importação vêm primeiro.
+ *
+ * Artes vindas de um site de spoilers (`CardArt.spoiler`) são provisórias:
+ * - importação oficial que traz arte nova da carta: as do site saem (a mesma arte chega da fonte
+ *   oficial com outro identificador); sem arte nova, continuam até a fonte oficial ter as dela;
+ * - nova rodada do feed de spoilers (`feed`): quem manda nas artes do feed é o feed (as que ele
+ *   não traz mais saem).
  */
-function keepArts(card: CardData, storedData: string): CardData {
+function keepArts(card: CardData, storedData: string, from: { official: boolean; feed: boolean }): CardData {
   let stored: CardArt[] | undefined;
   try {
     stored = (JSON.parse(storedData) as CardData).arts;
@@ -1025,20 +1288,189 @@ function keepArts(card: CardData, storedData: string): CardData {
   }
   if (!stored?.length) return card;
   // Pelo id da arte, não pela URL: a mesma arte já copiada para a CDN própria tem outro endereço.
-  const seen = new Set([card.imageUrl, ...(card.arts ?? []).flatMap((a) => [a.imageUrl, a.id])]);
-  const extra = stored.filter((a) => !seen.has(a.imageUrl) && !seen.has(a.id));
+  const seen = new Set([card.imageUrl, ...(card.arts ?? []).flatMap((a) => [a.imageUrl, a.id, printKey(a.id)])]);
+  let extra = stored.filter((a) => !seen.has(a.imageUrl) && !seen.has(a.id) && !seen.has(printKey(a.id)));
+  const storedIds = new Set(stored.flatMap((a) => [a.id, printKey(a.id)]));
+  const newOfficialArt = from.official && (card.arts ?? []).some((a) => !a.spoiler && !storedIds.has(a.id) && !storedIds.has(printKey(a.id)));
+  if (newOfficialArt || from.feed) extra = extra.filter((a) => !a.spoiler);
   return extra.length ? { ...card, arts: [...(card.arts ?? []), ...extra] } : card;
+}
+
+/**
+ * A impressão de uma arte pelo identificador: a optcgapi às vezes põe um sufixo aleatório no nome do
+ * arquivo ("OP17-119_p1_leUYdJN"), e a mesma impressão na lista oficial é "OP17-119_p1".
+ */
+function printKey(id: string): string {
+  const m = id.match(/^([A-Z]+\d*-\d+(?:_[a-z]+\d+)?)_[A-Za-z0-9]{7}$/);
+  return m ? m[1] : id;
+}
+
+/**
+ * Imagem (e artes) que a importação traz com o endereço de origem e que já estão copiadas na CDN
+ * própria: fica o endereço da CDN que a carta já tinha, sem esperar a próxima cópia.
+ */
+function keepMirrored(db: DB, card: CardData, storedData: string): CardData {
+  let stored: CardData;
+  try {
+    stored = JSON.parse(storedData) as CardData;
+  } catch {
+    return card;
+  }
+  const mirror = db.prepare("SELECT object_key, hash FROM card_images WHERE source_url = ? AND object_key <> ''");
+  const copyOf = (url: string | undefined, candidates: Array<string | undefined>) => {
+    if (!url) return undefined;
+    const m = mirror.get(url) as { object_key: string; hash: string } | undefined;
+    return m && candidates.find((c) => c?.endsWith(`/${m.object_key}?v=${m.hash}`));
+  };
+  const storedUrls = [stored.imageUrl, ...(stored.arts ?? []).map((a) => a.imageUrl)];
+  const imageUrl = copyOf(card.imageUrl, storedUrls);
+  const arts = card.arts?.map((a) => {
+    const url = copyOf(a.imageUrl, storedUrls);
+    return url ? { ...a, imageUrl: url } : a;
+  });
+  const changed = imageUrl || arts?.some((a, i) => a !== card.arts![i]);
+  return changed ? { ...card, ...(imageUrl ? { imageUrl } : {}), ...(arts ? { arts } : {}) } : card;
+}
+
+/**
+ * Carta que já está no banco ganha artes novas, sem mexer nos dados nem na imagem dela: a SP de
+ * uma carta antiga que sai numa coleção nova. Devolve o JSON novo da carta, ou null se não há
+ * arte nova. Arte oficial nova tira as do site de spoilers (ver `keepArts`).
+ */
+function addArts(storedData: string, arts: CardArt[]): string | null {
+  let stored: CardData;
+  try {
+    stored = JSON.parse(storedData) as CardData;
+  } catch {
+    return null;
+  }
+  // A imagem principal também pelo id: a cópia na CDN própria tem outro endereço e o mesmo nome de arquivo.
+  const have = new Set([stored.imageUrl, stored.imageUrl && artId(stored.imageUrl), ...(stored.arts ?? []).flatMap((a) => [a.imageUrl, a.id, printKey(a.id)])]);
+  const fresh = arts.filter((a) => !have.has(a.imageUrl) && !have.has(a.id) && !have.has(printKey(a.id)));
+  if (!fresh.length) return null;
+  const official = fresh.some((a) => !a.spoiler);
+  const kept = (stored.arts ?? []).filter((a) => !official || !a.spoiler);
+  return JSON.stringify({ ...stored, arts: [...kept, ...fresh] });
+}
+
+/**
+ * Artes de cartas de outras coleções reimpressas numa coleção ainda em spoiler (`sp_cards` do
+ * optcgleaks): as de `extra` passam a ser as artes de spoiler da coleção `set` em cada carta.
+ * Carta que não está no banco fica de fora. Com `prune`, as artes de spoiler dessa coleção que
+ * não estão mais em `extra` saem (o site trocou o arquivo ou desmentiu a carta).
+ */
+export function syncSpoilerArts(db: DB, set: string, extra: ReadonlyMap<string, CardArt[]>, opts: { prune?: boolean } = {}): { cards: number; added: number; removed: number } {
+  const result = { cards: 0, added: 0, removed: 0 };
+  const ids = new Set(extra.keys());
+  if (opts.prune) {
+    // O marcador entra no LIKE como texto: a coleção é só letras e números.
+    const marker = `%"spoiler":${JSON.stringify(set).replace(/[%_]/g, '')}%`;
+    // As cartas da própria coleção ficam de fora: as artes delas vêm com a carta (upsertCards).
+    for (const r of db.prepare('SELECT id FROM cards WHERE set_code <> ? AND data LIKE ?').all(set, marker) as unknown as Array<{ id: string }>) ids.add(r.id);
+  }
+  for (const id of ids) if (id.split('-')[0] === set) ids.delete(id);
+  if (!ids.size) return result;
+  const get = db.prepare('SELECT data FROM cards WHERE id = ?');
+  const update = db.prepare('UPDATE cards SET data = ? WHERE id = ?');
+  transaction(db, () => {
+    for (const id of ids) {
+      const row = get.get(id) as { data: string } | undefined;
+      if (!row) continue;
+      let stored: CardData;
+      try {
+        stored = JSON.parse(row.data) as CardData;
+      } catch {
+        continue;
+      }
+      // Sem imagem (imagens desligadas na fonte) não há arte para escolher.
+      if (!stored.imageUrl) continue;
+      const current = stored.arts ?? [];
+      const others = current.filter((a) => a.spoiler !== set);
+      const mine = new Map(current.filter((a) => a.spoiler === set).map((a) => [a.id, a]));
+      const taken = new Set([stored.imageUrl, artId(stored.imageUrl), ...others.flatMap((a) => [a.imageUrl, a.id])]);
+      const incoming = (extra.get(id) ?? []).filter((a) => !taken.has(a.id) && !taken.has(a.imageUrl));
+      // A arte que já estava fica como está (o endereço pode já ser o da CDN própria).
+      const next = [...others, ...(opts.prune ? [] : [...mine.values()].filter((a) => !incoming.some((i) => i.id === a.id))), ...incoming.map((a) => mine.get(a.id) ?? a)];
+      const added = incoming.filter((a) => !mine.has(a.id)).length;
+      const removed = current.length + added - next.length;
+      if (!added && !removed) continue;
+      const { arts: _arts, ...rest } = stored;
+      update.run(JSON.stringify(next.length ? { ...rest, arts: next } : rest), id);
+      result.cards++;
+      result.added += added;
+      result.removed += removed;
+    }
+  });
+  return result;
+}
+
+/**
+ * A imagem é uma das oficiais da Bandai dessa carta (card_official_images): o endereço da lista
+ * oficial ou a cópia dele na CDN própria (`…/<objeto>?v=<hash>`).
+ */
+export function isOfficialImage(db: DB, cardId: string, imageUrl: string | undefined): boolean {
+  if (!imageUrl) return false;
+  const row = db
+    .prepare(
+      `SELECT 1 FROM card_official_images o
+       LEFT JOIN card_images m ON m.source_url = o.image_url AND m.object_key <> ''
+       WHERE o.card_id = @id
+         AND (o.image_url = @url
+           OR substr(@url, -length('/' || m.object_key || '?v=' || m.hash)) = '/' || m.object_key || '?v=' || m.hash)
+       LIMIT 1`,
+    )
+    .get({ id: cardId, url: imageUrl });
+  return Boolean(row);
+}
+
+/**
+ * Carta provisória (spoiler) que já ganhou a imagem oficial fica com ela: o site de spoilers
+ * continua mandando a foto da revelação a cada rodada.
+ */
+function keepOfficialImage(db: DB, card: CardData, storedData: string): CardData {
+  let stored: CardData;
+  try {
+    stored = JSON.parse(storedData) as CardData;
+  } catch {
+    return card;
+  }
+  if (stored.imageUrl === card.imageUrl || !isOfficialImage(db, card.id, stored.imageUrl)) return card;
+  const kept: CardData = { ...card, imageUrl: stored.imageUrl };
+  if (stored.imageLang) kept.imageLang = stored.imageLang;
+  else delete kept.imageLang;
+  return kept;
 }
 
 export function upsertCards(
   db: DB,
   cards: CardData[],
-  opts: { provisional: boolean; source: string; raw?: Map<string, unknown> },
+  opts: {
+    provisional: boolean;
+    source: string;
+    raw?: Map<string, unknown>;
+    /**
+     * Cartas de que a fonte só trouxe impressões de outra coleção (a SP de uma carta antiga dentro
+     * da coleção nova): a que já é oficial no banco só ganha as artes; as outras são gravadas inteiras.
+     */
+    artOnly?: ReadonlySet<string>;
+    /**
+     * Rodada completa do feed de spoilers (todas as fontes responderam): as artes de spoiler
+     * (`CardArt.spoiler`) que o feed não traz mais saem da carta. Sem isto, ficam as já gravadas.
+     */
+    feedArts?: boolean;
+    /**
+     * A fonte não traz imagem (a lista oficial sem a CDN própria: as imagens dela não abrem em outro
+     * site): a carta que entra sem imagem fica com a que já tinha, e com as artes dela.
+     */
+    keepImage?: boolean;
+  },
 ): { written: number; skipped: number } {
   const existing = db.prepare('SELECT provisional, data FROM cards WHERE id = ?');
+  const setData = db.prepare("UPDATE cards SET data = ?, updated_at = datetime('now') WHERE id = ?");
+  const from = { official: !opts.provisional, feed: opts.provisional && opts.feedArts === true };
   const write = db.prepare(`
-    INSERT INTO cards (id, set_code, name, category, data, provisional, source, raw, updated_at)
-    VALUES (@id, @set_code, @name, @category, @data, @provisional, @source, @raw, datetime('now'))
+    INSERT INTO cards (id, set_code, name, category, data, provisional, source, raw, updated_at, added_at)
+    VALUES (@id, @set_code, @name, @category, @data, @provisional, @source, @raw, datetime('now'), datetime('now'))
     ON CONFLICT(id) DO UPDATE SET
       set_code = excluded.set_code, name = excluded.name, category = excluded.category,
       data = excluded.data, provisional = excluded.provisional, source = excluded.source,
@@ -1055,7 +1487,27 @@ export function upsertCards(
         skipped++;
         continue;
       }
-      if (row) c = keepArts(c, row.data);
+      if (!opts.provisional && opts.artOnly?.has(c.id)) {
+        if (row && !row.provisional) {
+          const data = addArts(row.data, c.arts ?? []);
+          if (data) {
+            setData.run(data, c.id);
+            written++;
+          } else skipped++;
+          continue;
+        }
+        // Carta que o banco não tem (ou só provisória): entra inteira, com a primeira impressão como imagem.
+        const arts = c.arts?.filter((a) => a.imageUrl !== c.imageUrl);
+        const { arts: _arts, ...rest } = c;
+        c = (arts?.length ? { ...rest, arts } : rest) as typeof c;
+      }
+      if (row && opts.keepImage && !c.imageUrl) {
+        const stored = JSON.parse(row.data) as CardData;
+        if (stored.imageUrl) c = { ...c, imageUrl: stored.imageUrl, ...(stored.imageLang ? { imageLang: stored.imageLang } : {}) };
+      }
+      if (row) c = keepArts(c, row.data, from);
+      if (row && opts.provisional) c = keepOfficialImage(db, c, row.data);
+      else if (row) c = keepMirrored(db, c, row.data);
       write.run({
         id: c.id,
         set_code: c.set ?? c.id.split('-')[0],
@@ -1072,6 +1524,18 @@ export function upsertCards(
   return { written, skipped };
 }
 
+/** Coleções oficiais pela lista da Bandai que a optcgapi ainda não publicou (coleção -> origem). */
+export function listReleases(db: DB): Map<string, string> {
+  const rows = db.prepare('SELECT set_code, source FROM set_releases ORDER BY set_code').all() as unknown as Array<{ set_code: string; source: string }>;
+  return new Map(rows.map((r) => [r.set_code, r.source]));
+}
+
+/** A coleção virou oficial pela lista (`source`) e fica esperando a API; `null` = a API já a publicou. */
+export function setListRelease(db: DB, set: string, source: string | null): void {
+  if (source === null) db.prepare('DELETE FROM set_releases WHERE set_code = ?').run(set);
+  else db.prepare('INSERT INTO set_releases (set_code, source) VALUES (?, ?) ON CONFLICT(set_code) DO UPDATE SET source = excluded.source').run(set, source);
+}
+
 /** Origem das cartas de spoiler (data/spoilers). Elas são provisórias: a API oficial as substitui. */
 export const SPOILER_SOURCE = 'spoiler:';
 
@@ -1082,6 +1546,22 @@ export function pendingSpoilers(db: DB): string[] {
       id: string;
     }>
   ).map((r) => r.id);
+}
+
+/**
+ * Spoilers novos: cartas ainda não lançadas que entraram no banco nos últimos `days` dias, da mais nova para a
+ * mais antiga (`addedAt` em ISO, UTC). A carta que vira oficial sai da lista; a que já estava no banco antes da
+ * coluna `added_at` não tem data e nunca entra.
+ */
+export function recentSpoilers(db: DB, days: number, limit: number) {
+  const rows = db
+    .prepare(
+      `SELECT ${CARD_COLUMNS}, c.added_at FROM ${CARD_FROM}
+       WHERE c.provisional = 1 AND c.source LIKE '${SPOILER_SOURCE}%' AND c.added_at >= datetime('now', ?)
+       ORDER BY c.added_at DESC, c.id LIMIT ?`,
+    )
+    .all(`-${days} days`, limit) as unknown as Array<CardRow & { added_at: string }>;
+  return rows.map((r) => ({ card: toCard(r), addedAt: `${r.added_at.replace(' ', 'T')}Z` }));
 }
 
 /** Coleções (pelo número da carta, como nas regras de spoilers) que ainda têm cartas de spoiler. */
@@ -1185,15 +1665,18 @@ export function getTranslations(db: DB, lang: string, ids?: string[]): Map<strin
 
 /** builtin = vem de data/decks (recriado a cada início); user = montado pelo jogador. */
 export type DeckKind = 'builtin' | 'user';
-export type StoredDeck = DeckList & { kind: DeckKind; updatedAt: string; ownerHash: string | null };
+/** Grupo de um deck pronto: 'meta' = deck do meta global (data/decks/meta), jogado pelo Bot do Time. */
+/** `meta`: decks do meta global (data/decks/meta); `allblue`: decks prontos do All Blue (data/decks/allblue). */
+export type DeckGroup = 'meta' | 'allblue';
+export type StoredDeck = DeckList & { kind: DeckKind; updatedAt: string; ownerHash: string | null; group: DeckGroup | null };
 
 /** Grava um deck. O dono só é definido na criação (um update nunca troca o dono). */
-export function upsertDeck(db: DB, deck: DeckList, kind: DeckKind = 'builtin', ownerHash: string | null = null) {
+export function upsertDeck(db: DB, deck: DeckList, kind: DeckKind = 'builtin', ownerHash: string | null = null, group: DeckGroup | null = null) {
   db.prepare(`
-    INSERT INTO decks (id, name, leader, cards, arts, kind, owner_hash, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    INSERT INTO decks (id, name, leader, cards, arts, kind, owner_hash, deck_group, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     ON CONFLICT(id) DO UPDATE SET name = excluded.name, leader = excluded.leader,
-      cards = excluded.cards, arts = excluded.arts, kind = excluded.kind, updated_at = excluded.updated_at
+      cards = excluded.cards, arts = excluded.arts, kind = excluded.kind, deck_group = excluded.deck_group, updated_at = excluded.updated_at
   `).run(
     deck.id,
     deck.name,
@@ -1202,7 +1685,10 @@ export function upsertDeck(db: DB, deck: DeckList, kind: DeckKind = 'builtin', o
     deck.arts && Object.keys(deck.arts).length ? JSON.stringify(deck.arts) : null,
     kind,
     ownerHash,
+    group,
   );
+  // Versões do deck (decks/versions.ts): a lista nova entra na linha do tempo se mudou.
+  recordDeckVersion(db, deck);
 }
 
 type DeckRow = {
@@ -1214,8 +1700,9 @@ type DeckRow = {
   kind: DeckKind;
   updated_at: string;
   owner_hash: string | null;
+  deck_group: string | null;
 };
-const DECK_COLS = 'id, name, leader, cards, arts, kind, updated_at, owner_hash';
+const DECK_COLS = 'id, name, leader, cards, arts, kind, updated_at, owner_hash, deck_group';
 const toDeck = (r: DeckRow): StoredDeck => ({
   id: r.id,
   name: r.name,
@@ -1225,12 +1712,24 @@ const toDeck = (r: DeckRow): StoredDeck => ({
   kind: r.kind,
   updatedAt: r.updated_at,
   ownerHash: r.owner_hash,
+  group: r.deck_group === 'meta' || r.deck_group === 'allblue' ? r.deck_group : null,
 });
 
 export function listDecks(db: DB): StoredDeck[] {
   return (
     db.prepare(`SELECT ${DECK_COLS} FROM decks ORDER BY kind = 'builtin', updated_at DESC, id`).all() as unknown as DeckRow[]
   ).map(toDeck);
+}
+
+/** Um deck da casa com o Líder: o do meta antes, depois um pronto, por último um do All Blue (o deck provável do bot, D2). */
+export function builtinDeckForLeader(db: DB, leader: string): StoredDeck | null {
+  const row = db
+    .prepare(
+      `SELECT ${DECK_COLS} FROM decks WHERE kind = 'builtin' AND leader = ?
+       ORDER BY CASE deck_group WHEN 'meta' THEN 0 WHEN 'allblue' THEN 2 ELSE 1 END, id LIMIT 1`,
+    )
+    .get(leader) as unknown as DeckRow | undefined;
+  return row ? toDeck(row) : null;
 }
 
 export function getDeck(db: DB, id: string): StoredDeck | null {

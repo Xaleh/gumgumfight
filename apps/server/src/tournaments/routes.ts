@@ -33,12 +33,13 @@
 // decidiu a partida da rodada atual, ela pode voltar a ficar pendente) e inscrição
 // atrasada (só no suíço, durante a rodada 1: quem entra começa a rodada 2 com uma derrota).
 
+import { createHash } from 'node:crypto';
 import { artImage, type CardData, type DeckList, type FormatIssue, formatIssues, playMode, playModeLabel, spoilerRule } from '@gumgum/engine';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { accountOwnerKey, createsTournaments, isAdmin, supporterTiers, type User } from '../auth/store';
+import { accountOwnerKey, createsTournaments, isAdmin, isTeam, supporterTiers, type User } from '../auth/store';
 import { atLeast, DEFAULT_PRIORITY_HOURS, SUPPORTER_MAX_PLAYERS, SUPPORTER_TOURNAMENTS_PER_MONTH } from '../support/tiers';
 import { dataVersion, ResponseCache } from '../cache';
-import { type DB, getCards } from '../db';
+import { type DB, getCards, getDeck } from '../db';
 import { fail, isPlayerError, type PlayerError } from '../errors';
 import type { Lobby } from '../online/lobby';
 import { playableDeck } from '../online/routes';
@@ -53,15 +54,20 @@ import { pushText, roundName } from '../push/messages';
 import { noNotifier, type Notifier } from '../push/routes';
 import {
   absentSides,
+  advanceRound,
+  type AutoHold,
+  autoNextHold,
   beginTournament,
   CHECK_IN_MS,
   checkInOpen,
   checkInOpensAt,
   DEFAULT_TOLERANCE_MIN,
   deckIssue,
-  elimRound,
   MAX_TOLERANCE_MIN,
   MIN_TOLERANCE_MIN,
+  nextStep,
+  pendingWarnings,
+  roundComplete,
   roundDeadline,
   staleDecks,
   toleranceMs,
@@ -70,11 +76,9 @@ import {
 import {
   elimLabel,
   losersOf,
-  singleFirstRound,
   singleNextRound,
   singleRounds,
   standings,
-  swissPairings,
   swissRounds,
   winnerOf,
   winsNeeded,
@@ -94,6 +98,9 @@ import {
   checkInPlayer,
   createCall,
   countPlayers,
+  isListedJudge,
+  isVirtualId,
+  listVirtuals,
   createTournament,
   deletePrize,
   deleteTournament,
@@ -102,7 +109,6 @@ import {
   getMatch,
   getTournament,
   type InterventionRole,
-  insertRound,
   lateRegister,
   listCalls,
   listGames,
@@ -139,10 +145,12 @@ import {
   startRound,
   type Tournament,
   type TournamentCall,
+  type TournamentGame,
   type TournamentInput,
   type TournamentMatch,
   type TournamentPlayer,
   type TournamentPrize,
+  type TournamentWarning,
   tournamentsOf,
   unregisterPlayer,
   updatePrize,
@@ -151,6 +159,20 @@ import {
   warningStatus,
 } from './store';
 import { fixTicket, pointedText } from './calls';
+import { hasLobbyChat, LOBBY_CHAT_MAX_LENGTH, LobbyChat, lobbyChatOpen, type LobbyChatRole } from './chat';
+import {
+  advanceChamber,
+  beginChamber,
+  chamberDecks,
+  type ChamberEntrant,
+  type ChamberPreset,
+  ChamberPresets,
+  entrants,
+  humanTable,
+  MAX_CHAMBER_PLAYERS,
+  MIN_CHAMBER_PLAYERS,
+  SIM_REPORTER,
+} from './chamber';
 import { buildMeta } from './meta';
 import { buildRecap } from './recap';
 import { isApprentice } from '../tutorial/store';
@@ -168,12 +190,19 @@ interface Deps {
   tickMs?: number;
   /** Notificações no celular (check-in aberto, rodada nova, oponente esperando na sala). */
   notifier?: Notifier;
+  /** Sala do Tempo: o treino contra o bot do servidor está ligado (ONLINE_BOT_ROOMS); sem ele, a sala não abre. */
+  botRooms?: boolean;
+  /** Sala do Tempo: os presets dos eventos (`data/chamber`; os testes passam outra pasta). */
+  chamberPresets?: ChamberPresets;
 }
 
 export const MAX_PLAYERS = 256;
 const MAX_SWISS_ROUNDS = 15;
 /** Teto do limite de warnings por jogador. */
 export const MAX_WARNINGS = 10;
+/** Derrota automática por desconexão: os minutos que o organizador pode marcar (vazio = só o Judge decide). */
+export const MIN_DISCONNECT_MIN = 1;
+export const MAX_DISCONNECT_MIN = 30;
 /** Tamanho do motivo de um warning e da nota do Judge. */
 const REASON_MAX = 300;
 /** Tamanhos aceitos do top cut e das fases da eliminatória (vagas). */
@@ -202,6 +231,8 @@ type Body = {
   autoStart?: unknown;
   /** Warnings até o organizador decidir a eliminação (1 a 10; vazio = sem regra). */
   maxWarnings?: unknown;
+  /** Minutos desconectado, na própria vez, até a derrota automática no jogo (vazio = só o Judge ou o organizador decide). */
+  disconnectMin?: unknown;
   toleranceMin?: unknown;
   /** Só admin: torneio do time, prêmio, loja patrocinadora e inscrição antecipada para Almirantes. */
   official?: unknown;
@@ -255,6 +286,10 @@ function parseInput(b: Body | undefined): ParsedInput | PlayerError {
   if (maxWarnings !== null && (!Number.isInteger(maxWarnings) || maxWarnings < 1 || maxWarnings > MAX_WARNINGS)) {
     return fail('invalidMaxWarnings', `Limite de warnings inválido (1 a ${MAX_WARNINGS}, ou vazio).`, { max: MAX_WARNINGS });
   }
+  const disconnectMin = int(b.disconnectMin);
+  if (disconnectMin !== null && (!Number.isInteger(disconnectMin) || disconnectMin < MIN_DISCONNECT_MIN || disconnectMin > MAX_DISCONNECT_MIN)) {
+    return fail('invalidDisconnectMin', `Tempo de desconexão inválido (${MIN_DISCONNECT_MIN} a ${MAX_DISCONNECT_MIN} minutos, ou vazio).`, { min: MIN_DISCONNECT_MIN, max: MAX_DISCONNECT_MIN });
+  }
   const toleranceMin = int(b.toleranceMin) ?? DEFAULT_TOLERANCE_MIN;
   if (!Number.isInteger(toleranceMin) || toleranceMin < MIN_TOLERANCE_MIN || toleranceMin > MAX_TOLERANCE_MIN) {
     return fail('invalidTolerance', `Tolerância inválida (${MIN_TOLERANCE_MIN} a ${MAX_TOLERANCE_MIN} minutos).`, { min: MIN_TOLERANCE_MIN, max: MAX_TOLERANCE_MIN });
@@ -276,6 +311,7 @@ function parseInput(b: Body | undefined): ParsedInput | PlayerError {
     checkIn,
     autoStart,
     maxWarnings,
+    disconnectMin,
     toleranceMin,
     official: Boolean(b.official),
     prize: typeof b.prize === 'string' && b.prize.trim() ? b.prize.trim().replace(/\s+/g, ' ').slice(0, 200) : null,
@@ -368,7 +404,8 @@ function parseScore(body: { wins?: unknown; result?: unknown } | undefined, best
  * Janela da inscrição atrasada: suíço com pelo menos 2 rodadas, enquanto a rodada 1
  * está em andamento (gerar a rodada 2 fecha a janela sozinho).
  */
-const lateWindow = (t: Tournament) => t.status === 'running' && t.structure === 'swiss' && t.round === 1 && (t.rounds ?? 0) >= 2;
+const lateWindow = (t: Tournament) =>
+  t.status === 'running' && t.structure === 'swiss' && t.round === 1 && (t.rounds ?? 0) >= 2 && t.chamber === null;
 
 /** A conta pode se inscrever atrasada agora (liberada para todos ou só para ela). */
 const lateAllowed = (t: Tournament, u: User | null) => Boolean(u && lateWindow(t) && (t.lateEntry === '*' || t.lateEntry === u.id));
@@ -416,10 +453,14 @@ const META_TTL_MS = 60_000;
 
 export function registerTournamentRoutes(
   app: FastifyInstance,
-  { db, user, present, lobby, cardImages, now = Date.now, tickMs = 5_000, notifier = noNotifier }: Deps,
+  { db, user, present, lobby, cardImages, now = Date.now, tickMs = 5_000, notifier = noNotifier, botRooms = true, chamberPresets = new ChamberPresets() }: Deps,
 ) {
   const cache = new ResponseCache();
   const nowIso = () => new Date(now()).toISOString();
+  /** Sala do Tempo: inscritos e virtuais juntos (nos torneios comuns, só os inscritos). */
+  const entrantsOf = (t: Tournament, players: TournamentPlayer[]): ChamberEntrant[] => entrants(db, t, players);
+  /** O preset da Sala do Tempo, ou null (torneio comum ou preset apagado da pasta). */
+  const presetOf = (t: Tournament): ChamberPreset | null => (t.chamber ? chamberPresets.get(t.chamber) : null);
 
   /**
    * Data em que os decks do torneio precisam valer: o início marcado, se ainda não chegou.
@@ -431,6 +472,7 @@ export function registerTournamentRoutes(
   const issueOut = (i: FormatIssue | null) => (i ? { message: i.message, code: i.code, params: i.params } : null);
   /** Aviso de torneio para uma conta (tocar abre a página do torneio, ou `url`). Avisos novos do mesmo torneio substituem os antigos. */
   const tournamentNotice = (t: Tournament, userId: string, body: (locale: string) => string, ttl: number, url?: string) =>
+    isVirtualId(userId) ||
     void notifier.notify(
       { userIds: [userId] },
       {
@@ -505,6 +547,25 @@ export function registerTournamentRoutes(
     }
   };
 
+  /** Os motivos que seguram a próxima rodada, em texto, para o aviso ao organizador e aos Judges. */
+  const holdReasons = (locale: string, hold: AutoHold) =>
+    [
+      ...(hold.reports ? [pushText(locale, 'holdReports', { n: hold.reports })] : []),
+      ...(hold.calls ? [pushText(locale, 'holdCalls', { n: hold.calls })] : []),
+      ...(hold.warnings.length ? [pushText(locale, 'holdWarnings', { names: hold.warnings.join(', ') })] : []),
+    ].join('; ');
+
+  /** Início automático: a rodada terminou, mas a próxima ficou à espera; o organizador e os Judges são avisados. */
+  const notifyHold = (id: string, round: number, hold: AutoHold) => {
+    const t = getTournament(db, id);
+    if (!t || t.status !== 'running') return;
+    const matches = listMatches(db, t.id).filter((m) => m.round === round);
+    const stage = matches[0]?.stage ?? 'swiss';
+    for (const userId of judgeIds(t)) {
+      tournamentNotice(t, userId, (locale) => pushText(locale, 'autoNextHoldBody', { round: roundName(locale, stage, round, matches.length), reasons: holdReasons(locale, hold) }), 3600);
+    }
+  };
+
   /** Check-in aberto: avisa quem está inscrito e ainda não confirmou presença. */
   const notifyCheckIn = (id: string) => {
     const t = getTournament(db, id);
@@ -528,6 +589,17 @@ export function registerTournamentRoutes(
         notifyRound(id, true);
       }
       for (const w of r.noShows) app.log.info(`torneio ${w.tournamentId}: W.O. na partida ${w.matchId} (${w.absent.join(', ')} ausente)`);
+      for (const a of r.advanced) {
+        if (a.finished) app.log.info(`torneio ${a.tournamentId}: encerrado sozinho (última rodada completa)`);
+        else {
+          app.log.info(`torneio ${a.tournamentId}: rodada ${a.round} gerada e iniciada sozinha (${a.step})`);
+          notifyRound(a.tournamentId, true);
+        }
+      }
+      for (const h of r.held) {
+        app.log.info(`torneio ${h.tournamentId}: rodada ${h.round} completa, a próxima espera (relatos: ${h.hold.reports}, chamados: ${h.hold.calls}, warnings: ${h.hold.warnings.join(', ') || '-'})`);
+        notifyHold(h.tournamentId, h.round, h.hold);
+      }
       return r;
     } catch (err) {
       app.log.error(err, 'relógio dos torneios');
@@ -549,9 +621,9 @@ export function registerTournamentRoutes(
     return u;
   };
   // O criador gerencia o próprio torneio se é Organizador ou se o criou pela cota de apoiador
-  // (mesmo que o plano vença depois, para não deixar o torneio sem dono).
+  // (mesmo que o plano vença depois, para não deixar o torneio sem dono). A Sala do Tempo é de quem a abriu.
   const canManage = (t: Tournament, u: User | null) =>
-    Boolean(u && (isAdmin(u.role) || (u.id === t.organizerId && (createsTournaments(u.role) || t.quota))));
+    Boolean(u && (isAdmin(u.role) || (u.id === t.organizerId && (createsTournaments(u.role) || t.quota || t.chamber !== null))));
 
   /** Judge do torneio: a lista do organizador, o próprio organizador e quem administra. */
   const isJudge = (t: Tournament, u: User | null) => Boolean(u && (canManage(t, u) || actsAsJudge(db, t, u)));
@@ -642,13 +714,6 @@ export function registerTournamentRoutes(
     return { t, me };
   };
 
-  /** Jogadores com decisão de warnings pendente (atingiram o limite e o organizador ainda não decidiu). */
-  const pendingWarnings = (t: Tournament, players: TournamentPlayer[]) => {
-    if (t.maxWarnings === null) return [];
-    const all = listWarnings(db, t.id);
-    return players.filter((p) => warningStatus(t, p, all.filter((w) => w.userId === p.userId)).pending);
-  };
-
   /** Rodadas previstas: suíço (+ top cut) ou a chave inteira. */
   const plannedRounds = (t: Tournament, players: number) =>
     t.structure === 'single'
@@ -681,6 +746,9 @@ export function registerTournamentRoutes(
       prize: t.prize,
       sponsor: sponsorOf(t.sponsorId),
       priorityUntil: t.priorityUntil,
+      /** Sala do Tempo (torneio simulado do Time): o tamanho do evento simulado. */
+      chamber: t.chamber !== null,
+      chamberSize: t.chamberSize,
     };
   };
 
@@ -688,13 +756,20 @@ export function registerTournamentRoutes(
     const u = user(req);
     const mine = u ? tournamentsOf(db, u.id) : new Set<string>();
     const limits = organizeLimits(u);
+    // A Sala do Tempo só aparece para quem é do Time (a página de cada uma continua pública pelo link).
+    const team = isTeam(u);
     return {
-      tournaments: listTournaments(db).map((t) => summary(t, mine)),
+      tournaments: listTournaments(db)
+        .filter((t) => team || t.chamber === null)
+        .map((t) => summary(t, mine)),
       canCreate: Boolean(limits && (limits.perMonth === null || limits.used < limits.perMonth)),
       /** Limites de quem pede (null = não organiza): a tela mostra "3 de 5 este mês". */
       organize: limits,
+      /** Quem é do Time abre a Sala do Tempo (com o treino contra o bot do servidor ligado). */
+      canChamber: team && botRooms,
     };
   });
+
 
   /**
    * Painel do meta: torneios encerrados (no formato e nos últimos `days` dias, se pedidos),
@@ -710,126 +785,307 @@ export function registerTournamentRoutes(
     );
   });
 
-  const roundComplete = (t: Tournament, matches: TournamentMatch[]) => matches.filter((m) => m.round === t.round).every((m) => m.result);
+  /** Leituras do torneio que não dependem de quem pede. */
+  const detailData = (t: Tournament) => {
+    const players = listPlayers(db, t.id);
+    /** Sala do Tempo: inscritos e virtuais (o pareamento, a classificação e os nomes das mesas valem para todos). */
+    const all = entrantsOf(t, players);
+    const matches = listMatches(db, t.id);
+    const gamesByMatch = new Map<number, TournamentGame[]>();
+    for (const g of listGames(db, t.id)) {
+      const list = gamesByMatch.get(g.matchId);
+      if (list) list.push(g);
+      else gamesByMatch.set(g.matchId, [g]);
+    }
+    const warningsByUser = new Map<string, TournamentWarning[]>();
+    for (const w of listWarnings(db, t.id)) {
+      const list = warningsByUser.get(w.userId);
+      if (list) list.push(w);
+      else warningsByUser.set(w.userId, [w]);
+    }
+    const calls = listCalls(db, t.id);
+    return {
+      t,
+      players,
+      matches,
+      gamesByMatch,
+      warningsByUser,
+      calls,
+      /** Chamado de Judge aberto de cada partida. */
+      openCallByMatch: calls.reduce((map, c) => (c.resolvedAt || map.has(c.matchId) ? map : map.set(c.matchId, c)), new Map<number, TournamentCall>()),
+      judges: listJudges(db, t.id),
+      tiers: supporterTiers(db, players.map((p) => p.userId)),
+      name: new Map(all.map((p) => [p.userId, p.name])),
+      all,
+      /** Sala do Tempo: o Líder de cada um (humano ou virtual), para as mesas e a classificação. */
+      leaderOf: new Map(all.map((p) => [p.userId, p.deck.leader])),
+      leaderCards: t.chamber ? new Map(present(getCards(db, [...new Set(all.map((p) => p.deck.leader))])).map((c) => [c.id, c] as const)) : null,
+    };
+  };
+  type DetailData = ReturnType<typeof detailData>;
+  /** Quem pede o torneio. `manage`/`judge` falsos com `u` qualquer = a mesma visão de quem não entrou, salvo o que é da própria conta. */
+  interface DetailViewer {
+    u: User | null;
+    manage: boolean;
+    judge: boolean;
+  }
+  const viewerOf = (t: Tournament, u: User | null): DetailViewer => ({ u, manage: canManage(t, u), judge: isJudge(t, u) });
 
-  /** Próximo passo depois da rodada atual: outra rodada do suíço, o top cut, a próxima fase ou o fim. */
-  const nextStep = (t: Tournament, players: TournamentPlayer[], matches: TournamentMatch[]): 'swiss' | 'cut' | 'elim' | 'finish' => {
-    const current = matches.filter((m) => m.round === t.round);
-    const active = players.filter((p) => !p.dropped).length;
-    if (current[0]?.stage === 'elim') return current.length <= 1 ? 'finish' : 'elim';
-    if (t.round < (t.rounds ?? 0) && active >= 2) return 'swiss';
-    return t.topCut && active >= 2 ? 'cut' : 'finish';
+  const judgeNameIn = (d: DetailData, id: string) =>
+    id === d.t.organizerId ? (d.t.organizerName ?? '?') : (d.judges.find((j) => j.userId === id)?.name ?? findPlayer(db, accountOwnerKey(id))?.name ?? '?');
+  /** Líder de um jogador para a Sala do Tempo (os Líderes são públicos assim que o torneio começa). */
+  const leaderRef = (d: DetailData, id: string) => {
+    if (!d.leaderCards) return {};
+    const leader = d.leaderOf.get(id);
+    const card = leader ? d.leaderCards.get(leader) : undefined;
+    return { leader: leader ?? null, leaderName: card?.name ?? null, leaderImage: (cardImages && card && artImage(card, undefined)) || null, colors: card?.colors ?? [] };
+  };
+  const refIn = (d: DetailData, id: string | null) =>
+    id ? { userId: id, name: d.name.get(id) ?? '?', ...(d.t.chamber ? { virtual: isVirtualId(id), ...leaderRef(d, id) } : {}) } : null;
+  // Nas inscrições, só o organizador e o próprio jogador veem qual deck (Líder) cada
+  // um inscreveu: o deck e a lista ficam congelados quando o torneio começa, e é aí
+  // que o Líder aparece para todos (ninguém escolhe o deck olhando os dos outros).
+  // As listas completas ficam escondidas até o fim (só o organizador e o próprio jogador as veem).
+  const showLeaderTo = (d: DetailData, v: DetailViewer, userId: string) => v.manage || d.t.status !== 'registration' || userId === v.u?.id;
+  const showDeckTo = (d: DetailData, v: DetailViewer, userId: string) => v.manage || d.t.status === 'finished' || userId === v.u?.id;
+  /** Cartas (Líder e lista) que `v` vê destes inscritos. */
+  const detailCards = (d: DetailData, v: DetailViewer, players: TournamentPlayer[]) => {
+    const ids = players.flatMap((p) => [
+      ...(showLeaderTo(d, v, p.userId) ? [p.deck.leader] : []),
+      ...(showDeckTo(d, v, p.userId) ? p.deck.cards.map((c) => c.id) : []),
+    ]);
+    return new Map(present(getCards(db, [...new Set(ids)])).map((c) => [c.id, c] as const));
   };
 
-  /** Torneio completo: inscritos, rodadas, classificação e o que quem pede pode fazer. */
-  const detail = (t: Tournament, u: User | null) => {
-    const players = listPlayers(db, t.id);
-    const matches = listMatches(db, t.id);
-    const games = listGames(db, t.id);
-    const manage = canManage(t, u);
-    const judge = isJudge(t, u);
-    const judges = listJudges(db, t.id);
-    const warnings = listWarnings(db, t.id);
-    const calls = listCalls(db, t.id);
-    const tiers = supporterTiers(db, players.map((p) => p.userId));
-    const judgeName = (id: string) => (id === t.organizerId ? (t.organizerName ?? '?') : (judges.find((j) => j.userId === id)?.name ?? findPlayer(db, accountOwnerKey(id))?.name ?? '?'));
-    // Nas inscrições, só o organizador e o próprio jogador veem qual deck (Líder) cada
-    // um inscreveu: o deck e a lista ficam congelados quando o torneio começa, e é aí
-    // que o Líder aparece para todos (ninguém escolhe o deck olhando os dos outros).
-    // As listas completas ficam escondidas até o fim (só o organizador e o próprio jogador as veem).
-    const showLeader = (userId: string) => manage || t.status !== 'registration' || userId === u?.id;
-    const showDeck = (userId: string) => manage || t.status === 'finished' || userId === u?.id;
-    const ids = players.flatMap((p) => [
-      ...(showLeader(p.userId) ? [p.deck.leader] : []),
-      ...(showDeck(p.userId) ? p.deck.cards.map((c) => c.id) : []),
-    ]);
-    const cards = new Map(present(getCards(db, [...new Set(ids)])).map((c) => [c.id, c] as const));
-    const name = new Map(players.map((p) => [p.userId, p.name]));
-    const ref = (id: string | null) => (id ? { userId: id, name: name.get(id) ?? '?' } : null);
-    const rounds = Array.from({ length: t.round }, (_, i) => {
-      const ms = matches.filter((m) => m.round === i + 1);
-      return {
+  /** Uma partida da lista de rodadas. */
+  const matchEntry = (d: DetailData, v: DetailViewer, m: TournamentMatch) => {
+    const { t, players } = d;
+    const absent = absentSides(t, m, players);
+    /**
+     * O replay de cada jogo (com as duas listas): para quem audita e, quando o torneio
+     * termina, para os dois jogadores (até lá, as listas ficam fechadas).
+     */
+    const seesReplays = v.manage || v.judge || (t.status === 'finished' && (m.p1 === v.u?.id || m.p2 === v.u?.id));
+    const call = d.openCallByMatch.get(m.id) ?? null;
+    return {
+      id: m.id,
+      table: m.table,
+      p1: refIn(d, m.p1)!,
+      p2: refIn(d, m.p2),
+      bestOf: m.bestOf,
+      wins: m.wins,
+      result: m.result,
+      winner: winnerOf(m),
+      /** Quem lançou: game (salas online), bye, drop (desistência), noshow (W.O. automático), late (inscrição atrasada), sim (mesa estatística) ou organizer. */
+      reportedBy: m.reportedBy === null || ['game', 'bye', 'drop', 'noshow', 'late', SIM_REPORTER].includes(m.reportedBy) ? m.reportedBy : 'organizer',
+      roomId: m.roomId,
+      room: m.roomId ? (lobby.get(m.roomId)?.status ?? null) : null,
+      /** Jogo da série em disputa agora (1, 2, 3…). */
+      game: m.wins[0] + m.wins[1] + 1,
+      /** Cada jogador já entrou na sala desta série (ou, na rodada 1, fez check-in). O virtual está sempre presente. */
+      present: m.p2 ? [!absent.includes('p1') || isVirtualId(m.p1), !absent.includes('p2') || isVirtualId(m.p2)] : [true, false],
+      /** "Estou pronto" de cada jogador (antes de a rodada começar). O virtual está sempre pronto. */
+      ready: [m.ready[0] || isVirtualId(m.p1), m.ready[1] || isVirtualId(m.p2)],
+      /** Chamado de Judge aberto: a sala está pausada à espera dele. */
+      call: call ? { id: call.id, openedAt: call.openedAt, byName: d.name.get(call.openedBy) ?? judgeNameIn(d, call.openedBy) } : null,
+      /** Jogos disputados nas salas desta série (auditoria): todos ficam gravados, com o replay. */
+      games: (d.gamesByMatch.get(m.id) ?? []).map((g) => ({
+        game: g.game,
+        winner: refIn(d, g.winner),
+        counted: g.counted,
+        playedAt: g.playedAt,
+        statsMatchId: seesReplays ? g.statsMatchId : null,
+      })),
+    };
+  };
+
+  /**
+   * Rodadas (sem as partidas) e as partidas de cada uma, na ordem da lista. Na Sala do Tempo só as mesas
+   * com humano vão na lista (as outras centenas são um passo estatístico: a rodada diz quantas foram).
+   */
+  const detailRounds = (d: DetailData) => {
+    const byRound = Array.from({ length: d.t.round }, () => [] as TournamentMatch[]);
+    for (const m of d.matches) byRound[m.round - 1]?.push(m);
+    return byRound.map((ms, i) => ({
+      head: {
         round: i + 1,
         stage: ms[0]?.stage ?? 'swiss',
-        label: roundLabel(matches, i + 1),
+        label: roundLabel(d.matches, i + 1),
         bestOf: ms[0]?.bestOf ?? 1,
-        matches: ms.map((m) => {
-          const absent = absentSides(t, m, players);
-          /**
-           * O replay de cada jogo (com as duas listas): para quem audita e, quando o torneio
-           * termina, para os dois jogadores (até lá, as listas ficam fechadas).
-           */
-          const seesReplays = manage || judge || (t.status === 'finished' && (m.p1 === u?.id || m.p2 === u?.id));
-          const call = calls.find((c) => c.matchId === m.id && !c.resolvedAt) ?? null;
-          return {
-            id: m.id,
-            table: m.table,
-            p1: ref(m.p1)!,
-            p2: ref(m.p2),
-            bestOf: m.bestOf,
-            wins: m.wins,
-            result: m.result,
-            winner: winnerOf(m),
-            /** Quem lançou: game (salas online), bye, drop (desistência), noshow (W.O. automático), late (inscrição atrasada) ou organizer. */
-            reportedBy: m.reportedBy === null || ['game', 'bye', 'drop', 'noshow', 'late'].includes(m.reportedBy) ? m.reportedBy : 'organizer',
-            roomId: m.roomId,
-            room: m.roomId ? (lobby.get(m.roomId)?.status ?? null) : null,
-            /** Jogo da série em disputa agora (1, 2, 3…). */
-            game: m.wins[0] + m.wins[1] + 1,
-            /** Cada jogador já entrou na sala desta série (ou, na rodada 1, fez check-in). */
-            present: m.p2 ? [!absent.includes('p1'), !absent.includes('p2')] : [true, false],
-            /** "Estou pronto" de cada jogador (antes de a rodada começar). */
-            ready: m.ready,
-            /** Chamado de Judge aberto: a sala está pausada à espera dele. */
-            call: call ? { id: call.id, openedAt: call.openedAt, byName: name.get(call.openedBy) ?? judgeName(call.openedBy) } : null,
-            /** Jogos disputados nas salas desta série (auditoria): todos ficam gravados, com o replay. */
-            games: games
-              .filter((g) => g.matchId === m.id)
-              .map((g) => ({
-                game: g.game,
-                winner: ref(g.winner),
-                counted: g.counted,
-                playedAt: g.playedAt,
-                statsMatchId: seesReplays ? g.statsMatchId : null,
-              })),
-          };
-        }),
-      };
-    });
-    const me = u ? players.find((p) => p.userId === u.id) : undefined;
-    const reinstate = (userId: string) => {
-      if (!manage || t.status !== 'running') return null;
-      const r = reinstateOptions(t, players, matches, userId);
+        /** Mesas da rodada (todas, inclusive as só de virtuais) e quantas foram decididas no sorteio. */
+        tables: ms.length,
+        virtualTables: d.t.chamber ? ms.filter((m) => !humanTable(m)).length : 0,
+      },
+      matches: d.t.chamber ? ms.filter(humanTable) : ms,
+    }));
+  };
+
+
+  /** Warnings de um inscrito: a contagem é pública; os motivos, só para o Judge, o organizador e o próprio jogador. */
+  const warningsEntry = (d: DetailData, v: DetailViewer, p: TournamentPlayer) => {
+    const { t } = d;
+    const mine = d.warningsByUser.get(p.userId) ?? [];
+    const st = warningStatus(t, p, mine);
+    const detailed = v.manage || v.judge || p.userId === v.u?.id;
+    return {
+      count: st.count,
+      max: t.maxWarnings,
+      limitReached: st.limitReached,
+      /** Para quem gerencia: o jogador atingiu o limite e falta decidir (manter ou eliminar). */
+      pending: v.manage || v.judge ? st.pending : false,
+      list: detailed
+        ? mine.map((w) => ({
+            id: w.id,
+            reason: w.reason,
+            givenAt: w.givenAt,
+            round: w.round,
+            byName: judgeNameIn(d, w.givenBy),
+            revoked: Boolean(w.revokedAt),
+          }))
+        : null,
+    };
+  };
+
+  /** Um inscrito da lista de jogadores. */
+  const playerEntry = (d: DetailData, v: DetailViewer, cards: Map<string, ApiCard>, p: TournamentPlayer) => {
+    const { t } = d;
+    const showLeader = showLeaderTo(d, v, p.userId);
+    const leader = showLeader ? cards.get(p.deck.leader) : undefined;
+    const reinstate = () => {
+      if (!v.manage || t.status !== 'running') return null;
+      const r = reinstateOptions(t, d.players, d.matches, p.userId);
       return 'code' in r ? null : r.restore;
     };
-    const lateName = t.lateEntry && t.lateEntry !== '*' ? (findPlayer(db, accountOwnerKey(t.lateEntry))?.name ?? '?') : null;
-    const current = me && t.status === 'running' ? matches.find((m) => m.round === t.round && (m.p1 === me.userId || m.p2 === me.userId)) : undefined;
-    const currentRound = matches.filter((m) => m.round === t.round);
-    const tables = currentRound.filter((m) => m.p2 && !m.result);
-    const pending = manage || judge ? pendingWarnings(t, players) : [];
-    /** Warnings de um inscrito: a contagem é pública; os motivos, só para o Judge, o organizador e o próprio jogador. */
-    const warningsOf = (p: TournamentPlayer) => {
-      const mine = warnings.filter((w) => w.userId === p.userId);
-      const st = warningStatus(t, p, mine);
-      const detailed = manage || judge || p.userId === u?.id;
-      return {
-        count: st.count,
-        max: t.maxWarnings,
-        limitReached: st.limitReached,
-        /** Para quem gerencia: o jogador atingiu o limite e falta decidir (manter ou eliminar). */
-        pending: manage || judge ? st.pending : false,
-        list: detailed
-          ? mine.map((w) => ({
-              id: w.id,
-              reason: w.reason,
-              givenAt: w.givenAt,
-              round: w.round,
-              byName: judgeName(w.givenBy),
-              revoked: Boolean(w.revokedAt),
-            }))
-          : null,
-      };
+    return {
+      userId: p.userId,
+      name: p.name,
+      /** Plano de apoio ativo (selo ao lado do nome). */
+      supporter: d.tiers.get(p.userId) ?? null,
+      seed: t.status === 'registration' ? null : p.seed,
+      dropped: p.dropped,
+      /** Para quem gerencia: o jogador que saiu pode voltar (e se a partida da rodada pode ou precisa ser devolvida). */
+      reinstate: p.dropped ? reinstate() : null,
+      checkedIn: Boolean(p.checkedInAt),
+      warnings: warningsEntry(d, v, p),
+      /** Líder do deck: null enquanto as inscrições estão abertas (só o organizador e o próprio jogador o veem). */
+      leader: showLeader ? p.deck.leader : null,
+      leaderName: leader?.name ?? null,
+      leaderImage: (cardImages && leader && artImage(leader, p.deck.arts?.[leader.id])) || null,
+      colors: leader?.colors ?? [],
+      deck: showDeckTo(d, v, p.userId)
+        ? { name: p.deck.name, leader: p.deck.leader, cards: p.deck.cards.map((c) => ({ ...c, name: cards.get(c.id)?.name ?? null })) }
+        : null,
     };
+  };
+
+  /** O que é só da conta que pede (fora da lista de jogadores e das rodadas). */
+  const personalFields = (d: DetailData, v: DetailViewer) => {
+    const { t, players, matches, judges } = d;
+    const u = v.u;
+    const me = u ? players.find((p) => p.userId === u.id) : undefined;
+    const current = me && t.status === 'running' ? matches.find((m) => m.round === t.round && (m.p1 === me.userId || m.p2 === me.userId)) : undefined;
+    return {
+      /** Limite de jogadores dos torneios da cota de apoiador (para o formulário de edição). */
+      maxPlayersCap: t.quota && !isAdmin(u?.role) && !createsTournaments(u?.role) ? SUPPORTER_MAX_PLAYERS : MAX_PLAYERS,
+      canRegister: canRegisterNow(t, u) || Boolean(u && t.status === 'registration' && players.some((p) => p.userId === u.id) && !judges.some((j) => j.userId === u.id)),
+      /** Inscrição atrasada liberada para quem pede (entra na rodada 2 com uma derrota). */
+      canLateRegister: !me && lateAllowed(t, u),
+      me: me
+        ? {
+            deckId: me.deckId,
+            deckName: me.deck.name,
+            leader: me.deck.leader,
+            dropped: me.dropped,
+            matchId: current?.id ?? null,
+            /** "Estou pronto" na partida da rodada. */
+            ready: current ? current.ready[current.p1 === me.userId ? 0 : 1] : false,
+            checkedInAt: me.checkedInAt,
+            warnings: warningsEntry(d, v, me),
+            /** Antes do início: por que a lista inscrita não vai valer no torneio (null = vale). */
+            deckIssue: t.status === 'registration' ? issueOut(deckIssue(db, me.deck, t, legalAt(t))) : null,
+          }
+        : null,
+    };
+  };
+
+  /**
+   * Classificação apresentada. Sala do Tempo: dos centenas de jogadores, só os 32 primeiros, os humanos,
+   * os oponentes deles e os vizinhos de cada humano (a posição de cada um continua a do evento inteiro).
+   */
+  const standingsOut = (d: DetailData) => {
+    const { t, matches, all, name } = d;
+    if (t.status === 'registration') return [];
+    const table = standings(all, matches);
+    const entry = (s: (typeof table)[number]) => ({ ...s, name: name.get(s.userId) ?? '?', ...(t.chamber ? { virtual: isVirtualId(s.userId), ...leaderRef(d, s.userId) } : {}) });
+    if (!t.chamber) return table.map(entry);
+    const keep = new Set<string>();
+    const humans = new Set(all.filter((p) => !p.virtual).map((p) => p.userId));
+    for (const m of matches) {
+      if (humans.has(m.p1) && m.p2) keep.add(m.p2);
+      if (m.p2 && humans.has(m.p2)) keep.add(m.p1);
+    }
+    table.forEach((s, i) => {
+      if (humans.has(s.userId)) for (const j of [i - 1, i, i + 1]) if (table[j]) keep.add(table[j].userId);
+    });
+    return table.filter((s, i) => i < 32 || keep.has(s.userId)).map(entry);
+  };
+
+  /** Sala do Tempo: o evento simulado (preset, distribuição dos Líderes com o deck que o bot joga por cada um, virtuais vivos). */
+  const chamberFields = (d: DetailData) => {
+    const { t, all } = d;
+    if (!t.chamber) return null;
+    const preset = presetOf(t);
+    const virtuals = all.filter((p) => p.virtual);
+    const decks = preset ? chamberDecks(db, preset, t, legalAt(t)) : null;
+    // As cartas dos Líderes do preset (antes do início nenhum virtual existe ainda) e dos virtuais sorteados.
+    const presetCards = new Map(present(getCards(db, [...new Set((decks?.leaders ?? []).map((l) => l.leader))])).map((c) => [c.id, c] as const));
+    const card = (leader: string) => presetCards.get(leader) ?? d.leaderCards?.get(leader);
+    const counts = new Map<string, number>();
+    for (const v of virtuals) counts.set(v.deck.leader, (counts.get(v.deck.leader) ?? 0) + 1);
+    const listed = new Set(decks?.leaders.map((l) => l.leader) ?? []);
+    return {
+      preset: t.chamber,
+      presetName: preset?.name ?? t.chamber,
+      description: preset?.description ?? '',
+      /** O preset sumiu da pasta: a sala ainda não iniciada não pode começar. */
+      presetMissing: preset === null,
+      size: t.chamberSize,
+      virtuals: virtuals.length,
+      /** O treino contra o bot do servidor está ligado (sem ele, as mesas contra os virtuais não abrem). */
+      botRooms,
+      /** Decks prontos válidos no formato entre os quais a fatia "outros" sorteia. */
+      otherDecks: decks?.others.length ?? 0,
+      leaders: (decks?.leaders ?? []).map((l) => ({
+
+        leader: l.leader,
+        leaderName: card(l.leader)?.name ?? null,
+        leaderImage: (cardImages && card(l.leader) && artImage(card(l.leader)!, undefined)) || null,
+        colors: card(l.leader)?.colors ?? [],
+        share: l.share,
+        deckId: l.deckId,
+        deckName: l.deckName,
+        meta: l.meta,
+        /** Virtuais com este Líder (depois do início). */
+        count: counts.get(l.leader) ?? 0,
+      })),
+      /** Virtuais fora da distribuição do preset ("outros": decks prontos sorteados), por Líder. */
+      others: [...counts]
+        .filter(([leader]) => !listed.has(leader))
+        .map(([leader, count]) => ({ leader, leaderName: card(leader)?.name ?? null, colors: card(leader)?.colors ?? [], count }))
+        .sort((a, b) => b.count - a.count),
+    };
+  };
+
+  /** O resto do torneio: igual para todos os que não gerenciam nem são Judge. */
+  const commonFields = (d: DetailData, v: DetailViewer) => {
+    const { t, players, matches, judges, calls, name, all } = d;
+    const manage = v.manage;
+    const judge = v.judge;
+    const lateName = t.lateEntry && t.lateEntry !== '*' ? (findPlayer(db, accountOwnerKey(t.lateEntry))?.name ?? '?') : null;
+    const currentRound = matches.filter((m) => m.round === t.round);
+    // Sala do Tempo: as mesas que faltam são as com humano (as só de virtuais já saíram decididas).
+    const tables = currentRound.filter((m) => m.p2 && !m.result && humanTable(m));
+    const pending = manage || judge ? pendingWarnings(db, t, players) : [];
     return {
       id: t.id,
       name: t.name,
@@ -846,11 +1102,11 @@ export function registerTournamentRoutes(
       status: t.status,
       round: t.round,
       /** Fase da rodada atual. */
-      stage: matches.find((m) => m.round === t.round)?.stage ?? null,
-      /** Rodadas previstas (suíço + top cut, ou a chave). */
-      totalRounds: plannedRounds(t, players.length),
+      stage: currentRound[0]?.stage ?? null,
+      /** Rodadas previstas (suíço + top cut, ou a chave). Sala do Tempo: pelo tamanho do evento. */
+      totalRounds: plannedRounds(t, t.chamber ? (t.chamberSize ?? all.length) : players.length),
       /** Rodadas do suíço (só no suíço). */
-      swissRounds: t.structure === 'swiss' ? (t.rounds ?? swissRounds(players.length)) : null,
+      swissRounds: t.structure === 'swiss' ? (t.rounds ?? swissRounds(t.chamber ? (t.chamberSize ?? all.length) : players.length)) : null,
       roundsAuto: t.rounds === null,
       /** Relógio de cada jogador em cada jogo: quem zera o tempo perde. */
       clockMs: TIME_BANK_MS,
@@ -863,6 +1119,8 @@ export function registerTournamentRoutes(
       maxWarnings: t.maxWarnings,
       /** Quem transmite vê as mãos dos jogadores ao vivo, sem o atraso mínimo. */
       liveHands: t.liveHands,
+      /** Minutos desconectado, na própria vez, até a derrota automática no jogo (null = só o Judge ou o organizador decide). */
+      disconnectMin: t.disconnectMin,
       checkInMs: CHECK_IN_MS,
       toleranceMin: t.toleranceMin,
       toleranceMs: toleranceMs(t),
@@ -873,9 +1131,9 @@ export function registerTournamentRoutes(
       roundAt: t.roundAt,
       /** A rodada atual foi iniciada pelo organizador (as salas estão abertas); null = pareamentos à espera do início. */
       roundStartedAt: t.roundStartedAt,
-      /** Mesas da rodada atual ainda por jogar e quantas têm os dois jogadores prontos. */
+      /** Mesas da rodada atual ainda por jogar e quantas têm os dois jogadores prontos (o virtual está sempre pronto). */
       tables: tables.length,
-      readyTables: tables.filter((m) => m.ready[0] && m.ready[1]).length,
+      readyTables: tables.filter((m) => (m.ready[0] || isVirtualId(m.p1)) && (m.ready[1] || isVirtualId(m.p2))).length,
       deadline: roundDeadline(t),
       createdAt: t.createdAt,
       startedAt: t.startedAt,
@@ -890,8 +1148,6 @@ export function registerTournamentRoutes(
       /** Inscrição antecipada: até esta hora só Almirantes se inscrevem. */
       priorityUntil: t.priorityUntil,
       priorityOpen: priorityOpen(t),
-      /** Limite de jogadores dos torneios da cota de apoiador (para o formulário de edição). */
-      maxPlayersCap: t.quota && !isAdmin(u?.role) && !createsTournaments(u?.role) ? SUPPORTER_MAX_PLAYERS : MAX_PLAYERS,
       canManage: manage,
       /** Quem pede é Judge deste torneio (ou organizador/admin): entra nas salas vendo as mãos, retoma partidas e dá warnings. */
       isJudge: judge,
@@ -908,71 +1164,156 @@ export function registerTournamentRoutes(
               return { id: c.id, matchId: c.matchId, table: m?.table ?? 0, roomId: c.roomId, openedAt: c.openedAt, names: m ? [name.get(m.p1) ?? '?', name.get(m.p2 ?? '') ?? '?'] : [] };
             })
         : [],
-      canRegister: canRegisterNow(t, u) || Boolean(u && t.status === 'registration' && players.some((p) => p.userId === u.id) && !judges.some((j) => j.userId === u.id)),
-      /** Inscrição atrasada liberada para quem pede (entra na rodada 2 com uma derrota). */
-      canLateRegister: !me && lateAllowed(t, u),
       /** Para quem gerencia: a janela da inscrição atrasada está aberta (suíço, rodada 1) e a quem ela foi liberada. */
       lateWindow: manage && lateWindow(t),
       lateEntry: manage && lateWindow(t) && t.lateEntry ? { all: t.lateEntry === '*', name: lateName } : null,
-      me: me
-        ? {
-            deckId: me.deckId,
-            deckName: me.deck.name,
-            leader: me.deck.leader,
-            dropped: me.dropped,
-            matchId: current?.id ?? null,
-            /** "Estou pronto" na partida da rodada. */
-            ready: current ? current.ready[current.p1 === me.userId ? 0 : 1] : false,
-            checkedInAt: me.checkedInAt,
-            warnings: warningsOf(me),
-            /** Antes do início: por que a lista inscrita não vai valer no torneio (null = vale). */
-            deckIssue: t.status === 'registration' ? issueOut(deckIssue(db, me.deck, t, legalAt(t))) : null,
-          }
-        : null,
       /** Para quem gerencia, antes do início: inscritos cujo deck não vai valer no torneio. */
       staleDecks: manage && t.status === 'registration' ? staleDecks(db, t, players, legalAt(t)).map((p) => p.name) : [],
-      players: players.map((p) => {
-        const leader = showLeader(p.userId) ? cards.get(p.deck.leader) : undefined;
-        return {
-          userId: p.userId,
-          name: p.name,
-          /** Plano de apoio ativo (selo ao lado do nome). */
-          supporter: tiers.get(p.userId) ?? null,
-          seed: t.status === 'registration' ? null : p.seed,
-          dropped: p.dropped,
-          /** Para quem gerencia: o jogador que saiu pode voltar (e se a partida da rodada pode ou precisa ser devolvida). */
-          reinstate: p.dropped ? reinstate(p.userId) : null,
-          checkedIn: Boolean(p.checkedInAt),
-          warnings: warningsOf(p),
-          /** Líder do deck: null enquanto as inscrições estão abertas (só o organizador e o próprio jogador o veem). */
-          leader: showLeader(p.userId) ? p.deck.leader : null,
-          leaderName: leader?.name ?? null,
-          leaderImage: (cardImages && leader && artImage(leader, p.deck.arts?.[leader.id])) || null,
-          colors: leader?.colors ?? [],
-          deck: showDeck(p.userId)
-            ? { name: p.deck.name, leader: p.deck.leader, cards: p.deck.cards.map((c) => ({ ...c, name: cards.get(c.id)?.name ?? null })) }
-            : null,
-        };
-      }),
-      rounds,
-      standings: t.status === 'registration' ? [] : standings(players, matches).map((s) => ({ ...s, name: name.get(s.userId) ?? '?' })),
+      standings: standingsOut(d),
+      /** Jogadores classificados (Sala do Tempo: a lista acima é um recorte). */
+      standingsTotal: t.status === 'registration' ? 0 : all.length,
       roundComplete: t.status === 'running' && roundComplete(t, matches),
       /** O que o botão de avançar faz agora. */
-      next: t.status === 'running' ? nextStep(t, players, matches) : null,
+      next: t.status === 'running' ? nextStep(t, all, matches) : null,
+      /** Sala do Tempo (torneio simulado do Time); null nos torneios comuns. */
+      chamber: chamberFields(d),
+
       /** Relatos abertos dos jogadores (só para quem gerencia; a lista vem de GET /api/reports?tournament=). */
       openReports: manage ? listReports(db, { tournamentId: t.id, status: 'open' }).length : 0,
+      /**
+       * Início automático, para o Judge e o organizador: o que segura a próxima rodada quando esta terminar
+       * (relatos não resolvidos, chamados de Judge abertos, warnings à espera); null = nada segura, ou sem início automático.
+       */
+      autoNextHold: judge && t.autoStart && t.status === 'running' ? autoNextHold(db, t, players) : null,
     };
   };
 
+  /** Torneio completo: inscritos, rodadas, classificação e o que quem pede pode fazer. */
+  const detail = (t: Tournament, u: User | null) => {
+    const d = detailData(t);
+    const v = viewerOf(t, u);
+    const cards = detailCards(d, v, d.players);
+    return {
+      ...commonFields(d, v),
+      ...personalFields(d, v),
+      players: d.players.map((p) => playerEntry(d, v, cards, p)),
+      rounds: detailRounds(d).map((r) => ({ ...r.head, matches: r.matches.map((m) => matchEntry(d, v, m)) })),
+    };
+  };
+  // Exposto para os testes (o caminho comum de GET /api/tournaments/:id tem de dar o mesmo).
+  app.decorate('tournamentDetail', (id: string, u: User | null) => detail(getTournament(db, id)!, u));
+
   /**
-   * A página do torneio consulta esta rota a cada 5 s por jogador: a resposta fica em
-   * cache (por torneio e conta, invalidado a cada gravação) e sai como 304 quando o
-   * navegador já a tem.
+   * Parte comum do torneio para quem não gerencia nem é Judge (quase todos os que consultam):
+   * montada e serializada uma vez por torneio e versão dos dados, e não uma vez por jogador.
+   * Cada jogador e cada partida ficam em JSON à parte para trocar só o que é da conta que pede
+   * (o próprio deck e, no fim, os replays das próprias partidas). `tag`: hash do conteúdo, para o ETag.
+   */
+  interface SharedDetail {
+    version: number;
+    at: number;
+    data: DetailData;
+    common: string;
+    players: string[];
+    playerIndex: Map<string, number>;
+    rounds: Array<{ head: string; matches: string[] }>;
+    /** Posição de cada partida em `rounds` ([rodada, partida]). */
+    matchPos: Map<number, [number, number]>;
+    tag: string;
+  }
+  const sharedDetails = new Map<string, SharedDetail>();
+  const sha1 = (s: string) => createHash('sha1').update(s).digest('base64url');
+  const sharedDetail = (t: Tournament, key: string): SharedDetail => {
+    const hit = sharedDetails.get(key);
+    const at = now();
+    if (hit && hit.version === dataVersion.current && at - hit.at < DETAIL_TTL_MS) return hit;
+    const version = dataVersion.current;
+    const d = detailData(t);
+    const v: DetailViewer = { u: null, manage: false, judge: false };
+    const cards = detailCards(d, v, d.players);
+    const common = JSON.stringify({ ...commonFields(d, v) });
+    const players = d.players.map((p) => JSON.stringify(playerEntry(d, v, cards, p)));
+    const matchPos = new Map<number, [number, number]>();
+    const rounds = detailRounds(d).map((r, i) => ({
+      head: JSON.stringify(r.head),
+      matches: r.matches.map((m, j) => {
+        matchPos.set(m.id, [i, j]);
+        return JSON.stringify(matchEntry(d, v, m));
+      }),
+    }));
+    const hash = createHash('sha1').update(common);
+    for (const p of players) hash.update(p);
+    for (const r of rounds) for (const m of [r.head, ...r.matches]) hash.update(m);
+    const entry: SharedDetail = {
+      version,
+      at,
+      data: d,
+      common,
+      players,
+      playerIndex: new Map(d.players.map((p, i) => [p.userId, i])),
+      rounds,
+      matchPos,
+      tag: hash.digest('base64url'),
+    };
+    // Entradas vencidas de outros torneios saem aqui (são poucos torneios ao mesmo tempo).
+    for (const [k, e] of sharedDetails) if (at - e.at >= DETAIL_TTL_MS) sharedDetails.delete(k);
+    sharedDetails.set(key, entry);
+    return entry;
+  };
+
+  /**
+   * O torneio para quem não gerencia nem é Judge, a partir da parte comum: troca só o próprio
+   * inscrito (deck e motivos dos warnings) e, no fim, as próprias partidas (com os replays).
+   * O ETag sai do hash da parte comum e do que é da conta, antes de montar a resposta: quando
+   * nada mudou para ela, o 304 sai sem serializar nem copiar o torneio inteiro.
+   */
+  const sendSharedDetail = (req: FastifyRequest, reply: FastifyReply, t: Tournament, u: User | null) => {
+    const open = checkInOpen(t, now()) ? 'open' : '';
+    const s = sharedDetail(t, `${t.id}:${open}`);
+    const d = s.data;
+    const v: DetailViewer = { u, manage: false, judge: false };
+    const personal = JSON.stringify(personalFields(d, v));
+    const mine = u ? s.playerIndex.get(u.id) : undefined;
+    const ownPlayer = mine === undefined ? null : JSON.stringify(playerEntry(d, v, detailCards(d, v, [d.players[mine]]), d.players[mine]));
+    /** As próprias partidas, por rodada e posição (só no fim, quando os jogadores veem os próprios replays). */
+    const ownMatches = new Map<number, Map<number, string>>();
+    const ownJson: string[] = [];
+    if (u && d.t.status === 'finished') {
+      for (const m of d.matches) {
+        const pos = s.matchPos.get(m.id);
+        if (!pos || (m.p1 !== u.id && m.p2 !== u.id)) continue;
+        const json = JSON.stringify(matchEntry(d, v, m));
+        ownJson.push(json);
+        const round = ownMatches.get(pos[0]) ?? new Map<number, string>();
+        ownMatches.set(pos[0], round.set(pos[1], json));
+      }
+    }
+    const etag = `"${sha1(`${s.tag}|${personal}|${ownPlayer ?? ''}|${ownJson.join(',')}`)}"`;
+    reply.header('etag', etag).header('cache-control', 'private, no-cache');
+    if (req.headers['if-none-match'] === etag) return reply.code(304).send();
+    const players = mine === undefined ? s.players : s.players.map((p, i) => (i === mine ? ownPlayer! : p));
+    const rounds = s.rounds.map((r, i) => {
+      const own = ownMatches.get(i);
+      const matches = own ? r.matches.map((m, j) => own.get(j) ?? m) : r.matches;
+      return `${r.head.slice(0, -1)},"matches":[${matches.join(',')}]}`;
+    });
+    const body = `${s.common.slice(0, -1)},${personal.slice(1, -1)},"players":[${players.join(',')}],"rounds":[${rounds.join(',')}]}`;
+    return reply.type('application/json; charset=utf-8').send(body);
+  };
+
+  /**
+   * A página do torneio consulta esta rota a cada 5 s por jogador. Para os jogadores e
+   * visitantes, a parte comum sai de `sharedDetail` (uma vez por torneio e versão dos
+   * dados), e o 304 é decidido antes de montar a resposta; para quem gerencia ou é Judge,
+   * a resposta fica em cache por conta (invalidado a cada gravação).
    */
   app.get<{ Params: { id: string } }>('/api/tournaments/:id', async (req, reply) => {
     const t = getTournament(db, req.params.id);
     if (!t) return reply.code(404).send(fail('tourNotFound', 'Torneio não encontrado.'));
     const u = user(req);
+    // Jogadores e visitantes: a parte comum, montada uma vez para todos (ver `sendSharedDetail`).
+    if (!canManage(t, u) && !isJudge(t, u)) return sendSharedDetail(req, reply, t, u);
+    // Quem gerencia ou é Judge (poucas contas) vê o torneio inteiro, montado só para ele.
     // A abertura do check-in muda a resposta sem gravação: entra na chave do cache.
     const open = checkInOpen(t, now()) ? 'open' : '';
     return cache.send(req, reply, `tournament:${t.id}:${u?.id ?? '-'}:${open}`, DETAIL_TTL_MS, () => detail(t, u));
@@ -991,13 +1332,14 @@ export function registerTournamentRoutes(
     const manage = canManage(t, u);
     const judge = isJudge(t, u);
     const players = listPlayers(db, t.id);
+    const all = entrantsOf(t, players);
     const matches = listMatches(db, t.id);
     const warnings = listWarnings(db, t.id);
     const calls = listCalls(db, t.id).filter((c) => !c.resolvedAt);
     const judges = listJudges(db, t.id);
     const showLeader = manage || judge || t.status !== 'registration';
-    const cards = new Map(present(getCards(db, [...new Set(players.map((p) => p.deck.leader))])).map((c) => [c.id, c] as const));
-    const byId = new Map(players.map((p) => [p.userId, p]));
+    const cards = new Map(present(getCards(db, [...new Set(all.map((p) => p.deck.leader))])).map((c) => [c.id, c] as const));
+    const byId = new Map(all.map((p) => [p.userId, p]));
     const entry = (userId: string) => {
       const p = byId.get(userId);
       const leader = p && showLeader ? cards.get(p.deck.leader) : undefined;
@@ -1011,10 +1353,13 @@ export function registerTournamentRoutes(
         checkedIn: Boolean(p?.checkedInAt),
         dropped: Boolean(p?.dropped),
         warnings: st ? { count: st.count, max: t.maxWarnings, pending: judge ? st.pending : false } : null,
+        /** Sala do Tempo: jogador virtual (o bot joga por ele). */
+        virtual: isVirtualId(userId),
       };
     };
     const round = matches.filter((m) => m.round === t.round);
-    const tables = round.map((m) => {
+    // Sala do Tempo: só as mesas com humano (as só de virtuais já saíram decididas no sorteio).
+    const tables = round.filter((m) => !t.chamber || humanTable(m)).map((m) => {
       const room = m.roomId ? lobby.get(m.roomId) : null;
       const absent = absentSides(t, m, players);
       const call = calls.find((c) => c.matchId === m.id) ?? null;
@@ -1025,8 +1370,8 @@ export function registerTournamentRoutes(
         const seat = room ? seatOf(userId) : -1;
         return {
           ...entry(userId),
-          ready: m.ready[i],
-          present: !absent.includes(i === 0 ? 'p1' : 'p2'),
+          ready: m.ready[i] || isVirtualId(userId),
+          present: !absent.includes(i === 0 ? 'p1' : 'p2') || isVirtualId(userId),
           /** Só para o Judge e o organizador: conectado à sala e o tempo que resta. */
           connected: judge && room && (seat === 0 || seat === 1) ? room.connected(seat) : null,
           remaining: clock && (seat === 0 || seat === 1) ? clock.remaining[seat] : null,
@@ -1069,11 +1414,15 @@ export function registerTournamentRoutes(
       checkInOpen: checkInOpen(t, now()),
       checkedIn: players.filter((p) => p.checkedInAt).length,
       roundComplete: t.status === 'running' && roundComplete(t, matches),
+      /** Sala do Tempo: mesas da rodada (todas) e quantas foram decididas no sorteio. */
+      chamber: t.chamber ? { tables: round.length, virtualTables: round.filter((m) => !humanTable(m)).length } : null,
+      /** O lobby tem chat (`GET /api/tournaments/:id/chat`). */
+      chat: hasLobbyChat(t),
       /** Quem pede: gerencia o torneio, é Judge dele (vê relógios e chamados) e a conta. */
       viewer: { userId: u?.id ?? null, manage, judge },
       judges: judges.map((j) => ({ userId: j.userId, name: j.name })),
       /** Para o Judge e o organizador: decisões de warnings pendentes. */
-      warningsPending: judge ? pendingWarnings(t, players).map((p) => ({ userId: p.userId, name: p.name })) : [],
+      warningsPending: judge ? pendingWarnings(db, t, players).map((p) => ({ userId: p.userId, name: p.name })) : [],
       players: players.map((p) => entry(p.userId)),
       tables,
       pendingTables: pending.length,
@@ -1083,6 +1432,83 @@ export function registerTournamentRoutes(
         ? tables.filter((m) => m.call).map((m) => ({ matchId: m.id, table: m.table, roomId: m.roomId, openedAt: m.call!.openedAt, names: [m.p1.name, m.p2?.name ?? '?'], reason: m.call!.reason }))
         : [],
     };
+  });
+
+  // ------------------------------------------------------------------ chat do lobby
+
+  const lobbyChat = new LobbyChat(db, now);
+  /**
+   * O papel da conta no chat do lobby, ou null (só lê): o organizador, um Judge da lista, um inscrito
+   * (mesmo eliminado ou desistente) ou quem administra o site, que entra como Judge. O nome do inscrito
+   * é o da inscrição, usado se a conta não tiver perfil público.
+   */
+  const chatRole = (t: Tournament, u: User): { role: LobbyChatRole; entryName?: string } | null => {
+    if (u.id === t.organizerId) return { role: 'organizer' };
+    if (isListedJudge(db, t.id, u.id)) return { role: 'judge' };
+    const entry = db.prepare('SELECT name FROM tournament_players WHERE tournament_id = ? AND user_id = ?').get(t.id, u.id) as { name: string } | undefined;
+    if (entry) return { role: 'player', entryName: entry.name };
+    return isAdmin(u.role) ? { role: 'judge' } : null;
+  };
+  /** A conversa como `u` a vê: as mensagens, se pode escrever (e por que não) e se pode apagar as dos outros. */
+  const chatView = (t: Tournament, u: User | null) => {
+    const feed = lobbyChat.feed(t.id);
+    const role = u ? chatRole(t, u)?.role : undefined;
+    const post = !lobbyChatOpen(t, now()) ? ('closed' as const) : !u ? ('login' as const) : role ? ('ok' as const) : ('participants' as const);
+    const moderate = Boolean(u && (role === 'organizer' || role === 'judge' || isAdmin(u.role)));
+    return { rev: feed.rev, post, moderate, max: LOBBY_CHAT_MAX_LENGTH, messages: feed.messages };
+  };
+  /** O torneio do chat, ou responde 404 (torneio inexistente ou sem chat, como a Sala do Tempo). */
+  const chatTournament = (id: string, reply: FastifyReply): Tournament | null => {
+    const t = getTournament(db, id);
+    if (!t) void reply.code(404).send(fail('tourNotFound', 'Torneio não encontrado.'));
+    else if (!hasLobbyChat(t)) void reply.code(404).send(fail('lobbyChatOff', 'Este torneio não tem chat.'));
+    else return t;
+    return null;
+  };
+
+  /**
+   * Chat do lobby: as últimas mensagens, para qualquer pessoa que abra o lobby. O lobby consulta de
+   * poucos em poucos segundos; a conversa fica pronta em memória (ver chat.ts) e, com o ETag, a
+   * consulta sem novidade sai como 304.
+   */
+  app.get<{ Params: { id: string } }>('/api/tournaments/:id/chat', async (req, reply) => {
+    const t = chatTournament(req.params.id, reply);
+    if (!t) return reply;
+    const view = chatView(t, user(req));
+    const etag = `"${view.rev}:${view.post}:${view.moderate ? 1 : 0}"`;
+    reply.header('etag', etag).header('cache-control', 'private, no-cache');
+    if (req.headers['if-none-match'] === etag) return reply.code(304).send();
+    return view;
+  });
+
+  /** Mensagem no chat do lobby: inscritos, Judges e o organizador. Devolve a conversa já com ela. */
+  app.post<{ Params: { id: string }; Body: { text?: unknown } }>('/api/tournaments/:id/chat', async (req, reply) => {
+    const t = chatTournament(req.params.id, reply);
+    if (!t) return reply;
+    const me = account(req, reply);
+    if (!me) return reply;
+    if (!lobbyChatOpen(t, now())) return reply.code(409).send(fail('lobbyChatClosed', 'O chat deste torneio já foi encerrado.'));
+    const who = chatRole(t, me);
+    if (!who) return reply.code(403).send(fail('lobbyChatParticipantsOnly', 'Só os inscritos, os Judges e o organizador escrevem no chat do torneio.'));
+    const name = findPlayer(db, accountOwnerKey(me.id))?.name ?? who.entryName ?? (who.role === 'judge' ? 'Judge' : '?');
+    const r = lobbyChat.post(t.id, { userId: me.id, name, role: who.role }, req.body?.text);
+    if (!r.ok) return reply.code(r.code).send(fail(r.errorCode, r.error, r.errorParams));
+    return reply.code(201).send(chatView(t, me));
+  });
+
+  /** Apaga uma mensagem do chat do lobby: quem escreveu, um Judge ou o organizador. */
+  app.delete<{ Params: { id: string; messageId: string } }>('/api/tournaments/:id/chat/:messageId', async (req, reply) => {
+    const t = chatTournament(req.params.id, reply);
+    if (!t) return reply;
+    const me = account(req, reply);
+    if (!me) return reply;
+    const id = Number(req.params.messageId);
+    const owner = Number.isInteger(id) ? lobbyChat.authorOf(t.id, id) : null;
+    if (owner === null) return reply.code(404).send(fail('lobbyChatMessageNotFound', 'Mensagem não encontrada.'));
+    if (owner !== me.id && !isJudge(t, me)) return reply.code(403).send(fail('lobbyChatCannotRemove', 'Só quem escreveu, um Judge ou o organizador apaga a mensagem.'));
+    const r = lobbyChat.remove(t.id, id, me.id);
+    if (!r.ok) return reply.code(r.code).send(fail(r.errorCode, r.error, r.errorParams));
+    return chatView(t, me);
   });
 
   /**
@@ -1101,7 +1527,8 @@ export function registerTournamentRoutes(
           const matches = t.status === 'running' ? listMatches(db, t.id) : [];
           const m = matches.find((x) => x.round === t.round && (x.p1 === u.id || x.p2 === u.id));
           const oppId = m ? (m.p1 === u.id ? m.p2 : m.p1) : null;
-          const name = oppId ? (listPlayers(db, t.id).find((p) => p.userId === oppId)?.name ?? '?') : null;
+          const name = oppId ? (entrantsOf(t, listPlayers(db, t.id)).find((p) => p.userId === oppId)?.name ?? '?') : null;
+
           return {
             id: t.id,
             name: t.name,
@@ -1160,10 +1587,93 @@ export function registerTournamentRoutes(
     return reply.code(201).send(detail(t, me));
   });
 
+  // ---------------------------------------------------------------- Sala do Tempo
+
+  /** Os eventos simuláveis (presets) com, por Líder, o deck que o bot joga por ele. Só para quem é do Time. */
+  app.get('/api/tournaments/chamber/presets', async (req, reply) => {
+    const me = account(req, reply);
+    if (!me) return reply;
+    if (!isTeam(me)) return reply.code(403).send(fail('chamberTeamOnly', 'A Sala do Tempo é só para quem faz parte do Time.'));
+    const at = new Date(now());
+    const presets = chamberPresets.list().map((p) => {
+      const { leaders, others } = chamberDecks(db, p, { format: p.format, spoilers: p.spoilers }, at);
+      const cards = new Map(present(getCards(db, [...new Set(leaders.map((l) => l.leader))])).map((c) => [c.id, c] as const));
+      return {
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        format: p.format,
+        spoilers: p.spoilers,
+        spoilerSet: tournamentSpoilerSet(db, { format: p.format, spoilers: p.spoilers }),
+        players: p.players,
+        rounds: p.rounds,
+        topCut: p.topCut,
+        bo3From: p.bo3From,
+        bo5From: p.bo5From,
+        leaders: leaders.map((l) => ({
+          leader: l.leader,
+          leaderName: cards.get(l.leader)?.name ?? null,
+          colors: cards.get(l.leader)?.colors ?? [],
+          share: l.share,
+          deckId: l.deckId,
+          deckName: l.deckName,
+          meta: l.meta,
+        })),
+        /** Decks prontos válidos no formato entre os quais a fatia "outros" sorteia. */
+        others: others.length,
+      };
+    });
+    return { presets, botRooms, minPlayers: MIN_CHAMBER_PLAYERS, maxPlayers: MAX_CHAMBER_PLAYERS };
+  });
+
+  type ChamberBody = { preset?: unknown; name?: unknown; players?: unknown; rounds?: unknown; topCut?: unknown; bo3From?: unknown; bo5From?: unknown; swissBestOf?: unknown };
+
+  /**
+   * Abre uma Sala do Tempo a partir de um preset: um torneio suíço do Time, sem hora marcada nem check-in,
+   * cujas vagas que os humanos não ocuparem serão preenchidas por virtuais no início. Quem abre gerencia.
+   */
+  app.post<{ Body: ChamberBody }>('/api/tournaments/chamber', async (req, reply) => {
+    const me = account(req, reply);
+    if (!me) return reply;
+    if (!isTeam(me)) return reply.code(403).send(fail('chamberTeamOnly', 'A Sala do Tempo é só para quem faz parte do Time.'));
+    if (!botRooms) return reply.code(409).send(fail('chamberNeedsBotRooms', 'A Sala do Tempo precisa do treino contra o bot do servidor, que está desligado.'));
+    const b = req.body ?? {};
+    const preset = typeof b.preset === 'string' ? chamberPresets.get(b.preset) : null;
+    if (!preset) return reply.code(404).send(fail('chamberPresetNotFound', 'Evento não encontrado.'));
+    const parsed = parseInput({
+      name: typeof b.name === 'string' && b.name.trim() ? b.name : preset.name,
+      description: preset.description,
+      format: preset.format,
+      spoilers: preset.spoilers,
+      structure: 'swiss',
+      rounds: b.rounds === undefined ? preset.rounds : b.rounds,
+      swissBestOf: b.swissBestOf ?? 1,
+      topCut: b.topCut === undefined ? preset.topCut : b.topCut,
+      bo3From: b.bo3From === undefined ? preset.bo3From : b.bo3From,
+      bo5From: b.bo5From === undefined ? preset.bo5From : b.bo5From,
+      maxPlayers: null,
+      startsAt: null,
+      checkIn: false,
+      toleranceMin: DEFAULT_TOLERANCE_MIN,
+    });
+    if (isPlayerError(parsed)) return reply.code(400).send(parsed);
+    const size = b.players === undefined ? preset.players : Number(b.players);
+    if (!Number.isInteger(size) || size < MIN_CHAMBER_PLAYERS || size > MAX_CHAMBER_PLAYERS) {
+      return reply.code(400).send(fail('invalidChamberPlayers', `Jogadores do evento: de ${MIN_CHAMBER_PLAYERS} a ${MAX_CHAMBER_PLAYERS}.`, { min: MIN_CHAMBER_PLAYERS, max: MAX_CHAMBER_PLAYERS }));
+    }
+    if (parsed.topCut !== null && parsed.topCut > size) return reply.code(400).send(fail('invalidTopCut', 'Top cut maior que o evento.'));
+    const { priority: _priority, ...input } = parsed;
+    ensurePlayer(db, accountOwnerKey(me.id));
+    const t = createTournament(db, { ...input, maxPlayers: size }, me.id, null, { preset: preset.id, size });
+    app.log.info(`sala do tempo ${t.id}: aberta por ${me.id} (${preset.id}, ${size} jogadores)`);
+    return reply.code(201).send(detail(t, me));
+  });
+
   app.put<{ Params: { id: string }; Body: Body }>('/api/tournaments/:id', async (req, reply) => {
     const found = managed(req, reply);
     if (!found) return reply;
     if (found.t.status !== 'registration') return reply.code(409).send(fail('tourStartedNoEdit', 'O torneio já começou: não dá para mudar as regras.'));
+    if (found.t.chamber) return reply.code(409).send(fail('chamberNoEdit', 'A Sala do Tempo segue o evento escolhido: apague-a e abra outra para mudar as regras.'));
     const parsed = parseInput(req.body);
     if (isPlayerError(parsed)) return reply.code(400).send(parsed);
     const input = officialFields(parsed, found.me, found.t);
@@ -1220,7 +1730,7 @@ export function registerTournamentRoutes(
     const { t, me } = found;
     if (t.status !== 'registration') return reply.code(409).send(fail('tourStarted', 'O torneio já começou.'));
     const players = listPlayers(db, t.id);
-    if (players.length < 2) return reply.code(400).send(fail('tourNeedsTwoPlayers', 'São precisos pelo menos 2 inscritos.'));
+    if (players.length < (t.chamber ? 1 : 2)) return reply.code(400).send(fail('tourNeedsTwoPlayers', 'São precisos pelo menos 2 inscritos.'));
     // Deck que deixou de valer depois da inscrição (banimento com data, spoiler de outra coleção): o organizador
     // decide, pedindo a troca do deck (nova inscrição) ou tirando o jogador.
     const stale = staleDecks(db, t, players, new Date(now()));
@@ -1237,7 +1747,16 @@ export function registerTournamentRoutes(
           ),
         );
     }
-    beginTournament(db, t, players, nowIso());
+    if (t.chamber) {
+      // Sala do Tempo: os virtuais completam o evento; basta um humano.
+      const preset = presetOf(t);
+      if (!preset) return reply.code(409).send(fail('chamberPresetNotFound', 'Evento não encontrado.'));
+      if (!botRooms) return reply.code(409).send(fail('chamberNeedsBotRooms', 'A Sala do Tempo precisa do treino contra o bot do servidor, que está desligado.'));
+      const need = (t.chamberSize ?? preset.players) - players.length;
+      const virtuals = beginChamber(db, t, preset, players, nowIso());
+      if (need > 0 && !virtuals.length) return reply.code(409).send(fail('chamberNoDecks', 'Nenhum deck pronto vale neste formato: não há como sortear os virtuais.'));
+      app.log.info(`sala do tempo ${t.id}: começou com ${players.length} do Time e ${virtuals.length} virtuais`);
+    } else beginTournament(db, t, players, nowIso());
     const begin = Boolean(req.body?.begin);
     if (begin) beginRound(getTournament(db, t.id)!, true);
     else notifyRound(t.id, false);
@@ -1247,7 +1766,9 @@ export function registerTournamentRoutes(
   /**
    * Com a rodada atual completa: gera a próxima rodada (do suíço, o top cut ou a próxima fase) ou
    * encerra. Travada enquanto algum jogador que atingiu o limite de warnings espera a decisão do
-   * organizador (manter ou eliminar). `{ begin: true }`: já inicia a rodada gerada.
+   * organizador (manter ou eliminar). `{ begin: true }`: já inicia a rodada gerada. Com início
+   * automático, o relógio faz o mesmo sozinho quando a rodada termina (ver clock.ts); esta rota
+   * serve para o organizador passar por cima de relatos ou chamados pendentes.
    */
   app.post<{ Params: { id: string }; Body: { begin?: unknown } }>('/api/tournaments/:id/next', async (req, reply) => {
     const found = managed(req, reply);
@@ -1257,29 +1778,16 @@ export function registerTournamentRoutes(
     const matches = listMatches(db, t.id);
     if (!roundComplete(t, matches)) return reply.code(409).send(fail('roundIncomplete', 'Ainda há partidas da rodada sem resultado.'));
     const players = listPlayers(db, t.id);
-    const pending = pendingWarnings(t, players);
+    const pending = pendingWarnings(db, t, players);
     if (pending.length) {
       const names = pending.map((p) => p.name).join(', ');
       return reply
         .code(409)
         .send(fail('warningsPending', `Decida antes o que fazer com quem atingiu o limite de warnings: ${names} (manter ou eliminar).`, { names }));
     }
-    const step = nextStep(t, players, matches);
-    const round = t.round + 1;
-    const at = nowIso();
-    if (step === 'swiss') {
-      insertRound(db, t.id, { round, stage: 'swiss', bestOf: t.swissBestOf, pairings: swissPairings(players, matches) }, at);
-    } else if (step === 'cut') {
-      // Os melhores do suíço (quem desistiu fica de fora), semeados pela classificação.
-      const ranked = standings(players, matches).filter((s) => !s.dropped);
-      const cut = ranked.slice(0, Math.min(t.topCut!, ranked.length)).map((s, i) => ({ userId: s.userId, seed: i + 1, dropped: false }));
-      insertRound(db, t.id, elimRound(t, round, singleFirstRound(cut)), at);
-    } else if (step === 'elim') {
-      const pairings = singleNextRound(players, matches.filter((m) => m.round === t.round));
-      // Sem ninguém para avançar (W.O. duplo nas mesas que restavam): acabou.
-      if (pairings.length) insertRound(db, t.id, elimRound(t, round, pairings), at);
-      else finishTournament(db, t.id);
-    } else finishTournament(db, t.id);
+    const preset = presetOf(t);
+    if (preset) advanceChamber(db, t, preset, entrantsOf(t, players), matches, nowIso());
+    else advanceRound(db, t, entrantsOf(t, players), matches, nowIso());
     const after = getTournament(db, t.id)!;
     if (after.status === 'running' && req.body?.begin) beginRound(after, true);
     else notifyRound(t.id, false);
@@ -1404,7 +1912,7 @@ export function registerTournamentRoutes(
     me.role === 'admin' || me.role === 'dev' ? me.role : me.id === t.organizerId ? 'organizer' : 'judge';
   /** Nome público de quem intervém (vai para o log da partida). */
   const publicName = (me: User) => findPlayer(db, accountOwnerKey(me.id))?.name ?? 'Judge';
-  /** Nota obrigatória do desfazer e das correções: o motivo, para o organizador e para corrigirmos a carta. */
+  /** Nota obrigatória das correções: o motivo, para o organizador e para corrigirmos a carta. */
   const manualNote = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, REASON_MAX) : '');
   const gameOf = (m: TournamentMatch) => m.wins[0] + m.wins[1] + 1;
 
@@ -1447,18 +1955,29 @@ export function registerTournamentRoutes(
     const call = createCall(db, t.id, { matchId: m.id, roomId: room.id, game: m.wins[0] + m.wins[1] + 1, openedBy: me.id, at: nowIso(), reason, details, play });
     const names = listPlayers(db, t.id);
     const name = (id: string | null) => names.find((p) => p.userId === id)?.name ?? '?';
-    app.log.info(`torneio ${t.id}: chamado de Judge ${call.id} na partida ${m.id} (mesa ${m.table}) por ${me.id}`);
+    app.log.info(`torneio ${t.id}: chamado de Judge ${call.id} na partida ${m.id} (mesa ${m.table}) por ${me.id}${reason ? ` (${reason})` : ''}`);
+    // Oponente desconectado: o aviso já diz quem saiu e o que o Judge tem a decidir.
+    const away = reason === 'disconnect' && player ? (m.p1 === me.id ? m.p2 : m.p1) : null;
     for (const id of judgeIds(t)) {
       if (id === me.id) continue;
-      tournamentNotice(t, id, (locale) => pushText(locale, 'judgeCallBody', { table: m.table, a: name(m.p1), b: name(m.p2) }), 1800, `/?torneio=${encodeURIComponent(t.id)}&lobby=1`);
+      tournamentNotice(
+        t,
+        id,
+        (locale) =>
+          away
+            ? pushText(locale, 'judgeCallAwayBody', { table: m.table, a: name(m.p1), b: name(m.p2), away: name(away) })
+            : pushText(locale, 'judgeCallBody', { table: m.table, a: name(m.p1), b: name(m.p2) }),
+        1800,
+        `/?torneio=${encodeURIComponent(t.id)}&lobby=1`,
+      );
     }
     return { callId: call.id };
   });
 
-  /** Intervenções do Judge na partida desde que o chamado abriu (desfazer e correções). */
+  /** Correções do Judge na mesa desde que o chamado abriu. */
   const callFixes = (t: Tournament, m: TournamentMatch, call: TournamentCall) =>
     listInterventions(db, t.id)
-      .filter((i) => i.matchId === m.id && i.at >= call.openedAt && (i.kind === 'undo' || i.kind === 'judge_action'))
+      .filter((i) => i.matchId === m.id && i.at >= call.openedAt && i.kind === 'judge_action')
       .reverse();
 
   /** O chamado de ajuste da plataforma do chamado aberto (null sem chamado ou sem a partida). */
@@ -1482,7 +2001,7 @@ export function registerTournamentRoutes(
 
   /**
    * O chamado aberto da partida, para o painel do Judge: quem chamou, o motivo, o texto e a jogada apontada,
-   * e o que o Judge já fez desde então (`undone`/`fixes`: o desfecho "erro do app" já vem sugerido).
+   * e quantas correções o Judge já fez na mesa desde então (`fixes`: o desfecho "erro do app" já vem sugerido).
    */
   app.get<{ Params: { id: string; matchId: string } }>('/api/tournaments/:id/matches/:matchId/call', async (req, reply) => {
     const found = judged(req, reply);
@@ -1505,8 +2024,7 @@ export function registerTournamentRoutes(
         details: call.details,
         play: call.play,
         playTurn: call.playTurn,
-        undone: fixes.filter((f) => f.kind === 'undo').reduce((n, f) => n + (f.removed?.length ?? 0), 0),
-        fixes: fixes.filter((f) => f.kind === 'judge_action').length,
+        fixes: fixes.length,
       },
     };
   });
@@ -1567,8 +2085,8 @@ export function registerTournamentRoutes(
 
   /**
    * Todas as jogadas da partida em andamento (`Room.plays`), para o Judge e o organizador conferirem o
-   * que cada jogador fez e escolheu (a pergunta aberta, as opções que havia e a resposta) e, no modo
-   * manual, escolherem até onde desfazer. Não precisa do modo manual: conferir não pausa a mesa.
+   * que cada jogador fez e escolheu (a pergunta aberta, as opções que havia e a resposta). Não precisa
+   * do modo manual: conferir não pausa a mesa.
    */
   app.get<{ Params: { id: string; matchId: string } }>('/api/tournaments/:id/matches/:matchId/plays', async (req, reply) => {
     const found = judged(req, reply);
@@ -1578,37 +2096,6 @@ export function registerTournamentRoutes(
     const plays = live.room.plays();
     return plays ?? reply.code(409).send(fail('matchNotStarted', 'A partida ainda não começou.'));
   });
-
-  /** Desfaz as jogadas: ficam só as primeiras `to` ações (`seq`: a versão da mesa que o Judge viu). */
-  app.post<{ Params: { id: string; matchId: string }; Body: { seq?: unknown; to?: unknown; note?: unknown } }>(
-    '/api/tournaments/:id/matches/:matchId/undo',
-    async (req, reply) => {
-      const found = judged(req, reply);
-      if (!found) return reply;
-      const { t, me } = found;
-      const live = liveMatch(t, Number(req.params.matchId));
-      if ('code' in live) return reply.code(live.code).send(fail(live.errorCode, live.error, live.errorParams));
-      const { m, room } = live;
-      const note = manualNote(req.body?.note);
-      if (note.length < 3) return reply.code(400).send(fail('manualNoteRequired', 'Escreva o motivo da correção.'));
-      const r = room.judgeUndo(req.body?.seq, req.body?.to);
-      if (!r.ok) return reply.code(r.code).send(fail(r.errorCode ?? 'invalidAction', r.error, r.errorParams));
-      addIntervention(db, t.id, {
-        matchId: m.id,
-        roomId: room.id,
-        game: gameOf(m),
-        userId: me.id,
-        role: interventionRole(t, me),
-        kind: 'undo',
-        payload: { to: req.body?.to },
-        removed: r.removed,
-        note,
-        at: nowIso(),
-      });
-      app.log.info(`torneio ${t.id}: partida ${m.id}: ${r.removed?.length ?? 0} jogada(s) desfeita(s) por ${me.id} (${note})`);
-      return { actionCount: r.actionCount };
-    },
-  );
 
   /**
    * Correção do Judge pelo lado de `player`: `op` (ferramenta manual: comprar, mover, K.O., poder, DON!!…)
@@ -1635,6 +2122,35 @@ export function registerTournamentRoutes(
       return { actionCount: r.actionCount };
     },
   );
+
+  /**
+   * Derrota por desconexão (`{ userId, note? }`): o Judge ou o organizador decide que o jogador que saiu da
+   * mesa e não voltou perde este jogo (a alternativa é esperar: a partida fica pausada, ou segue no relógio
+   * dele). Só vale com o jogador sem conexão com a sala. O jogo termina como abandono, o resultado entra na
+   * série como qualquer outro, o chamado aberto fecha com esse desfecho e o jogador é avisado.
+   */
+  app.post<{ Params: { id: string; matchId: string }; Body: { userId?: unknown; note?: unknown } }>('/api/tournaments/:id/matches/:matchId/loss', async (req, reply) => {
+    const found = judged(req, reply);
+    if (!found) return reply;
+    const { t, me } = found;
+    const live = liveMatch(t, Number(req.params.matchId));
+    if ('code' in live) return reply.code(live.code).send(fail(live.errorCode, live.error, live.errorParams));
+    const { m, room } = live;
+    const userId = req.body?.userId;
+    const seat = typeof userId === 'string' ? room.data.seats.findIndex((s) => !s.bot && s.userId === userId) : -1;
+    if (typeof userId !== 'string' || (seat !== 0 && seat !== 1)) return reply.code(404).send(fail('playerNotInMatch', 'Este jogador não está nesta partida.'));
+    const name = room.data.seats[seat].name;
+    const game = gameOf(m);
+    const r = room.judgeLoss(seat);
+    if (!r.ok) return reply.code(r.code).send(fail(r.errorCode ?? 'invalidAction', r.error, r.errorParams));
+    const at = nowIso();
+    const note = manualNote(req.body?.note) || null;
+    addIntervention(db, t.id, { matchId: m.id, roomId: room.id, game, userId: me.id, role: interventionRole(t, me), kind: 'loss', payload: { userId, name }, note, at });
+    if (openCall(db, t.id, m.id)) resolveCalls(db, t.id, m.id, me.id, at, note, { outcome: 'disconnect_loss', fix: null });
+    app.log.info(`torneio ${t.id}: partida ${m.id}: derrota por desconexão aplicada a ${userId} por ${me.id}${note ? ` (${note})` : ''}`);
+    tournamentNotice(t, userId, (locale) => pushText(locale, 'judgeLossBody'), 3600);
+    return reply.code(204).send();
+  });
 
   /** Partida decidida por fora (placar, derrota dupla, desistência): uma sala pausada volta a correr e o chamado fecha. */
   const releaseRoom = (t: Tournament, m: TournamentMatch, by: string) => {
@@ -1717,7 +2233,7 @@ export function registerTournamentRoutes(
         .slice()
         .reverse()
         .map((w) => ({ ...w, name: name(w.userId), byName: name(w.givenBy), match: w.matchId ? table(w.matchId) : null })),
-      // Modo manual: quem desfez ou corrigiu o quê (as ações desfeitas só contam, não vão para a tela).
+      // Modo manual: quem corrigiu o quê (o desfazer não existe mais; nos torneios antigos, as ações desfeitas só contam).
       interventions: listInterventions(db, t.id).map(({ removed, ...i }) => ({
         ...i,
         removedCount: removed?.length ?? 0,
@@ -1746,12 +2262,13 @@ export function registerTournamentRoutes(
     if (!found) return reply;
     const { t } = found;
     if (t.status !== 'finished') return reply.code(409).send(fail('tourNotFinished', 'O kit de divulgação sai quando o torneio termina.'));
-    return buildRecap(db, t, { present, cardImages, sponsor: sponsorOf(t.sponsorId), naturalEnd: endedNaturally(t) });
+    return buildRecap(db, t, { present, cardImages, sponsor: sponsorOf(t.sponsorId), naturalEnd: endedNaturally(t), players: entrantsOf(t, listPlayers(db, t.id)) });
+
   });
 
   /** O torneio terminou pelas rodadas previstas (e não por "encerrar agora"). */
   const endedNaturally = (t: Tournament) => {
-    const players = listPlayers(db, t.id);
+    const players = entrantsOf(t, listPlayers(db, t.id));
     const matches = listMatches(db, t.id);
     if (!matches.length || !roundComplete(t, matches)) return false;
     const step = nextStep(t, players, matches);
@@ -1950,6 +2467,7 @@ export function registerTournamentRoutes(
     if (!already && listJudges(db, t.id).some((j) => j.userId === me.id)) {
       return reply.code(409).send(fail('judgeCannotRegister', 'Você é Judge deste torneio: um Judge não joga o torneio.'));
     }
+    if (t.chamber && !isTeam(me)) return reply.code(403).send(fail('chamberTeamOnly', 'A Sala do Tempo é só para quem faz parte do Time.'));
     // Inscrição atrasada (liberada pelo organizador na rodada 1 do suíço): entra com uma derrota.
     const late = t.status === 'running' && !already && lateAllowed(t, me);
     if (t.status !== 'registration' && !late) return reply.code(409).send(fail('registrationClosed', 'As inscrições deste torneio já fecharam.'));
@@ -1967,7 +2485,8 @@ export function registerTournamentRoutes(
     if ('error' in deck) return reply.code(deck.code).send(fail(deck.errorCode, deck.error, deck.errorParams));
     // O deck precisa valer também no dia do torneio (banimento com data antes do início).
     const at = legalAt(t);
-    const later = !late && at.getTime() > now() ? formatIssues(deck, t.format, at)[0] : undefined;
+    const laterCards = new Map(getCards(db, [deck.leader, ...deck.cards.map((c) => c.id)]).map((c) => [c.id, c] as const));
+    const later = !late && at.getTime() > now() ? formatIssues(deck, t.format, at, laterCards)[0] : undefined;
     if (later) {
       const date = brDate(at);
       return reply.code(400).send(
@@ -2044,36 +2563,63 @@ export function registerTournamentRoutes(
     if (!t.roundStartedAt) return reply.code(409).send(fail('roundNotStarted', 'A rodada ainda não foi iniciada pelo organizador.'));
     const player = listPlayers(db, t.id).find((p) => p.userId === me.id)!;
     if (player.dropped) return reply.code(409).send(fail('youDropped', 'Você saiu do torneio.'));
-    const limit = lobby.admit(req.ip, 'tournament');
+    const opp = m.p1 === me.id ? m.p2 : m.p1;
+    const virtual = isVirtualId(opp) ? listVirtuals(db, t.id).find((v) => v.id === opp) : undefined;
+    const limit = lobby.admit(req.ip, virtual ? 'bot' : 'tournament');
     if (limit) return reply.code(limit.code).send(limit);
     const ownerHash = accountOwnerKey(me.id);
     const profile = ensurePlayer(db, ownerHash);
-    const r = lobby.tournamentRoom(
-      {
-        ownerHash,
-        userId: me.id,
-        name: profile.name,
-        bounty: profile.bounty,
-        tier: tierFor(profile.bounty).id,
-        apprentice: isApprentice(db, ownerHash),
-        deckId: player.deckId,
-        deck: player.deck,
-      },
-      { format: t.format, spoilers: t.spoilers, ...(t.spoilerSet ? { spoilerSet: t.spoilerSet } : {}) },
-      {
-        id: t.id,
-        name: t.name,
-        round: m.round,
-        label: roundLabel(listMatches(db, t.id), m.round),
-        matchId: m.id,
-        game: m.wins[0] + m.wins[1] + 1,
-        bestOf: m.bestOf,
-        wins: { [m.p1]: m.wins[0], [m.p2]: m.wins[1] },
-        firstUserId: m.nextFirst,
-        liveHands: t.liveHands,
-      },
-    );
+    const seat = {
+      ownerHash,
+      userId: me.id,
+      name: profile.name,
+      bounty: profile.bounty,
+      tier: tierFor(profile.bounty).id,
+      apprentice: isApprentice(db, ownerHash),
+      deckId: player.deckId,
+      deck: player.deck,
+    };
+    const mode = { format: t.format, spoilers: t.spoilers, ...(t.spoilerSet ? { spoilerSet: t.spoilerSet } : {}) };
+    const roomTournament = {
+      id: t.id,
+      name: t.name,
+      round: m.round,
+      label: roundLabel(listMatches(db, t.id), m.round),
+      matchId: m.id,
+      game: m.wins[0] + m.wins[1] + 1,
+      bestOf: m.bestOf,
+      wins: { [m.p1]: m.wins[0], [m.p2]: m.wins[1] },
+      firstUserId: m.nextFirst,
+      liveHands: t.liveHands,
+      disconnectMs: t.disconnectMin === null ? null : t.disconnectMin * 60_000,
+    };
+    let r: ReturnType<typeof lobby.tournamentRoom>;
+    if (virtual) {
+      // Sala do Tempo: a mesa contra um virtual é uma sala de treino contra o Bot do Time, com o deck do
+      // virtual, ligada à série do torneio. Voltar à sala em andamento devolve o mesmo assento.
+      const open = m.roomId ? lobby.get(m.roomId) : null;
+      const mine = open && open.status !== 'finished' ? open.data.seats.find((s) => s.ownerHash === ownerHash) : undefined;
+      if (open && mine) r = { room: open, token: mine.token };
+      else {
+        if (!botRooms) return reply.code(409).send(fail('chamberNeedsBotRooms', 'A Sala do Tempo precisa do treino contra o bot do servidor, que está desligado.'));
+        const stored = getDeck(db, virtual.deckId);
+        if (!stored) return reply.code(409).send(fail('chamberNoDecks', 'O deck do jogador virtual não existe mais.'));
+        const bot = {
+          ownerHash: 'bot',
+          userId: null,
+          name: virtual.name,
+          bounty: 0,
+          tier: tierFor(0).id,
+          deckId: stored.id,
+          deck: { id: stored.id, name: stored.name, leader: stored.leader, cards: stored.cards, ...(stored.arts ? { arts: stored.arts } : {}) },
+        };
+        // Quem perdeu o jogo anterior da série começa; no primeiro, o sorteio.
+        const first = m.nextFirst === me.id ? 0 : m.nextFirst === virtual.id ? 1 : undefined;
+        r = lobby.createBotRoom(seat, bot, mode, first, 'team', { ...roomTournament, virtualId: virtual.id });
+      }
+    } else r = lobby.tournamentRoom(seat, mode, roomTournament);
     if ('error' in r) return reply.code(r.code).send(r);
+
     lobby.tagIp(r.room.id, req.ip);
     if (m.roomId !== r.room.id) {
       setMatchRoom(db, t.id, m.id, r.room.id);

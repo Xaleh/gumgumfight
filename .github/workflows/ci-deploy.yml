@@ -1,10 +1,10 @@
 name: CI e deploy
 
-# Todo push/PR roda os testes e monta o pacote.
-# Dois ambientes (Settings → Environments), cada um com os seus secrets DEPLOY_*:
-#   main → "production"  (https://gumgumfight.app)          — a VPS da Hostinger
-#   hmg  → "homologacao" (https://gumgumfight.duckdns.org)  — o servidor de testes
-# "Run workflow" em qualquer outro branch publica esse branch na homologação (até o próximo push na hmg).
+# Todo push/PR roda os testes e monta o pacote. Os testes de ponta a ponta rodam uma vez por mudança, no PR
+# (e no "Run workflow"): o push do branch e o push na main não os repetem.
+# Só a main publica: push na main (ou "Run workflow" na main) faz o deploy na produção, https://gumgumfight.app
+# (a VPS da Hostinger), com os secrets DEPLOY_* do Environment "production" (Settings → Environments).
+# "Run workflow" em outro branch só roda os testes: nada é publicado.
 on:
   push:
     branches: ['**']
@@ -12,22 +12,20 @@ on:
   workflow_dispatch:
     inputs:
       import_sets:
-        description: 'Coleções para importar após o deploy, pela cadeia CARD_SOURCES (ex.: ST-01 ST-02, P, --all ou --images). Vazio = não importa.'
+        description: 'Coleções para importar após o deploy, pela cadeia CARD_SOURCES (ex.: ST-01 ST-02, P, --all ou --images). Vazio = não importa. Só vale na main (os outros branches não publicam).'
         required: false
         default: ''
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   # Nunca cancela um run que pode estar no meio de um deploy.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/hmg' && github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 env:
-  # main → produção; qualquer outro branch → homologação
-  DEPLOY_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'homologacao' }}
-  SITE_URL: ${{ github.ref == 'refs/heads/main' && 'https://gumgumfight.app' || 'https://gumgumfight.duckdns.org' }}
+  SITE_URL: https://gumgumfight.app
 
 jobs:
   test:
@@ -70,20 +68,58 @@ jobs:
           path: gumgumfight-${{ github.sha }}.tgz
           retention-days: 7
 
-  deploy:
-    name: Deploy (${{ github.ref == 'refs/heads/main' && 'produção' || 'homologação' }})
-    needs: test
-    # Push na main ou na hmg, ou "Run workflow" em qualquer branch (vai para a homologação, exceto na main).
-    if: >-
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/hmg'))
-      || github.event_name == 'workflow_dispatch'
+  e2e:
+    name: Testes de ponta a ponta (Playwright)
+    # No PR (e no "Run workflow"), não no push: o mesmo commit já passou por aqui antes do merge, e uma falha
+    # intermitente destes testes não pode segurar o deploy da main.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    # Os secrets/variables do Environment valem sobre os do repositório: cada servidor tem os seus.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Chromium (desktop) e WebKit (o motor do Safari, para os testes @iphone), com as bibliotecas do sistema.
+      - name: Navegadores do Playwright
+        run: npx playwright install --with-deps chromium webkit
+
+      # Compila o web e roda e2e/ contra o servidor com um banco novo (ver e2e/playwright.config.ts).
+      - run: npm run e2e
+
+      # Também quando passa: um teste que só passou na segunda tentativa deixa o trace da primeira.
+      - name: Relatório e traces das tentativas que falharam
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            playwright-report/
+            test-results/e2e/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy:
+    name: Deploy (produção)
+    # Só publica com os testes de unidade e o smoke test do pacote passando. Os de ponta a ponta valem no PR,
+    # antes do merge (ver o job e2e): um push direto na main, sem PR, chega à produção sem eles.
+    needs: [test]
+    # Só a main publica: push, ou "Run workflow" na main. Nenhum outro branch chega à produção.
+    if: >-
+      github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    # Os secrets/variables do Environment valem sobre os do repositório.
     environment:
-      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'homologacao' }}
-      url: ${{ github.ref == 'refs/heads/main' && 'https://gumgumfight.app' || 'https://gumgumfight.duckdns.org' }}
+      name: production
+      url: https://gumgumfight.app
     concurrency:
-      group: deploy-${{ github.ref == 'refs/heads/main' && 'production' || 'homologacao' }}
+      group: deploy-production
       cancel-in-progress: false
     env:
       REMOTE_DIR: apps/gumgumfight/releases/${{ github.sha }}
@@ -111,7 +147,7 @@ jobs:
             [ -n "${!var}" ] || missing="$missing ${pair#*:}"
           done
           if [ -n "$missing" ]; then
-            echo "::warning::Deploy pulado: o workflow não encontrou:$missing. Cadastre em Settings → Environments → $DEPLOY_ENV → Environment secrets (ou em Repository secrets, que valem para os dois ambientes)."
+            echo "::warning::Deploy pulado: o workflow não encontrou:$missing. Cadastre em Settings → Environments → production → Environment secrets (ou em Repository secrets)."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"

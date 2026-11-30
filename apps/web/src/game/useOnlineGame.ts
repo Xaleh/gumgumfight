@@ -1,6 +1,6 @@
 import type { Action, CardDef, GameState, LogEntry, PlayerId } from '@gumgum/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, errorMessage, type OnlineRoomInfo, type OnlineSeat, type WatchTarget } from '../api';
+import { api, ApiError, type CoachEntry, errorMessage, type OnlineRoomInfo, type OnlineSeat, type WatchTarget } from '../api';
 import { t } from '../i18n';
 
 /** Mensagem de erro de uma resposta do servidor: o `errorCode` traduzido, se o dicionário o conhece; senão o `error` que veio. */
@@ -25,6 +25,12 @@ interface Snapshot {
 }
 
 export type Connection = 'connecting' | 'open' | 'lost' | 'gone';
+
+/** `awayMs` de cada assento (como veio do servidor) → o instante local em que ele saiu (null = conectado). */
+function awayFrom(ms: Array<number | null | undefined>): [number | null, number | null] {
+  const now = performance.now();
+  return [0, 1].map((i) => (typeof ms[i] === 'number' ? now - (ms[i] as number) : null)) as [number | null, number | null];
+}
 
 export interface DiceThrow {
   seat: PlayerId;
@@ -91,6 +97,11 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
   const [room, setRoom] = useState<OnlineRoomInfo | null>(null);
   /** performance.now() de quando o relógio da sala chegou. */
   const [clockAt, setClockAt] = useState(0);
+  /**
+   * Desde quando cada jogador está sem conexão com a sala, no relógio deste navegador (performance.now());
+   * null = conectado. O servidor manda há quanto tempo ele está fora (`awayMs`) no estado e no aviso de presença.
+   */
+  const [awaySince, setAwaySince] = useState<[number | null, number | null]>([null, null]);
   const [conn, setConn] = useState<Connection>('connecting');
   const [error, setError] = useState<string | null>(null);
   const [emotes, setEmotes] = useState<Emote[]>([]);
@@ -98,6 +109,8 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
   const [chat, setChat] = useState<ChatMessage[]>([]);
   /** Última mensagem de texto de cada assento ainda em balão (some sozinha). */
   const [chatBubbles, setChatBubbles] = useState<ChatMessage[]>([]);
+  /** Bot do Time: as explicações das jogadas do bot (painel do treinador), na ordem das jogadas. */
+  const [coach, setCoach] = useState<CoachEntry[]>([]);
   /**
    * Jogador: silenciar o oponente só nesta partida (a configuração geral fica em Configurações).
    * Espectador: silenciar o chat dos dois jogadores só para si (lembrado neste navegador).
@@ -151,9 +164,10 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
         log.current = [...log.current.slice(0, s.log.from), ...s.log.entries];
         setRoom(s.room);
         setClockAt(performance.now());
+        setAwaySince(awayFrom(s.room.players.map((p) => p.awayMs)));
         if (s.view) {
           if (s.lastAction && s.view.actionCount > seq.current) setActions((a) => [...a, s.lastAction!]);
-          // O Judge desfez jogadas (modo manual de torneio): as ações vistas até aqui não valem mais.
+          // A mesa voltou para trás (o servidor refez a partida): as ações vistas até aqui não valem mais.
           else if (s.view.actionCount < seq.current) setActions([]);
           seq.current = s.view.actionCount;
           finished.current = s.view.phase === 'gameover';
@@ -161,7 +175,9 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
         }
       });
       es.addEventListener('presence', (e) => {
-        const { connected, spectators } = JSON.parse((e as MessageEvent).data) as { connected: boolean[]; spectators?: number };
+        const { connected, away, spectators } = JSON.parse((e as MessageEvent).data) as { connected: boolean[]; away?: Array<number | null>; spectators?: number };
+        // Servidor antigo (sem `away`): quem está fora conta a partir de agora.
+        setAwaySince((cur) => (away ? awayFrom(away) : (connected.slice(0, 2).map((on, i) => (on ? null : (cur[i] ?? performance.now()))) as [number | null, number | null])));
         setRoom((r) =>
           r
             ? { ...r, spectators: spectators ?? r.spectators, players: r.players.map((p, i) => ({ ...p, connected: connected[i] ?? false })) }
@@ -187,6 +203,11 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
         if (t.seat === 0 || t.seat === 1) setDiceThrows((cur) => (cur[t.seat] ? cur : (cur.map((x, i) => (i === t.seat ? t : x)) as typeof cur)));
       });
       es.addEventListener('rematch', (e) => setRematch(JSON.parse((e as MessageEvent).data) as RematchTarget));
+      // Bot do Time: a explicação de cada jogada do bot (só chega para quem é do Time).
+      es.addEventListener('coach', (e) => {
+        const entry = JSON.parse((e as MessageEvent).data) as CoachEntry;
+        setCoach((list) => (list.some((x) => x.index === entry.index) ? list : [...list, entry]));
+      });
       es.addEventListener('closed', () => {
         stopped = true;
         es?.close();
@@ -325,6 +346,7 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     state,
     room,
     clockAt,
+    awaySince,
     conn,
     error,
     setError,
@@ -345,6 +367,7 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     downloadReplay,
     actions,
     handsRefused,
+    coach,
   };
 }
 
@@ -354,7 +377,8 @@ export type OnlineGame = ReturnType<typeof useOnlineGame>;
 export function remainingNow(room: OnlineRoomInfo, clockAt: number, now = performance.now()): [number, number] {
   const r = [...room.clock.remaining] as [number, number];
   if (room.clock.running !== null && room.status === 'playing' && !room.clock.paused) {
-    r[room.clock.running] = Math.max(0, r[room.clock.running] - (now - clockAt));
+    // O servidor não cobra a animação da última jogada (`clock.hold`): o relógio fica parado até ela acabar.
+    r[room.clock.running] = Math.max(0, r[room.clock.running] - Math.max(0, now - clockAt - (room.clock.hold ?? 0)));
   }
   return r;
 }

@@ -17,8 +17,9 @@ export const SESSION_DAYS = 60;
 
 /**
  * Perfil da conta. player: joga e assiste às partidas sem ver as mãos; streamer:
- * pode assistir vendo as mãos dos dois jogadores; organizer: cria e gerencia
- * torneios; admin: tudo isso, gerencia qualquer torneio e muda os perfis; dev: tudo
+ * pode assistir vendo as mãos dos dois jogadores, usa o modo transmissão e troca a
+ * logo do playmat; organizer: tudo do streamer, e cria e gerencia torneios; admin:
+ * tudo isso, gerencia qualquer torneio e muda os perfis; dev: tudo
  * do admin e as funções de desenvolvimento (ferramentas manuais, cobertura, testes).
  */
 export const ROLES = ['player', 'streamer', 'organizer', 'admin', 'dev'] as const;
@@ -31,8 +32,11 @@ export const isAdmin = (role: Role | undefined) => role === 'admin' || role === 
  * opções de teste. Escondidas do público em geral.
  */
 export const isDev = (role: Role | undefined) => role === 'dev';
-/** Pode assistir às partidas vendo as mãos. */
-export const seesHands = (role: Role | undefined) => role === 'streamer' || isAdmin(role);
+/**
+ * Quem transmite: assiste às partidas vendo as mãos, usa o modo transmissão e troca a logo do playmat.
+ * O Organizador tem tudo o que o Streamer tem (e cria torneios).
+ */
+export const seesHands = (role: Role | undefined) => role === 'streamer' || role === 'organizer' || isAdmin(role);
 /** Pode criar torneios (e gerenciar os que criou; o admin gerencia todos). */
 export const createsTournaments = (role: Role | undefined) => role === 'organizer' || isAdmin(role);
 
@@ -44,6 +48,12 @@ export interface User {
   picture: string | null;
   /** O usuário enviou a própria foto (pode voltar para a do Google). */
   customPicture: boolean;
+  /**
+   * Logo de quem transmite, no centro do playmat da mesa lateral (URL do servidor): aparece no lugar da logo
+   * padrão, só na tela desta conta. null sem logo enviada ou sem o perfil que transmite (Streamer, Organizador,
+   * Admin, Dev).
+   */
+  playmatLogo: string | null;
   role: Role;
   /** Plano de apoio ativo agora (null = sem plano ou vencido). */
   supporterTier: SupporterTier | null;
@@ -53,12 +63,17 @@ export interface User {
   supporterSource: SupporterSource | null;
   /** Aceitou aparecer na lista pública de Apoiadores. */
   supporterPublic: boolean;
+  /** Faz parte do Time do bot: joga contra o Bot do Time (nível `team`) e envia correções das jogadas. */
+  team: boolean;
 }
+
+/** Pode jogar contra o Bot do Time e marcar as jogadas dele (admins também, para testar). */
+export const isTeam = (u: User | null | undefined) => Boolean(u && (u.team || isAdmin(u.role)));
 
 /** Benefícios de apoiador também valem para quem administra o site (para testar e moderar). */
 export const hasSupporterPerk = (u: User | null | undefined, min: SupporterTier) => Boolean(u && (isAdmin(u.role) || atLeast(u.supporterTier, min)));
 /** Estatísticas Pro: ranqueada, torneios e filtro por faixa de recompensa. */
-export const seesProStats = (u: User | null | undefined) => hasSupporterPerk(u, 'tripulante');
+export const seesProStats = (u: User | null | undefined) => hasSupporterPerk(u, 'capitao');
 
 /**
  * Chave de dono de uma conta, gravada em decks.owner_hash e players.owner_hash no
@@ -74,15 +89,18 @@ type UserRow = {
   name: string | null;
   picture: string | null;
   custom_picture_at: number | null;
+  playmat_logo_at: number | null;
   role: string;
   supporter_tier: string | null;
   supporter_until: string | null;
   supporter_source: string | null;
   supporter_public: number;
+  team: number;
 };
-const USER_COLS = 'id, email, name, picture, custom_picture_at, role, supporter_tier, supporter_until, supporter_source, supporter_public';
+const USER_COLS = 'id, email, name, picture, custom_picture_at, playmat_logo_at, role, supporter_tier, supporter_until, supporter_source, supporter_public, team';
 /** Endereço da foto enviada; a versão no endereço deixa o navegador guardar a imagem para sempre. */
 const customPictureUrl = (id: string, version: number) => `/api/users/${encodeURIComponent(id)}/picture?v=${version}`;
+const playmatLogoUrl = (id: string, version: number) => `/api/users/${encodeURIComponent(id)}/playmat-logo?v=${version}`;
 
 /** Plano que vale agora: o gravado, se não venceu. */
 const activeTier = (r: Pick<UserRow, 'supporter_tier' | 'supporter_until'>, now = Date.now()): SupporterTier | null =>
@@ -94,11 +112,14 @@ const toUser = (r: UserRow): User => ({
   name: r.name,
   picture: r.custom_picture_at ? customPictureUrl(r.id, r.custom_picture_at) : r.picture,
   customPicture: r.custom_picture_at != null,
+  // Quem perde o perfil deixa de ver a logo (ela fica guardada, para o caso de o perfil voltar).
+  playmatLogo: r.playmat_logo_at && isRole(r.role) && seesHands(r.role) ? playmatLogoUrl(r.id, r.playmat_logo_at) : null,
   role: isRole(r.role) ? r.role : 'player',
   supporterTier: activeTier(r),
   supporterUntil: r.supporter_until,
   supporterSource: isSupporterSource(r.supporter_source) ? r.supporter_source : null,
   supporterPublic: Boolean(r.supporter_public),
+  team: Boolean(r.team),
 });
 
 /**
@@ -155,6 +176,12 @@ export function setCustomPicture(db: DB, id: string, picture: { data: Uint8Array
 const lastPictureVersion = (db: DB, id: string) =>
   (db.prepare('SELECT custom_picture_at AS v FROM users WHERE id = ?').get(id) as { v: number | null } | undefined)?.v ?? 0;
 
+/** Endereço da foto que a pessoa enviou no jogo (nunca a do Google), ou null. É a que os amigos dela veem. */
+export function customPictureOf(db: DB, id: string): string | null {
+  const u = getUser(db, id);
+  return u?.customPicture ? u.picture : null;
+}
+
 export function getCustomPicture(db: DB, id: string): { data: Uint8Array; type: string } | null {
   const r = db.prepare('SELECT custom_picture AS data, custom_picture_type AS type FROM users WHERE id = ? AND custom_picture IS NOT NULL').get(id) as
     | { data: Uint8Array; type: string }
@@ -162,8 +189,32 @@ export function getCustomPicture(db: DB, id: string): { data: Uint8Array; type: 
   return r ?? null;
 }
 
+/** Grava a logo do playmat de quem transmite (`logo` = null volta para a logo padrão). */
+export function setPlaymatLogo(db: DB, id: string, logo: { data: Uint8Array; type: PictureType } | null): boolean {
+  const last = (db.prepare('SELECT playmat_logo_at AS v FROM users WHERE id = ?').get(id) as { v: number | null } | undefined)?.v ?? 0;
+  const res = logo
+    ? db
+        .prepare('UPDATE users SET playmat_logo = ?, playmat_logo_type = ?, playmat_logo_at = ? WHERE id = ?')
+        // A versão sempre cresce, mesmo com duas trocas no mesmo milissegundo.
+        .run(logo.data, logo.type, Math.max(Date.now(), last + 1), id)
+    : db.prepare('UPDATE users SET playmat_logo = NULL, playmat_logo_type = NULL, playmat_logo_at = NULL WHERE id = ?').run(id);
+  return Number(res.changes) > 0;
+}
+
+export function getPlaymatLogo(db: DB, id: string): { data: Uint8Array; type: string } | null {
+  const r = db.prepare('SELECT playmat_logo AS data, playmat_logo_type AS type FROM users WHERE id = ? AND playmat_logo IS NOT NULL').get(id) as
+    | { data: Uint8Array; type: string }
+    | undefined;
+  return r ?? null;
+}
+
 export function setUserRole(db: DB, id: string, role: Role): boolean {
   return Number(db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id).changes) > 0;
+}
+
+/** Entra no (ou sai do) Time do bot. */
+export function setUserTeam(db: DB, id: string, team: boolean): boolean {
+  return Number(db.prepare('UPDATE users SET team = ? WHERE id = ?').run(team ? 1 : 0, id).changes) > 0;
 }
 
 /**
@@ -203,7 +254,7 @@ export function applySupporterPayment(db: DB, userId: string, tier: SupporterTie
   return applySupporterPlan(db, userId, tier, new Date(Date.parse(paidAt) + PAYMENT_GRACE_DAYS * 86_400_000).toISOString(), 'kofi');
 }
 
-/** Conta com este e-mail confirmado pelo Google (para aplicar pagamentos e responder à homologação). */
+/** Conta com este e-mail confirmado pelo Google (para aplicar pagamentos). */
 export function userByVerifiedEmail(db: DB, email: string): User | null {
   const r = db
     .prepare(`SELECT ${USER_COLS} FROM users WHERE lower(email) = ? AND email_verified = 1 ORDER BY last_login_at DESC LIMIT 1`)
@@ -252,7 +303,7 @@ export function listUsers(db: DB, query = '', limit = 50): UserListItem[] {
       `SELECT ${USER_COLS}, created_at, last_login_at FROM users
        WHERE COALESCE(name, '') LIKE ? ESCAPE '\\' OR COALESCE(email, '') LIKE ? ESCAPE '\\'
        ORDER BY CASE role WHEN 'dev' THEN 0 WHEN 'admin' THEN 0 WHEN 'organizer' THEN 1 WHEN 'streamer' THEN 2 ELSE 3 END,
-         supporter_tier IS NULL, last_login_at DESC
+         team = 0, supporter_tier IS NULL, last_login_at DESC
        LIMIT ?`,
     )
     .all(q, q, limit) as Array<UserRow & { created_at: string; last_login_at: string }>;

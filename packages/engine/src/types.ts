@@ -2,7 +2,11 @@
 // O estado do jogo é um objeto serializável (JSON puro): nada de classes ou funções,
 // para que possa ser enviado pela rede, salvo como replay ou comparado em testes.
 
-export type PlayerId = 0 | 1;
+/**
+ * Lugar na mesa: 0 e 1 no jogo normal; até `MAX_PLAYERS - 1` na mesa de todos contra todos (Yonko). É o índice em
+ * `GameState.players`, e a ordem dos turnos segue os lugares (sentido horário).
+ */
+export type PlayerId = number;
 
 export type Color = 'red' | 'green' | 'blue' | 'purple' | 'black' | 'yellow';
 export type CardCategory = 'leader' | 'character' | 'event' | 'stage';
@@ -63,6 +67,11 @@ export interface CardArt {
   imageUrl: string;
   /** Versão da impressão ("Parallel", "Manga", "Winner Pack Vol. 5"…), em inglês, como vem da fonte. */
   label?: string;
+  /**
+   * Arte vinda de um site de spoilers: a coleção do feed em que saiu ("OP18"). É provisória: sai
+   * quando a fonte oficial traz as artes novas da carta (a mesma arte chega com outro identificador).
+   */
+  spoiler?: string;
 }
 
 export interface CardSpoiler {
@@ -96,6 +105,11 @@ export interface TargetSpec {
    * o jogador escolhe o máximo possível até `upTo`, não pode escolher menos (8-4-4-1).
    */
   required?: boolean;
+  /**
+   * Só para o texto: a quantidade veio sem "up to" ("give up to 1 DON!! to 1 of your Characters"), mas o
+   * alvo é opcional junto com o DON!! (`donTarget`): o texto não põe "até" no alvo, o motor não obriga.
+   */
+  exactInText?: true;
   maxPower?: number;
   maxCost?: number;
   rested?: boolean; // true = somente virados; false = somente ativos
@@ -189,6 +203,11 @@ export interface CardFilter {
   hasAllTypes?: string[];
   /** "without [Blocker]" */
   withoutKeyword?: Keyword;
+  /**
+   * "base cost"/"base power": o valor impresso. Fora do campo só muda para cartas na mão (o custo na mão
+   * inclui "give this card in your hand −N cost"); no texto, "custo base"/"poder base".
+   */
+  base?: boolean;
 }
 
 /**
@@ -213,8 +232,11 @@ export interface Condition {
   opponentCharacterKOThisTurn?: boolean;
   /** "If a card has been removed from your opponent's Life cards during this turn" */
   opponentLifeRemovedThisTurn?: boolean;
-  /** "If you have 5 {X} type Characters with different card names" */
-  distinctTyped?: { type: string; count: number };
+  /**
+   * "If you have 5 {X} type Characters with different card names"; `alsoType`: cada um precisa ter também
+   * esse tipo ("that each have both the {X} and {Y} types", EB06-001).
+   */
+  distinctTyped?: { type: string; alsoType?: string; count: number };
   /** haveNamed: "… Characters with 6000 base power" */
   haveNamedBasePower?: number;
   /** "If the chosen Character has a cost equal to the number of DON!! cards given to it" */
@@ -414,7 +436,21 @@ export type RestrictionKind =
   /** "cannot activate [Blocker]": nenhum [Blocker] do jogador pode ser ativado. */
   | 'noBlocker';
 
-export interface Restriction {
+/**
+ * Quando acaba um efeito "until the end of your opponent's next turn" / "until the start of your next turn" numa mesa
+ * com mais de dois jogadores. Com dois, o turno em que acaba se calcula na hora (`untilTurn` = turno atual + 1 ou
+ * + 2). Com mais, não dá para saber o número do turno de antemão (eliminações, turnos extras): `untilTurn` fica em
+ * `FAR_TURN` e um destes dois campos diz de quem é o turno que encerra o efeito.
+ */
+export interface Expiry {
+  untilTurn?: number;
+  /** Acaba quando começa o próximo turno deste jogador. */
+  untilStartOf?: PlayerId;
+  /** Acaba no fim do próximo turno deste jogador (o turno em curso não conta). */
+  untilEndOf?: PlayerId;
+}
+
+export interface Restriction extends Expiry {
   /** Quem fica restrito: o controlador do efeito ("you cannot …") ou o oponente dele ("your opponent cannot …"). */
   player: PlayerId;
   kind: RestrictionKind;
@@ -595,7 +631,7 @@ type EffectStepBody =
   | { do: 'giveRestedDon'; target: TargetRef; count: number; fromOpponent?: boolean; fromOwner?: boolean; anyState?: boolean }
   /** "Draw N cards"; com `upTo` ("draw up to N cards", 4-5-4), uma por vez, podendo parar antes de cada uma. */
   | { do: 'draw'; count: number; upTo?: true }
-  | { do: 'addDonFromDeck'; count: number; rested?: boolean }
+  | { do: 'addDonFromDeck'; count: number; rested?: boolean; /** "Add up to N": o texto diz "até". */ upTo?: true }
   | { do: 'restOpponentDon'; count: number }
   | { do: 'returnToHand'; target: TargetRef }
   /** A batalha atual não permite [Blocker] (opcionalmente só de quem tem >= minPower). */
@@ -607,8 +643,8 @@ type EffectStepBody =
   /** Efeito ainda não automatizado: o jogador aplica à mão com as ferramentas manuais. */
   | { do: 'manual'; text: string }
   /** "Play this card" (ex.: [Trigger]): joga a própria carta, sem custo. */
-  | { do: 'playThis'; rested?: boolean }
-  | { do: 'revealedToHand'; filter?: CardFilter }
+  | { do: 'playThis'; rested?: boolean; /** "from your trash" no texto (só para a tradução). */ fromTrash?: true }
+  | { do: 'revealedToHand'; filter?: CardFilter; /** "add up to 1": adicionar é opcional. */ upTo?: true }
   | { do: 'lookOpponentTop' }
   | { do: 'activateEventFromHand'; filter: CardFilter }
   | { do: 'revealLifeTop' }
@@ -745,7 +781,8 @@ type EffectStepBody =
   /** "Set up to N of your DON!! cards as active." (`upTo`: o jogador escolhe quantos, de 0 a N) */
   | { do: 'setDonActive'; count: number; upTo?: true }
   /** "Look at N cards from the top of your deck; reveal up to M … and add it to your hand. Then, place the rest…" */
-  | { do: 'search'; look: number; upTo: number; filter: CardFilter; rest: 'bottom' | 'trash' | 'topOrBottom'; play?: boolean; toLife?: boolean; lifeFaceDown?: boolean; rested?: boolean; toTrash?: boolean }
+  /** `noReveal`: o texto só diz "add" (sem "reveal"): a carta escolhida não é mostrada ao oponente. */
+  | { do: 'search'; look: number; upTo: number; filter: CardFilter; rest: 'bottom' | 'trash' | 'topOrBottom'; play?: boolean; toLife?: boolean; lifeFaceDown?: boolean; rested?: boolean; toTrash?: boolean; noReveal?: boolean }
   /** "Reveal up to 1 [X] from your deck and add it to your hand." (procura no deck inteiro) */
   | { do: 'tutor'; upTo: number; filter: CardFilter }
   /** "add 1 card from the top or bottom of your Life cards to your hand" (choose = o jogador escolhe topo/fundo) */
@@ -863,7 +900,7 @@ type EffectStepBody =
   /** "Give up to 1 of your opponent's Characters −2 cost during this turn." */
   | { do: 'cost'; target: TargetRef; amount: number; duration: Duration }
   /** "Your opponent chooses N cards from their hand and trashes them." (quem escolhe é o oponente) */
-  | { do: 'opponentDiscards'; count: number }
+  | { do: 'opponentDiscards'; count: number; /** "… and reveals their hand" (só para a tradução). */ reveal?: true }
   /** "Trash N cards from the top of your deck." */
   | { do: 'millDeck'; count: number }
   /** "Activate this card's [On Play] effect." (usado por [Trigger]) */
@@ -880,7 +917,16 @@ type EffectStepBody =
  * `afterIf`: o passo vem de um "Then, …" depois de um "If X, …": se o último "if" do efeito
  * falhou, ele também não acontece (CR 4-10-2).
  */
-export type EffectStep = EffectStepBody & { if?: StepCondition; afterIf?: true };
+export type EffectStep = EffectStepBody & {
+  if?: StepCondition;
+  afterIf?: true;
+  /**
+   * Mesa com mais de dois jogadores: o oponente contra o qual esta cópia do passo roda. O motor a cria
+   * durante a resolução, uma por oponente, para os passos que valem para cada um (`eachOpponent`); as
+   * cartas não trazem o campo.
+   */
+  vs?: PlayerId;
+};
 
 
 
@@ -1029,6 +1075,8 @@ export interface Ability {
   costPer?: { cost: number; every: number; what: 'trash' };
   /** [On K.O.] só quando nocauteado por efeito (do oponente). */
   koBy?: 'effect' | 'opponentEffect';
+  /** `battlesCharacter` de "At the end of a battle in which this Character battles…": resolve no fim da batalha. */
+  battleEnd?: true;
   /** "If this Character is rested, your opponent cannot attack any card other than this Character." */
   staticTaunt?: boolean;
   /** "This card in your hand cannot be played by effects." */
@@ -1084,6 +1132,8 @@ export interface CardDef extends CardData {
   scripted: boolean;
   /** Tem efeito resolvido manualmente (sem script). */
   manual: boolean;
+  /** "Treated as a card with all card names, types, and attributes" (o Líder de 6 cores do Selado). */
+  wild?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1126,6 +1176,11 @@ export interface PlayerState {
   donActive: number;
   donRested: number;
   mulliganDone: boolean;
+  /**
+   * Eliminado (só com mais de dois jogadores): o lugar continua na lista, com as áreas vazias, mas está fora da
+   * partida. O Líder fica só como registro: não está em campo (`locate` não o encontra).
+   */
+  out?: true;
   /** Cartas de Vida viradas para cima. */
   lifeFaceUp?: string[];
   /**
@@ -1161,6 +1216,9 @@ export interface Modifier {
   amount: number;
   /** Para 'nextOpponentTurn': o efeito acaba no fim deste turno. */
   untilTurn?: number;
+  /** Com mais de dois jogadores, no lugar de `untilTurn`: ver `Expiry`. */
+  untilStartOf?: PlayerId;
+  untilEndOf?: PlayerId;
   keyword?: Keyword;
   /** kind 'attribute': o atributo ganho. */
   attribute?: string;
@@ -1185,6 +1243,11 @@ export interface BattleState {
   endFired?: boolean;
   /** "at the end of this battle, …" */
   after?: Array<{ controller: PlayerId; source: string; steps: EffectStep[]; last?: string[] }>;
+  /**
+   * Mesa com mais de dois jogadores, na etapa de Counter: os oponentes do atacante que não são o defensor e
+   * ainda não passaram a vez de usar um Evento [Counter] (o defensor decide depois deles).
+   */
+  bystanders?: PlayerId[];
 }
 
 /** De onde sai um DON!! do campo: área de custo (ativo ou virado) ou a carta (uid) a que está dado. */
@@ -1254,7 +1317,16 @@ export type Pending =
    * Etapa de Counter do defensor. Abre sempre, mesmo sem carta de Counter na mão
    * (`options` vazio): pular a etapa contaria ao atacante que a mão não tem Counter.
    */
-  | { kind: 'counter'; player: PlayerId; options: string[] }
+  | {
+      kind: 'counter';
+      player: PlayerId;
+      options: string[];
+      /**
+       * Mesa com mais de dois jogadores: quem responde não é o defensor. Só pode usar Eventos [Counter]
+       * (as opções), não o valor de Counter das cartas; `pass` devolve a vez.
+       */
+      bystander?: true;
+    }
   /**
    * Carta que saiu da Vida, mostrada só ao dono. `answer` yes ativa o [Trigger] (só
    * vale quando a carta tem um); no coloca a carta na mão. Abre para toda carta de
@@ -1292,6 +1364,11 @@ export type Pending =
       order?: number[];
       don?: DonSource[];
       shown?: string[];
+      /**
+       * Mesa com mais de dois jogadores: a largada de `player`, escolhida antes das mãos iniciais. Opção 0 =
+       * 1 DON!! no primeiro turno e comprar 1 carta (curva 1, 3, 5…); 1 = 2 DON!! sem comprar (2, 4, 6…).
+       */
+      curve?: true;
     }
   /** O jogador aplica à mão o efeito `text` da carta `source` e depois confirma. */
   | { kind: 'manual'; player: PlayerId; source: string; text: string };
@@ -1308,6 +1385,13 @@ export type Frame =
       memo?: string[];
       /** Alvos do último passo com alvo (para 'chosen'). */
       last?: string[];
+      /**
+       * Mesa com mais de dois jogadores: a carta que cada oponente revelou num passo repetido para cada um
+       * (`cards`, pelo lugar), e o `last` que o último deles deixou (`tail`: enquanto `last` é esse, valem estas).
+       */
+      lastOf?: { cards: Record<number, string[]>; tail: string[] };
+      /** Mesa com mais de dois jogadores: os jogadores da última linha "o efeito vale para …" deste efeito. */
+      hitNote?: string;
       /** Custo escolhido em "Choose a cost". */
       chosenCost?: number;
       /** Quantidade do acontecimento que disparou o efeito (ex.: cartas descartadas). */
@@ -1322,6 +1406,12 @@ export type Frame =
       searched?: number;
       /** O último passo com condição da carta ("If X, …") não a cumpriu (para o "Then" seguinte, CR 4-10-2). */
       ifFailed?: boolean;
+      /**
+       * Mesa com mais de dois jogadores: o único oponente a que este efeito se refere. São os passos que um
+       * oponente escolheu em "Your opponent chooses one", ou os que um passo `vs` empilhou: todo "your
+       * opponent" deles aponta para esse jogador.
+       */
+      focus?: PlayerId;
       /**
        * Efeito de [Trigger]: a carta (`source`) fica fora de qualquer área enquanto ele resolve
        * (`GameState.limbo`) e vai para o descarte quando o frame termina, se o efeito não a moveu
@@ -1344,6 +1434,8 @@ export type Frame =
       zero?: boolean;
       /** A substituição de dano já foi oferecida para este dano. */
       replaceAsked?: boolean;
+      /** Mesa com mais de dois jogadores: quem causou o dano (leva a recompensa se ele eliminar o defensor). */
+      by?: PlayerId;
     }
   | {
       kind: 'play';
@@ -1388,6 +1480,15 @@ export interface LogEntry {
   secretParams?: PromptParams;
   secretParts?: MsgParts;
   /**
+   * As cartas citadas pelo nome nesta linha (ids de carta, não uids), na ordem em que o texto as cita. O nome
+   * sozinho não basta: Líder e Personagem de mesmo nome, ou duas edições da mesma carta, são cartas diferentes
+   * (`Counter: Boa Hancock dá +2000 a Boa Hancock`). São cartas que a linha já torna públicas pelo nome; as
+   * reveladas vêm em `revealed`. Linhas de partidas antigas não trazem o campo.
+   */
+  cards?: string[];
+  /** O mesmo para `secret`: as cartas que só o dono da linha vê (a visão do oponente as remove). */
+  secretCards?: string[];
+  /**
    * Cartas reveladas a todos nesta linha (ids de carta, não uids): a interface as mostra na mesa,
    * para não ser preciso procurá-las no histórico.
    */
@@ -1408,7 +1509,8 @@ export interface GameState {
   rollWinner?: PlayerId;
   activePlayer: PlayerId;
   phase: 'mulligan' | 'main' | 'gameover';
-  players: [PlayerState, PlayerState];
+  /** Dois no jogo normal; até `MAX_PLAYERS` na mesa de todos contra todos. O índice é o `PlayerId`. */
+  players: PlayerState[];
   cards: Record<string, CardInstance>;
   defs: Record<string, CardDef>;
   battle: BattleState | null;
@@ -1436,10 +1538,25 @@ export interface GameState {
   restrictions?: Restriction[];
   /** "The next time you play X from your hand during this turn, the cost will be reduced by N." */
   costReductions?: Array<{ player: PlayerId; filter: CardFilter; amount: number }>;
-  /** "[On Play] effects are negated" até o turno indicado (inclusive). */
-  onPlayNegated?: Array<{ player: PlayerId; untilTurn: number }>;
+  /**
+   * "[On Play] effects are negated" até o turno indicado (inclusive). `source` é a carta cujo efeito anulou
+   * (o Líder [Marshall.D.Teach], OP09-081): a interface marca nela "efeito usado" e no Líder de `player` "sem On Play".
+   */
+  onPlayNegated?: Array<{ player: PlayerId; untilTurn: number; source?: string; untilStartOf?: PlayerId; untilEndOf?: PlayerId }>;
   /** Cartas que batalharam com um Personagem do oponente neste turno. */
   battledCharacter?: string[];
+  /**
+   * Cartas do jogador do turno que ficaram viradas na Renovação deste turno ("will not become active in your
+   * opponent's next Refresh Phase"): o efeito já foi consumido, mas a carta passa o turno sem atacar nem
+   * bloquear (o bot avalia isso). Zerado no fim do turno.
+   */
+  refreshSkipped?: string[];
+  /**
+   * Cartas da mão reveladas ao oponente por efeito ("reveal …") e que ainda não saíram da mão: ficam à vista
+   * dele (e do bot) enquanto estiverem lá. Um jogador lembra o que viu; a visão esconderia de novo no turno
+   * seguinte. Cada ação tira da lista o que já saiu da mão.
+   */
+  knownHand?: string[];
   /** Eventos ativados neste turno (custo base), para "if you have activated an Event … during this turn". */
   eventsThisTurn?: Array<{ player: PlayerId; cost: number }>;
   /** Efeitos adiados para o fim do turno ("at the end of this turn"). */
@@ -1458,6 +1575,22 @@ export interface GameState {
   donSkipRefresh?: Array<{ player: PlayerId; count: number }>;
   /** DON!! ativos que o jogador vira no início da próxima Fase Principal dele (PRB02-005). */
   donRestAtMain?: Array<{ player: PlayerId; count: number }>;
+  /**
+   * Regras da mesa com mais de dois jogadores (`GameConfig.table`); ausente no jogo normal. Os campos seguintes
+   * (`eliminated`, `turnsTaken`, `curve`, `dealt`) também só existem nessas mesas.
+   */
+  table?: TableRules;
+  /** Eliminados, na ordem em que caíram (o primeiro da lista ficou em último lugar). */
+  eliminated?: PlayerId[];
+  /** Turnos que cada jogador já começou (ninguém ataca no próprio primeiro turno). */
+  turnsTaken?: number[];
+  /**
+   * A largada que cada jogador escolheu (`TableRules.curveChoice`), pelo lugar: 'odd' = 1 DON!! no primeiro
+   * turno e a compra; 'even' = 2 DON!! sem comprar. null = ainda não escolheu.
+   */
+  curve?: Array<'odd' | 'even' | null>;
+  /** As mãos iniciais já foram compradas (na mesa, só depois das escolhas de largada). */
+  dealt?: true;
   /** Vencedor. Com `phase` 'gameover', null é empate (derrota simultânea, 9-2-1; laço infinito, 11-1). */
   winner: PlayerId | null;
   winReason: string | null;
@@ -1521,8 +1654,8 @@ export interface CancelInfo {
 export type StateSnapshot = Omit<GameState, 'defs' | 'cards' | 'log' | 'actionCount' | 'cancel' | 'checkpoint'>;
 
 export interface Checkpoint {
-  /** Cartas visíveis quando a ação começou, para cada jogador (0, 1) e para os espectadores (2). */
-  seen: [string[], string[], string[]];
+  /** Cartas visíveis quando a ação começou, para cada jogador (pelo lugar) e, por último, para os espectadores. */
+  seen: string[][];
   snap: StateSnapshot;
 }
 
@@ -1594,9 +1727,35 @@ export interface PlayerSetup {
   isBot?: boolean;
 }
 
+/**
+ * Regras da mesa de todos contra todos (o formato Yonko, "Four Emperors"). São opções da sala: o motor aplica
+ * o que vier aqui, e `YONKO_TABLE` traz as do manual do formato. Sem um campo, a regra correspondente fica
+ * desligada.
+ */
+export interface TableRules {
+  /** Vida a mais que a impressa no Líder (manual: +2). */
+  extraLife?: number;
+  /**
+   * Antes das mãos iniciais, cada jogador escolhe a própria largada: 1 DON!! no primeiro turno e comprar 1
+   * carta, ou 2 DON!! sem comprar (manual). Desligado, vale o do jogo normal: quem começa não compra e recebe
+   * 1 DON!!; os outros compram e recebem 2.
+   */
+  curveChoice?: boolean;
+  /** Cartas que compra quem dá o golpe final num oponente (regra da casa; o manual não tem recompensa). */
+  eliminationDraw?: number;
+  /**
+   * Quem está fora da batalha também pode usar Evento [Counter] (o manual permite). Desligado (padrão da casa),
+   * só quem foi atacado usa Counter.
+   */
+  bystanderCounter?: boolean;
+}
+
 export interface GameConfig {
   seed: number;
-  players: [PlayerSetup, PlayerSetup];
+  /** Dois jogadores no jogo normal; de 3 a `MAX_PLAYERS` na mesa de todos contra todos. */
+  players: PlayerSetup[];
+  /** Regras da mesa com mais de dois jogadores (ignorado com dois). */
+  table?: TableRules;
   cards: CardData[];
   /** Se omitido, decidido pelo RNG (equivalente ao pedra-papel-tesoura). */
   firstPlayer?: PlayerId;

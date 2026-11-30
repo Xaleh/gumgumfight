@@ -8,7 +8,8 @@
 //
 // Cada impressão é uma linha: "OP01-016" é a carta e "OP01-016_p1", "OP01-016_p2"… são as artes
 // alternativas (também nos pacotes "Promotion card" e "Other Product Card"); "_r1" é reimpressão com a
-// mesma ilustração e fica de fora. Nos Líderes o custo é a Vida; a raridade vem por extenso
+// mesma ilustração e fica de fora. Impressões de uma carta de outra coleção saem em `artOnly` (só
+// somam artes à carta já gravada), como na optcgapi. Nos Líderes o custo é a Vida; a raridade vem por extenso
 // (SuperRare, SecretRare…) e aqui vira a sigla da optcgapi. O texto segue o padrão oficial, com o
 // atributo entre "<>" e, às vezes, o [Trigger] junto do efeito. Só lista o que a Bandai já publicou:
 // serve como fonte oficial, não de spoilers. Imagens nos domínios da Bandai (já aceitos pela CDN própria).
@@ -92,6 +93,9 @@ export function selectPacks(packs: Map<string, PunkPack>, sets?: string[]): Punk
   });
 }
 
+/** Erros conhecidos da lista oficial (o tipo certo é o da carta impressa); os mesmos da fonte `bandai`. */
+const TYPE_ERRORS: Record<string, string> = { 音楽: 'Music' };
+
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 /** O gerador grava null onde a carta tem 0 (poder 0 da Otama, custo 0 de um Evento): campo que toda carta tem vale 0. */
 const numOrZero = (v: unknown): number => num(v) ?? 0;
@@ -125,6 +129,7 @@ export function printLabel(print: PunkCard, cardPack: string | undefined, packs:
   if (r === 'special') return 'SP';
   if (r === 'treasurerare') return 'Treasure Rare';
   if (print.pack_id && print.pack_id !== cardPack) {
+    // Impressão de fora da coleção da carta (ou carta só com artes): o produto de origem.
     const pack = packs.get(print.pack_id);
     const title = pack?.title_parts?.title?.trim() || pack?.raw_title?.trim();
     if (!title) return undefined;
@@ -163,7 +168,7 @@ export function mapPunkCard(raw: PunkCard): CardData | null {
     power: hasPower ? numOrZero(raw.power) : undefined,
     counter: category === 'character' ? num(raw.counter) || undefined : undefined,
     attributes: strings(raw.attributes).filter((a) => !/^unknown$/i.test(a)),
-    types: strings(raw.types),
+    types: strings(raw.types).map((t) => TYPE_ERRORS[t] ?? t),
     text: split.text,
     ...(trigger ? { trigger } : {}),
     ...(aliases.length ? { aliases } : {}),
@@ -173,12 +178,23 @@ export function mapPunkCard(raw: PunkCard): CardData | null {
   };
 }
 
+export interface PunkRowsResult {
+  cards: CardData[];
+  raw: Map<string, unknown>;
+  /** Cartas de que só vieram impressões de outra coleção: valem pelas artes (como na optcgapi). */
+  artOnly: Set<string>;
+  /** Linhas sem número, nome ou categoria conhecida (DON!!). */
+  ignored: number;
+}
+
 /**
- * Junta as linhas (uma por impressão) em cartas com artes. `sets` diz quais coleções foram pedidas:
- * uma linha de carta de outra coleção (promo de carta de coleção no pacote "Promotion card") só entra
- * quando a coleção dela também foi pedida; senão é ignorada, como na optcgapi.
+ * Junta as linhas (uma por impressão) em cartas com artes. Sem a impressão base na resposta (a promo de
+ * uma carta de coleção no pacote "Promotion card", a SP de uma carta antiga no Premium Booster), a
+ * carta sai em `artOnly` com todas as impressões como artes: a que já está no banco só ganha as artes.
+ * `sets` diz quais coleções foram pedidas: a impressão base de uma coleção não pedida também conta
+ * como de fora.
  */
-export function mapPunkRows(rows: PunkCard[], packs: Map<string, PunkPack>, sets?: string[]): Required<Omit<SourceCards, 'released'>> & { ignored: number } {
+export function mapPunkRows(rows: PunkCard[], packs: Map<string, PunkPack>, sets?: string[]): PunkRowsResult {
   const wanted = sets ? new Set(sets.map((s) => (/^P-?$/i.test(s) ? 'P' : normalizeSetId(s).replace('-', '')))) : null;
   const groups = new Map<string, PunkCard[]>();
   const seen = new Set<string>();
@@ -194,34 +210,36 @@ export function mapPunkRows(rows: PunkCard[], packs: Map<string, PunkPack>, sets
 
   const cards: CardData[] = [];
   const raw = new Map<string, unknown>();
+  const artOnly = new Set<string>();
   for (const [base, prints] of groups) {
-    // Carta de coleção que não foi pedida (promo de carta de coleção no pacote "Promotion card"): fica de fora.
-    if (wanted && !wanted.has(base.split('-')[0])) {
-      ignored++;
-      continue;
-    }
     const main = prints.find((p) => String(p.id).toUpperCase() === base);
-    // Sem a impressão base, a primeira impressão faz o papel dela.
+    const foreign = !main || Boolean(wanted && !wanted.has(base.split('-')[0]));
     const first = main ?? prints[0];
     const card = mapPunkCard(first);
     if (!card) {
-      ignored++;
+      ignored += prints.length;
       continue;
     }
     const arts: CardArt[] = [];
     for (const p of prints) {
-      if (p === first || !p.img_full_url) continue;
+      // De fora, todas as impressões são artes; da coleção, a base é a imagem da carta.
+      if ((!foreign && p === first) || !p.img_full_url) continue;
       const pid = String(p.id).toUpperCase();
       // Reimpressão (_r1): mesma ilustração com outro selo.
       if (/_r\d+$/i.test(pid)) continue;
-      if (arts.some((a) => a.id === pid || a.imageUrl === p.img_full_url) || p.img_full_url === card.imageUrl) continue;
-      const label = printLabel(p, first.pack_id, packs);
+      if (arts.some((a) => a.id === pid || a.imageUrl === p.img_full_url) || (!foreign && p.img_full_url === card.imageUrl)) continue;
+      const label = printLabel(p, foreign ? undefined : first.pack_id, packs);
       arts.push({ id: pid, imageUrl: p.img_full_url, ...(label ? { label } : {}) });
     }
+    if (foreign && !arts.length) {
+      ignored += prints.length;
+      continue;
+    }
+    if (foreign) artOnly.add(card.id);
     cards.push(arts.length ? { ...card, arts } : card);
-    raw.set(card.id, main ? { ...main, prints: prints.filter((p) => p !== main).map((p) => p.id) } : { ...first, prints: prints.slice(1).map((p) => p.id) });
+    raw.set(card.id, { ...first, prints: prints.filter((p) => p !== first).map((p) => p.id) });
   }
-  return { cards, raw, ignored };
+  return { cards, raw, artOnly, ignored };
 }
 
 export function punkrecordsSource(opts: {
@@ -247,8 +265,8 @@ export function punkrecordsSource(opts: {
         opts.onBody?.(url, body.length);
         rows.push(...(body as PunkCard[]));
       }
-      const { cards, raw, ignored } = mapPunkRows(rows, packs, sets);
-      return { cards, raw, ...(ignored ? { ignored } : {}) } as SourceCards & { ignored?: number };
+      const { cards, raw, artOnly, ignored } = mapPunkRows(rows, packs, sets);
+      return { cards, raw, artOnly, ...(ignored ? { ignored } : {}) } as SourceCards & { ignored?: number };
     },
   };
 }

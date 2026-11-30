@@ -3,7 +3,7 @@
 // gravação das salas no banco (para sobreviver a reinícios e deploys).
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { type CardData, cardImage, type PlayerId, type PlayMode } from '@gumgum/engine';
+import { type BotLevel, type BotPersonality, type CardData, cardImage, type DeckGuess, type DeckProfile, type PlayerId, type PlayMode } from '@gumgum/engine';
 import { DataVersion } from '../cache';
 import { type ErrorParams, fail } from '../errors';
 import { FORMATS, type FormatId, type PlayFormat } from '../stats/catalog';
@@ -66,6 +66,10 @@ export interface LobbyDeps {
   botDelayMs?: number;
   /** Partida começou / vez de um jogador (notificações). */
   onRoomEvent?: (room: Room, event: RoomEvent) => void;
+  /** Bot do Time: o perfil do deck do bot, pelo id do deck. */
+  botProfile?: (deckId: string | null, leader: string | null) => DeckProfile | undefined;
+  /** O deck provável do Líder do oponente do bot (`stats/handguess.ts`), sem as partidas dele. */
+  botHandGuess?: (leader: string | null, ownerHash: string | null) => DeckGuess | null;
 }
 
 /** Partida em andamento na lista "Assistir". */
@@ -77,6 +81,10 @@ export interface LiveRoom {
   spoilers?: boolean;
   /** Com spoilers (fora do Livre), a coleção aceita. */
   spoilerSet?: string;
+  /** No Selado, a coleção dos boosters. */
+  sealedSet?: string;
+  /** Sala de decks de Draft: o pod. */
+  sealedPod?: string;
   status: 'playing' | 'finished';
   players: Array<{
     name: string;
@@ -244,6 +252,8 @@ export class Lobby {
       rateLimit: this.deps.rateLimit,
       botDelayMs: this.deps.botDelayMs,
       onEvent: this.deps.onRoomEvent,
+      botProfile: this.deps.botProfile,
+      botHandGuess: this.deps.botHandGuess,
     });
     this.rooms.set(room.id, room);
     if (data.code) this.codes.set(data.code, room.id);
@@ -325,7 +335,9 @@ export class Lobby {
    */
   privateMode(code: string): PlayMode | null {
     const data = this.waitingRoom(code)?.data;
-    return data ? { format: data.format, spoilers: data.spoilers ?? true, ...(data.spoilerSet ? { spoilerSet: data.spoilerSet } : {}) } : null;
+    return data
+      ? { format: data.format, spoilers: data.spoilers ?? true, ...(data.spoilerSet ? { spoilerSet: data.spoilerSet } : {}), ...(data.sealedSet ? { sealedSet: data.sealedSet } : {}), ...(data.sealedPod ? { sealedPod: data.sealedPod } : {}) }
+      : null;
   }
 
   joinPrivate(code: string, seat: SeatRequest): { room: Room; token: string } | LobbyError {
@@ -344,17 +356,36 @@ export class Lobby {
   /**
    * Treino contra o bot do servidor: começa na hora; a partida pode ser assistida.
    * `first`: quem começa (0 = o jogador, 1 = o bot); sem ele, o sorteio decide.
+   * `tournament`: Sala do Tempo, a mesa do torneio contra um jogador virtual (o fim do jogo entra no placar da série).
+   * `personality`: o estilo do bot (agressivo, controle, conservador); ausente = equilibrado.
    */
-  createBotRoom(seat: SeatRequest, bot: SeatRequest, mode: PlayMode, first?: PlayerId): { room: Room; token: string } | LobbyError {
+  createBotRoom(
+    seat: SeatRequest,
+    bot: SeatRequest,
+    mode: PlayMode,
+    first?: PlayerId,
+    level?: BotLevel,
+    tournament?: RoomTournament,
+    personality?: BotPersonality,
+  ): { room: Room; token: string } | LobbyError {
     const busy = this.busy(seat.ownerHash);
     if (busy) return busy;
     for (const r of this.activeFor(seat.ownerHash)) if (r.status === 'waiting') this.close(r.roomId);
     this.leaveQueue(seat.ownerHash);
     const token = randomToken();
     const room = this.makeRoom(
-      newRoomData({ queue: 'bot', ...mode, code: null, seats: [{ ...seat, token }, { ...bot, token: randomToken(), bot: true }] }),
+      newRoomData({
+        queue: 'bot',
+        ...mode,
+        code: null,
+        ...(tournament ? { tournament } : {}),
+        seats: [{ ...seat, token }, { ...bot, token: randomToken(), bot: true }],
+      }),
     );
+
     if (first !== undefined) room.data.firstPlayer = first;
+    if (level) room.data.botLevel = level;
+    if (personality && personality !== 'balanced' && level !== 'team') room.data.botPersonality = personality;
     room.start(0);
     return { room, token };
   }
@@ -430,6 +461,8 @@ export class Lobby {
       format: room.data.format,
       ...(room.data.spoilers !== undefined ? { spoilers: room.data.spoilers } : {}),
       ...(room.data.spoilerSet ? { spoilerSet: room.data.spoilerSet } : {}),
+      ...(room.data.sealedSet ? { sealedSet: room.data.sealedSet } : {}),
+      ...(room.data.sealedPod ? { sealedPod: room.data.sealedPod } : {}),
       status: room.status === 'finished' ? 'finished' : 'playing',
       players: room.data.seats.map((s, i) => ({
         name: s.name,
@@ -480,6 +513,40 @@ export class Lobby {
       if (now - at < PRESENCE_TTL_MS && this.presence.size <= PRESENCE_MAX) break;
       this.presence.delete(key);
     }
+  }
+
+  /**
+   * Status de uma pessoa para os amigos dela (`friends/`): `playing` numa partida em andamento
+   * (contra alguém ou contra o bot), `online` com o menu aberto há menos de PRESENCE_TTL_MS, numa
+   * sala de espera ou na fila, e `offline` fora disso. Só o status: nunca qual sala nem o código.
+   */
+  presenceOf(ownerHash: string): 'online' | 'playing' | 'offline' {
+    const now = this.deps.now();
+    let online = false;
+    for (const room of this.rooms.values()) {
+      if (room.status === 'finished') continue;
+      const seat = room.data.seats.findIndex((s) => !s.bot && s.ownerHash === ownerHash);
+      if (seat < 0) continue;
+      if (room.status === 'playing') return 'playing';
+      online = true;
+    }
+    if (online) return 'online';
+    const at = this.presence.get(ownerHash);
+    if (at !== undefined && now - at < PRESENCE_TTL_MS) return 'online';
+    if (this.queue.some((e) => !e.matched && e.seat.ownerHash === ownerHash && now - e.lastSeen < QUEUE_STALE_MS)) return 'online';
+    return 'offline';
+  }
+
+  /** Sala privada à espera de oponente em que `token` é o lugar de quem criou (o convite de amigo). */
+  ownWaitingRoom(roomId: string, token: unknown): Room | null {
+    const room = this.rooms.get(roomId);
+    if (!room || room.status !== 'waiting' || room.data.queue !== 'private' || !room.data.code) return null;
+    return room.data.seats[0]?.token === token ? room : null;
+  }
+
+  /** A sala do código ainda espera oponente (o convite só vale enquanto isso). */
+  isWaiting(code: string) {
+    return Boolean(this.waitingRoom(code));
   }
 
   stats(): OnlineStats {
@@ -672,7 +739,7 @@ export class Lobby {
       // Quem foi o segundo assento passa a ser o primeiro (quem começa é sorteado).
       const picked = room.data.rematchDecks ?? [null, null];
       const seats = ([1, 0] as const).map((i) => ({ ...room.data.seats[i], ...picked[i], token: randomToken() }));
-      const data = newRoomData({ queue: 'private', format: room.data.format, spoilers: room.data.spoilers, spoilerSet: room.data.spoilerSet, code: null, seats });
+      const data = newRoomData({ queue: 'private', format: room.data.format, spoilers: room.data.spoilers, spoilerSet: room.data.spoilerSet, sealedSet: room.data.sealedSet, sealedPod: room.data.sealedPod, code: null, seats });
       // A revanche segue com a mesma escolha de quem criou a sala.
       if (room.data.showHands) data.showHands = true;
       const next = this.makeRoom(data);

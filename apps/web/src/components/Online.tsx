@@ -1,11 +1,15 @@
 import type { PlayerId } from '@gumgum/engine';
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio';
-import { errorMessage, type OnlineRoomInfo, type RoomQueue } from '../api';
+import { api, ApiError, errorMessage, modeLabel, type OnlineRoomInfo, type RoomQueue } from '../api';
 import { formatClock, type OnlineGame, remainingNow } from '../game/useOnlineGame';
 import { type MessageKey, type Translate, useLocale, useT, useTryT } from '../i18n';
 import { fmtBerries, fmtNumber } from '../i18n/format';
+import { roomDeck } from '../roomDeck';
 import { useSettings } from '../settings';
+import { QueueChip, useQueueMinimized } from './QueueDock';
+import { useWaitDeck, WaitHandSheet } from './WaitHandTest';
+import { WaitTips } from './WaitTips';
 
 /** Nome de cada liga da ranqueada: chave do dicionário (mostrar com `tierName`). */
 export const TIER_LABEL: Record<string, MessageKey> = {
@@ -104,11 +108,71 @@ export function OnlineStatus({ online }: { online: OnlineGame }) {
     const away = room.players.find((p) => !p.connected && !p.bot);
     return away ? <div className="toast online-toast">{t('online.playerLeft', { name: away.name })}</div> : null;
   }
-  const opp = room.players[room.you === 0 ? 1 : 0];
+  const oppSeat = (room.you === 0 ? 1 : 0) as PlayerId;
+  const opp = room.players[oppSeat];
   if (opp && !opp.connected) {
+    // Torneio: não há derrota automática em 2 minutos; depois de um tempo fora, quem ficou chama o Judge.
+    if (room.tournament?.awayNoticeMs !== undefined) return <OpponentAway online={online} seat={oppSeat} />;
     return <div className="toast online-toast">{t('online.opponentLeft', { name: opp.name })}</div>;
   }
   return null;
+}
+
+/** Verdadeiro a partir do instante `at` (performance.now()); null = nunca. Re-renderiza quando a hora chega. */
+function useReached(at: number | null) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (at === null) return;
+    const ms = at - performance.now();
+    if (ms <= 0) return;
+    const timer = setTimeout(() => tick((n) => n + 1), ms + 30);
+    return () => clearTimeout(timer);
+  }, [at]);
+  return at !== null && performance.now() >= at;
+}
+
+/**
+ * Partida de torneio com o oponente desconectado. Nos primeiros segundos, só o aviso; se ele não volta
+ * (`awayNoticeMs`, 30 s), quem ficou na mesa é chamado a chamar o Judge, que decide se a partida espera ou
+ * se aplica a derrota. O botão abre o chamado na hora, com o motivo pronto (a partida pausa). Se o
+ * organizador marcou a derrota automática (`abandonMs`), o aviso diz depois de quanto tempo.
+ */
+function OpponentAway({ online, seat }: { online: OnlineGame; seat: PlayerId }) {
+  const t = useT();
+  const room = online.room!;
+  const tour = room.tournament!;
+  const noticeMs = tour.awayNoticeMs ?? 30_000;
+  const since = online.awaySince[seat];
+  const late = useReached(since === null ? null : since + noticeMs);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = room.players[seat]?.name ?? '?';
+  // Chamado já aberto: a faixa de "partida pausada" está na mesa; aqui fica só o que o Judge vai decidir.
+  if (room.pause) return <div className="toast online-toast">{t('online.tourOpponentPaused', { name })}</div>;
+  if (!late) return <div className="toast online-toast">{t('online.tourOpponentLeft', { name, s: Math.round(noticeMs / 1000) })}</div>;
+  const call = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.tournaments.call(tour.id, tour.matchId, { reason: 'disconnect' });
+    } catch (e) {
+      setError(e instanceof ApiError ? errorMessage(e.data, e.message) : e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="toast online-toast away-call" role="alert">
+      <span>
+        {t('online.tourOpponentAway', { name })}
+        {tour.abandonMs ? ` ${t('online.tourOpponentAuto', { n: Math.round(tour.abandonMs / 60_000) })}` : ''}
+      </span>
+      <button className="btn small primary" disabled={busy} onClick={() => void call()}>
+        {t('judge.call')}
+      </button>
+      {error && <span className="away-call-error">{error}</span>}
+    </div>
+  );
 }
 
 /**
@@ -327,6 +391,12 @@ export function OnlineWaiting({ online, onCancel }: { online: OnlineGame; onCanc
   const t = useT();
   const { room, conn } = online;
   const [copied, setCopied] = useState(false);
+  // Enquanto o oponente não chega: o cartão de dicas e, na sala aberta pela tela inicial, a mão de teste do deck.
+  const seated = room?.status === 'waiting' && room.you !== null;
+  const myLeader = seated ? room.players[room.you!]?.leader : null;
+  const deckId = seated ? roomDeck(room.id) : null;
+  const [hand, setHand] = useState(false);
+  const deck = useWaitDeck(hand ? deckId : null);
   const link = room?.code ? `${location.origin}/?sala=${room.code}` : '';
   const copy = async () => {
     try {
@@ -366,22 +436,39 @@ export function OnlineWaiting({ online, onCancel }: { online: OnlineGame; onCanc
                 {t('online.waitingOpponent')}
                 <span className="dots" />
               </p>
+              {seated && <WaitTips leader={myLeader} />}
             </>
           ) : room?.status === 'waiting' ? (
             <>
               <h2>{t('online.privateRoom')}</h2>
-              <p className="muted">{t('online.privateHint')}</p>
+              {/* Sala de Selado: quem recebe o convite precisa saber a coleção, porque só entra com um deck dela. */}
+              {room.format === 'sealed' && <p className="home-chip gold">{modeLabel(room)}</p>}
+              <p className="muted">
+                {room.format !== 'sealed'
+                  ? t('online.privateHint')
+                  : room.sealedPod || room.sealedSet?.startsWith('CUBE:')
+                    ? t('sealed.roomHintDraft')
+                    : room.sealedSet?.includes('+')
+                    ? t('sealed.roomHintRush', { sets: room.sealedSet.split('+').join(' + ') })
+                    : t('sealed.roomHint', { set: room.sealedSet ?? '' })}
+              </p>
               <div className="room-code">{room.code}</div>
               {room.handsAllowed && <p className="small">{t('online.handsSharedHint')}</p>}
               <div className="btn-row center">
                 <button className="btn primary" onClick={copy}>
                   {copied ? t('online.linkCopied') : t('online.shareLink')}
                 </button>
+                {deckId && (
+                  <button className="btn" onClick={() => setHand(true)}>
+                    {t('wait.handTest')}
+                  </button>
+                )}
               </div>
               <p className="muted small waiting-dots">
                 {t('online.waitingOpponent')}
                 <span className="dots" />
               </p>
+              {seated && <WaitTips leader={myLeader} />}
             </>
           ) : (
             <p className="muted waiting-dots">
@@ -396,6 +483,7 @@ export function OnlineWaiting({ online, onCancel }: { online: OnlineGame; onCanc
           </div>
         </section>
       </div>
+      {hand && seated && <WaitHandSheet deck={deck.data} failed={deck.failed} onClose={() => setHand(false)} />}
     </div>
   );
 }
@@ -441,10 +529,17 @@ export function SpectatorBar({
 }) {
   const t = useT();
   const n = online.room?.spectators ?? 1;
+  // Quem assiste enquanto espera na fila: a busca minimizada entra aqui, com as outras etiquetas, e a de quem
+  // assiste encolhe para o olho e o número (no celular a fileira já vai até a faixa do oponente).
+  const queued = useQueueMinimized();
   return (
     <div className="spectator-bar">
-      <span className="spectator-tag" title={t('online.watchingTitle', { n })}>
-        {t('online.watching', { n })}
+      {/* Na mesma linha: nas mesas em que a barra é uma coluna, a etiqueta da fila não empurra o resto para baixo. */}
+      <span className="spectator-tags">
+        <span className="spectator-tag" title={t('online.watchingTitle', { n })} aria-label={queued ? t('online.watchingTitle', { n }) : undefined}>
+          {queued ? t('wait.watchingShort', { n }) : t('online.watching', { n })}
+        </span>
+        <QueueChip />
       </span>
       {canHands && (
         <button className={['auto-toggle', online.hands ? 'on' : ''].join(' ')} onClick={onToggleHands} title={t('online.handsTitle')}>

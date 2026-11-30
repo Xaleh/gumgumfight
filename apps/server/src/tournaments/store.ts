@@ -27,7 +27,7 @@ export interface Tournament {
    */
   spoilerSet: string | null;
   /**
-   * Quem transmite (Streamer e Admin) pode ver as mãos dos dois jogadores ao vivo, sem o atraso
+   * Quem transmite (Streamer, Organizador e Admin) pode ver as mãos dos dois jogadores ao vivo, sem o atraso
    * mínimo de 1 min. Decisão do organizador: sem isso, as mãos chegam sempre atrasadas.
    */
   liveHands: boolean;
@@ -52,6 +52,12 @@ export interface Tournament {
   autoStart: boolean;
   /** Warnings que um jogador pode receber antes de o organizador decidir eliminá-lo (null = sem regra). */
   maxWarnings: number | null;
+  /**
+   * Jogador desconectado no meio de um jogo: minutos fora, na própria vez, até a derrota automática naquele
+   * jogo. null (o padrão) = não há derrota automática: o oponente chama o Judge, que decide se espera ou
+   * aplica a derrota (ver `Room.judgeLoss`).
+   */
+  disconnectMin: number | null;
   /** Minutos para entrar na sala em cada rodada (W.O. depois disso). */
   toleranceMin: number;
   status: TournamentStatus;
@@ -62,6 +68,11 @@ export interface Tournament {
   roundStartedAt: string | null;
   /** A varredura de ausentes da rodada atual já foi feita. */
   roundSwept: boolean;
+  /**
+   * Rodada completa cuja próxima rodada o início automático deixou de gerar (relatos, chamados de Judge ou
+   * warnings pendentes) e cujo aviso ao organizador já saiu (null = nenhum; ver clock.ts).
+   */
+  autoHoldRound: number | null;
   /** Hora de início (`startsAt`) cujo aviso de check-in já saiu por notificação. */
   checkInNotice: string | null;
   organizerId: string;
@@ -81,6 +92,10 @@ export interface Tournament {
    * '*' = qualquer um; senão, o id da conta liberada; null = fechada.
    */
   lateEntry: string | null;
+  /** Sala do Tempo: o id do preset do evento simulado (`data/chamber/<id>.json`); null = torneio comum. */
+  chamber: string | null;
+  /** Sala do Tempo: jogadores do evento simulado (humanos + virtuais). */
+  chamberSize: number | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -131,6 +146,7 @@ export type TournamentInput = Pick<
   | 'checkIn'
   | 'autoStart'
   | 'maxWarnings'
+  | 'disconnectMin'
   | 'toleranceMin'
   | 'official'
   | 'prize'
@@ -157,12 +173,14 @@ type TournamentRow = {
   check_in: number;
   auto_start: number;
   max_warnings: number | null;
+  disconnect_min: number | null;
   tolerance_min: number;
   status: TournamentStatus;
   round: number;
   round_at: string | null;
   round_started_at: string | null;
   round_wo: number;
+  auto_hold_round: number | null;
   checkin_notice: string | null;
   organizer_id: string;
   organizer_name: string | null;
@@ -172,6 +190,8 @@ type TournamentRow = {
   priority_until: string | null;
   quota: number;
   late_entry: string | null;
+  chamber: string | null;
+  chamber_size: number | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -196,12 +216,14 @@ const toTournament = (r: TournamentRow): Tournament => ({
   checkIn: Boolean(r.check_in),
   autoStart: Boolean(r.auto_start),
   maxWarnings: r.max_warnings ?? null,
+  disconnectMin: r.disconnect_min ?? null,
   toleranceMin: r.tolerance_min,
   status: r.status,
   round: r.round,
   roundAt: r.round_at,
   roundStartedAt: r.round_started_at ?? null,
   roundSwept: Boolean(r.round_wo),
+  autoHoldRound: r.auto_hold_round ?? null,
   checkInNotice: r.checkin_notice ?? null,
   organizerId: r.organizer_id,
   organizerName: r.organizer_name,
@@ -211,6 +233,8 @@ const toTournament = (r: TournamentRow): Tournament => ({
   priorityUntil: r.priority_until,
   quota: Boolean(r.quota),
   lateEntry: r.late_entry ?? null,
+  chamber: r.chamber ?? null,
+  chamberSize: r.chamber_size ?? null,
   createdAt: r.created_at,
   startedAt: r.started_at,
   finishedAt: r.finished_at,
@@ -222,16 +246,23 @@ const TOURNAMENT_FROM = `FROM tournaments t LEFT JOIN players p ON p.owner_hash 
 
 /**
  * `quota`: criado pela cota mensal de apoiador (`at` = quando, para contar o mês).
+ * `chamber`: Sala do Tempo (o preset do evento simulado e o número de jogadores dele).
  */
-export function createTournament(db: DB, input: TournamentInput, organizerId: string, quota: { at: string } | null = null): Tournament {
+export function createTournament(
+  db: DB,
+  input: TournamentInput,
+  organizerId: string,
+  quota: { at: string } | null = null,
+  chamber: { preset: string; size: number } | null = null,
+): Tournament {
   dataVersion.bump();
   const id = `t-${randomBytes(5).toString('hex')}`;
   db.prepare(
     `INSERT INTO tournaments (id, name, description, format, structure, rounds, swiss_best_of, top_cut, bo3_from, bo5_from,
        max_players, starts_at, check_in, tolerance_min, official, prize, sponsor_id, priority_until, spoilers, auto_start, max_warnings,
-       live_hands, organizer_id, quota)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, ...inputValues(input), organizerId, quota ? 1 : 0);
+       live_hands, disconnect_min, organizer_id, quota, chamber, chamber_size)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, ...inputValues(input), organizerId, quota ? 1 : 0, chamber?.preset ?? null, chamber?.size ?? null);
   if (quota) db.prepare('INSERT INTO tournament_quota (tournament_id, organizer_id, created_at) VALUES (?, ?, ?)').run(id, organizerId, quota.at);
   return getTournament(db, id)!;
 }
@@ -254,7 +285,7 @@ export function updateTournament(db: DB, id: string, input: TournamentInput) {
     `UPDATE tournaments SET name = ?, description = ?, format = ?, structure = ?, rounds = ?, swiss_best_of = ?, top_cut = ?,
        bo3_from = ?, bo5_from = ?, max_players = ?, starts_at = ?, check_in = ?, tolerance_min = ?,
        official = ?, prize = ?, sponsor_id = ?, priority_until = ?, spoilers = ?, auto_start = ?, max_warnings = ?,
-       live_hands = ?
+       live_hands = ?, disconnect_min = ?
      WHERE id = ?`,
   ).run(...inputValues(input), id);
 }
@@ -282,6 +313,7 @@ const inputValues = (i: TournamentInput) =>
     i.autoStart ? 1 : 0,
     i.maxWarnings,
     i.liveHands ? 1 : 0,
+    i.disconnectMin,
   ] as const;
 
 export function deleteTournament(db: DB, id: string): boolean {
@@ -311,12 +343,13 @@ export function listTournaments(db: DB, limit = 100): Array<Tournament & { playe
 /**
  * Torneios encerrados (painel do meta), do mais recente ao mais antigo. `since`: encerrados a partir desta data do SQLite.
  * Só Standard e EGB puros: o Livre e os torneios com spoilers ficam fora do meta, como das estatísticas.
+ * A Sala do Tempo (torneio simulado) também fica fora: os resultados das mesas virtuais são sorteados.
  */
 export function listFinished(db: DB, opts: { format?: FormatId; since?: string } = {}): Tournament[] {
   const rows = db
     .prepare(
       `SELECT ${TOURNAMENT_COLS} ${TOURNAMENT_FROM}
-       WHERE t.status = 'finished' AND t.format IN ('standard', 'egb') AND t.spoilers = 0
+       WHERE t.status = 'finished' AND t.format IN ('standard', 'egb') AND t.spoilers = 0 AND t.chamber IS NULL
          AND (? IS NULL OR t.format = ?) AND (? IS NULL OR t.finished_at >= ?)
        ORDER BY t.finished_at DESC, t.rowid DESC`,
     )
@@ -330,8 +363,9 @@ export function listOpen(db: DB, opts: { format?: FormatId; limit: number }): Ar
     .prepare(
       `SELECT ${TOURNAMENT_COLS}, (SELECT COUNT(*) FROM tournament_players tp WHERE tp.tournament_id = t.id) AS players
        ${TOURNAMENT_FROM}
-       WHERE t.status <> 'finished' AND (? IS NULL OR t.format = ?)
+       WHERE t.status <> 'finished' AND t.chamber IS NULL AND (? IS NULL OR t.format = ?)
        ORDER BY CASE t.status WHEN 'running' THEN 0 ELSE 1 END, t.starts_at IS NULL, t.starts_at, t.created_at
+
        LIMIT ?`,
     )
     .all(opts.format ?? null, opts.format ?? null, opts.limit) as Array<TournamentRow & { players: number }>;
@@ -428,6 +462,42 @@ export function unregisterPlayer(db: DB, tournamentId: string, userId: string): 
 export function countPlayers(db: DB, tournamentId: string): number {
   return Number((db.prepare('SELECT COUNT(*) AS n FROM tournament_players WHERE tournament_id = ?').get(tournamentId) as { n: number }).n);
 }
+
+// ------------------------------------------------------------------ Sala do Tempo: jogadores virtuais
+
+/** Ids dos jogadores virtuais da Sala do Tempo (`v:17`), que entram nas partidas como os de um inscrito. */
+export const VIRTUAL_PREFIX = 'v:';
+export const isVirtualId = (id: string | null | undefined): boolean => typeof id === 'string' && id.startsWith(VIRTUAL_PREFIX);
+
+export interface TournamentVirtual {
+  id: string;
+  name: string;
+  leader: string;
+  /** Deck pronto que o bot joga por ele (do meta, quando há um com o Líder). */
+  deckId: string;
+  /** Força sorteada (desvios-padrão em torno de zero): decide, com o confronto dos Líderes, as mesas estatísticas. */
+  skill: number;
+  seed: number;
+}
+
+type VirtualRow = { id: string; name: string; leader: string; deck_id: string; skill: number; seed: number | null };
+
+export function listVirtuals(db: DB, tournamentId: string): TournamentVirtual[] {
+  const rows = db
+    .prepare('SELECT id, name, leader, deck_id, skill, seed FROM tournament_virtuals WHERE tournament_id = ? ORDER BY COALESCE(seed, 1e9), id')
+    .all(tournamentId) as VirtualRow[];
+  return rows.map((r, i) => ({ id: r.id, name: r.name, leader: r.leader, deckId: r.deck_id, skill: r.skill, seed: r.seed ?? i + 1 }));
+}
+
+/** Grava os virtuais sorteados no início da Sala do Tempo (a ordem sorteada vem depois, em `startTournament`). */
+export function insertVirtuals(db: DB, tournamentId: string, virtuals: Array<Omit<TournamentVirtual, 'seed'>>) {
+  dataVersion.bump();
+  transaction(db, () => {
+    const write = db.prepare('INSERT INTO tournament_virtuals (tournament_id, id, name, leader, deck_id, skill) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const v of virtuals) write.run(tournamentId, v.id, v.name, v.leader, v.deckId, v.skill);
+  });
+}
+
 
 /** Conta (com perfil público) pelo apelido, sem diferenciar maiúsculas: todas as que usam o nome. */
 export function accountsByName(db: DB, name: string): Array<{ userId: string; name: string }> {
@@ -579,7 +649,9 @@ export function startTournament(db: DB, id: string, seeds: string[], rounds: num
   dataVersion.bump();
   transaction(db, () => {
     const seed = db.prepare('UPDATE tournament_players SET seed = ? WHERE tournament_id = ? AND user_id = ?');
-    seeds.forEach((userId, i) => seed.run(i + 1, id, userId));
+    // Sala do Tempo: os virtuais entram na mesma ordem sorteada (a atualização não acha nada nos torneios comuns).
+    const virtualSeed = db.prepare('UPDATE tournament_virtuals SET seed = ? WHERE tournament_id = ? AND id = ?');
+    seeds.forEach((userId, i) => (isVirtualId(userId) ? virtualSeed : seed).run(i + 1, id, userId));
     db.prepare("UPDATE tournaments SET status = 'running', rounds = ?, started_at = ?, spoiler_set = ? WHERE id = ?").run(rounds, at, spoilerSet, id);
     writeRound(db, id, first, at);
   });
@@ -616,6 +688,12 @@ export function setReady(db: DB, tournamentId: string, id: number, side: 'p1' | 
 /** Marca que o aviso de check-in para a hora de início `startsAt` já foi enviado. */
 export function markCheckInNotice(db: DB, id: string, startsAt: string) {
   db.prepare('UPDATE tournaments SET checkin_notice = ? WHERE id = ?').run(startsAt, id);
+}
+
+/** O início automático avisou que a rodada `round` terminou sem a próxima ser gerada (ver clock.ts). */
+export function markAutoHold(db: DB, id: string, round: number) {
+  dataVersion.bump();
+  db.prepare('UPDATE tournaments SET auto_hold_round = ? WHERE id = ?').run(round, id);
 }
 
 /** Marca que a varredura de ausentes da rodada atual foi feita. */
@@ -843,8 +921,12 @@ export function actsAsJudge(db: DB, t: Pick<Tournament, 'id' | 'organizerId'>, u
 
 // ------------------------------------------------------------------ chamados de Judge
 
-/** O que o jogador relata ao chamar o Judge (um toque, em vez de escrever). */
-export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'other'] as const;
+/**
+ * O que o jogador relata ao chamar o Judge (um toque, em vez de escrever). `disconnect` = o oponente
+ * desconectou e não voltou (o chamado do aviso da mesa). `misclick` ("quero voltar a jogada") não é mais
+ * oferecido desde que o desfazer saiu: fica para os chamados antigos.
+ */
+export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'disconnect', 'other'] as const;
 export type CallReason = (typeof CALL_REASONS)[number];
 
 /**
@@ -852,8 +934,10 @@ export type CallReason = (typeof CALL_REASONS)[number];
  * (erro de escolha do jogador), `misclick` = o jogador errou e o Judge voltou a jogada para ele refazer,
  * `app_fixed`/`app_unfixed` = erro do app, com ou sem correção na mesa (os dois abrem o chamado de ajuste
  * da plataforma, `APP_OUTCOMES`), `rules` = dúvida de regra, `conduct` = conduta, `other` = outro (com o relato).
+ * Oponente desconectado: `disconnect_back` = o Judge esperou e a partida seguiu; `disconnect_loss` = o Judge
+ * aplicou a derrota no jogo a quem não voltou (o chamado fecha sozinho com ele).
  */
-export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'other'] as const;
+export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'other'] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 export const APP_OUTCOMES: readonly CallOutcome[] = ['app_fixed', 'app_unfixed'];
 
@@ -1011,7 +1095,8 @@ export function fileFixReports(db: DB, tournamentId: string, matchId: number) {
 
 // ------------------------------------------------------------------ modo manual do Judge (auditoria)
 
-export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action';
+/** `loss` = derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`); `undo` só existe nos registros antigos. */
+export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss';
 /** Papel de quem interveio naquele momento (o Judge da lista perde o modo manual quando o torneio termina). */
 export type InterventionRole = 'admin' | 'dev' | 'organizer' | 'judge';
 
@@ -1023,9 +1108,9 @@ export interface TournamentIntervention {
   userId: string;
   role: InterventionRole;
   kind: InterventionKind;
-  /** A correção (ação do motor) ou `{ to }` no desfazer. */
+  /** A correção (ação do motor); `{ to }` no desfazer (que não existe mais: só nos registros antigos). */
   payload: unknown;
-  /** As ações desfeitas. */
+  /** As ações desfeitas (registros antigos). */
   removed: unknown[] | null;
   note: string | null;
   at: string;

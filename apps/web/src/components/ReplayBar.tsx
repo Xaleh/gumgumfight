@@ -1,8 +1,11 @@
 import type { Action, GameState } from '@gumgum/engine';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { ClipPanel, type ClipRange, type ClipSource } from './ClipPanel';
 import type { ReplayCue } from '../game/replayCue';
+import { useReplayAnalysis } from '../game/useReplayAnalysis';
+import { analysisMarks, ReplayAnalysis } from './ReplayAnalysis';
 import { REPLAY_SPEEDS } from '../game/useGame';
-import { useT } from '../i18n';
+import { type MessageKey, useT } from '../i18n';
 import { useSettings } from '../settings';
 
 /** Posição no replay e como mudá-la (de `useGame`). */
@@ -20,6 +23,9 @@ export interface ReplayControls {
   next?: Action;
   /** Modo automático: quando (`performance.now()`) `next` será aplicada; null se nada está agendado. */
   dueAt: () => number | null;
+  /** O estado inicial e o roteiro inteiro (a análise da partida refaz tudo desde o começo). */
+  initial: GameState;
+  script: readonly Action[];
 }
 
 const svg = (children: ReactNode) => (
@@ -74,6 +80,7 @@ export function ReplayBar({
   speed,
   setSpeed,
   cue,
+  clip,
 }: {
   replay: ReplayControls;
   state: GameState;
@@ -83,6 +90,8 @@ export function ReplayBar({
   setSpeed: (v: number) => void;
   /** O clique/seleção da próxima ação, por escrito (o mesmo que a mesa mostra). */
   cue?: ReplayCue | null;
+  /** Trecho em vídeo ou GIF (F2): de onde ele sai. Sem ele (replay embutido), o botão não aparece. */
+  clip?: ClipSource;
 }) {
   const t = useT();
   const { pos, total, end, seek } = replay;
@@ -90,6 +99,21 @@ export function ReplayBar({
   // Mostrar ou não o clique/seleção do jogador: a mesma configuração do menu, guardada neste navegador.
   const { replayCues, update } = useSettings();
   const playing = !paused && !atEnd;
+  /** Trecho marcado para o vídeo/GIF (null: painel fechado). */
+  const [range, setRange] = useState<ClipRange | null>(null);
+  const openClip = () => {
+    setPaused(() => true);
+    setRange({ from: pos, to: null });
+  };
+  const lo = range ? (range.to === null ? range.from : Math.min(range.from, range.to)) : 0;
+  const hi = range ? (range.to === null ? range.from : Math.max(range.from, range.to)) : 0;
+  // Análise da partida (roadmap B1): pedida aqui, com os marcadores na linha do tempo.
+  const analysis = useReplayAnalysis(replay.initial, replay.script);
+  const marks = analysisMarks(analysis.state);
+  const jump = (n: number) => {
+    setPaused(() => true);
+    seek(n);
+  };
 
   /** Passo a passo: avançar ou voltar uma ação pausa o automático. */
   const step = (d: number) => {
@@ -154,17 +178,37 @@ export function ReplayBar({
 
   return (
     <div className="replay-bar" role="toolbar" aria-label={t('replay.toolbarLabel')}>
-      <input
-        className="replay-seek"
-        type="range"
-        min={0}
-        max={total}
-        value={pos}
-        onChange={(e) => seek(Number(e.target.value))}
-        aria-label={t('replay.seekLabel')}
-        aria-valuetext={t('replay.actionOf', { pos, total })}
-        style={{ ['--fill' as string]: `${total ? (pos / total) * 100 : 0}%` }}
-      />
+      <div className="replay-track">
+        {range && total > 0 && (
+          <span className="replay-clip-range" aria-hidden="true" style={{ left: `calc(9px + (100% - 18px) * ${lo / total})`, width: `max(4px, calc((100% - 18px) * ${(hi - lo) / total}))` }} />
+        )}
+        <input
+          className="replay-seek"
+          type="range"
+          min={0}
+          max={total}
+          value={pos}
+          onChange={(e) => seek(Number(e.target.value))}
+          aria-label={t('replay.seekLabel')}
+          aria-valuetext={t('replay.actionOf', { pos, total })}
+          style={{ ['--fill' as string]: `${total ? (pos / total) * 100 : 0}%` }}
+        />
+        {marks.length > 0 && (
+          <div className="replay-marks" aria-label={t('analysis.marksLabel')}>
+            {marks.map((m) => (
+              <button
+                key={m.index}
+                type="button"
+                className={`replay-mark sev-${m.severity}${m.index === pos ? ' on' : ''}`}
+                style={{ left: `${total ? (m.index / total) * 100 : 0}%` }}
+                onClick={() => jump(m.index)}
+                title={t('analysis.markAt', { turn: m.turn, name: state.players[m.player].name, severity: t(`analysis.severity.${m.severity}` as MessageKey) })}
+                aria-label={t('analysis.markAt', { turn: m.turn, name: state.players[m.player].name, severity: t(`analysis.severity.${m.severity}` as MessageKey) })}
+              />
+            ))}
+          </div>
+        )}
+      </div>
       <div className="replay-row">
         <div className="replay-info">
           <span>
@@ -196,6 +240,17 @@ export function ReplayBar({
           </button>
         </div>
         <div className="replay-right">
+          {clip && (
+            <button
+              type="button"
+              className={['replay-clip-btn', range ? 'on' : ''].join(' ')}
+              aria-pressed={Boolean(range)}
+              onClick={() => (range ? setRange(null) : openClip())}
+              title={t('clip.buttonTitle')}
+            >
+              {t('clip.button')}
+            </button>
+          )}
           <label className="replay-speed" title={t('replay.speedTitle')}>
             <span>{t('replay.speed')}</span>
             <select className="speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
@@ -225,7 +280,9 @@ export function ReplayBar({
           {cue.sub && <em> — {cue.sub}</em>}
         </p>
       )}
-      {!playing && !atEnd && <p className="replay-hint">{t('replay.stepHint')}</p>}
+      <ReplayAnalysis analysis={analysis.state} state={state} pos={pos} seek={jump} onStart={analysis.start} onCancel={analysis.cancel} />
+      {clip && range && <ClipPanel source={clip} pos={pos} range={range} setRange={setRange} onClose={() => setRange(null)} />}
+      {!playing && !atEnd && !range && <p className="replay-hint">{t('replay.stepHint')}</p>}
     </div>
   );
 }

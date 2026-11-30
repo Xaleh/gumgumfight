@@ -1,7 +1,7 @@
 # Mapeamento das interações para a DSL
 
 Como cada interação do [catálogo](interacoes/README.md) é (ou não) expressa pela DSL de efeitos do motor:
-`packages/engine/src/types.ts` (tipos), `cards/parser.ts` (leitor do texto oficial), `cards/scripts.ts` (scripts à mão) e `engine.ts` (execução). Levantamento feito lendo o código em 07/10/2026; as linhas citadas são desse momento.
+`packages/engine/src/types.ts` (tipos), `cards/parser.ts` (leitor do texto oficial), `cards/scripts.ts` (scripts à mão) e `engine.ts` (execução). Levantamento feito lendo o código em 07/10/2026; as linhas citadas são desse momento. Depois disso o `engine.ts` foi dividido em módulos (`packages/engine/src/engine/`): as funções continuam com o mesmo nome.
 
 Legenda: **Existe** = há primitiva e ela segue a regra · **Parcial** = existe, mas com diferença de regra (ver [divergencias.md](divergencias.md)) · **Falta** = não há primitiva.
 
@@ -139,7 +139,7 @@ Colunas: **types** = linha em types.ts; **engine** = `case` em `execStep`.
 | `opponentDraws` | count | O oponente compra N | 567 | 3151 |
 | `search` | look, upTo, filter, rest: bottom/trash/topOrBottom, play?, toLife?, lifeFaceDown?, rested?, toTrash? | "Look at N…; reveal up to M … and add it to your hand. Then, place the rest…" (também jogar/Vida/descarte) | 625 | 2351 |
 | `tutor` | upTo, filter | Procura no deck inteiro e adiciona à mão | 627 | 2547 |
-| `arrangeTop` | look, topOnly? | Olha N e devolve ao topo/fundo em qualquer ordem | 703 | 3980 |
+| `arrangeTop` | look, topOnly? | Olha N; pergunta topo ou fundo para todas (sem dividir, Q&A OP01-073) e depois a ordem | 703 | 3980 |
 | `revealTop` | — | Revela o topo do deck (vira `chosen`/`revealed`) | 659 | 2705 |
 | `revealedToHand` | filter? | A revelada vai para a mão (se casar) | 508 | 2721 |
 | `revealedToBottom` | — | A revelada vai para o fundo | 663 | 3573 |

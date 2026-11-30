@@ -121,6 +121,14 @@ describe('tokens pessoais e middleware Bearer', () => {
     expect(mine.map((d: { id: string }) => d.id)).toEqual([deck.id]);
     const viaToken = (await a.inject({ url: '/api/decks?mine=1', headers: tk.bearer })).json();
     expect(viaToken.map((d: { id: string }) => d.id)).toEqual([deck.id]);
+    // O app importa os decks a partir da lista: ela traz as cartas dos decks de quem pede.
+    expect(viaToken[0].cards).toEqual(luffy.cards);
+    expect(deck.cards).toEqual(luffy.cards);
+    // Os decks prontos (de ninguém) seguem só com o resumo na lista pública.
+    const all = (await a.inject({ url: '/api/decks', headers: tk.bearer })).json();
+    const builtin = all.find((d: { id: string }) => d.id === 'st01-luffy');
+    expect(builtin.size).toBe(50);
+    expect(builtin.cards).toBeUndefined();
     // Cookie e navegador são ignorados na requisição com token: o dono é sempre a conta do token.
     const other = await login(a, ZORO);
     const mixed = await a.inject({ method: 'POST', url: '/api/decks', headers: { ...tk.bearer, ...other.cookie, ...BROWSER }, payload: { name: 'Misto', leader: 'ST01-001', cards: [] } });
@@ -244,8 +252,11 @@ describe('tokens pessoais e middleware Bearer', () => {
     expect(conflict.json().current.updatedAt).toMatch(/Z$/);
     expect(conflict.body).not.toContain('ownerHash');
     // A mesma data (no formato do SQLite ou em ISO): sem conflito.
-    expect((await a.inject({ method: 'PUT', url: `/api/decks/${deck.id}`, headers: tk.bearer, payload: { ...body, expectedUpdatedAt: deck.updatedAt } })).statusCode).toBe(200);
-    const iso = `${deck.updatedAt.replace(' ', 'T')}Z`;
+    const same = await a.inject({ method: 'PUT', url: `/api/decks/${deck.id}`, headers: tk.bearer, payload: { ...body, expectedUpdatedAt: deck.updatedAt } });
+    expect(same.statusCode).toBe(200);
+    // O PUT acima gravou de novo: a data que vale agora é a que ele devolveu (a do deck criado pode ter ficado
+    // um segundo para trás, e aí o 409 estaria certo).
+    const iso = `${(same.json().updatedAt as string).replace(' ', 'T')}Z`;
     const header = await a.inject({ method: 'PUT', url: `/api/decks/${deck.id}`, headers: { ...tk.bearer, 'if-unmodified-since': iso }, payload: body });
     expect(header.statusCode).toBe(200);
     expect((await a.inject({ method: 'PUT', url: `/api/decks/${deck.id}`, headers: tk.bearer, payload: { ...body, expectedUpdatedAt: 'ontem' } })).statusCode).toBe(400);
@@ -491,17 +502,6 @@ describe('replay embutido (iframe com link assinado)', () => {
     // Sem REPLAY_EMBED_ORIGINS, só o próprio site.
     const { app: closed } = setup();
     expect((await closed.inject({ url: '/replay/1' })).headers['content-security-policy']).toBe("frame-ancestors 'self'");
-  });
-
-  it('homologação só para apoiadores: o replay com link assinado continua abrindo', async () => {
-    const db = openDb(':memory:');
-    seed(db);
-    const open = buildApp(db, { server: { cardImages: true } });
-    const gated = buildApp(db, { server: { cardImages: true, access: { mode: 'supporters' } } });
-    const saved = (await open.inject({ method: 'POST', url: '/api/matches', headers: BROWSER, payload: botMatch(db, 23) })).json();
-    const token = signReplayToken(replayLinkSecret(db), saved.id, Math.floor(Date.now() / 1000) + 600);
-    expect((await gated.inject({ url: `/api/replay/${saved.id}?t=${token}` })).statusCode).toBe(200);
-    expect((await gated.inject({ url: '/api/cards' })).statusCode).toBe(403);
   });
 });
 

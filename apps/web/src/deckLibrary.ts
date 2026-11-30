@@ -4,7 +4,7 @@
 import type { CardData } from '@gumgum/engine';
 import type { DeckSummary } from './api';
 
-export type DeckTab = 'recent' | 'favorites' | 'mine' | 'community' | 'builtin';
+export type DeckTab = 'recent' | 'favorites' | 'mine' | 'community' | 'meta' | 'builtin';
 export type DeckSort = 'recent' | 'updated' | 'name' | 'color' | 'leader' | 'games';
 
 /** Ordem das cores no filtro e na ordenação por cor. */
@@ -52,11 +52,13 @@ export function inTab(deck: DeckSummary, tab: DeckTab, local: ReadonlyMap<string
     case 'favorites':
       return Boolean(deck.favorite);
     case 'mine':
-      return deck.kind === 'user' && deck.mine;
+      return isOwn(deck);
     case 'community':
       return deck.kind === 'user' && !deck.mine;
+    case 'meta':
+      return deck.kind === 'builtin' && Boolean(deck.meta);
     case 'builtin':
-      return deck.kind === 'builtin';
+      return deck.kind === 'builtin' && !deck.meta;
   }
 }
 
@@ -91,32 +93,60 @@ export function sortDecks(decks: DeckSummary[], sort: DeckSort, local: ReadonlyM
   return [...decks].sort(cmp[sort]);
 }
 
+/** Decks de quem está olhando (os que ele montou). */
+const isOwn = (d: DeckSummary) => d.kind === 'user' && d.mine;
+
 /**
- * Aba aberta de início: a que mostra o deck já escolhido (`current`), se houver; senão os
- * recentes; senão os meus; senão os prontos.
+ * Aba aberta de início. Escolhendo o próprio deck (`own`), "Meus decks" sempre que a pessoa tem
+ * algum. Sem deck próprio, ou escolhendo o deck do oponente do treino: a aba que mostra o deck
+ * já escolhido (`current`), se houver; senão os recentes; senão os meus; senão os prontos.
  */
-export function initialTab(decks: DeckSummary[], local: ReadonlyMap<string, number>, current?: string): DeckTab {
+export function initialTab(decks: DeckSummary[], local: ReadonlyMap<string, number>, current?: string, own = true): DeckTab {
+  if (own && decks.some(isOwn)) return 'mine';
   const chosen = current ? decks.find((d) => d.id === current) : undefined;
   if (chosen) {
-    const tab = (['recent', 'favorites', 'mine', 'community', 'builtin'] as const).find((t) => inTab(chosen, t, local));
+    const tab = (['recent', 'favorites', 'mine', 'community', 'meta', 'builtin'] as const).find((t) => inTab(chosen, t, local));
     if (tab) return tab;
   }
   if (decks.some((d) => lastUsed(d, local) > 0)) return 'recent';
-  if (decks.some((d) => d.kind === 'user' && d.mine)) return 'mine';
+  if (decks.some(isOwn)) return 'mine';
   return 'builtin';
 }
 
 /**
- * Selo de estado: rascunho (tamanho), Standard, só Extra Grand Battle ou proibido. É o resumo
+ * Troca rápida na confirmação do deck: os decks de quem vai jogar que valem no modo (`canUse`),
+ * o usado por último antes, sem o já escolhido. Quem não montou nenhum deck vê os que usou por
+ * último (prontos ou da comunidade).
+ */
+export function quickSwap(decks: DeckSummary[], local: ReadonlyMap<string, number>, selected: string, canUse: (d: DeckSummary) => boolean, n = 3): DeckSummary[] {
+  const pool = decks.some(isOwn) ? decks.filter(isOwn) : decks.filter((d) => lastUsed(d, local) > 0);
+  return sortDecks(
+    pool.filter((d) => d.id !== selected && canUse(d)),
+    'recent',
+    local,
+  ).slice(0, n);
+}
+
+/**
+ * Selo de estado: rascunho (tamanho), Standard, só Extra Grand Battle, só All Blue ou proibido. É o resumo
  * genérico; quem escolhe um deck para jogar diz se ele vale nas regras da partida.
  */
-export type DeckState = 'draft' | 'standard' | 'egb' | 'banned';
+export type DeckState = 'draft' | 'standard' | 'egb' | 'allblue' | 'banned' | 'yonko';
 export function deckState(d: DeckSummary): DeckState {
-  if (!d.valid) return 'draft';
+  // Deck de 60, uma cópia de cada: não vale no 1 contra 1, só na mesa do Yonko.
+  if (!d.valid) return yonkoLegal(d) ? 'yonko' : 'draft';
   if (!d.formats.standard.length) return 'standard';
   if (!d.formats.egb.length) return 'egb';
+  // Fora dos formatos oficiais (carta banida pela Bandai), mas vale no All Blue, que não usa essa lista.
+  if (allBlueLegal(d)) return 'allblue';
   return 'banned';
 }
+
+/** Deck de 60 cartas, uma cópia de cada, pronto para o Yonko (servidores antigos não mandam: aí não vale). */
+export const yonkoLegal = (d: DeckSummary): boolean => d.yonko?.length === 0;
+
+/** Deck completo que vale no All Blue (servidores antigos não mandam o formato: aí não vale). */
+export const allBlueLegal = (d: DeckSummary): boolean => d.valid && d.formats.allblue?.length === 0;
 
 /** Curva de custo (0 a 10+), counters e tipos de um deck, para a prévia, o visualizador e o construtor. */
 export interface DeckNumbers {

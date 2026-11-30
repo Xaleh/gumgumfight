@@ -169,14 +169,15 @@ function clean(raw: string): string {
       'rest any number of your DON!! cards for +$2 power to $1',
     )
     .replace(/, or when your opponent plays a Character using a Character's effect/g, " or your opponent plays a Character using a Character's effect")
+    // "look at N … and add up to 1 X to …" (sem "reveal"): a carta vai escondida; o leitor da busca distingue.
     .replace(
       /look at (\d+) cards from the top of your deck and add up to (\d+) (.+?) to the top of your Life cards face-up/gi,
-      'look at $1 cards from the top of your deck; reveal up to $2 $3 and add it to the top of your Life cards face-up',
+      'look at $1 cards from the top of your deck; add up to $2 $3 to the top of your Life cards face-up',
     )
     .replace(/(\{[^}]+\} type (?:Character )?cards?) or "([^"]+)"/g, '$1 or [$2]')
     .replace(
       /look at (\d+) cards from the top of your deck and add up to (\d+) cards? to your hand/gi,
-      'look at $1 cards from the top of your deck; reveal up to $2 card and add it to your hand',
+      'look at $1 cards from the top of your deck; add up to $2 card to your hand',
     )
     // "up to 1 of your Leader with a type including "X" or up to 1 of your Characters with a type including "X""
     .replace(
@@ -211,7 +212,7 @@ function clean(raw: string): string {
     .replace(/(your Leader has the \{[^}]+\} type) and have /g, '$1 and you have ')
     .replace(/(you have \d+ or (?:more|less) DON!! cards on your field) and (\d+ or (?:more|less) cards in your hand)/g, '$1 and you have $2')
     .replace(/\bgive -(\d+) power during this turn to (up to .+?)(?=\.|$)/g, 'give $2 -$1 power during this turn')
-    .replace(/(Look at \d+ cards from the top of your deck); add up to (\d+) cards? to the top of your Life cards\b/g, '$1; reveal up to $2 card and add it to the top of your Life cards')
+    .replace(/(Look at \d+ cards from the top of your deck); add up to (\d+) cards? to the top of your Life cards\b/g, '$1; add up to $2 card to the top of your Life cards')
     // Lote final: textos com estrutura diferente do padrão.
     .replace(/(Look at \d+ cards from the top of your deck) and play up to/gi, '$1; play up to')
     .replace(/reveal (?:up to )?a total of (?:up to )?(\d+)/gi, 'reveal up to $1')
@@ -301,7 +302,8 @@ function clean(raw: string): string {
     .replace(/\bplace the remaining cards at the bottom of your deck\b/g, 'place the rest at the bottom of your deck')
     // A carta é "Nefeltari Vivi" (lista oficial); o Cardkaizoku escreve "Nefertari" nos textos do OP18.
     .replace(/\[Nefertari Vivi\]/g, '[Nefeltari Vivi]')
-    .replace(/\bfor every of your (\[[^\]]+\])(?! Characters?\b)/g, 'for each of your $1 Characters')
+    // OP18-005 (carta impressa): "for every [Kung Fu Jugon]" (em japonês, "os seus"); "for every of your [X]" no Cardkaizoku.
+    .replace(/\bfor every (?:of your )?(\[[^\]]+\])(?! Characters?\b)/g, 'for each of your $1 Characters')
     .replace(/\bwith base (\d+) power\b/g, 'with $1 base power')
     .replace(/\bwith an original power of (\d+)/gi, 'with a base power of $1')
     .replace(/\bbecomes equal to (?=your opponent's Leader)/g, 'becomes the same as ')
@@ -322,11 +324,24 @@ function clean(raw: string): string {
       /(^|\] )Your active (\[[^\]]+\]) Leader with (\d+) or more attached DON!!'s base power becomes (\d+)\.?$/,
       '$1If your $2 Leader has $3 DON!! cards attached and is active, set its base power to $4.',
     )
+    // OP18-027 (carta impressa): "The base power of your active [X] Leader with 3 or more DON!! cards given becomes 7000".
+    .replace(
+      /(^|\] )The base power of your active (\[[^\]]+\]) Leader with (\d+) or more DON!! cards given becomes (\d+)\.?$/,
+      '$1If your $2 Leader has $3 DON!! cards attached and is active, set its base power to $4.',
+    )
+    // OP18-046 (carta impressa): "The base power of your Leader with a type including "X" becomes 7000 during this turn".
+    .replace(/\bThe base power of your (Leader with a type including "[^"]+") becomes (\d+) (?=during this (?:turn|battle))/g, 'Your $1 becomes $2 base power ')
+    // OP18-071 (carta impressa): "this Characters gains".
+    .replace(/\bthis Characters gains\b/g, 'this Character gains')
+    // OP18-105 (carta impressa): o [Trigger] da carta revelada em duas frases.
+    .replace(/ from your hand\. Activate the \[Trigger\] effect of the revealed card\b/g, ' from your hand and activate the [Trigger] effect of that card')
+    // OP18-117 (carta impressa): "play up to a total of 5 … with different card names".
+    .replace(/\bplay up to a total of (\d+) /gi, 'play up to $1 ')
     // OP18-049 (Cardkaizoku): busca numa frase só ("You may look at 5 … and add up to 1 … to your hand, then place the rest …").
     // O "You may" fica de fora: olhar e não pegar nada dá no mesmo, menos a ordem do fundo do deck.
     .replace(
       /\b(?:You may )?look at (\d+) cards from the top of your deck and add up to (\d+) (.+?) to your hand, then (place the rest at the bottom of your deck in any order)/gi,
-      'Look at $1 cards from the top of your deck; reveal up to $2 $3 and add it to your hand. Then, $4',
+      'Look at $1 cards from the top of your deck; add up to $2 $3 to your hand. Then, $4',
     )
     .replace(/’/g, "'");
 }
@@ -361,19 +376,19 @@ function applyTrailing(p: string, spec: TargetSpec | CardFilter, onField: boolea
       spec.maxCost = Number(m[2]);
       // "or less than [Gecko Moria]": erro da API para "or less other than [Gecko Moria]".
       if (m[3]) spec.excludeName = m[3];
-      if (m[1] && onField) (spec as TargetSpec).base = true;
+      if (m[1]) spec.base = true;
     } else if ((m = rest.match(/^\s*with a cost equal to or less than the (?:number|total) of (your opponent's|your|your and your opponent's) Life cards/i)) && onField) {
       (spec as TargetSpec).maxCostDynamic = /and/i.test(m[1]) ? 'totalLife' : /opponent/i.test(m[1]) ? 'opponentLife' : 'ownLife';
     } else if ((m = rest.match(/^\s*with a (base )?cost of (\d+) to (\d+)/i))) {
       spec.minCost = Number(m[2]);
       spec.maxCost = Number(m[3]);
-      if (m[1] && onField) (spec as TargetSpec).base = true;
+      if (m[1]) spec.base = true;
     } else if ((m = rest.match(/^\s*with a (base )?cost of (\d+) or more/i))) {
       spec.minCost = Number(m[2]);
-      if (m[1] && onField) (spec as TargetSpec).base = true;
+      if (m[1]) spec.base = true;
     } else if ((m = rest.match(/^\s*with a (base )?cost of (\d+)(?! or)/i))) {
       spec.minCost = spec.maxCost = Number(m[2]);
-      if (m[1] && onField) (spec as TargetSpec).base = true;
+      if (m[1]) spec.base = true;
     } else if ((m = rest.match(/^\s*with (?:a )?(base )?power of (\d+) or less|^\s*with (\d+) (base )?power or less/i)) && onField) {
       (spec as TargetSpec).maxPower = Number(m[2] ?? m[3]);
       if (m[1] || m[4]) (spec as TargetSpec).base = true;
@@ -433,7 +448,7 @@ function applyTrailing(p: string, spec: TargetSpec | CardFilter, onField: boolea
     } else if ((m = rest.match(/^\s*and a (base )?cost of (\d+) or (less|more)/i))) {
       if (/less/i.test(m[3])) spec.maxCost = Number(m[2]);
       else spec.minCost = Number(m[2]);
-      if (m[1] && onField) (spec as TargetSpec).base = true;
+      if (m[1]) spec.base = true;
     } else if ((m = rest.match(/^\s*that is either \[([^\]]+)\] or has the "(\w+)" attribute/i)) && !onField) {
       (spec as CardFilter).orName = m[1];
       (spec as CardFilter).attribute = m[2];
@@ -442,7 +457,7 @@ function applyTrailing(p: string, spec: TargetSpec | CardFilter, onField: boolea
     } else if ((m = rest.match(/^\s*and (\d+) (base )?power or (more|less)/i))) {
       if (/more/i.test(m[3])) spec.minPower = Number(m[1]);
       else spec.maxPower = Number(m[1]);
-      if (m[2] && onField) (spec as TargetSpec).base = true;
+      if (m[2]) spec.base = true;
     } else if ((m = rest.match(/^\s*with different card names/i)) && !onField) {
       (spec as CardFilter).distinctNames = true;
     } else if ((m = rest.match(/^\s*and (?=with )/i))) {
@@ -464,6 +479,7 @@ function applyTrailing(p: string, spec: TargetSpec | CardFilter, onField: boolea
     } else if ((m = rest.match(/^\s*with (\d+) base power or (less|more)/i)) && !onField) {
       if (/less/i.test(m[2])) (spec as CardFilter).maxPower = Number(m[1]);
       else (spec as CardFilter).minPower = Number(m[1]);
+      spec.base = true;
     } else if ((m = rest.match(/^\s*with (\d+) power or less/i)) && !onField) {
       (spec as CardFilter).maxPower = Number(m[1]);
     } else if ((m = rest.match(/^\s*with (\d+) power or more/i)) && !onField) {
@@ -727,6 +743,15 @@ export function parseCondition(text: string): Condition | null {
   if ((m = t.match(/^there is a Character with (\d+) base power or more$/i))) return { anyCharacterMinBasePower: Number(m[1]) };
   if (/^your opponent's Character has been K\.O\.'d during this turn$/i.test(t)) return { opponentCharacterKOThisTurn: true };
   if ((m = t.match(/^you have (\d+) \{([^}]+)\} type Characters with different card names$/i))) return { distinctTyped: { type: m[2], count: Number(m[1]) } };
+  // "5 Characters with different card names that each have both the {East Blue} and {Straw Hat Crew} types" (EB06-001):
+  // cada Personagem contado precisa ter os dois tipos.
+  if (
+    (m =
+      t.match(/^you have (\d+) Characters with different card names that each have both the \{([^}]+)\} and \{([^}]+)\} types$/i) ??
+      t.match(/^you have (\d+) \{([^}]+)\} and \{([^}]+)\} type Characters with different card names$/i))
+  ) {
+    return { distinctTyped: { type: m[2], alsoType: m[3], count: Number(m[1]) } };
+  }
   if ((m = t.match(/^you have \[([^\]]+)\] and \[([^\]]+)\] Characters with (\d+) base power$/i))) {
     return { haveNamed: [m[1], m[2]], haveNamedBasePower: Number(m[3]) };
   }
@@ -807,7 +832,8 @@ export function parseCondition(text: string): Condition | null {
     if (inner) return { not: inner };
   }
   // "If all of your Characters have a cost of 12 or more" (OP18-087): nenhum com custo menor.
-  if ((m = t.match(/^all of your Characters have a cost of (\d+) or more$/i))) {
+  // Na carta impressa: "If you only have Characters with a cost of 12 or more".
+  if ((m = t.match(/^all of your Characters have a cost of (\d+) or more$/i) ?? t.match(/^you only have Characters with a cost of (\d+) or more$/i))) {
     return { ownMatchingMax: { count: 0, spec: { side: 'own', kinds: ['character'], upTo: 99, maxCost: Number(m[1]) - 1 } } };
   }
   // "If your [Monkey.D.Luffy] Leader has 3 DON!! cards attached and is active" (OP18-027).
@@ -828,7 +854,8 @@ export function parseCondition(text: string): Condition | null {
   if (/^this Character is rested$/i.test(t)) return { selfRested: true };
   if ((m = t.match(/^you have (\d+) or more DON!! cards on your field$/i))) return { minDonOnField: Number(m[1]) };
   if (/^your opponent has more DON!! cards on their field than you$/i.test(t)) return { opponentMoreDon: true };
-  if ((m = t.match(/^your Leader has the \{([^}]+)\} type$/i))) return { leaderHasType: m[1] };
+  // "your Leader has the type {Alabasta}" (ST37-005 Nami, redação do site de spoilers) é a mesma condição.
+  if ((m = t.match(/^your Leader has the \{([^}]+)\} type$/i) ?? t.match(/^your Leader has the type \{([^}]+)\}$/i))) return { leaderHasType: m[1] };
   if ((m = t.match(/^your Leader is \[([^\]]+)\]$/i))) return { leaderName: m[1] };
   if ((m = t.match(/^you have (\d+) or less cards in your hand$/i))) return { handMax: Number(m[1]) };
   if ((m = t.match(/^you have (\d+) or less Life cards$/i))) return { lifeMax: Number(m[1]) };
@@ -985,7 +1012,7 @@ const withTarget = (phrase: string, make: (t: TargetRef) => EffectStep, characte
 const donTarget = (t: TargetRef): TargetRef => {
   if (typeof t !== 'object' || !t.required) return t;
   const { required: _r, ...rest } = t;
-  return rest;
+  return { ...rest, exactInText: true };
 };
 
 const durationOf = (d: string): Duration =>
@@ -1215,7 +1242,8 @@ const CLAUSES: ClauseRule[] = [
   [/^your opponent may add (\d+) DON!! cards? from their DON!! deck and set (?:it|them) as active$/i, (m) => [{ do: 'opponentAddDon', count: Number(m[1]), may: true }]],
   [/^return DON!! cards from your field to your DON!! deck until you have the same number of DON!! cards on your field as your opponent$/i, () => [{ do: 'donMatchOpponent' }]],
   [
-    /^at the end of this (turn|battle), (.+)$/i,
+    // "at the end of your turn" (ST37-001, no [When Attacking]): o seu turno é este.
+    /^at the end of (?:this|your) (turn|battle), (.+)$/i,
     (m) => {
       const steps = parseClause(m[2]);
       return steps && [{ do: 'delayed', steps, ...(/battle/i.test(m[1]) ? { when: 'battle' as const } : {}) }];
@@ -1378,7 +1406,7 @@ const CLAUSES: ClauseRule[] = [
   ],
   [
     /^Your opponent trashes (\d+) cards? from their hand and reveals their hand$/i,
-    (m) => [{ do: 'opponentDiscards', count: Number(m[1]) }],
+    (m) => [{ do: 'opponentDiscards', count: Number(m[1]), reveal: true }],
   ],
   [
     /^(up to \d+ of your .+?) can attack Characters on the turn in which (?:it is|they are) played$/i,
@@ -1441,6 +1469,17 @@ const CLAUSES: ClauseRule[] = [
     ],
   ],
   [
+    // "set the base power of all your Characters to the same as your opponent's Leader's power during this turn"
+    // (EB06-001, redação do site de spoilers); na das cartas impressas, "all of your Characters' base power becomes
+    // the same as your opponent's Leader's power".
+    new RegExp(`^set the base power of (all (?:of )?your .+?) to the same as (?:the power of )?your opponent's Leader(?:'s power)? ${DUR}$`, 'i'),
+    (m) => withTarget(m[1].replace(/^all your /i, 'all of your '), (target) => ({ do: 'basePower', target, copy: 'opponentLeader', duration: durationOf(m[2]) })),
+  ],
+  [
+    new RegExp(`^(all of your .+?)(?:'s|') base power becomes the same as (?:the power of )?your opponent's Leader(?:'s power)? ${DUR}$`, 'i'),
+    (m) => withTarget(m[1], (target) => ({ do: 'basePower', target, copy: 'opponentLeader', duration: durationOf(m[2]) })),
+  ],
+  [
     new RegExp(`^(all of your .+?)(?:'s|') base power becomes (\\d+) ${DUR}$`, 'i'),
     (m) => withTarget(m[1], (target) => ({ do: 'basePower', target, amount: Number(m[2]), duration: durationOf(m[3]) })),
   ],
@@ -1472,7 +1511,8 @@ const CLAUSES: ClauseRule[] = [
   ],
   [
     // "Return up to 1 Character … to the owner's hand or (place it at) the bottom of their deck"
-    /^Return (up to \d+ .+?) to the owner's hand or (?:place it at )?the bottom of (?:their|the owner's) deck$/i,
+    // (ST38-015 escreve "its owner's hand").
+    /^Return (up to \d+ .+?) to (?:the|its) owner's hand or (?:place it at )?the bottom of (?:their|(?:the|its) owner's) deck$/i,
     (m) =>
       withTarget(m[1], (target) => ({ do: 'select', target }), true)?.concat([
         {
@@ -1685,7 +1725,7 @@ const CLAUSES: ClauseRule[] = [
   ],
   [
     /^add up to (\d+) DON!! cards? as active from your DON!! deck$/i,
-    (m) => [{ do: 'addDonFromDeck', count: Number(m[1]) }],
+    (m) => [{ do: 'addDonFromDeck', count: Number(m[1]), upTo: true }],
   ],
   [
     /^add (\d+) cards? from the top or bottom of your Life cards to your hand$/i,
@@ -1729,7 +1769,7 @@ const CLAUSES: ClauseRule[] = [
     /^Reveal 1 card from the top of your deck and add (up to 1 .+) to your hand$/i,
     (m) => {
       const f = parseCardFilter(m[1]);
-      return f && [{ do: 'revealTop' }, { do: 'revealedToHand', filter: f.filter }];
+      return f && [{ do: 'revealTop' }, { do: 'revealedToHand', filter: f.filter, upTo: true }];
     },
   ],
   [/^Look at 1 card from the top of your opponent's deck$/i, () => [{ do: 'lookOpponentTop' }]],
@@ -1919,12 +1959,12 @@ const CLAUSES: ClauseRule[] = [
   ],
   [
     /^add up to (\d+) DON!! cards? from your DON!! deck and set (?:it|them) as active, and add up to (\d+) additional DON!! cards? and rest (?:it|them)$/i,
-    (m) => [{ do: 'addDonFromDeck', count: Number(m[1]) }, { do: 'addDonFromDeck', count: Number(m[2]), rested: true }],
+    (m) => [{ do: 'addDonFromDeck', count: Number(m[1]), upTo: true }, { do: 'addDonFromDeck', count: Number(m[2]), rested: true, upTo: true }],
   ],
   [/^play (?:that|the revealed) card( rested)?$/i, (m) => [m[1] ? { do: 'playRevealed', rested: true } : { do: 'playRevealed' }]],
   [/^place (?:the revealed card|the rest|that card) at the bottom of your deck$/i, () => [{ do: 'revealedToBottom' }]],
   // "[On K.O.] … Play this Character (from your trash)." (OP18-064, OP18-083)
-  [/^Play this Character(?: card)?(?: from your trash)?( rested)?$/i, (m) => [m[1] ? { do: 'playThis', rested: true } : { do: 'playThis' }]],
+  [/^Play this Character(?: card)?( from your trash)?( rested)?$/i, (m) => [{ do: 'playThis', ...(m[1] ? { fromTrash: true as const } : {}), ...(m[2] ? { rested: true } : {}) }]],
   [
     new RegExp(`^(.+?) cannot be rested ${DUR}$`, 'i'),
     (m) => withTarget(m[1], (target) => ({ do: 'cannotBeRested', target, duration: durationOf(m[2]) }), true),
@@ -1939,7 +1979,7 @@ const CLAUSES: ClauseRule[] = [
   ],
   [
     /^add up to (\d+) DON!! cards? as rested from your DON!! deck$/i,
-    (m) => [{ do: 'addDonFromDeck', count: Number(m[1]), rested: true }],
+    (m) => [{ do: 'addDonFromDeck', count: Number(m[1]), rested: true, upTo: true }],
   ],
   [
     new RegExp(`^(.+?) gains? \\+(\\d+) cost ${DUR}$`, 'i'),
@@ -2023,8 +2063,8 @@ const CLAUSES: ClauseRule[] = [
   [/^Trash (\d+) cards? from your hand$/i, (m) => [{ do: 'trashFromHand', count: Number(m[1]) }]],
   [
     // "… as rested" (OP18-075, OP18-077)
-    /^Add (?:up to )?(\d+) DON!! cards? from your DON!! deck (?:and )?(set (?:it|them) as active|rest (?:it|them)|as rested|as active)$/i,
-    (m) => [/rest/i.test(m[2]) ? { do: 'addDonFromDeck', count: Number(m[1]), rested: true } : { do: 'addDonFromDeck', count: Number(m[1]) }],
+    /^Add (up to )?(\d+) DON!! cards? from your DON!! deck (?:and )?(set (?:it|them) as active|rest (?:it|them)|as rested|as active)$/i,
+    (m) => [{ do: 'addDonFromDeck', count: Number(m[2]), ...(/rest/i.test(m[3]) ? { rested: true } : {}), ...(m[1] ? { upTo: true as const } : {}) }],
   ],
   [/^Play this card$/i, () => [{ do: 'playThis' }]],
   // "[On K.O.] You may add this Character card to your hand" (P-071): a carta já está no trash.
@@ -2155,7 +2195,7 @@ function parseClause(clause: string): EffectStep[] | null {
     const first = parseClause(addSelf[1]);
     return first && [...first, { do: 'addThisToHand' }];
   }
-  // "Up to 1 each of your [A], [B] and [C] gain +2000 power during this turn" (P-122): um passo por nome.
+  // "Up to 1 each of your [A], [B] and [C] gain +1000 power during this turn" (P-122): um passo por nome.
   const each = c.match(/^up to (\d+) each of your ((?:\[[^\]]+\],? )+and \[[^\]]+\])(.*?) gains? (.+)$/i);
   if (each) {
     const parts = [...each[2].matchAll(/\[([^\]]+)\]/g)].map((x) => parseClause(`Up to ${each[1]} of your [${x[1]}]${each[3]} gains ${each[4]}`));
@@ -2363,6 +2403,11 @@ export function parseBody(body: string): EffectStep[] | null {
       s = `${oneSentence[1]} and add it to your hand`;
       sentences.splice(i + 1, 0, `Then, ${oneSentence[2]}.`);
     }
+    // "Look at N cards…; add up to 1 card to your hand / to the top of your Life cards" (OP16-021, OP16-119):
+    // sem o "reveal", a carta escolhida não é mostrada ao oponente (só o "reveal" do texto revela).
+    const addOnly = s.match(/^(Look at (?:up to )?\d+ cards from the top of your deck); add up to (\d+) (.+?) to (your hand|the top of your Life cards(?: face-up)?)$/i);
+    const noReveal = Boolean(addOnly);
+    if (addOnly) s = `${addOnly[1]}; reveal up to ${addOnly[2]} ${addOnly[3]} and add it to ${addOnly[4]}`;
     const look =
       s.match(/^Look at (?:up to )?(\d+) cards from the top of your deck; reveal up to (\d+) (.+?) and add (?:it|them) to (?:your hand|the top of your Life cards(?: face-up)?)$/i) ??
       s.match(/^Look at (\d+) cards from the top of your deck; (play) up to (\d+) (.+?)$/i) ??
@@ -2397,6 +2442,7 @@ export function parseBody(body: string): EffectStep[] | null {
       if (play) search.play = true;
       if (restedPlay) search.rested = true;
       if (toTrash) search.toTrash = true;
+      if (noReveal) search.noReveal = true;
       if (/Life cards face-up$/i.test(s)) search.toLife = true;
       else if (/Life cards$/i.test(s)) {
         search.toLife = true;
@@ -2750,7 +2796,10 @@ function parseEvent(text: string): GameEvent | null {
     return { kind: 'lifeRemoved', whose: /or/i.test(m[1]) ? 'any' : /opponent/i.test(m[1]) ? 'opponent' : 'own' };
   }
   // "When you trash a card from the effect of your [Marshall D. Teach] Leader" (OP18-080): o Líder descarta da mão.
-  if ((m = t.match(/^you trash a card (?:from|by) the effect of your \[([^\]]+)\] Leader$/i))) return { kind: 'handTrashedByEffect', sourceLeader: m[1] };
+  // Na carta impressa: "When a card is trashed from your hand by your [Marshall.D.Teach] Leader's effect".
+  if ((m = t.match(/^you trash a card (?:from|by) the effect of your \[([^\]]+)\] Leader$/i) ?? t.match(/^a card is trashed from your hand by your \[([^\]]+)\] Leader's effect$/i))) {
+    return { kind: 'handTrashedByEffect', sourceLeader: m[1] };
+  }
   if ((m = t.match(/^a card is trashed from your hand by (?:your \{([^}]+)\} type card's|an) effect$/i))) {
     return m[1] ? { kind: 'handTrashedByEffect', sourceType: m[1] } : { kind: 'handTrashedByEffect' };
   }
@@ -2809,7 +2858,8 @@ function parseRule(t: string): LeaderRule[] | null {
   if ((m = t.match(/^Under the rules of this game, your DON!! deck consists of (\d+) cards$/i))) return [{ kind: 'donDeck', size: Number(m[1]) }];
   if (/^When your deck is reduced to 0, you win the game instead of losing(?:, according to the rules)?$/i.test(t)) return [{ kind: 'deckOutWin' }];
   // P-117 Nami: "Under the rules of this game, you can only include {East Blue} type cards in your deck and when your deck is reduced to 0, …"
-  if ((m = t.match(/^Under the rules of this game, you can only include \{([^}]+)\} type cards in your deck(?: and (.+))?$/i))) {
+  // ST37-001 Monkey.D.Luffy: "…, you may only include {Alabasta} type cards in your deck".
+  if ((m = t.match(/^Under the rules of this game, you (?:can|may) only include \{([^}]+)\} type cards in your deck(?: and (.+))?$/i))) {
     const more = m[2] ? parseRule(m[2].charAt(0).toUpperCase() + m[2].slice(1)) : [];
     return more && [{ kind: 'deckOnlyType', type: m[1] }, ...more];
   }
@@ -2856,12 +2906,12 @@ function parseStatic(h: Header, body: string): Ability[] | null {
     if (h.oncePerTurn) ab.oncePerTurn = true;
     return [ab];
   }
-  // "Apply each of the following effects based on this Character's power: • If it is 5000 or more, this Character
-  // gains [Rush]. • …" (OP18-004): uma habilidade por faixa de poder.
-  const tiers = body.trim().match(/^Apply each of the following effects based on this Character's power:\s*((?:•\s*If it is \d+ or more, this Character gains \[[^\]]+\]\.?\s*)+)$/i);
+  // "Apply each of the following effects based on this Character's power: • If it has 5000 power or more, this
+  // Character gains [Rush]. • …" (OP18-004; "If it is 5000 or more" nas traduções de fã): uma habilidade por faixa de poder.
+  const tiers = body.trim().match(/^Apply each of the following effects based on this Character's power:\s*((?:•\s*If it (?:is|has) \d+(?: power)? or more, this Character gains \[[^\]]+\]\.?\s*)+)$/i);
   if (tiers) {
     const out: Ability[] = [];
-    for (const t of tiers[1].matchAll(/If it is (\d+) or more, this Character gains \[([^\]]+)\]/gi)) {
+    for (const t of tiers[1].matchAll(/If it (?:is|has) (\d+)(?: power)? or more, this Character gains \[([^\]]+)\]/gi)) {
       const kw = KEYWORDS[t[2].toLowerCase()];
       if (!kw) return null;
       const ab: Ability = { timing: 'static', steps: [], staticKeyword: kw, condition: { selfMinPower: Number(t[1]) } };
@@ -2878,7 +2928,7 @@ function parseStatic(h: Header, body: string): Ability[] | null {
     if (m0[1] && !f) return null;
     const steps = parseBody(capitalizeFirst(m0[2]));
     if (!steps) return null;
-    const ab: Ability = { timing: 'battlesCharacter', ...(h.don ? { don: h.don } : {}), ...(h.yourTurn ? { yourTurn: true } : {}), steps: f ? steps.map((st) => ({ ...st, if: { ...st.if, chosenMatches: f.filter } })) : steps };
+    const ab: Ability = { timing: 'battlesCharacter', battleEnd: true, ...(h.don ? { don: h.don } : {}), ...(h.yourTurn ? { yourTurn: true } : {}), steps: f ? steps.map((st) => ({ ...st, if: { ...st.if, chosenMatches: f.filter } })) : steps };
     if (h.oncePerTurn) ab.oncePerTurn = true;
     return [ab];
   }
@@ -3189,6 +3239,11 @@ function parseStatic(h: Header, body: string): Ability[] | null {
   if ((m = s.match(/^this Character's base power becomes the same as your Leader's base power$/i))) return [{ ...base, staticBasePower: 'leader' }];
   if ((m = s.match(/^your (?:\{([^}]+)\} type )?Leader's base power becomes (\d+)$/i))) {
     return [{ ...base, aura: { kinds: ['leader'], power: 0, basePower: Number(m[2]), ...(m[1] ? { hasAnyType: [m[1]] } : {}) } }];
+  }
+  // "set the base power of all of your {Five Elders} type Characters to 7000" (OP13-084 Ju Peter, [Your Turn]):
+  // o poder base passa a ser o valor, para mais ou para menos (Q&A OP17: o Five Elders de 12000 fica com 7000).
+  if ((m = s.match(/^set the base power of all of your \{([^}]+)\} type Characters to (\d+)$/i))) {
+    return [{ ...base, aura: { kinds: ['character'], power: 0, hasAnyType: [m[1]], basePower: Number(m[2]) } }];
   }
   if ((m = s.match(/^All of your \[([^\]]+)\] cards and this Character gain \[(Rush|Blocker|Double Attack|Banish|Unblockable)\]$/i))) {
     const kw = KEYWORDS[m[2].toLowerCase()];

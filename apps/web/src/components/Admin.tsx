@@ -4,8 +4,11 @@ import { useAuth } from '../auth';
 import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
 import { PaymentsPanel, SponsorsPanel, SupporterEditor } from './AdminSupport';
+import { DailyAdminPanel, DailyEditor, type EditorStart } from './DailyEditor';
 import { DeckCleanupPanel } from './DeckCleanup';
+import { MonitorPanel } from './Monitor';
 import { ReportsPanel } from './Reports';
+import { TeamBotPanel } from './TeamBot';
 import { TutorialFunnelPanel } from './TutorialFunnel';
 
 /** O que cada perfil pode fazer: chave do dicionário. */
@@ -17,11 +20,13 @@ const ROLE_HELP: Record<Role, MessageKey> = {
   dev: 'admin.roleHelp.dev',
 };
 
-/** Administração (só admin e dev): perfis das contas, relatos de problemas das partidas e o funil do tutorial. */
+/** Administração (só admin e dev): perfis das contas, relatos de problemas das partidas, o funil do tutorial e o monitoramento. */
 export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (setup: GameSetup) => void }) {
   const t = useT();
   const { user, refresh } = useAuth();
-  const [tab, setTab] = useState<'users' | 'reports' | 'tutorial' | 'payments' | 'sponsors' | 'decks'>('users');
+  const [tab, setTab] = useState<'users' | 'reports' | 'tutorial' | 'daily' | 'payments' | 'sponsors' | 'decks' | 'team' | 'monitor'>('users');
+  /** Editor de desafios do dia aberto (ocupa a tela inteira: a gravação joga na mesa). */
+  const [dailyEditor, setDailyEditor] = useState<{ start: EditorStart | null } | null>(null);
   const [query, setQuery] = useState('');
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +61,22 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
     }
   };
 
+  const changeTeam = async (u: AdminUser, team: boolean) => {
+    setSaving(u.id);
+    setError(null);
+    try {
+      const saved = await api.admin.setTeam(u.id, team);
+      setUsers((list) => list?.map((x) => (x.id === u.id ? { ...x, team: saved.team } : x)) ?? null);
+      if (u.id === user?.id) await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  if (dailyEditor) return <DailyEditor start={dailyEditor.start} onClose={() => setDailyEditor(null)} onSaved={() => setDailyEditor(null)} />;
+
   return (
     <div className="coverage admin">
       <header className="builder-header">
@@ -75,6 +96,9 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
           <button className={tab === 'tutorial' ? 'on' : ''} onClick={() => setTab('tutorial')}>
             {t('tutorial.admin.tab')}
           </button>
+          <button className={tab === 'daily' ? 'on' : ''} onClick={() => setTab('daily')}>
+            {t('daily.title')}
+          </button>
           <button className={tab === 'payments' ? 'on' : ''} onClick={() => setTab('payments')}>
             {t('admin.tabPayments')}
           </button>
@@ -84,9 +108,18 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
           <button className={tab === 'decks' ? 'on' : ''} onClick={() => setTab('decks')}>
             {t('decks.cleanup.tab')}
           </button>
+          <button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>
+            {t('admin.tabTeam')}
+          </button>
+          <button className={tab === 'monitor' ? 'on' : ''} onClick={() => setTab('monitor')}>
+            {t('monitor.tab')}
+          </button>
         </div>
+        {tab === 'monitor' && <MonitorPanel />}
+        {tab === 'team' && <TeamBotPanel onReplay={onReplay} admin />}
         {tab === 'reports' && <ReportsPanel onReplay={onReplay} />}
         {tab === 'tutorial' && <TutorialFunnelPanel />}
+        {tab === 'daily' && <DailyAdminPanel onOpen={(start) => setDailyEditor({ start })} />}
         {tab === 'payments' && <PaymentsPanel />}
         {tab === 'sponsors' && <SponsorsPanel />}
         {tab === 'decks' && <DeckCleanupPanel />}
@@ -100,6 +133,9 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
               ))}
               <li>
                 <b>{t('admin.supportHelpLabel')}</b>: {t('admin.supportHelp')}
+              </li>
+              <li>
+                <b>{t('admin.teamHelpLabel')}</b>: {t('admin.teamHelp')}
               </li>
             </ul>
             <input className="admin-search" value={query} placeholder={t('admin.searchPlaceholder')} onChange={(e) => setQuery(e.target.value)} />
@@ -118,6 +154,7 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
                       </span>
                     )}
                     <span className={['role-tag', u.role].join(' ')}>{t(ROLE_LABEL[u.role])}</span>
+                    {u.team && <span className="team-tag admin-user-team">{t('team.tag')}</span>}
                     <b className="admin-user-name">{u.name ?? t('admin.googleAccount')}</b>
                   </span>
                   <div className="admin-user-body">
@@ -135,6 +172,10 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
                           </option>
                         ))}
                       </select>
+                    </label>
+                    <label className="admin-user-role admin-team muted small" title={t('admin.teamHelp')}>
+                      <input type="checkbox" checked={u.team} disabled={saving === u.id} onChange={(e) => changeTeam(u, e.target.checked)} />
+                      {t('admin.team')}
                     </label>
                     <SupporterEditor
                       key={`${u.supporterTier}-${u.supporterUntil}`}

@@ -2,15 +2,26 @@ import { registerCardCdn } from '@gumgum/engine';
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { audio } from './audio';
+import { BoardLayoutEditor } from './components/BoardLayoutEditor';
 import { ConnectedApps } from './components/ConnectedApps';
 import { Flag } from './components/Flags';
 import { InstallButton } from './components/Install';
+import { ShortcutsHelp } from './components/ShortcutsHelp';
+import { type BoardLayout, type BoardStyle, DEFAULT_LAYOUT, DEFAULT_STYLE, parseLayout, parseStyle } from './game/boardLayout';
 import { DEFAULT_LOCALE, detectLocale, I18nProvider, isLocale, type Locale, LOCALES, type MessageKey, useT } from './i18n';
 import { notificationPermission, pushSupport, syncPush, useInstallMode, wakeLockSupported } from './pwa';
 
 export type { Locale };
 /** `system` segue o tema do aparelho (prefers-color-scheme). */
 export type Theme = 'system' | 'light' | 'dark';
+
+/**
+ * Animações da mesa. `full`: tudo (cartas voando, as paradas no centro da mesa para a carta jogada, o ataque
+ * que acertou, a habilidade ativada e o [Trigger], a faixa animada de troca de turno). `soft`: as cartas só vão
+ * de um lugar ao outro, sem as paradas no centro nem a faixa animada. `off`: a mesa muda na hora.
+ */
+export type Animations = 'full' | 'soft' | 'off';
+export const ANIMATIONS: readonly Animations[] = ['full', 'soft', 'off'];
 
 export type StreamerLayout = 'lateral' | 'upright';
 /** Cor do playmat da mesa lateral (todos com a bússola dourada no meio). */
@@ -24,12 +35,19 @@ export interface Settings {
   images: boolean;
   /** O servidor permite imagens? (CARD_IMAGES) */
   serverImages: boolean;
+  /**
+   * Confirmar ações: a escolha de alvos de um efeito só vale no botão "Confirmar". Desligado, vale assim que
+   * estiver completa e a etapa de Counter se comporta como com `quickCounter`.
+   */
+  confirmActions: boolean;
   /** Etapa de Counter: tocar/arrastar usa a carta na hora, sem confirmar. */
   quickCounter: boolean;
   /** DON!! em um toque: tocar no 3º DON!! marca os 3 primeiros (desligado, cada toque marca ou desmarca um só). */
   donQuickPick: boolean;
-  /** Cartas voando pela mesa, faixa de turno e sorteio com dados. */
-  animations: boolean;
+  /** Atalhos de teclado na mesa (Espaço encerra o turno, Q W E R T escolhem os Personagens…); ver `game/shortcuts.ts`. */
+  shortcuts: boolean;
+  /** Cartas voando pela mesa, destaques no centro, faixa de turno e sorteio com dados: tudo, só o essencial ou nada. */
+  animations: Animations;
   /** Replay: mostra o clique/seleção do jogador (contorno, toque e legenda) antes de cada ação. */
   replayCues: boolean;
   /** Treino contra o bot: dicas do treinador do tutorial na mesa (DON!! sobrando, Counter que salva...). */
@@ -46,6 +64,10 @@ export interface Settings {
   streamerPlaymat: Playmat;
   /** Partida no desktop: o painel lateral (histórico e decklist) aberto; fechado, a mesa ocupa a tela toda. */
   sidePanel: boolean;
+  /** Partida no desktop: a mesa clássica (padrão) ou a mesa larga, personalizada pelo `boardLayout`. */
+  boardStyle: BoardStyle;
+  /** Partida no desktop, mesa larga: bloco a bloco (tamanho, posição, o que aparece); ver `game/boardLayout.ts`. */
+  boardLayout: BoardLayout;
   /** Volume dos efeitos sonoros (0 = mudo … 1). */
   sfxVolume: number;
   /** Volume da música de fundo (0 = mudo … 1). */
@@ -57,6 +79,8 @@ export interface Settings {
   /** Avisos de partidas online (oponente entrou, sua vez) e de torneios (check-in, rodada, oponente na sala). */
   notifyMatches: boolean;
   notifyTournaments: boolean;
+  /** Avisos dos amigos: pedido de amizade, aceite e convite para partida. */
+  notifyFriends: boolean;
   /** Chave pública das notificações no servidor (null = desligadas lá). */
   pushKey: string | null;
 }
@@ -65,8 +89,10 @@ type Editable = Exclude<keyof Settings, 'serverImages' | 'pushKey'>;
 const EDITABLE: Editable[] = [
   'locale',
   'images',
+  'confirmActions',
   'quickCounter',
   'donQuickPick',
+  'shortcuts',
   'animations',
   'replayCues',
   'coachTips',
@@ -76,12 +102,15 @@ const EDITABLE: Editable[] = [
   'streamerLayout',
   'streamerPlaymat',
   'sidePanel',
+  'boardStyle',
+  'boardLayout',
   'sfxVolume',
   'musicVolume',
   'keepAwake',
   'notify',
   'notifyMatches',
   'notifyTournaments',
+  'notifyFriends',
 ];
 
 interface Ctx extends Settings {
@@ -96,9 +125,11 @@ const DEFAULTS: Settings = {
   locale: DEFAULT_LOCALE,
   images: true,
   serverImages: false,
+  confirmActions: true,
   quickCounter: false,
   donQuickPick: false,
-  animations: true,
+  shortcuts: false,
+  animations: 'full',
   replayCues: true,
   coachTips: false,
   theme: 'system',
@@ -107,12 +138,15 @@ const DEFAULTS: Settings = {
   streamerLayout: 'lateral',
   streamerPlaymat: 'navy',
   sidePanel: true,
-  sfxVolume: 0.8,
-  musicVolume: 0.5,
+  boardStyle: DEFAULT_STYLE,
+  boardLayout: DEFAULT_LAYOUT,
+  sfxVolume: 0.2,
+  musicVolume: 0.2,
   keepAwake: true,
   notify: false,
   notifyMatches: true,
   notifyTournaments: true,
+  notifyFriends: true,
   pushKey: null,
 };
 
@@ -136,6 +170,11 @@ function savedLocale(saved: Partial<Settings> & { lang?: unknown }): Locale {
   return detectLocale();
 }
 
+/** Animações salvas. Versões antigas guardavam só ligado/desligado (`true` / `false`). */
+function savedAnimations(v: unknown): Animations {
+  return v === false || v === 'off' ? 'off' : v === 'soft' ? 'soft' : 'full';
+}
+
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
@@ -147,9 +186,14 @@ function load(): Settings {
       ...saved,
       locale: savedLocale(saved),
       theme,
+      animations: savedAnimations(saved.animations),
       streamerLayout: saved.streamerLayout === 'upright' ? 'upright' : 'lateral',
       streamerPlaymat: PLAYMATS.includes(saved.streamerPlaymat as Playmat) ? (saved.streamerPlaymat as Playmat) : 'navy',
       sidePanel: saved.sidePanel !== false,
+      confirmActions: saved.confirmActions !== false,
+      shortcuts: saved.shortcuts === true,
+      boardStyle: parseStyle(saved.boardStyle, saved.boardLayout),
+      boardLayout: parseLayout(saved.boardLayout),
       serverImages: false,
       pushKey: null,
       sfxVolume: volume(saved.sfxVolume, DEFAULTS.sfxVolume),
@@ -303,6 +347,24 @@ function ThemeSeg({ compact }: { compact?: boolean }) {
   );
 }
 
+const ANIMATION_LABEL: Record<Animations, MessageKey> = { full: 'settings.animFull', soft: 'settings.animSoft', off: 'settings.animOff' };
+const ANIMATION_TITLE: Record<Animations, MessageKey> = { full: 'settings.animFullTitle', soft: 'settings.animSoftTitle', off: 'settings.animOffTitle' };
+
+/** Animações: completas, suaves ou desligadas. */
+export function AnimationsSeg() {
+  const s = useSettings();
+  const t = useT();
+  return (
+    <div className="seg small" role="group" aria-label={t('settings.animations')}>
+      {ANIMATIONS.map((a) => (
+        <button key={a} type="button" className={s.animations === a ? 'on' : ''} aria-pressed={s.animations === a} onClick={() => s.update({ animations: a })} title={t(ANIMATION_TITLE[a])}>
+          {t(ANIMATION_LABEL[a])}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Interruptor liga/desliga de uma opção. */
 export function Switch({ on, disabled, label, onChange }: { on: boolean; disabled?: boolean; label: string; onChange: (on: boolean) => void }) {
   return (
@@ -322,7 +384,7 @@ export function Switch({ on, disabled, label, onChange }: { on: boolean; disable
  * Volume de um canal: botão de mudo (🔊/🔇) e barra de 0 a 100. O botão guarda o último volume
  * para o som voltar como estava; com tudo em zero, volta ao padrão.
  */
-function VolumeControl({ kind }: { kind: 'sfxVolume' | 'musicVolume' }) {
+export function VolumeControl({ kind }: { kind: 'sfxVolume' | 'musicVolume' }) {
   const s = useSettings();
   const t = useT();
   const label = t(kind === 'sfxVolume' ? 'settings.sfxLabel' : 'settings.musicLabel');
@@ -352,6 +414,21 @@ function VolumeControl({ kind }: { kind: 'sfxVolume' | 'musicVolume' }) {
         onPointerUp={() => kind === 'sfxVolume' && audio.play('play')}
       />
     </div>
+  );
+}
+
+/** "Ver atalhos": abre a lista dos atalhos de teclado por cima de onde estiver (Configurações ou o menu da partida). */
+function ShortcutsButton({ className }: { className: string }) {
+  const s = useSettings();
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        {t('settings.shortcutsShow')}
+      </button>
+      {open && <ShortcutsHelp enabled={s.shortcuts} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -435,6 +512,11 @@ export function NicknameField({ compact }: { compact?: boolean }) {
   );
 }
 
+/** O aparelho tem mouse ou trackpad (um PC): onde os atalhos de teclado fazem sentido. */
+function finePointer(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(any-pointer: fine)').matches;
+}
+
 /** Controles compactos de idioma, tema, imagens, Counter e animações (menu da partida). */
 export function SettingsControls() {
   const s = useSettings();
@@ -451,6 +533,10 @@ export function SettingsControls() {
       <div className="setting">
         <ThemeSeg compact />
       </div>
+      <div className="setting animations-setting" title={t('settings.animationsHint')}>
+        <label className="sheet-label">{t('settings.animations')}</label>
+        <AnimationsSeg />
+      </div>
       <label className={['check', s.serverImages ? '' : 'disabled'].join(' ')} title={s.serverImages ? '' : t('settings.imagesOffTitle')}>
         <input
           type="checkbox"
@@ -460,18 +546,34 @@ export function SettingsControls() {
         />
         {t('settings.images')}
       </label>
-      <label className="check" title={t('settings.quickCounterTitle')}>
-        <input type="checkbox" checked={s.quickCounter} onChange={(e) => s.update({ quickCounter: e.target.checked })} />
+      <label className="check" title={t('settings.confirmActionsHint')}>
+        <input type="checkbox" checked={s.confirmActions} onChange={(e) => s.update({ confirmActions: e.target.checked })} />
+        {t('settings.confirmActions')}
+      </label>
+      {/* Sem "Confirmar ações", o Counter já sai no toque: a opção fica marcada e travada. */}
+      <label className={['check', s.confirmActions ? '' : 'disabled'].join(' ')} title={t('settings.quickCounterTitle')}>
+        <input
+          type="checkbox"
+          checked={s.quickCounter || !s.confirmActions}
+          disabled={!s.confirmActions}
+          onChange={(e) => s.update({ quickCounter: e.target.checked })}
+        />
         {t('settings.quickCounter')}
       </label>
       <label className="check" title={t('settings.donQuickPickHint')}>
         <input type="checkbox" checked={s.donQuickPick} onChange={(e) => s.update({ donQuickPick: e.target.checked })} />
         {t('settings.donQuickPick')}
       </label>
-      <label className="check" title={t('settings.animationsHint')}>
-        <input type="checkbox" checked={s.animations} onChange={(e) => s.update({ animations: e.target.checked })} />
-        {t('settings.animations')}
-      </label>
+      {/* Só onde há mouse (PC): no celular não há teclado para os atalhos. */}
+      {finePointer() && (
+        <span className="shortcuts-setting">
+          <label className="check" title={t('settings.shortcutsHint')}>
+            <input type="checkbox" checked={s.shortcuts} onChange={(e) => s.update({ shortcuts: e.target.checked })} />
+            {t('settings.shortcuts')}
+          </label>
+          <ShortcutsButton className="shortcuts-link" />
+        </span>
+      )}
       <label className="check" title={t('settings.replayCuesTitle')}>
         <input type="checkbox" checked={s.replayCues} onChange={(e) => s.update({ replayCues: e.target.checked })} />
         {t('settings.replayCues')}
@@ -528,7 +630,7 @@ function NotificationRows() {
     setProblem(null);
     try {
       if ((await Notification.requestPermission()) !== 'granted') return setProblem('settings.notificationsDenied');
-      await syncPush(s.pushKey!, { locale: s.locale, matches: s.notifyMatches, tournaments: s.notifyTournaments });
+      await syncPush(s.pushKey!, { locale: s.locale, matches: s.notifyMatches, tournaments: s.notifyTournaments, friends: s.notifyFriends });
       s.update({ notify: true });
     } catch {
       setProblem('settings.notificationsError');
@@ -554,6 +656,9 @@ function NotificationRows() {
           </OptionRow>
           <OptionRow title={t('settings.notifyTournaments')} hint={t('settings.notifyTournamentsHint')}>
             <Switch on={s.notifyTournaments} label={t('settings.notifyTournaments')} onChange={(v) => s.update({ notifyTournaments: v })} />
+          </OptionRow>
+          <OptionRow title={t('settings.notifyFriends')} hint={t('settings.notifyFriendsHint')}>
+            <Switch on={s.notifyFriends} label={t('settings.notifyFriends')} onChange={(v) => s.update({ notifyFriends: v })} />
           </OptionRow>
         </>
       )}
@@ -585,11 +690,14 @@ function InstallRow() {
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   const s = useSettings();
   const t = useT();
+  /** Layout da mesa: a tela de personalização por cima das configurações (Esc fecha só ela). */
+  const [layoutOpen, setLayoutOpen] = useState(false);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !layoutOpen && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, layoutOpen]);
+  if (layoutOpen) return <BoardLayoutEditor onClose={() => setLayoutOpen(false)} />;
   return (
     <div className="modal-backdrop sheet-backdrop page-sheet centered" onClick={onClose}>
       <div className="sheet settings-sheet" role="dialog" aria-label={t('settings.dialog')} onClick={(e) => e.stopPropagation()}>
@@ -613,20 +721,40 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             <OptionRow title={t('settings.images')} hint={s.serverImages ? t('settings.imagesHint') : t('settings.imagesOff')} disabled={!s.serverImages}>
               <Switch on={s.showImages} disabled={!s.serverImages} label={t('settings.images')} onChange={(on) => s.update({ images: on })} />
             </OptionRow>
-            <OptionRow title={t('settings.quickCounter')} hint={t('settings.quickCounterHint')}>
-              <Switch on={s.quickCounter} label={t('settings.quickCounter')} onChange={(on) => s.update({ quickCounter: on })} />
+            <OptionRow title={t('settings.confirmActions')} hint={t('settings.confirmActionsHint')}>
+              <Switch on={s.confirmActions} label={t('settings.confirmActions')} onChange={(on) => s.update({ confirmActions: on })} />
+            </OptionRow>
+            {/* Sem "Confirmar ações", o Counter já sai no toque: a opção fica ligada e travada. */}
+            <OptionRow title={t('settings.quickCounter')} hint={t('settings.quickCounterHint')} disabled={!s.confirmActions}>
+              <Switch
+                on={s.quickCounter || !s.confirmActions}
+                disabled={!s.confirmActions}
+                label={t('settings.quickCounter')}
+                onChange={(on) => s.update({ quickCounter: on })}
+              />
             </OptionRow>
             <OptionRow title={t('settings.donQuickPick')} hint={t('settings.donQuickPickHint')}>
               <Switch on={s.donQuickPick} label={t('settings.donQuickPick')} onChange={(on) => s.update({ donQuickPick: on })} />
             </OptionRow>
+            <OptionRow title={t('settings.shortcuts')} hint={t('settings.shortcutsHint')}>
+              <div className="option-controls">
+                <ShortcutsButton className="btn small" />
+                <Switch on={s.shortcuts} label={t('settings.shortcuts')} onChange={(on) => s.update({ shortcuts: on })} />
+              </div>
+            </OptionRow>
             <OptionRow title={t('settings.animations')} hint={t('settings.animationsHint')}>
-              <Switch on={s.animations} label={t('settings.animations')} onChange={(on) => s.update({ animations: on })} />
+              <AnimationsSeg />
             </OptionRow>
             <OptionRow title={t('settings.replayCues')} hint={t('settings.replayCuesHint')}>
               <Switch on={s.replayCues} label={t('settings.replayCues')} onChange={(on) => s.update({ replayCues: on })} />
             </OptionRow>
             <OptionRow title={t('settings.coachTips')} hint={t('settings.coachTipsHint')}>
               <Switch on={s.coachTips} label={t('settings.coachTips')} onChange={(on) => s.update({ coachTips: on })} />
+            </OptionRow>
+            <OptionRow title={t('settings.boardLayout')} hint={t('settings.boardLayoutHint')}>
+              <button type="button" className="btn small" onClick={() => setLayoutOpen(true)}>
+                {t('settings.boardLayoutBtn')}
+              </button>
             </OptionRow>
             <OptionRow title={t('settings.confirmDeck')} hint={t('settings.confirmDeckHint')}>
               <Switch on={s.confirmDeck} label={t('settings.confirmDeck')} onChange={(on) => s.update({ confirmDeck: on })} />

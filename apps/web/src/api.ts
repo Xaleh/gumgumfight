@@ -2,11 +2,20 @@ import { type MessageKey, type Params, t, type Translate, tryT } from './i18n';
 import {
   type Action,
   barredSpoilers,
+  type BotExplanation,
+  type BotLevel,
+  type BotPersonality,
   type CardData,
   type CardDef,
+  type ChallengeSpec,
+  type DeckDiff,
   type DeckList,
+  type DeckGuess,
+  type DeckProfile,
   type FormatId,
   formatLabel,
+  type GameState,
+  isCube,
   type LogEntry,
   type ManualOp,
   type Pending,
@@ -14,14 +23,38 @@ import {
   type PlayFormat,
   type PlayMode,
   type SpoilerRule,
+  type TableRules,
+  type LeaderNumbers,
 } from '@gumgum/engine';
 
 export type { FormatId, PlayFormat, PlayMode };
+
+/** Uma versão do deck (`GET /api/decks/:id/versions`): a lista, o que mudou desde a anterior e os números dela. */
+export interface DeckVersion {
+  hash: string;
+  number: number;
+  leader: string;
+  cards: Array<{ id: string; count: number }>;
+  savedAt: string | null;
+  firstPlayedAt: string | null;
+  lastPlayedAt: string | null;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRate: number | null;
+  current: boolean;
+  diff: DeckDiff;
+}
 
 export interface DeckSummary {
   id: string;
   name: string;
   kind: 'builtin' | 'user';
+  /** Deck pronto do meta global (data/decks/meta): grupo "Decks do meta", jogado pelo Bot do Time (servidores antigos não mandam). */
+  meta?: boolean;
+  /** Deck pronto do All Blue (data/decks/allblue): só entra no sorteio do oponente nesse formato. */
+  allBlue?: boolean;
   leader: string;
   leaderName: string | null;
   /** Imagem do Líder (null quando o servidor desliga as imagens). */
@@ -34,6 +67,10 @@ export interface DeckSummary {
   formats: Record<FormatId, string[]>;
   /** Os mesmos motivos, na mesma ordem, com a chave `rules.…` para traduzir (servidores antigos não mandam). */
   formatCodes?: Record<FormatId, Array<{ code: string; params: Params }>>;
+  /** O que impede o deck de ser usado no Yonko (vazio = deck de 60, uma cópia de cada); servidores antigos não mandam. */
+  yonko?: string[];
+  /** Os mesmos motivos com a chave `rules.…` para traduzir. */
+  yonkoCodes?: Array<{ code: string; params: Params }>;
   unscripted: number;
   /** Cartas de spoiler, ainda não lançadas (servidores antigos não mandam): o deck não vale na ranqueada. */
   spoilers?: string[];
@@ -42,12 +79,55 @@ export interface DeckSummary {
   deckHash?: string;
   /** Deck criado por você (na sua conta ou, sem login, neste navegador). Só o dono edita/apaga. */
   mine: boolean;
+  /** A lista exata, só nos seus decks (`mine`); servidores antigos não mandam. */
+  cards?: Array<{ id: string; count: number }>;
   /** Favorito seu (da conta ou, sem login, deste navegador); servidores antigos não mandam. */
   favorite?: boolean;
   /** Partidas jogadas com o deck por pessoas (não pelo robô); servidores antigos não mandam. */
   games?: number;
   /** Sua última partida com o deck (null = nunca jogou). */
   lastPlayedAt?: string | null;
+}
+
+/** Um lugar numa mesa do Yonko: a mesa, o código dela e o token do lugar (fica no navegador de quem senta). */
+export interface YonkoSeatRef {
+  id: string;
+  code: string;
+  token: string;
+  status?: 'waiting' | 'playing' | 'finished';
+}
+
+/** Um lugar da sala de espera do Yonko como o servidor descreve (null = vazio). */
+export interface YonkoSeatInfo {
+  name: string;
+  bot: boolean;
+  ready: boolean;
+  connected: boolean;
+  leader: string;
+  leaderName: string;
+  colors: string[];
+  deckName: string;
+  /** Deck de teste (montado a partir de um deck de 50). */
+  test: boolean;
+  you: boolean;
+}
+
+/** O resumo de uma mesa do Yonko que chega pelo canal (`state.room`). */
+export interface YonkoRoomInfo {
+  id: string;
+  code: string;
+  status: 'waiting' | 'playing' | 'finished';
+  host: number;
+  /** O lugar da sala de quem recebe. */
+  you: number | null;
+  rules: TableRules;
+  seats: Array<YonkoSeatInfo | null>;
+  /** Por que ainda não dá para começar (só na espera). */
+  problem: { code: string; text: string; params?: Params } | null;
+  /** Na partida: o jogador do motor de quem recebe. */
+  player: number | null;
+  players: Array<{ seat: number; name: string; bot: boolean; connected: boolean; leader: string; test: boolean }> | null;
+  clock: { remaining: number[]; running: number | null; total: number; awaySince: number | null; abandonMs: number } | null;
 }
 
 /** Deck com a mesma lista que o construtor tentou salvar (resposta 409 `deckDuplicate`). */
@@ -99,6 +179,8 @@ export const setCurrentSpoilerSet = (set: string | null | undefined) => {
  * lançadas também impedem.
  */
 export function canPlay(deck: DeckSummary, format: PlayFormat, spoilers: SpoilerRule = 'all', spoilerSet = currentSpoilerSet()): boolean {
+  // O Selado não usa os decks salvos: o deck sai dos boosters (tela do Selado).
+  if (format === 'sealed') return false;
   return (
     deck.valid && !(format !== 'free' && deck.formats?.[format]?.length) && !barredSpoilers(deck.spoilers ?? [], spoilers, spoilerSet).length
   );
@@ -107,6 +189,7 @@ export function canPlay(deck: DeckSummary, format: PlayFormat, spoilers: Spoiler
 /** Por que o deck não pode ser usado no formato (null = pode). */
 export function whyNotPlayable(deck: DeckSummary, format: PlayFormat, spoilers: SpoilerRule = 'all', spoilerSet = currentSpoilerSet()): string | null {
   if (!deck.valid) return t('labels.deckIncomplete', { size: deck.size });
+  if (format === 'sealed') return t('sealed.onlySealedDecks');
   const issues = (format !== 'free' && deck.formats?.[format]) || [];
   const codes = format !== 'free' ? deck.formatCodes?.[format] : undefined;
   if (issues.length) return issues.map((text, i) => tryT(codes?.[i]?.code, codes?.[i]?.params) ?? text).join('\n');
@@ -125,8 +208,17 @@ export function spoilerText(ids: string[], rule: SpoilerRule = 'none', spoilerSe
  * Nome das regras de cartas de um torneio ou sala: "Standard", "Standard + EB05" (a coleção de
  * spoiler aceita), "Standard + spoilers" (sem saber qual), "Livre (vale tudo)"… (traduzido).
  */
-export function modeLabel(m: { format: PlayFormat | string; spoilers?: boolean; spoilerSet?: string | null }, tr: Translate = t): string {
+export function modeLabel(
+  m: { format: PlayFormat | string; spoilers?: boolean; spoilerSet?: string | null; sealedSet?: string | null; sealedPod?: string | null },
+  tr: Translate = t,
+): string {
   if (m.format === 'free') return tr('mode.free');
+  if (m.format === 'sealed') {
+    if (isCube(m.sealedSet)) return tr('mode.draftCube');
+    if (m.sealedPod) return tr('mode.draft', { sets: (m.sealedSet ?? '').split('+').join(' + ') });
+    if (m.sealedSet?.includes('+')) return tr('mode.packRush', { sets: m.sealedSet.split('+').join(' + ') });
+    return m.sealedSet ? tr('mode.sealedSet', { set: m.sealedSet }) : tr('mode.sealed');
+  }
   const format = formatLabel(m.format as FormatId);
   if (!m.spoilers) return format;
   return m.spoilerSet ? tr('mode.withSpoilerSet', { format, set: m.spoilerSet }) : tr('mode.withSpoilers', { format });
@@ -137,7 +229,9 @@ export function deckGroups(decks: DeckSummary[]): Array<[MessageKey, DeckSummary
   return [
     ['labels.deckGroup.mine', decks.filter((d) => d.kind === 'user' && d.mine)],
     ['labels.deckGroup.community', decks.filter((d) => d.kind === 'user' && !d.mine)],
-    ['labels.deckGroup.builtin', decks.filter((d) => d.kind === 'builtin')],
+    ['labels.deckGroup.meta', decks.filter((d) => d.kind === 'builtin' && d.meta)],
+    ['labels.deckGroup.allBlue', decks.filter((d) => d.kind === 'builtin' && d.allBlue)],
+    ['labels.deckGroup.builtin', decks.filter((d) => d.kind === 'builtin' && !d.meta && !d.allBlue)],
   ];
 }
 
@@ -264,6 +358,82 @@ export type DeckInput = Pick<DeckList, 'name' | 'leader' | 'cards' | 'arts'>;
 
 export type ApiCard = CardData & { provisional?: boolean };
 
+/** Coleção em que dá para abrir boosters no Selado. */
+export interface SealedSetInfo {
+  set: string;
+  cards: number;
+  leaders: number;
+  /** Parte das cartas com efeito automatizado (0 a 1). */
+  automated: number;
+  /** Coleção ainda não lançada (pré-release de verdade). */
+  spoiler: boolean;
+  /** O booster da coleção: as vagas e a chance (0 a 1) de vir uma SR, uma SEC e um Líder (servidores antigos não mandam). */
+  pack?: { commons: number; uncommons: number; rares: number; sr: number; sec: number; leader: number };
+}
+export type SealedDeck = { leader: string; cards: Array<{ id: string; count: number }> };
+/** Resumo de uma coleção aberta (lista "seus decks selados"). */
+export interface SealedPoolSummary {
+  id: string;
+  /** A coleção; no Pack Rush, a chave das coleções escolhidas ("OP01+OP05"). */
+  set: string;
+  createdAt: string;
+  updatedAt: string;
+  wins: number;
+  losses: number;
+  leader: string | null;
+  size: number;
+  /** Deck completo e conferido no servidor: dá para jogar. */
+  ready: boolean;
+  /** Deck de Draft: as cartas foram escolhidas num pod (`packs` são as escolhas de cada rodada). */
+  draft?: boolean;
+}
+
+/** O Cubo em uso no Draft Cubo: a lista da temporada, com o uso que pôs cada carta nela. */
+export interface CubeInfo {
+  /** A chave do modo ("CUBE:T1"): é a "coleção" dos pods e dos decks de Draft Cubo. */
+  key: string;
+  id: string;
+  name: string;
+  publishedAt: string;
+  source: { name: string; url: string; tournaments: number; decks: number; from: string; to: string };
+  perColor: number;
+  /** `usage`: parte dos decks que jogava a carta no melhor ano dela (0 a 1). */
+  cards: Array<{ id: string; usage: number; decks: number }>;
+}
+
+/** O que o jogador vê de um pod de Draft. */
+export interface DraftPod {
+  id: string;
+  code: string;
+  /** A coleção, a chave das coleções no Pack Rush draft ("OP01+OP05") ou a do Cubo ("CUBE:T1"). */
+  sets: string;
+  status: 'waiting' | 'drafting' | 'done';
+  host: boolean;
+  you: number;
+  seats: Array<{ name: string; bot: boolean; you: boolean; away: boolean; picked: number; choosing: boolean }>;
+  capacity: number;
+  rounds: number;
+  round: number;
+  packSize: number;
+  /** O booster na mão (null: esperando o vizinho passar). */
+  pack: string[] | null;
+  packSet: string | null;
+  /** Milissegundos até o servidor escolher por você. */
+  timeLeft: number | null;
+  passTo: string | null;
+  picks: string[][];
+  /** No fim: o deck selado com as escolhas. */
+  poolId: string | null;
+}
+export interface SealedPool extends SealedPoolSummary {
+  /** Os boosters, na ordem em que foram sorteados no servidor. */
+  packs: string[][];
+  /** A coleção de cada booster (no Pack Rush elas variam; servidores antigos não mandam). */
+  packSets?: string[];
+  deck: SealedDeck | null;
+  issues: Array<{ level: 'error' | 'warning'; message: string; code: string; params: Params; cardId?: string }>;
+}
+
 /** Corpo de uma resposta de erro do servidor: `error` em português e `errorCode` (+ `errorParams`) para traduzir. */
 type ErrorBody = { error?: string; errorCode?: string; errorParams?: Record<string, unknown> } & Record<string, unknown>;
 
@@ -329,9 +499,93 @@ async function send<T>(method: string, url: string, body?: unknown): Promise<T> 
   return (res.status === 204 ? undefined : res.json()) as Promise<T>;
 }
 
+/** Um erro agrupado do monitoramento (mesma impressão digital = mesma linha). */
+export interface MonitorError {
+  id: string;
+  source: 'server' | 'web';
+  kind: string;
+  message: string;
+  stack: string | null;
+  url: string | null;
+  status: number | null;
+  release: string | null;
+  userAgent: string | null;
+  count: number;
+  firstSeen: string;
+  lastSeen: string;
+  resolvedAt: string | null;
+}
+
+export interface MonitorSseTotals {
+  opened: number;
+  clientClosed: number;
+  serverClosed: number;
+  reconnects: number;
+  seconds: number;
+  avgSeconds: number;
+}
+
+export interface MonitorSseHour {
+  /** AAAA-MM-DDTHH (UTC). */
+  hour: string;
+  opened: number;
+  clientClosed: number;
+  serverClosed: number;
+  reconnects: number;
+  peak: number;
+  seconds: number;
+}
+
+export interface MonitorPanel {
+  release: string;
+  startedAt: string;
+  uptimeSeconds: number;
+  memory: { rssMb: number; heapMb: number };
+  errors: { counts: { open: number; resolved: number; last24h: number }; list: MonitorError[] };
+  sse: {
+    open: { online: number; yonko: number; total: number };
+    sinceStart: { online: MonitorSseTotals; yonko: MonitorSseTotals };
+    hours: MonitorSseHour[];
+  };
+}
+
+/** Status de um amigo: jogando uma partida, com o app aberto (menu, sala de espera, fila) ou fora. */
+export type FriendPresence = 'playing' | 'online' | 'offline';
+
+export interface FriendPerson {
+  id: string;
+  /** Nome público (o apelido do jogador, nunca o da conta Google). */
+  name: string;
+  bounty: number;
+  /** A foto que a pessoa enviou no jogo (nunca a do Google); só vem de amigos aceitos. Sem ela, a inicial do nome. */
+  picture?: string | null;
+}
+
+export interface FriendInvite {
+  from: { id: string; name: string; picture?: string | null };
+  /** Sala privada de dois jogadores ou mesa do Yonko. */
+  kind: 'room' | 'yonko';
+  /** Código da sala privada ou da mesa (o convite entra direto nela). */
+  code: string;
+  format: string;
+  at: string;
+}
+
+export interface FriendList {
+  /** Meu código de amigo (8 letras) e o teto de amigos. */
+  code: string;
+  /** Como os amigos me veem: o apelido e a foto enviada no jogo. */
+  me: { name: string; picture: string | null };
+  max: number;
+  friends: Array<FriendPerson & { status: FriendPresence; since: string | null }>;
+  incoming: Array<FriendPerson & { at: string }>;
+  outgoing: Array<FriendPerson & { at: string }>;
+  invites: FriendInvite[];
+}
+
 /**
- * player: joga e assiste sem ver as mãos; streamer: assiste vendo as mãos;
- * organizer: cria e gerencia torneios; admin: tudo isso e muda os perfis;
+ * player: joga e assiste sem ver as mãos; streamer: assiste vendo as mãos, transmite e troca a logo do playmat;
+ * organizer: tudo do streamer, e cria e gerencia torneios; admin: tudo isso e muda os perfis;
  * dev: tudo do admin e as funções de desenvolvimento (ferramentas manuais, cobertura, testes).
  */
 export type Role = 'player' | 'streamer' | 'organizer' | 'admin' | 'dev';
@@ -347,6 +601,11 @@ export const ROLE_LABEL: Record<Role, MessageKey> = {
 /** Poderes de administrador (o Dev é um Admin com as ferramentas de desenvolvimento). */
 export const isAdmin = (role: Role | undefined) => role === 'admin' || role === 'dev';
 /**
+ * Quem transmite: assiste vendo as mãos, usa o modo transmissão e troca a logo do playmat. O Organizador
+ * tem tudo o que o Streamer tem (igual a `seesHands` em apps/server/src/auth/store.ts).
+ */
+export const seesHands = (role: Role | undefined) => role === 'streamer' || role === 'organizer' || isAdmin(role);
+/**
  * Funções de desenvolvimento, escondidas do público: ferramentas manuais na partida,
  * cobertura das cartas, opções de teste e treino no servidor contra o bot.
  */
@@ -361,17 +620,27 @@ export interface User {
   picture: string | null;
   /** O usuário enviou a própria foto (pode voltar para a do Google). */
   customPicture: boolean;
+  /**
+   * Logo de quem transmite (perfis Streamer, Organizador, Admin e Dev) no centro do playmat da mesa lateral, no lugar
+   * da logo padrão: só esta conta a vê. null = a logo padrão.
+   */
+  playmatLogo: string | null;
   role: Role;
   /** Plano de apoio ativo (null = sem plano). */
   supporter: SupporterState | null;
+  /** Faz parte do Time do bot: joga contra o Bot do Time e marca as jogadas dele. */
+  team: boolean;
 }
+
+/** Pode jogar contra o Bot do Time (admins também, para testar). */
+export const isTeam = (u: User | null | undefined) => Boolean(u && (u.team || isAdmin(u.role)));
 
 // ------------------------------------------------------------------ apoio ao projeto
 
 /** Planos de apoio mensal, do menor para o maior. */
-export type SupporterTier = 'grumete' | 'tripulante' | 'capitao' | 'almirante';
-export const SUPPORTER_TIERS: SupporterTier[] = ['grumete', 'tripulante', 'capitao', 'almirante'];
-export const TIER_LABEL: Record<SupporterTier, string> = { grumete: 'Grumete', tripulante: 'Tripulante', capitao: 'Capitão', almirante: 'Almirante' };
+export type SupporterTier = 'grumete' | 'capitao' | 'almirante';
+export const SUPPORTER_TIERS: SupporterTier[] = ['grumete', 'capitao', 'almirante'];
+export const TIER_LABEL: Record<SupporterTier, string> = { grumete: 'Grumete', capitao: 'Capitão', almirante: 'Almirante' };
 export const tierRank = (t: SupporterTier | null | undefined) => (t ? SUPPORTER_TIERS.indexOf(t) + 1 : 0);
 /** A conta tem o benefício do plano `min` (admins têm todos, para testar e moderar). */
 export const hasPerk = (u: User | null | undefined, min: SupporterTier) => Boolean(u && (isAdmin(u.role) || tierRank(u.supporter?.tier) >= tierRank(min)));
@@ -429,6 +698,61 @@ export interface AdminUser extends User {
   supporterSource: 'manual' | 'apoiase' | 'kofi' | null;
 }
 
+// ------------------------------------------------------------------ Bot do Time
+
+/** A explicação de uma jogada do bot (painel do treinador): a posição da jogada no replay e o que o planejador explicou. */
+export type CoachEntry = BotExplanation & { index: number; seat: PlayerId };
+
+/** Um deck do meta (`data/decks/meta`): o estado do guia e do perfil. */
+export interface MetaDeckInfo {
+  id: string;
+  name: string;
+  leader: string;
+  hasGuide: boolean;
+  hasProfile: boolean;
+  archetype: string | null;
+  summary: string | null;
+  profileError: string | null;
+  /** Guia ou perfil salvos pela tela (no banco), por cima dos arquivos de data/decks/meta. */
+  overridden?: boolean;
+  updatedAt: string;
+}
+
+
+/** Marcação de uma jogada do bot: a posição no replay, o que ele deveria ter feito e um comentário. */
+export interface FeedbackMark {
+  index: number;
+  /** Qual passo da linha do bot foi marcado como errado (0 = o primeiro). */
+  step?: number;
+  /** A jogada esperada (uma ação legal daquela posição, por números de carta) ou texto livre. */
+  expected?: Record<string, unknown> | string;
+  comment?: string;
+}
+/** Relatório de uma partida contra o Bot do Time (o texto que a mesa monta com as jogadas marcadas). */
+export interface BotReportItem {
+  id: number;
+  matchId: number;
+  userId: string;
+  userName: string | null;
+  botLevel: string | null;
+  botDeck: string | null;
+  leader: string | null;
+  oppLeader: string | null;
+  rating: number | null;
+  marks: number;
+  report: string;
+  usedAt: string | null;
+  createdAt: string;
+}
+export interface FeedbackDeckSummary {
+  botDeck: string | null;
+  leader: string | null;
+  ratings: number;
+  avgRating: number | null;
+  openMarks: number;
+  marks: number;
+}
+
 // ------------------------------------------------------------------ apps parceiros (tokens e OAuth)
 
 /** Permissões de um token de parceiro; `profile` é sempre concedida. */
@@ -458,8 +782,6 @@ export interface AppConfig {
   googleClientId: string | null;
   /** O apoio está configurado: o item "Apoiar o projeto" aparece. */
   support: boolean;
-  /** supporters: o site só abre para apoiadores (homologação). */
-  access: 'open' | 'supporters';
   /** Chave pública para as notificações (null = desligadas no servidor). */
   pushKey?: string | null;
   /** Próxima coleção a ser lançada, a dos modos "+ spoilers" fora do Livre (servidores antigos não mandam). */
@@ -470,9 +792,24 @@ export const api = {
   config: () => get<AppConfig>('/api/config'),
   push: {
     /** Grava a inscrição deste navegador nas notificações, com o idioma e os avisos escolhidos. */
-    save: (subscription: PushSubscriptionJSON, prefs: { locale: string; matches: boolean; tournaments: boolean }) =>
+    save: (subscription: PushSubscriptionJSON, prefs: { locale: string; matches: boolean; tournaments: boolean; friends: boolean }) =>
       send<void>('PUT', '/api/push/subscription', { subscription, ...prefs }),
     remove: (endpoint: string) => send<void>('DELETE', '/api/push/subscription', { endpoint }),
+  },
+  /** Amigos (só com login): código de amigo, pedidos, status online e convites para partida. */
+  friends: {
+    /** A lista também conta esta conta como online para os amigos. */
+    list: () => get<FriendList>('/api/friends'),
+    request: (code: string) => send<{ id: string; name: string; status: 'pending' | 'accepted' }>('POST', '/api/friends/requests', { code }),
+    accept: (id: string) => send<{ id: string; status: 'accepted' }>('POST', `/api/friends/${encodeURIComponent(id)}/accept`),
+    /** Recusar um pedido, cancelar o que enviei ou desfazer a amizade. */
+    remove: (id: string) => send<void>('DELETE', `/api/friends/${encodeURIComponent(id)}`),
+    /** Avisa o amigo (push e tela inicial) da sala privada que acabei de criar. */
+    invite: (id: string, seat: OnlineSeat) => send<{ ok: true }>('POST', `/api/friends/${encodeURIComponent(id)}/invite`, seat),
+    /** Chama o amigo para a mesa do Yonko em que tenho lugar (a sala de espera). */
+    inviteYonko: (id: string, seat: Pick<YonkoSeatRef, 'id' | 'token'>) =>
+      send<{ ok: true }>('POST', `/api/friends/${encodeURIComponent(id)}/invite`, { tableId: seat.id, token: seat.token }),
+    declineInvite: (code: string) => send<void>('DELETE', `/api/friends/invites/${encodeURIComponent(code)}`),
   },
   me: () => get<{ user: User | null }>('/api/auth/me'),
   /** Troca o ID token do botão do Google por uma sessão (cookie). */
@@ -482,12 +819,20 @@ export const api = {
   setPicture: (image: string) => send<{ user: User }>('PUT', '/api/auth/me/picture', { image }),
   /** Remove a foto enviada: volta a valer a do Google. */
   removePicture: () => send<{ user: User }>('DELETE', '/api/auth/me/picture'),
+  /** Logo de quem transmite no playmat da mesa lateral (data URL já reduzida; ver `picture.ts`). */
+  setPlaymatLogo: (image: string) => send<{ user: User }>('PUT', '/api/auth/me/playmat-logo', { image }),
+  /** Tira a logo enviada: o playmat volta a mostrar a padrão. */
+  removePlaymatLogo: () => send<{ user: User }>('DELETE', '/api/auth/me/playmat-logo'),
   decks: () => get<DeckSummary[]>('/api/decks'),
   deck: (id: string) =>
     get<{ deck: DeckList & { kind: DeckSummary['kind']; mine: boolean }; cards: ApiCard[]; summary: DeckSummary }>(
       `/api/decks/${encodeURIComponent(id)}`,
     ),
+  /** Versões do deck, da mais nova para a mais antiga (roadmap C2). */
+  deckVersions: (id: string) => get<{ deckId: string; total: number; versions: DeckVersion[] }>(`/api/decks/${encodeURIComponent(id)}/versions`),
   cards: () => get<ApiCard[]>('/api/cards'),
+  /** Spoilers que chegaram nos últimos `days` dias, do mais novo para o mais antigo (cartão de dicas da espera). */
+  recentSpoilers: () => get<{ days: number; cards: Array<ApiCard & { addedAt: string }> }>('/api/spoilers/recent'),
   coverage: () => get<{ total: CoverageRow; sets: CoverageRow[] }>('/api/coverage'),
   /** Perfil Dev: lacunas do leitor automático (resumo, cartas e as novas com ⚙). */
   cardGaps: () => get<GapSummary>('/api/dev/card-gaps'),
@@ -518,6 +863,12 @@ export const api = {
   saveMatch: (m: MatchUpload) => send<{ id: number }>('POST', '/api/matches', m).catch(() => undefined),
   player: () => get<PlayerProfile | null>('/api/players/me'),
   rename: (name: string) => send<PlayerProfile>('PUT', '/api/players/me', { name }),
+  /** Perfil público (roadmap E1): a página aberta por `/?perfil=<id>`, o replay de uma partida dele e o que aparece. */
+  profiles: {
+    get: (id: string) => get<PublicProfile>(`/api/profiles/${encodeURIComponent(id)}`),
+    replay: (id: string, matchId: number) => get<Record<string, unknown>>(`/api/profiles/${encodeURIComponent(id)}/matches/${matchId}/replay`),
+    save: (settings: Partial<ProfileSettings>) => send<{ id: string; settings: ProfileSettings }>('PUT', '/api/players/me/profile', settings),
+  },
   statsMeta: () => get<StatsMeta>('/api/stats/meta'),
   stats: (f: StatsQuery) => get<StatsOverview>(`/api/stats?${statsQs(f)}`),
   cardStats: (f: StatsQuery) => get<CardStatsResponse>(`/api/stats/cards?${statsQs(f)}`),
@@ -528,6 +879,8 @@ export const api = {
     ),
   /** Decks de um Líder: cartas no deck, deck médio e decks populares (com os filtros das estatísticas). */
   leaderDecks: (f: StatsQuery) => get<LeaderDecksResponse>(`/api/stats/decks?${statsQs(f)}`),
+  /** Números de um Líder para as sugestões do construtor (C3); a comparação com o deck roda no navegador. */
+  leaderSuggestions: (f: StatsQuery) => get<LeaderSuggestionsResponse>(`/api/stats/suggestions?${statsQs(f)}`),
   trend: (f: StatsQuery, weeks = 6) => get<TrendResponse>(`/api/stats/trend?${statsQs({ ...f, weeks: String(weeks) })}`),
   /** Meta global (TCG Matchmaking): Líderes e matchups de uma fila (sem fila: a primeira). */
   globalStats: (queue?: string) => get<GlobalStats>(`/api/stats/global${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`),
@@ -539,6 +892,36 @@ export const api = {
   /** O mesmo Líder nas partidas daqui (no formato da fila) e na fila deles. */
   globalCompare: (queue: string, format?: string) =>
     get<GlobalCompare>(`/api/stats/global/compare?queue=${encodeURIComponent(queue)}${format ? `&format=${encodeURIComponent(format)}` : ''}`),
+  /** Selado (Pré-release): os boosters abertos de quem pede e o deck montado com eles. */
+  sealed: {
+    sets: () => get<{ packs: number; deckSize: number; rush?: { min: number; max: number }; sets: SealedSetInfo[] }>('/api/sealed/sets'),
+    pools: () => get<SealedPoolSummary[]>('/api/sealed/pools'),
+    /** Uma coleção: Selado. Várias: Pack Rush (cada booster sorteado entre elas). */
+    open: (sets: string[]) => send<SealedPool>('POST', '/api/sealed/pools', sets.length > 1 ? { sets } : { set: sets[0] }),
+    pool: (id: string) => get<SealedPool>(`/api/sealed/pools/${encodeURIComponent(id)}`),
+    saveDeck: (id: string, deck: SealedDeck) => send<SealedPool>('PUT', `/api/sealed/pools/${encodeURIComponent(id)}/deck`, deck),
+    remove: (id: string) => send<void>('DELETE', `/api/sealed/pools/${encodeURIComponent(id)}`),
+    /** Deck do bot para o treino no navegador: ele abre os próprios boosters da mesma coleção. */
+    botDeck: (id: string) => send<SealedDeck & { name: string }>('POST', `/api/sealed/pools/${encodeURIComponent(id)}/bot`),
+  },
+  /** Draft: pod de 8 (bots nos lugares vazios); cada um fica com uma carta do booster e passa o resto. */
+  draft: {
+    active: () => get<{ pod: Pick<DraftPod, 'id' | 'code' | 'sets' | 'status'> | null }>('/api/draft/active'),
+    cube: () => get<{ cube: CubeInfo | null }>('/api/draft/cube'),
+    /** `cube`: Draft Cubo (os boosters saem do Cubo em uso, e `sets` não conta). */
+    create: (sets: string[], cube = false) => send<DraftPod>('POST', '/api/draft/pods', cube ? { cube: true } : { sets }),
+    join: (code: string) => send<DraftPod>('POST', '/api/draft/pods/join', { code }),
+    pod: (id: string) => get<DraftPod>(`/api/draft/pods/${encodeURIComponent(id)}`),
+    start: (id: string) => send<DraftPod>('POST', `/api/draft/pods/${encodeURIComponent(id)}/start`),
+    pick: (id: string, card: string) => send<DraftPod>('POST', `/api/draft/pods/${encodeURIComponent(id)}/pick`, { card }),
+    leave: (id: string) => send<void>('POST', `/api/draft/pods/${encodeURIComponent(id)}/leave`),
+  },
+  /** Desafio do dia: o enunciado e a mesa de hoje; cada jogada refaz a tentativa no servidor. */
+  daily: {
+    /** `brief`: sem a mesa (o cartão da home). */
+    today: (brief = false) => get<DailyToday>(`/api/daily${brief ? '?brief=1' : ''}`),
+    play: (day: string, actions: Action[]) => send<DailyPlay>('POST', '/api/daily/play', { day, actions }),
+  },
   tutorial: {
     progress: () => get<TutorialProgressDto>('/api/tutorial/progress'),
     saveProgress: (p: { done: string[]; dismissed: boolean; completed: boolean; reset?: boolean }) => send<TutorialProgressDto>('PUT', '/api/tutorial/progress', p),
@@ -546,9 +929,32 @@ export const api = {
     event: (lesson: string, event: TutorialEventKind, step = '') => send<void>('POST', '/api/tutorial/events', { lesson, event, step }).catch(() => undefined),
   },
   admin: {
+    /** Editor de desafios do dia: os desafios (catálogo e Administração), salvar um conferido e apagar um que não saiu. */
+    daily: {
+      challenges: () => get<AdminDailyQueue>('/api/admin/daily/challenges'),
+      /** Um desafio inteiro (com a solução gravada, nos da Administração), para editar ou duplicar. */
+      challenge: (id: string) => get<AdminDailyDetail>(`/api/admin/daily/challenges/${encodeURIComponent(id)}`),
+      save: (body: AdminDailyBody) => send<{ id: string; next: number }>('POST', '/api/admin/daily/challenges', body),
+      update: (id: string, body: AdminDailyBody) => send<{ id: string }>('PUT', `/api/admin/daily/challenges/${encodeURIComponent(id)}`, body),
+      remove: (id: string) => send<void>('DELETE', `/api/admin/daily/challenges/${encodeURIComponent(id)}`),
+      /** Fixa (ou solta, com null) a data em que o desafio sai. */
+      pin: (id: string, day: string | null) => send<{ id: string; day: string | null }>('PUT', `/api/admin/daily/challenges/${encodeURIComponent(id)}/pin`, { day }),
+      /** Ordem manual dos que ainda não saíram. */
+      order: (order: string[]) => send<{ queue: string[] }>('PUT', '/api/admin/daily/queue', { order }),
+    },
     tutorial: (days = 30) => get<{ days: number; since: string; lessons: TutorialFunnel[] }>(`/api/admin/tutorial?days=${days}`),
+    /** Monitoramento (A2): erros do servidor e do navegador, canais SSE e o processo. */
+    monitor: {
+      get: (resolved = false) => get<MonitorPanel>(`/api/admin/monitor${resolved ? '?resolved=1' : ''}`),
+      /** Lança um erro no servidor (a resposta é um 500 de propósito). */
+      testError: () => send<void>('POST', '/api/admin/monitor/test-error'),
+      resolve: (id: string) => send<{ ok: true }>('POST', `/api/admin/monitor/errors/${encodeURIComponent(id)}/resolve`),
+      clear: (all = false) => send<{ removed: number }>('DELETE', `/api/admin/monitor/errors${all ? '?all=1' : ''}`),
+    },
     users: (q = '') => get<AdminUser[]>(`/api/admin/users?q=${encodeURIComponent(q)}`),
     setRole: (id: string, role: Role) => send<User>('PUT', `/api/admin/users/${encodeURIComponent(id)}/role`, { role }),
+    /** Entra no (ou sai do) Time do bot. */
+    setTeam: (id: string, team: boolean) => send<User>('PUT', `/api/admin/users/${encodeURIComponent(id)}/team`, { team }),
     /** Plano dado à mão; `until` "AAAA-MM-DD" ou null (sem prazo). */
     setSupporter: (id: string, tier: SupporterTier | null, until: string | null) =>
       send<Pick<AdminUser, 'id' | 'supporterTier' | 'supporterUntil' | 'supporterSource'>>('PUT', `/api/admin/users/${encodeURIComponent(id)}/supporter`, {
@@ -565,11 +971,6 @@ export const api = {
   },
   sponsors: (placement?: 'tournaments' | 'home') =>
     get<{ sponsors: PublicSponsor[]; contactUrl: string | null }>(`/api/sponsors${placement ? `?placement=${placement}` : ''}`),
-  /** Acesso ao site (homologação só para apoiadores). */
-  access: () =>
-    get<{ mode: 'open' | 'supporters'; allowed: boolean; reason: 'open' | 'login' | 'admin' | 'supporter' | 'remote' | 'denied' | 'unverified'; homeUrl: string | null }>(
-      '/api/access',
-    ),
   support: {
     info: () => get<SupportInfo>('/api/support'),
     supporters: () => get<Array<{ name: string; tier: SupporterTier }>>('/api/support/supporters'),
@@ -579,7 +980,10 @@ export const api = {
       send<{ isBacker: boolean; isPaidThisMonth: boolean; tier: SupporterTier | null; until: string | null }>('POST', '/api/support/apoiase/sync'),
   },
   tournaments: {
-    list: () => get<{ tournaments: TournamentSummary[]; canCreate: boolean; organize: OrganizeLimits | null }>('/api/tournaments'),
+    list: () => get<{ tournaments: TournamentSummary[]; canCreate: boolean; organize: OrganizeLimits | null; canChamber?: boolean }>('/api/tournaments'),
+    /** Sala do Tempo: os eventos simuláveis (só para quem é do Time). */
+    chamberPresets: () => get<{ presets: ChamberPreset[]; botRooms: boolean; minPlayers: number; maxPlayers: number }>('/api/tournaments/chamber/presets'),
+    createChamber: (input: ChamberInput) => send<TournamentDetail>('POST', '/api/tournaments/chamber', input),
     /** Painel do meta: torneios encerrados no formato e nos últimos `days` dias (sem: todos). */
     meta: (q: { format?: FormatId; days?: number } = {}) =>
       get<TournamentMeta>(`/api/tournaments/meta?${new URLSearchParams({ ...(q.format ? { format: q.format } : {}), ...(q.days ? { days: String(q.days) } : {}) })}`),
@@ -602,6 +1006,12 @@ export const api = {
     ready: (id: string, matchId: number, ready: boolean) =>
       send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/ready`, { ready }),
     lobby: (id: string) => get<TournamentLobby>(`/api/tournaments/${encodeURIComponent(id)}/lobby`),
+    /** Chat do lobby: as últimas mensagens (sem novidade, o navegador reaproveita a resposta pelo ETag). */
+    chat: (id: string) => get<LobbyChat>(`/api/tournaments/${encodeURIComponent(id)}/chat`),
+    /** Manda uma mensagem (o servidor censura palavrões) e devolve a conversa já com ela. */
+    chatSend: (id: string, text: string) => send<LobbyChat>('POST', `/api/tournaments/${encodeURIComponent(id)}/chat`, { text }),
+    /** Apaga uma mensagem: quem escreveu, um Judge ou o organizador. */
+    chatRemove: (id: string, messageId: number) => send<LobbyChat>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/chat/${messageId}`),
     addJudge: (id: string, player: string) => send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}/judges`, { player }),
     removeJudge: (id: string, userId: string) =>
       send<TournamentDetail>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/judges/${encodeURIComponent(userId)}`),
@@ -615,6 +1025,9 @@ export const api = {
      */
     call: (id: string, matchId: number, report?: { reason?: CallReason; details?: string; logIndex?: number }) =>
       send<{ callId: number }>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/call`, report ?? {}),
+    /** O Judge (ou o organizador) aplica a derrota neste jogo ao jogador que desconectou e não voltou. */
+    loss: (id: string, matchId: number, userId: string, note?: string) =>
+      send<void>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/loss`, { userId, ...(note ? { note } : {}) }),
     /** O chamado aberto da partida, para o painel do Judge (null = nenhum). */
     callInfo: (id: string, matchId: number) => get<{ call: JudgeCall | null }>(`/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/call`),
     /** O Judge (ou o organizador) retoma a partida, com o desfecho do chamado e o relato ao organizador. */
@@ -629,9 +1042,6 @@ export const api = {
       ),
     /** Todas as jogadas da partida em andamento, com o que cada jogador escolheu (Judge e organizador). */
     plays: (id: string, matchId: number) => get<JudgePlays>(`/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/plays`),
-    /** Desfaz as jogadas: ficam só as primeiras `to` (`seq`: a versão da mesa que o Judge vê). */
-    undo: (id: string, matchId: number, seq: number, to: number, note: string) =>
-      send<{ actionCount: number }>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/undo`, { seq, to, note }),
     /** Correção do Judge pelo lado de `player`: ferramenta manual (`op`) ou resposta no lugar dele (`action`). */
     judgeAction: (id: string, matchId: number, body: { seq: number; player: PlayerId; note: string; op?: ManualOp; action?: JudgeAnswer }) =>
       send<{ actionCount: number }>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/judge-action`, body),
@@ -683,6 +1093,35 @@ export const api = {
       get<{ replay: Record<string, unknown>; cards: ApiCard[]; origins: string[] }>(`/api/replay/${id}?t=${encodeURIComponent(token)}`),
     report: (id: number, form: ReportForm) => send<MatchReport>('POST', `/api/matches/${id}/report`, form),
   },
+  /** Bot do Time: os decks do meta (guia e perfil), as correções (marcações de jogadas e notas) e a caixa de correções. */
+  bot: {
+    profiles: () => get<{ decks: MetaDeckInfo[] }>('/api/bot/profiles'),
+    /** `leader`: num deck que não é do meta, o perfil do deck do meta com o mesmo Líder. */
+    profile: (id: string, leader?: string) =>
+      get<MetaDeckInfo & { profile: DeckProfile | null; guide: string | null }>(
+        `/api/bot/profiles/${encodeURIComponent(id)}${leader ? `?leader=${encodeURIComponent(leader)}` : ''}`,
+      ),
+    /** Salva o guia (markdown) e/ou o perfil (JSON; o servidor confere); null volta ao arquivo. Só admin. */
+    saveProfile: (id: string, patch: { guide?: string | null; profile?: unknown }) =>
+      send<MetaDeckInfo & { profile: DeckProfile | null; guide: string | null }>('PUT', `/api/bot/profiles/${encodeURIComponent(id)}`, patch),
+    /** O deck provável de um Líder (D2): o bot do navegador deduz a mão do oponente por ele. */
+    handGuess: (leader: string) => get<{ guess: DeckGuess | null }>(`/api/bot/hand-guess?leader=${encodeURIComponent(leader)}`),
+    /** O agente fora da partida está ligado neste servidor. */
+    agent: () => get<{ enabled: boolean }>('/api/bot/agent'),
+    /** Agente: o guia vira um rascunho de perfil com as justificativas (não salva). Só admin. */
+    generateProfile: (id: string) => send<{ profile: DeckProfile; why: Record<string, string> }>('POST', `/api/bot/profiles/${encodeURIComponent(id)}/generate`, {}),
+    /** Agente: a partida do bot comparada com o guia do deck. Só admin. */
+    reviewMatch: (matchId: number) => send<{ deckId: string | null; review: string }>('POST', `/api/bot/matches/${matchId}/review`, {}),
+    feedback: (matchId: number, form: { level?: BotLevel; rating?: number; comment?: string; marks?: FeedbackMark[]; report?: string }) =>
+      send<{ ids: number[]; reportId: number | null }>('POST', '/api/bot/feedback', { matchId, ...form }),
+    /** Relatórios das partidas (`used`: false = só os ainda não usados). */
+    reports: (used?: boolean) => get<{ reports: BotReportItem[] }>(`/api/bot/reports${used === undefined ? '' : `?used=${used ? 1 : 0}`}`),
+    /** Marca (ou desmarca) um relatório como já usado para melhorar o bot. Só admin. */
+    setReportUsed: (id: number, used: boolean) => send<BotReportItem>('PUT', `/api/bot/reports/${id}`, { used }),
+    /** O pacote para o Claude: os relatórios, o guia e o perfil dos decks e os replays (markdown). */
+    reportPackage: (ids: number[]) => get<{ filename: string; content: string }>(`/api/bot/reports/package?ids=${ids.join(',')}`),
+    feedbackSummary: () => get<{ decks: FeedbackDeckSummary[] }>('/api/bot/feedback/summary'),
+  },
   reports: {
     list: (opts: { tournament?: string; status?: 'open' | 'resolved' | 'all' } = {}) =>
       get<{ reports: MatchReport[] }>(
@@ -690,14 +1129,40 @@ export const api = {
       ),
     resolve: (id: number, resolved: boolean, note?: string) => send<MatchReport>('PUT', `/api/reports/${id}`, { resolved, note }),
   },
+  /** Mesas online do Yonko (todos contra todos): ver apps/server/src/yonko/. */
+  yonko: {
+    config: () => get<{ timeBankMs: number; abandonMs: number; seats: number; minPlayers: number }>('/api/yonko/config'),
+    /** As mesas em que este navegador (ou conta) tem lugar, com o token: voltar depois de recarregar. */
+    active: () => get<YonkoSeatRef[]>('/api/yonko/active'),
+    create: (deckId: string, rules: TableRules) => send<YonkoSeatRef>('POST', '/api/yonko/tables', { deckId, rules }),
+    join: (code: string, deckId: string) => send<YonkoSeatRef>('POST', '/api/yonko/tables/join', { code, deckId }),
+    deck: (id: string, t: string, deckId: string) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/deck`, { t, deckId }),
+    ready: (id: string, t: string, ready: boolean) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/ready`, { t, ready }),
+    rules: (id: string, t: string, rules: TableRules) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/rules`, { t, rules }),
+    bot: (id: string, t: string, seat?: number) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/bot`, { t, ...(seat !== undefined ? { seat } : {}) }),
+    clear: (id: string, t: string, seat: number) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/clear`, { t, seat }),
+    start: (id: string, t: string) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/start`, { t }),
+    action: (id: string, t: string, seq: number, action: Action) =>
+      send<{ ok: true; actionCount: number }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/action`, { t, seq, action }),
+    reopen: (id: string, t: string) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/reopen`, { t }),
+    leave: (id: string, t: string) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/leave`, { t }),
+    eventsUrl: (id: string, t: string) => `/api/yonko/tables/${encodeURIComponent(id)}/events?t=${encodeURIComponent(t)}`,
+  },
   online: {
     config: () => get<{ timeBankMs: number; botRooms: boolean }>('/api/online/config'),
     active: () => get<ActiveRoom[]>('/api/online/active'),
     /** Contadores do menu; a consulta também conta este navegador como conectado. */
     stats: () => get<OnlineStats>('/api/online/stats'),
     /** Treino contra o bot transmitido: o servidor joga pelo bot e a partida aparece em "Assistir" (exige login). */
-    botRoom: (deckId: string, botDeckId: string, mode: PlayMode, first?: PlayerId) =>
-      send<{ roomId: string; token: string }>('POST', '/api/online/bot', { deckId, botDeckId, ...mode, ...(first !== undefined ? { first } : {}) }),
+    botRoom: (deckId: string, botDeckId: string, mode: PlayMode, first?: PlayerId, level?: BotLevel, personality?: BotPersonality) =>
+      send<{ roomId: string; token: string }>('POST', '/api/online/bot', {
+        deckId,
+        botDeckId,
+        ...mode,
+        ...(first !== undefined ? { first } : {}),
+        ...(level ? { level } : {}),
+        ...(personality ? { personality } : {}),
+      }),
     live: () => get<{ rooms: LiveRoom[]; hands: boolean }>('/api/online/live'),
     byCode: (code: string) => get<LiveRoom>(`/api/online/watch/${encodeURIComponent(code)}`),
     room: (roomId: string) => get<LiveRoom>(`/api/online/rooms/${encodeURIComponent(roomId)}`),
@@ -744,7 +1209,7 @@ export const api = {
     replay: (roomId: string) => get<Record<string, unknown>>(`/api/online/rooms/${roomId}/replay`),
     eventsUrl: (roomId: string, t: string) => `/api/online/rooms/${roomId}/events?t=${encodeURIComponent(t)}`,
   },
-  /** Modo transmissão (perfil Streamer ou Admin): o link da fonte do OBS e a partida da live. */
+  /** Modo transmissão (perfil Streamer, Organizador ou Admin): o link da fonte do OBS e a partida da live. */
   broadcast: {
     mine: () => get<BroadcastInfo>('/api/broadcast'),
     newKey: () => send<BroadcastInfo>('POST', '/api/broadcast/key'),
@@ -817,6 +1282,10 @@ export interface LiveRoom {
   spoilers?: boolean;
   /** Com spoilers, a coleção aceita ("Standard + EB05"); servidores antigos não mandam. */
   spoilerSet?: string | null;
+  /** No Selado, a coleção dos boosters. */
+  sealedSet?: string | null;
+  /** Sala de decks de Draft: o pod. */
+  sealedPod?: string | null;
   status: 'playing' | 'finished';
   players: Array<{
     name: string;
@@ -885,6 +1354,10 @@ export interface OnlineRoomInfo {
   spoilers?: boolean;
   /** Com spoilers, a coleção aceita ("Standard + EB05"); servidores antigos não mandam. */
   spoilerSet?: string | null;
+  /** No Selado, a coleção dos boosters. */
+  sealedSet?: string | null;
+  /** Sala de decks de Draft: o pod. */
+  sealedPod?: string | null;
   /** Jogo de uma partida de torneio; `score`: placar da série antes deste jogo, na ordem dos assentos. */
   tournament: {
     id: string;
@@ -895,15 +1368,21 @@ export interface OnlineRoomInfo {
     game: number;
     bestOf: number;
     score: number[];
+    /** Oponente desconectado há tanto tempo (ms): a mesa avisa quem ficou para chamar o Judge (servidores antigos não mandam). */
+    awayNoticeMs?: number;
+    /** Derrota automática do desconectado, na própria vez, marcada pelo organizador (ms); null = só o Judge ou o organizador decide. */
+    abandonMs?: number | null;
   } | null;
   status: 'waiting' | 'playing' | 'finished';
   /** Seu assento; null = você está assistindo. */
   you: PlayerId | null;
   /** De quem é a visão: o seu assento, ou o do streamer que transmite a própria partida (null = pública). */
   pov?: PlayerId | null;
-  players: Array<{ name: string; userId?: string | null; bounty: number; tier: string; leader: string; connected: boolean; bot: boolean; apprentice?: boolean }>;
+  /** `awayMs`: há quanto tempo o jogador está sem conexão (ms, na hora em que o estado saiu do servidor); null ou ausente = conectado. */
+  players: Array<{ name: string; userId?: string | null; bounty: number; tier: string; leader: string; connected: boolean; awayMs?: number | null; bot: boolean; apprentice?: boolean }>;
   spectators: number;
-  clock: { remaining: [number, number]; running: PlayerId | null; total: number; awaySince: number | null; paused?: boolean };
+  /** `hold`: por quantos ms (a partir deste estado) o tempo do jogador da vez ainda fica parado pela animação da última jogada. */
+  clock: { remaining: [number, number]; running: PlayerId | null; total: number; awaySince: number | null; paused?: boolean; hold?: number };
   /** Partida de torneio pausada por um chamado de Judge (`by`: assento que chamou; null = o Judge/organizador). */
   pause?: { by: PlayerId | null; at: number } | null;
   /** Modo manual do Judge: quem está corrigindo a mesa (a partida fica pausada). */
@@ -916,6 +1395,13 @@ export interface OnlineRoomInfo {
     errorCode?: string;
   } | null;
   rematch: [boolean, boolean];
+  /** Treino contra o bot: o nível do bot do servidor (servidores antigos não mandam). */
+  botLevel?: BotLevel;
+  /** Treino contra o bot: o estilo do bot (ausente = equilibrado). */
+  botPersonality?: BotPersonality;
+  /** Treino contra o bot: o deck que o bot joga (relatório do Bot do Time). */
+  botDeckId?: string | null;
+  botDeckName?: string | null;
   /** Atraso da mesa desta conexão em ms (quem vê as mãos); 0 ou ausente = ao vivo. */
   delay?: number;
   /** As mãos dos jogadores podem aparecer para quem transmite (torneio ou sala privada liberada). */
@@ -963,10 +1449,12 @@ export interface TournamentInput {
   checkIn: boolean;
   /** Com check-in: o torneio começa sozinho na hora marcada (para quando o organizador não está presente). */
   autoStart: boolean;
-  /** Quem transmite (Streamer e Admin) pode mostrar as mãos dos jogadores ao vivo, sem o atraso mínimo de 1 min. */
+  /** Quem transmite (Streamer, Organizador e Admin) pode mostrar as mãos dos jogadores ao vivo, sem o atraso mínimo de 1 min. */
   liveHands: boolean;
   /** Warnings que um jogador pode receber antes de o organizador ter de decidir a eliminação (null = sem regra). */
   maxWarnings: number | null;
+  /** Minutos desconectado, na própria vez, até a derrota automática no jogo (1 a 30); null = só o Judge ou o organizador decide. */
+  disconnectMin: number | null;
   /** Minutos para entrar na sala em cada rodada (1 a 60). */
   toleranceMin: number;
   /** Só admin: torneio do time (Torneio da Tripulação), prêmio, loja patrocinadora e inscrição antecipada de 48 h para Almirantes. */
@@ -984,6 +1472,10 @@ export interface TournamentSummary {
   spoilers?: boolean;
   /** Com spoilers, a coleção aceita ("Standard + EB05"); servidores antigos não mandam. */
   spoilerSet?: string | null;
+  /** No Selado, a coleção dos boosters. */
+  sealedSet?: string | null;
+  /** Sala de decks de Draft: o pod. */
+  sealedPod?: string | null;
   structure: TournamentStructure;
   topCut: number | null;
   status: TournamentStatus;
@@ -1004,6 +1496,69 @@ export interface TournamentSummary {
   sponsor: PublicSponsor | null;
   /** Até quando só Almirantes se inscrevem. */
   priorityUntil: string | null;
+  /** Sala do Tempo (torneio simulado do Time) e o tamanho do evento simulado. */
+  chamber?: boolean;
+  chamberSize?: number | null;
+}
+
+/** Sala do Tempo: um evento simulável (preset de `data/chamber`), com o deck que o bot joga por cada Líder. */
+export interface ChamberPreset {
+  id: string;
+  name: string;
+  description: string;
+  format: PlayFormat;
+  spoilers: boolean;
+  spoilerSet: string | null;
+  players: number;
+  rounds: number | null;
+  topCut: number | null;
+  bo3From: number | null;
+  bo5From: number | null;
+  leaders: ChamberLeaderInfo[];
+  /** Decks prontos válidos no formato entre os quais a fatia "outros" sorteia. */
+  others: number;
+}
+
+export interface ChamberLeaderInfo {
+  leader: string;
+  leaderName: string | null;
+  leaderImage?: string | null;
+  colors: string[];
+  /** Fração dos jogadores do evento (0..1). */
+  share: number;
+  /** Deck que o bot joga por este Líder (null = nenhum deck pronto válido: vira "outros"). */
+  deckId: string | null;
+  deckName: string | null;
+  /** O deck é do grupo "Decks do meta" (guia e perfil do Bot do Time). */
+  meta: boolean;
+  /** Virtuais com este Líder (depois do início). */
+  count?: number;
+}
+
+/** Sala do Tempo na página do torneio. */
+export interface ChamberInfo {
+  preset: string;
+  presetName: string;
+  description: string;
+  presetMissing: boolean;
+  size: number | null;
+  virtuals: number;
+  botRooms: boolean;
+  /** Decks prontos válidos no formato entre os quais a fatia "outros" sorteia. */
+  otherDecks: number;
+  leaders: ChamberLeaderInfo[];
+
+  others: Array<{ leader: string; leaderName: string | null; colors: string[]; count: number }>;
+}
+
+export interface ChamberInput {
+  preset: string;
+  name?: string;
+  players?: number;
+  rounds?: number | null;
+  topCut?: number | null;
+  bo3From?: number | null;
+  bo5From?: number | null;
 }
 
 /** Torneio encerrado no painel do meta. */
@@ -1175,6 +1730,8 @@ export interface TournamentLobby {
   checkInOpen: boolean;
   checkedIn: number;
   roundComplete: boolean;
+  /** O lobby tem chat (a Sala do Tempo não tem). */
+  chat: boolean;
   viewer: { userId: string | null; manage: boolean; judge: boolean };
   judges: TournamentPlayerRef[];
   warningsPending: TournamentPlayerRef[];
@@ -1186,11 +1743,40 @@ export interface TournamentLobby {
   calls: Array<{ matchId: number; table: number; roomId: string | null; openedAt: string; names: string[]; reason: CallReason | null }>;
 }
 
+/** Mensagem do chat do lobby (já censurada pelo servidor). */
+export interface LobbyChatMessage {
+  id: number;
+  userId: string;
+  name: string;
+  /** O papel de quem escreveu, na hora da mensagem. */
+  role: 'organizer' | 'judge' | 'player';
+  text: string;
+  at: string;
+}
+
+/** Chat do lobby do torneio (`GET /api/tournaments/:id/chat`). */
+export interface LobbyChat {
+  /** Muda quando alguém escreve ou apaga. */
+  rev: string;
+  /**
+   * A conta pode escrever (`ok`) ou por que não: sem login, não participa do torneio (só inscritos,
+   * Judges e o organizador escrevem) ou o chat já fechou (um tempo depois do fim do torneio).
+   */
+  post: 'ok' | 'login' | 'participants' | 'closed';
+  /** Pode apagar as mensagens dos outros (Judge e organizador); a própria, qualquer um apaga. */
+  moderate: boolean;
+  /** Tamanho máximo de uma mensagem. */
+  max: number;
+  messages: LobbyChatMessage[];
+}
+
 /** O motivo de quem chama o Judge (um toque). */
-export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'other'] as const;
+/** `disconnect`: o oponente desconectou e não voltou (o chamado do aviso da mesa). `misclick` só existe nos chamados antigos. */
+export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'disconnect', 'other'] as const;
 export type CallReason = (typeof CALL_REASONS)[number];
 /** O desfecho com que o Judge fecha o chamado; os de erro do app abrem o chamado de ajuste da plataforma. */
-export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'other'] as const;
+/** `disconnect_back`: o Judge esperou o desconectado e a partida seguiu; `disconnect_loss`: aplicou a derrota no jogo (o chamado fecha sozinho). */
+export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'other'] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 export const APP_OUTCOMES: readonly CallOutcome[] = ['app_fixed', 'app_unfixed'];
 
@@ -1206,8 +1792,7 @@ export interface JudgeCall {
   /** A jogada apontada (posição da ação, a mesma de `JudgePlay.count`) e o turno dela. */
   play: number | null;
   playTurn: number | null;
-  /** O que o Judge já fez desde que o chamado abriu: jogadas desfeitas e correções na mesa. */
-  undone: number;
+  /** Correções que o Judge já fez na mesa desde que o chamado abriu. */
   fixes: number;
 }
 
@@ -1243,13 +1828,14 @@ export interface TournamentIncidents {
     revokedAt: string | null;
     match: { round: number; table: number; names: Array<string | null> } | null;
   }>;
-  /** Modo manual do Judge: entrar/sair, desfazer jogadas e correções (as mais recentes primeiro). */
+  /** Modo manual do Judge: entrar/sair e correções, as mais recentes primeiro (`undo`: o desfazer, que só existe nos torneios antigos). */
   interventions?: Array<{
     id: number;
     matchId: number;
     game: number;
     role: 'admin' | 'dev' | 'organizer' | 'judge';
-    kind: 'manual_on' | 'manual_off' | 'undo' | 'judge_action';
+    /** `loss`: derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`). */
+    kind: 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss';
     payload: unknown;
     removedCount: number;
     note: string | null;
@@ -1259,7 +1845,7 @@ export interface TournamentIncidents {
   }>;
 }
 
-/** Uma jogada da partida, para o Judge: desfazer até `count` volta para antes dela. */
+/** Uma jogada da partida, para o Judge (`count`: a posição da ação na partida). */
 export interface JudgePlay {
   count: number;
   turn: number;
@@ -1273,6 +1859,8 @@ export interface JudgePlay {
   logFrom: number;
   /** Resposta dada pelo Judge no lugar do jogador: o nome de quem respondeu. */
   by?: string;
+  /** Milissegundos desde a jogada anterior (toque duplo: resposta vazia poucos centésimos depois). */
+  sinceMs?: number;
 }
 
 /** As jogadas de uma partida, com os nomes e textos só das cartas citadas (nunca a seed). */
@@ -1302,6 +1890,12 @@ export type JudgeAnswer =
 export interface TournamentPlayerRef {
   userId: string;
   name: string;
+  /** Sala do Tempo: jogador virtual (o bot joga por ele) e o Líder de cada lado (públicos desde o início). */
+  virtual?: boolean;
+  leader?: string | null;
+  leaderName?: string | null;
+  leaderImage?: string | null;
+  colors?: string[];
 }
 
 export interface TournamentMatchInfo {
@@ -1318,8 +1912,8 @@ export interface TournamentMatchInfo {
   /** none = derrota dupla (W.O. duplo ou lançada pelo organizador); loss = inscrição atrasada (derrota sem oponente). */
   result: TournamentResult | 'bye' | 'none' | 'loss' | null;
   winner: string | null;
-  /** game = sala online; drop = desistência; noshow = W.O. automático; late = inscrição atrasada. */
-  reportedBy: 'game' | 'bye' | 'drop' | 'noshow' | 'late' | 'organizer' | null;
+  /** game = sala online; drop = desistência; noshow = W.O. automático; late = inscrição atrasada; sim = mesa só de virtuais (Sala do Tempo). */
+  reportedBy: 'game' | 'bye' | 'drop' | 'noshow' | 'late' | 'sim' | 'organizer' | null;
   roomId: string | null;
   /** Situação da sala online (null = nenhuma sala aberta agora). */
   room: 'waiting' | 'playing' | 'finished' | null;
@@ -1407,6 +2001,12 @@ export interface TournamentStanding {
   inElim: boolean;
   elimWins: number;
   alive: boolean;
+  /** Sala do Tempo: jogador virtual e o Líder de cada um. */
+  virtual?: boolean;
+  leader?: string | null;
+  leaderName?: string | null;
+  leaderImage?: string | null;
+  colors?: string[];
 }
 
 export type TournamentStage = 'swiss' | 'elim';
@@ -1515,6 +2115,10 @@ export interface TournamentDetail {
   spoilers?: boolean;
   /** Com spoilers, a coleção aceita ("Standard + EB05"); servidores antigos não mandam. */
   spoilerSet?: string | null;
+  /** No Selado, a coleção dos boosters. */
+  sealedSet?: string | null;
+  /** Sala de decks de Draft: o pod. */
+  sealedPod?: string | null;
   structure: TournamentStructure;
   swissBestOf: number;
   topCut: number | null;
@@ -1540,6 +2144,8 @@ export interface TournamentDetail {
   liveHands?: boolean;
   /** Warnings até o organizador ter de decidir a eliminação (null = sem regra). */
   maxWarnings: number | null;
+  /** Minutos desconectado, na própria vez, até a derrota automática no jogo; null = só o Judge ou o organizador decide (servidores antigos não mandam). */
+  disconnectMin?: number | null;
   checkInMs: number;
   toleranceMin: number;
   toleranceMs: number;
@@ -1624,14 +2230,33 @@ export interface TournamentDetail {
     /** Lista do deck: só para o organizador, o próprio jogador e, no fim, para todos. */
     deck: { name: string; leader: string; cards: Array<{ id: string; count: number; name: string | null }> } | null;
   }>;
-  rounds: Array<{ round: number; stage: TournamentStage; label: string; bestOf: number; matches: TournamentMatchInfo[] }>;
+  rounds: Array<{
+    round: number;
+    stage: TournamentStage;
+    label: string;
+    bestOf: number;
+    /** Mesas da rodada (todas) e, na Sala do Tempo, quantas só de virtuais saíram no sorteio (a lista traz só as com humano). */
+    tables?: number;
+    virtualTables?: number;
+    matches: TournamentMatchInfo[];
+  }>;
   standings: TournamentStanding[];
+  /** Jogadores classificados (Sala do Tempo: `standings` é um recorte). */
+  standingsTotal?: number;
+  /** Sala do Tempo (torneio simulado do Time); null nos torneios comuns. */
+  chamber?: ChamberInfo | null;
+
   /** Todas as partidas da rodada atual têm resultado. */
   roundComplete: boolean;
   /** O que o botão de avançar faz: outra rodada do suíço, o top cut, a próxima fase da chave ou encerrar. */
   next: 'swiss' | 'cut' | 'elim' | 'finish' | null;
   /** Relatos abertos dos jogadores (só para quem gerencia). */
   openReports: number;
+  /**
+   * Início automático, para o Judge e o organizador: o que segura a próxima rodada quando esta terminar
+   * (relatos não resolvidos, chamados de Judge abertos, warnings à espera); null = nada segura, ou sem início automático.
+   */
+  autoNextHold: { reports: number; calls: number; warnings: string[] } | null;
 }
 
 /** Vitórias necessárias numa melhor de N. */
@@ -1673,6 +2298,56 @@ export interface PlayerProfile {
   apprentice?: boolean;
 }
 
+/** O que o jogador mostra no perfil público. */
+export interface ProfileSettings {
+  /** false = o link não abre para os outros. */
+  visible: boolean;
+  leaders: boolean;
+  matches: boolean;
+  /** Replays das partidas recentes (contra pessoas, só se o oponente também libera os dele). */
+  replays: boolean;
+  /** Ids dos decks mostrados (até 6). */
+  decks: string[];
+}
+
+export interface PublicProfileMatch {
+  id: number;
+  playedAt: string;
+  queue: string;
+  format: string;
+  leader: string;
+  oppLeader: string;
+  /** Do oponente só sai se era bot ou pessoa (nunca o nome). */
+  oppController: 'human' | 'bot';
+  won: boolean;
+  draw: boolean;
+  wentFirst: boolean;
+  turns: number | null;
+  /** Variação da recompensa na ranqueada. */
+  bountyDelta: number | null;
+  /** O replay pode ser aberto. */
+  replay: boolean;
+}
+
+/** Perfil público (`GET /api/profiles/:id`); as seções que o jogador escondeu vêm null. */
+export interface PublicProfile {
+  id: string;
+  name: string;
+  bounty: number;
+  tier: string;
+  rankedGames: number;
+  /** Desde quando o jogador existe (ISO). */
+  since: string;
+  record: { games: number; wins: number } | null;
+  leaders: Array<{ leader: string; games: number; wins: number }> | null;
+  matches: PublicProfileMatch[] | null;
+  decks: Array<DeckList & { games: number; wins: number }>;
+  /** Quem pede é o dono (aí vem `settings`). */
+  mine: boolean;
+  settings?: ProfileSettings;
+  cards: Record<string, { name: string; category: string; colors: string[]; imageUrl?: string }>;
+}
+
 /** Progresso do tutorial gravado no servidor (conta ou navegador). */
 export interface TutorialProgressDto {
   done: string[];
@@ -1712,7 +2387,7 @@ export interface WinCount {
 }
 
 export interface StatsMeta {
-  /** Estatísticas Pro liberadas para quem pede (plano Tripulante ou acima, ou servidor sem apoio configurado). */
+  /** Estatísticas Pro liberadas para quem pede (plano Capitão ou acima, ou servidor sem apoio configurado). */
   pro: boolean;
   /** O servidor separa as estatísticas gerais (casual) das Pro (ranqueada e torneios). */
   proGate: boolean;
@@ -1784,6 +2459,12 @@ export interface TrendResponse {
   weeks: string[];
   rows: Array<WinCount & { week: string; leader: string }>;
   cards: Record<string, CardInfo>;
+}
+
+export interface LeaderSuggestionsResponse extends LeaderNumbers {
+  /** `casual`: estatísticas gerais (só partidas casuais); `all`: Estatísticas Pro (todas as filas). */
+  scope: 'casual' | 'all';
+  minGames: number;
 }
 
 export interface LeaderDecksResponse {
@@ -1883,4 +2564,104 @@ function statsQs(f: StatsQuery): string {
     } else q.set(k, v === true ? '1' : String(v));
   }
   return q.toString();
+}
+
+// ------------------------------------------------------------------ desafio do dia
+
+export type DailyStatus = 'playing' | 'solved' | 'failed';
+export interface DailyDefense {
+  eventCounters: boolean;
+  triggers: boolean;
+}
+export interface DailyResult {
+  attempts: number;
+  solved: boolean;
+}
+export interface DailyStreak {
+  current: number;
+  best: number;
+  solved: number;
+}
+export interface DailyToday {
+  day: string;
+  number: number;
+  challenge: {
+    id: string;
+    goal: 'lethal' | 'survive';
+    level: 1 | 2 | 3;
+    revealHand: boolean;
+    /** "Sobreviva": a ordem dos ataques do oponente (número da carta ou 'leader'). */
+    attacks: Array<{ attacker: string; target: string }>;
+    /** "Ache o letal": o que o oponente faz na defesa além de bloquear e usar o Counter dos Personagens. */
+    defense: DailyDefense;
+    /** Enunciado livre por idioma (null = nenhum). */
+    intro: Partial<Record<string, string>> | null;
+  };
+  /** A mesa no começo, como o jogador a vê (sem `brief`). */
+  view?: GameState;
+  stats: DailyDayStats;
+  result: DailyResult;
+  streak: DailyStreak;
+  history: Array<{ day: string; number: number; attempts: number; solved: boolean }>;
+}
+export interface DailyPlay {
+  day: string;
+  status: DailyStatus;
+  applied: number;
+  error?: { index: number; message: string };
+  view: GameState;
+  result: DailyResult;
+  streak: DailyStreak;
+}
+
+/** Números de um dia do desafio: abriram, tentaram, resolveram e a média de tentativas de quem resolveu. */
+export interface DailyDayStats {
+  opened: number;
+  players: number;
+  solvers: number;
+  avgAttempts: number | null;
+}
+
+/** Desafio na lista do editor (sem a solução). `next`: posição na fila automática (0 = o próximo; -1 = com data fixa). */
+export interface AdminDailyChallenge {
+  id: string;
+  source: 'catalog' | 'admin';
+  goal: 'lethal' | 'survive';
+  level: 1 | 2 | 3;
+  decks: string[];
+  leaders: Array<{ id: string; name: string }>;
+  note: string | null;
+  createdAt: string | null;
+  days: string[];
+  next: number;
+  pinnedDay: string | null;
+}
+
+export interface AdminDailyQueue {
+  today: string;
+  /** Fila automática (ids), do próximo a sair em diante. */
+  queue: string[];
+  /** Datas fixas por vir. */
+  pinned: Array<{ day: string; challengeId: string }>;
+  /** Últimos dias publicados, com os números. */
+  published: Array<{ day: string; challenge_id: string; number: number } & DailyDayStats>;
+  challenges: AdminDailyChallenge[];
+}
+
+export interface AdminDailyBody {
+  spec: Omit<ChallengeSpec, 'id'>;
+  solution: Action[];
+  wrong: Action[] | null;
+  note?: string;
+  allowManual?: boolean;
+}
+
+export interface AdminDailyDetail {
+  id: string;
+  source: 'catalog' | 'admin';
+  spec: Omit<ChallengeSpec, 'id'>;
+  solution: Action[] | null;
+  wrong: Action[] | null;
+  note: string | null;
+  published: boolean;
 }

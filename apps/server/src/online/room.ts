@@ -8,6 +8,10 @@
 // enquanto uma ação ou decisão está com ele (actingPlayer). Sem tempo, ele perde.
 // Se o jogador da vez ficar desconectado por ABANDON_MS, perde por abandono.
 //
+// Nas partidas de torneio não há esse limite: com o oponente desconectado há AWAY_NOTICE_MS, quem
+// ficou na mesa é avisado para chamar o Judge, que decide se espera ou aplica a derrota (`judgeLoss`).
+// O organizador pode, se quiser, marcar um tempo para a derrota automática (`RoomTournament.disconnectMs`).
+//
 // Espectadores: conexões sem assento recebem a visão pública (viewFor com viewer
 // null). Quem tem perfil de streamer ou admin pode pedir para ver também as mãos dos
 // dois jogadores (as cartas das mãos entram como "extra" na visão pública); decks e
@@ -37,6 +41,11 @@ import {
   type CardData,
   type CardDef,
   type CardEngineText,
+  type BotExplanation,
+  type BotLevel,
+  type BotPersonality,
+  type DeckGuess,
+  type DeckProfile,
   chooseBotAction,
   createAliases,
   createGame,
@@ -46,6 +55,7 @@ import {
   IllegalActionError,
   type LogEntry,
   type ManualOp,
+  motionHoldMs,
   type Pending,
   type PlayerId,
   REPLAY_VERSION,
@@ -54,14 +64,18 @@ import {
 } from '@gumgum/engine';
 import { type ErrorParams, fail } from '../errors';
 import type { PlayFormat } from '../stats/catalog';
-import { censor } from './profanity';
+import { chatPace, chatText, chatTooFast } from './chat-rules';
 
 export const TIME_BANK_MS = 17 * 60_000 + 30_000;
-/** Jogador da vez desconectado por este tempo perde por abandono. */
+/** Jogador da vez desconectado por este tempo perde por abandono (fora dos torneios: ver `Room.abandonMs`). */
 export const ABANDON_MS = 2 * 60_000;
+/** Torneio: com o oponente desconectado há este tempo, quem ficou na mesa é avisado para chamar o Judge. */
+export const AWAY_NOTICE_MS = 30_000;
 /** Limite de ações por assento numa janela de RATE_WINDOW_MS. */
 const RATE_LIMIT = 60;
 const RATE_WINDOW_MS = 10_000;
+/** Escolha vazia menos de tanto depois da jogada anterior: provável toque duplo (log do servidor). */
+const QUICK_SKIP_MS = 1500;
 const MAX_ACTIONS = 5000;
 /** Respostas que o Judge dá no lugar do jogador, no modo manual (`Room.judgeAct`). */
 const JUDGE_ANSWERS = ['choose', 'answer', 'option', 'pass', 'manualDone', 'endTurn'] as const;
@@ -90,11 +104,8 @@ export interface DiceThrow {
 export const EMOTES = ['hello', 'gg', 'nice', 'think', 'wow', 'oops', 'thanks', 'hurry'] as const;
 export type EmoteId = (typeof EMOTES)[number];
 
-/** Tamanho máximo de uma mensagem do chat da partida. */
+/** Tamanho máximo de uma mensagem do chat da partida (o ritmo, por assento, está em chat-rules.ts). */
 export const CHAT_MAX_LENGTH = 120;
-/** Chat: intervalo mínimo entre mensagens e teto por minuto, por assento. */
-const CHAT_MIN_INTERVAL_MS = 1500;
-const CHAT_PER_MINUTE = 10;
 
 /**
  * private = sala com código; casual e ranked = filas; bot = treino contra o bot do
@@ -120,7 +131,18 @@ export interface RoomTournament {
   firstUserId?: string | null;
   /** O organizador liberou as mãos ao vivo para quem transmite (sem o atraso mínimo; ver `Room.handsLive`). */
   liveHands?: boolean;
+  /**
+   * Derrota automática do jogador desconectado, na própria vez, depois de tantos ms (escolha do organizador).
+   * null ou ausente = sem derrota automática: só o Judge ou o organizador decide (ver `Room.abandonMs`).
+   */
+  disconnectMs?: number | null;
+  /**
+   * Sala do Tempo: a mesa é contra um jogador virtual, jogado pelo bot do servidor; este é o id dele no
+   * torneio (`v:17`), que entra como vencedor ou perdedor no placar da série (o assento do bot não tem conta).
+   */
+  virtualId?: string;
 }
+
 export type RoomStatus = 'waiting' | 'playing' | 'finished';
 
 export interface SeatInfo {
@@ -171,6 +193,10 @@ export interface RoomData {
   spoilers?: boolean;
   /** Com spoilers (fora do Livre), a coleção aceita, a próxima a ser lançada na criação ("Standard + EB05"). */
   spoilerSet?: string;
+  /** No Selado (`format: 'sealed'`), a coleção dos boosters: os dois decks saem dela. */
+  sealedSet?: string;
+  /** Sala de decks de Draft: o pod em que foram draftados (só entram decks do mesmo pod). */
+  sealedPod?: string;
   createdAt: number;
   seats: SeatInfo[];
   seed128: number[] | null;
@@ -191,6 +217,10 @@ export interface RoomData {
   tournament?: RoomTournament;
   /** Quem começa, quando não é sorteado (jogos 2+ de uma série de torneio). */
   firstPlayer?: PlayerId;
+  /** Treino contra o bot: o nível do bot do servidor (ausente = `hard`, o padrão das salas antigas). */
+  botLevel?: BotLevel;
+  /** Treino contra o bot: o estilo do bot (ausente = equilibrado; o Bot do Time não tem). */
+  botPersonality?: BotPersonality;
   /**
    * Versão do motor (`REPLAY_VERSION`) em que a partida começou. Salas começadas antes da
    * versão 9 não têm o campo e são refeitas com a preparação antiga (`legacySetup`).
@@ -202,10 +232,11 @@ export interface RoomData {
    */
   engineTexts?: Record<string, CardEngineText>;
   /**
-   * Quando cada ação de `actions` aconteceu (ms) e o tempo dos dois jogadores logo depois dela:
-   * é o que a mesa atrasada de quem vê as mãos reproduz. Salas gravadas antes do campo não o têm.
+   * Quando cada ação de `actions` aconteceu (ms), o tempo dos dois jogadores logo depois dela e a
+   * espera da animação dela (ms, ver `commit`): é o que a mesa atrasada de quem vê as mãos reproduz.
+   * Salas gravadas antes do campo não o têm (e antes da espera, não têm o 4º valor).
    */
-  timeline?: Array<[at: number, left0: number, left1: number]>;
+  timeline?: Array<[at: number, left0: number, left1: number, hold?: number]>;
   /** Quando a partida começou (ms). */
   startedAt?: number;
   /** Sala privada: quem criou liberou as mãos dos jogadores para quem transmite (streamer e admin, com atraso). */
@@ -219,7 +250,7 @@ export interface RoomData {
   pauses?: Array<[number, number | null]>;
   /**
    * Modo manual do Judge (partida de torneio pausada): quem entrou (`by` = conta, `name` = nome no log)
-   * pode desfazer jogadas (`judgeUndo`) e corrigir a mesa (`judgeAct`). Sai com `leaveManual` ou ao retomar.
+   * pode corrigir a mesa e responder no lugar do jogador (`judgeAct`). Sai com `leaveManual` ou ao retomar.
    */
   manual?: { by: string; name: string; at: number } | null;
   /**
@@ -249,6 +280,8 @@ export interface Connection {
   delay?: number;
   /** Judge do torneio (ou organizador): vê as duas mãos ao vivo, sem atraso, só nas salas de torneio. */
   judge?: boolean;
+  /** Bot do Time: o jogador (do Time) recebe a explicação de cada jogada do bot (`coach`). */
+  coach?: boolean;
   send: (event: string, data: unknown) => void;
   /**
    * Entrega um evento já serializado (o `state`, igual para todos os espectadores com a mesma
@@ -278,6 +311,16 @@ export interface RoomDeps {
   onEvent?: (room: Room, event: RoomEvent) => void;
   /** Uma conexão entrou ou saiu (o número de espectadores da lista "Assistir" mudou). */
   onPresence?: (room: Room) => void;
+  /**
+   * Bot do Time: o perfil do deck que o bot joga (`data/decks/meta/<id>.profile.json`), pelo id do deck; num deck que
+   * não é do meta, o do deck do meta com o mesmo Líder.
+   */
+  botProfile?: (deckId: string | null, leader: string | null) => DeckProfile | undefined;
+  /**
+   * O deck provável do Líder do oponente do bot (`stats/handguess.ts`): o bot deduz a mão dele pelo que o meta joga
+   * com esse Líder, sem as partidas do próprio oponente e sem nunca ler a lista dele.
+   */
+  botHandGuess?: (leader: string | null, ownerHash: string | null) => DeckGuess | null;
 }
 
 /**
@@ -287,6 +330,11 @@ export interface RoomDeps {
  * da tela), nunca quem acabou de entrar na sala.
  */
 export type RoomEvent = { type: 'start' | 'turn'; seats: PlayerId[] };
+
+/** A explicação de uma jogada do bot (evento `coach`): a posição da jogada no replay e o que o planejador explicou. */
+export type CoachEntry = BotExplanation & { index: number; seat: PlayerId };
+/** Quantas explicações ficam guardadas por sala (para quem reconecta). */
+const COACH_LOG_MAX = 200;
 
 /** Intervalo mínimo entre dois avisos de "sua vez" para o mesmo assento (ataques com Blocker e Counter em sequência). */
 export const TURN_NOTICE_MS = 30_000;
@@ -320,7 +368,7 @@ interface LateEvent {
 
 /** Uma jogada da partida, para o Judge (ver `Room.plays`). */
 export interface JudgePlay {
-  /** Posição da ação: desfazer até `count` volta para antes dela. */
+  /** Posição da ação na partida. */
   count: number;
   turn: number;
   player: PlayerId;
@@ -333,6 +381,11 @@ export interface JudgePlay {
   logFrom: number;
   /** Resposta dada pelo Judge no lugar do jogador: o nome de quem respondeu. */
   by?: string;
+  /**
+   * Milissegundos desde a jogada anterior (da sala, de qualquer jogador). Uma resposta vazia poucos
+   * centésimos depois da anterior é toque duplo no celular, não decisão.
+   */
+  sinceMs?: number;
 }
 
 export interface JudgePlays {
@@ -416,12 +469,14 @@ function handsOf(state: GameState): string[] {
 }
 
 export function newRoomData(
-  init: Pick<RoomData, 'queue' | 'format' | 'spoilers' | 'spoilerSet' | 'code' | 'tournament'> & { id?: string; seats: SeatInfo[] },
+  init: Pick<RoomData, 'queue' | 'format' | 'spoilers' | 'spoilerSet' | 'sealedSet' | 'sealedPod' | 'code' | 'tournament'> & { id?: string; seats: SeatInfo[] },
 ): RoomData {
   return {
     ...(init.tournament ? { tournament: init.tournament } : {}),
     ...(init.spoilers !== undefined ? { spoilers: init.spoilers } : {}),
     ...(init.spoilerSet ? { spoilerSet: init.spoilerSet } : {}),
+    ...(init.sealedSet ? { sealedSet: init.sealedSet } : {}),
+    ...(init.sealedPod ? { sealedPod: init.sealedPod } : {}),
     id: init.id ?? randomBytes(9).toString('base64url'),
     code: init.code,
     queue: init.queue,
@@ -445,11 +500,17 @@ export class Room {
   private running: PlayerId | null = null;
   /** Pausada pelo Judge: o relógio não corre e as jogadas são recusadas (`data.pause`). */
   private paused = false;
+  /**
+   * Desde quando o tempo do jogador da vez conta (ms). Logo depois de uma jogada fica no futuro: a
+   * espera da animação dela (`motionHoldMs`) não é cobrada de ninguém (ver `commit`).
+   */
   private since = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   /** Desde quando o jogador da vez está sem conexão. */
   private awaySince: number | null = null;
+  /** Desde quando cada jogador humano está sem conexão com a sala, seja a vez de quem for (null = conectado). Só em memória. */
+  private gone: [number | null, number | null] = [null, null];
   private recent: [number[], number[]] = [[], []];
   private lastEmote: [number, number] = [0, 0];
   /** Instantes das mensagens de chat recentes de cada assento (rate limit). */
@@ -508,6 +569,15 @@ export class Room {
   /** Atraso mínimo de quem vê as mãos nesta sala (ms). */
   get minHandsDelay(): number {
     return this.handsLive ? 0 : MIN_HANDS_DELAY_MS;
+  }
+
+  /**
+   * Tempo que o jogador da vez pode ficar desconectado antes de perder por abandono (ms). Nas partidas de
+   * torneio é o que o organizador marcou, ou null: sem derrota automática, só o Judge decide. Fora delas
+   * (filas, sala privada, treino e a Sala do Tempo, que é contra o bot), ABANDON_MS.
+   */
+  get abandonMs(): number | null {
+    return this.data.queue === 'tournament' ? (this.data.tournament?.disconnectMs ?? null) : ABANDON_MS;
   }
 
   /** Atraso da mesa desta conexão (ver `lateDelay`). */
@@ -592,7 +662,9 @@ export class Room {
     // Sem o instante das ações (sala gravada antes do campo, ou ações refeitas acima), elas contam
     // como feitas agora: a mesa atrasada nunca mostra as mãos de agora antes da hora.
     const now = this.deps.now();
-    if (this.data.timeline?.length !== this.data.actions.length) {
+    // O instante de cada jogada só vale para o intervalo entre elas se foi gravado de verdade.
+    const timed = this.data.timeline?.length === this.data.actions.length;
+    if (!timed) {
       this.data.timeline = this.data.actions.map(() => [now, this.data.remaining[0], this.data.remaining[1]]);
     }
     this.data.startedAt ??= now;
@@ -602,7 +674,9 @@ export class Room {
     for (const [i, a] of this.data.actions.entries()) {
       const before = state;
       state = applyAction(before, a);
-      plays.push(playOf(i, before, a, state));
+      const play = playOf(i, before, a, state);
+      if (timed && i > 0) play.sinceMs = this.data.timeline![i][0] - this.data.timeline![i - 1][0];
+      plays.push(play);
     }
     this.state = state;
     this.plays_ = plays;
@@ -623,10 +697,10 @@ export class Room {
     this.driveBot();
   }
 
-  /** Desconta do jogador da vez o tempo desde a última mudança (nada durante a pausa). */
+  /** Desconta do jogador da vez o tempo desde a última mudança (nada durante a pausa nem na espera da animação). */
   private settle() {
     const now = this.deps.now();
-    if (this.running !== null && !this.paused) this.data.remaining[this.running] = Math.max(0, this.data.remaining[this.running] - (now - this.since));
+    if (this.running !== null && !this.paused) this.data.remaining[this.running] = Math.max(0, this.data.remaining[this.running] - Math.max(0, now - this.since));
     this.since = now;
   }
 
@@ -636,7 +710,8 @@ export class Room {
     if (this.running === null || this.paused) return;
     const now = this.deps.now();
     const left = this.data.remaining[this.running] - (now - this.since);
-    const away = this.awaySince === null ? Infinity : this.awaySince + ABANDON_MS - now;
+    const limit = this.abandonMs;
+    const away = this.awaySince === null || limit === null ? Infinity : this.awaySince + limit - now;
     const wait = Math.max(0, Math.min(left, away));
     this.timer = setTimeout(() => this.tick(), wait + 5);
   }
@@ -648,7 +723,8 @@ export class Room {
     this.settle();
     const p = this.running;
     const now = this.deps.now();
-    const abandoned = this.awaySince !== null && now - this.awaySince >= ABANDON_MS;
+    const limit = this.abandonMs;
+    const abandoned = limit !== null && this.awaySince !== null && now - this.awaySince >= limit;
     if (this.data.remaining[p] > 0 && !abandoned) return this.schedule();
     try {
       this.commit({ type: 'timeout', player: p, ...(abandoned && this.data.remaining[p] > 0 ? { abandoned: true } : {}) });
@@ -662,12 +738,30 @@ export class Room {
     this.settle();
     const prev = this.state!;
     this.state = applyAction(prev, action);
-    this.plays_.push(playOf(this.data.actions.length, prev, action, this.state));
+    const now = this.deps.now();
+    const lastAt = this.data.timeline?.length ? this.data.timeline[this.data.timeline.length - 1][0] : undefined;
+    const play = playOf(this.data.actions.length, prev, action, this.state);
+    if (lastAt !== undefined) play.sinceMs = now - lastAt;
+    this.plays_.push(play);
     this.data.actions.push(action);
-    (this.data.timeline ??= []).push([this.deps.now(), this.data.remaining[0], this.data.remaining[1]]);
+    // Escolha vazia logo depois da jogada anterior, com cartas à escolha: provável toque duplo (relatos
+    // de "o efeito não funcionou" no celular). Fica no log do servidor e, pelo `sinceMs`, nas jogadas do Judge.
+    if (action.type === 'choose' && !action.uids.length && prev.pending?.kind === 'selectTargets' && prev.pending.options.length && play.sinceMs !== undefined && play.sinceMs < QUICK_SKIP_MS) {
+      const card = prev.defs[prev.cards[prev.pending.source]?.cardId]?.name ?? '?';
+      this.deps.log(`Partida online ${this.id}: escolha vazia ${play.sinceMs} ms depois da jogada anterior (${this.data.seats[action.player]?.name ?? action.player}, ${card}, ${prev.pending.options.length} opções).`);
+    }
     this.lastAction = action;
     const before = this.running;
     this.running = this.state.phase === 'gameover' ? null : actingPlayer(this.state);
+    /**
+     * A espera da animação: enquanto a mesa anima esta jogada (cartas voando, DON!!, o ataque ou a
+     * habilidade em destaque), quem está na vez não consegue agir, então o tempo dele só volta a
+     * contar quando ela acaba. É o mesmo para os dois, com ou sem animação, e sai do estado (não do
+     * navegador): ninguém ganha tempo desligando a animação nem pedindo mais espera.
+     */
+    const hold = this.running === null ? 0 : Math.round(motionHoldMs(prev, this.state, action));
+    this.since += hold;
+    (this.data.timeline ??= []).push([this.since - hold, this.data.remaining[0], this.data.remaining[1], hold]);
     if (this.running === null || this.connected(this.running)) this.awaySince = null;
     else this.awaySince ??= this.deps.now();
     this.schedule();
@@ -787,6 +881,27 @@ export class Room {
     return { ok: true, actionCount: this.state?.actionCount ?? 0 };
   }
 
+  /**
+   * O Judge (ou o organizador) aplica a derrota neste jogo a um jogador que desconectou e não voltou: o
+   * jogo termina como abandono dele (o mesmo fim da derrota automática), com a partida pausada ou não.
+   * Só em partida de torneio e só enquanto o jogador está sem conexão: se ele voltou, a partida segue.
+   */
+  judgeLoss(seat: unknown): ActResult {
+    if (this.data.queue !== 'tournament') return { ok: false, code: 409, ...fail('judgeLossTournamentOnly', 'A derrota aplicada pelo Judge só existe nas partidas de torneio.') };
+    if (!this.state || this.state.phase === 'gameover') return { ok: false, code: 409, ...fail('matchNotStarted', 'A partida ainda não começou.') };
+    if (seat !== 0 && seat !== 1) return { ok: false, code: 400, ...fail('invalidAction', 'Ação inválida.') };
+    if (this.connected(seat)) return { ok: false, code: 409, ...fail('playerBackOnline', 'Este jogador está conectado: a derrota por desconexão só vale para quem está fora da mesa.') };
+    try {
+      this.commit({ type: 'timeout', player: seat, abandoned: true });
+    } catch (e) {
+      this.deps.log(`Partida online ${this.id}: falha na derrota aplicada pelo Judge: ${e instanceof Error ? e.message : e}`);
+      return { ok: false, code: 422, ...fail('invalidAction', 'Ação inválida.') };
+    }
+    // O jogo acabou: não há mais o que pausar.
+    if (this.paused) this.resume();
+    return { ok: true, actionCount: this.state.actionCount };
+  }
+
   // ------------------------------------------------------------------ modo manual do Judge
 
   get manualMode() {
@@ -832,7 +947,7 @@ export class Room {
 
   /**
    * As jogadas da partida inteira, para o Judge e o organizador conferirem o que cada jogador fez e
-   * escolheu (e, no modo manual, até onde desfazer). Cada uma traz a ação com os uids reais, a pergunta
+   * escolheu. Cada uma traz a ação com os uids reais, a pergunta
    * que estava aberta antes dela (`pending`, completa: os alvos que havia para escolher, a carta da
    * Vida…) e as linhas do log que ela gerou, com as secretas (o Judge vê tudo). `cards`/`defs` dão o
    * nome e o texto só das cartas citadas. Nunca vai a seed: com ela daria para prever o deck.
@@ -872,54 +987,6 @@ export class Room {
   playAtLine(index: number): { count: number; turn: number } | null {
     const play = this.plays_.find((p) => index >= p.logFrom && index < p.logFrom + p.lines.length);
     return play ? { count: play.count, turn: play.turn } : null;
-  }
-
-  /**
-   * O Judge desfaz as jogadas: ficam só as primeiras `count` ações e a partida é refeita a partir
-   * delas (o motor é determinístico: refazer a mesma jogada dá o mesmo resultado, inclusive compras
-   * e embaralhamentos). O relógio fica como está. Devolve as ações removidas (para a auditoria).
-   */
-  judgeUndo(seq: unknown, count: unknown): ActResult & { removed?: Action[] } {
-    const refused = this.manualRefusal(seq);
-    if (refused) return refused;
-    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count >= this.data.actions.length) {
-      return { ok: false, code: 400, ...fail('invalidUndo', 'Escolha uma jogada para desfazer.') };
-    }
-    const removed = this.data.actions.slice(count);
-    const actions = this.data.actions;
-    const timeline = this.data.timeline;
-    const answered = this.data.answeredBy;
-    this.data.actions = actions.slice(0, count);
-    if (timeline) this.data.timeline = timeline.slice(0, count);
-    if (answered) this.data.answeredBy = Object.fromEntries(Object.entries(answered).filter(([i]) => Number(i) < count));
-    try {
-      this.rebuild();
-    } catch (e) {
-      // Não deveria acontecer (as mesmas ações já foram aplicadas): volta como estava.
-      this.data.actions = actions;
-      if (timeline) this.data.timeline = timeline;
-      if (answered) this.data.answeredBy = answered;
-      this.rebuild();
-      this.deps.log(`Partida online ${this.id}: falha ao desfazer: ${e instanceof Error ? e.message : e}`);
-      return { ok: false, code: 500, ...fail('undoFailed', 'Não foi possível desfazer.') };
-    }
-    // Eventos fora do jogo presos a ações que não existem mais saem logo depois do novo fim.
-    for (const e of this.recentEvents) e.after = Math.min(e.after, count);
-    // As mesas atrasadas que passaram do novo fim são refeitas (quem assiste com atraso recebe a mesa de novo).
-    for (const late of [...this.lates.values()]) {
-      if (late.count <= count) continue;
-      if (late.timer) clearTimeout(late.timer);
-      this.lates.delete(late.delay);
-      if (this.ensureLate(late.delay)) {
-        this.sendState([...this.conns].filter((c) => this.isLate(c) && this.delayOf(c) === late.delay));
-      } else {
-        for (const c of this.conns) if (this.isLate(c) && this.delayOf(c) === late.delay) c.end?.();
-      }
-    }
-    this.save();
-    this.broadcast();
-    this.advanceLate();
-    return { ok: true, actionCount: this.state!.actionCount, removed };
   }
 
   /**
@@ -1005,8 +1072,27 @@ export class Room {
     if (!this.state || !this.aliases || this.state.phase === 'gameover' || this.running !== seat) return;
     try {
       // Decide pela visão do bot, como faria um jogador: sem espiar a mão do oponente.
-      const view = viewFor(this.state, seat, this.aliases);
-      const real = actionFromView(this.state, this.aliases, chooseBotAction(view, seat));
+      const state = this.state;
+      const aliases = this.aliases;
+      const view = viewFor(state, seat, aliases);
+      const level = this.data.botLevel ?? 'hard';
+      // O Bot do Time joga com o perfil do deck (pesos, papéis das cartas, mulligan e o confronto com o Líder adversário)
+      // e explica cada decisão para o painel do treinador (só quando alguém do Time está vendo).
+      const profile = level === 'team' ? this.deps.botProfile?.(this.data.seats[seat]?.deckId ?? null, this.data.seats[seat]?.deck.leader ?? null) : undefined;
+      const coached = level === 'team' && [...this.conns].some((c) => c.coach);
+      // As jogadas da explicação vão como o bot as viu, com os apelidos das cartas: são os mesmos da visão de quem
+      // joga (a sala tem um mapa só), então a mesa dá o nome de cada carta que ela já vê. Carta que só o bot vê (a mão
+      // dele) fica "desconhecida" até aparecer; os uids de verdade nunca saem da sala.
+      const explain = coached ? (e: BotExplanation) => this.emitCoach({ index: this.data.actions.length, seat, ...e }) : undefined;
+      const personality = level === 'team' ? undefined : this.data.botPersonality;
+      // A mão provável do oponente: o deck que o Líder dele costuma jogar (nunca a lista dele).
+      const opp = this.data.seats[seat === 0 ? 1 : 0];
+      const handGuess = level !== 'easy' ? (this.deps.botHandGuess?.(opp?.deck.leader ?? null, opp?.ownerHash ?? null) ?? undefined) : undefined;
+      const over =
+        profile || explain || personality || handGuess
+          ? { ...(profile ? { profile } : {}), ...(explain ? { explain } : {}), ...(personality ? { personality } : {}), ...(handGuess ? { handGuess } : {}) }
+          : undefined;
+      const real = actionFromView(state, aliases, chooseBotAction(view, seat, level, over));
       if (typeof real === 'string') throw new Error(real);
       this.commit(real);
     } catch (e) {
@@ -1049,18 +1135,14 @@ export class Room {
    * gravado: o chat vive só na memória da sala.
    */
   chat(seat: PlayerId, text: unknown): ActResult {
-    if (typeof text !== 'string') return { ok: false, code: 400, ...fail('invalidChatMessage', 'Mensagem inválida.') };
-    // Sem quebras de linha nem caracteres de controle; espaços repetidos viram um só.
-    const clean = text.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
-    if (!clean) return { ok: false, code: 400, ...fail('emptyChatMessage', 'Mensagem vazia.') };
-    if (clean.length > CHAT_MAX_LENGTH) return { ok: false, code: 400, ...fail('chatMessageTooLong', `A mensagem pode ter no máximo ${CHAT_MAX_LENGTH} caracteres.`, { max: CHAT_MAX_LENGTH }) };
+    const clean = chatText(text, CHAT_MAX_LENGTH);
+    if (!clean.ok) return clean;
     const now = this.deps.now();
-    const times = (this.chatTimes[seat] = this.chatTimes[seat].filter((t) => now - t < 60_000));
-    const last = times[times.length - 1] ?? 0;
-    if (now - last < CHAT_MIN_INTERVAL_MS || times.length >= CHAT_PER_MINUTE) return { ok: false, code: 429, ...fail('chatTooFast', 'Espere um pouco antes de mandar outra mensagem.') };
-    times.push(now);
-    const message = censor(clean);
-    this.emit('chat', { seat, text: message });
+    const pace = chatPace(this.chatTimes[seat], now);
+    this.chatTimes[seat] = pace.recent;
+    if (!pace.allowed) return chatTooFast();
+    pace.recent.push(now);
+    this.emit('chat', { seat, text: clean.text });
     return { ok: true, actionCount: this.state?.actionCount ?? 0 };
   }
 
@@ -1096,9 +1178,12 @@ export class Room {
       if (!this.ensureLate(this.delayOf(conn))) Object.assign(conn, { hands: false, as: undefined, delay: 0 });
     }
     const late = this.lateOf(conn);
+    // O painel do treinador é só do jogador do Time no treino contra o Bot do Time.
+    if (conn.coach && (conn.seat === null || this.data.queue !== 'bot' || this.data.botLevel !== 'team')) conn.coach = false;
     this.conns.add(conn);
     this.updatePresence();
     this.sendState([conn]);
+    if (conn.coach) for (const entry of this.coachLog) conn.send('coach', entry);
     // Quem chega durante o sorteio vê os dados já jogados (na mesa atrasada, os que já passaram do atraso).
     if ((late ? late.state : this.state)?.phase === 'mulligan') {
       const cutoff = this.deps.now() - (late?.delay ?? 0);
@@ -1130,6 +1215,17 @@ export class Room {
     this.recentEvents.push(e);
     for (const late of this.lates.values()) late.events.push(e);
     this.advanceLate();
+  }
+
+  /** Explicações das jogadas do bot nesta partida (painel do treinador): as últimas, para quem reconecta. */
+  private coachLog: CoachEntry[] = [];
+
+  /** Manda a explicação de uma jogada do bot para quem é do Time (e a guarda para quem reconectar). */
+  private emitCoach(entry: CoachEntry) {
+    this.coachLog.push(entry);
+    if (this.coachLog.length > COACH_LOG_MAX) this.coachLog.splice(0, this.coachLog.length - COACH_LOG_MAX);
+    const json = JSON.stringify(entry);
+    for (const c of this.conns) if (c.coach) this.deliver(c, 'coach', json);
   }
 
   /** Manda um evento agora para quem assiste ao vivo e, depois do atraso, para quem assiste atrasado. */
@@ -1215,27 +1311,40 @@ export class Room {
     const next = timeline[late.count];
     const remaining: [number, number] = [prev[1], prev[2]];
     const running = late.state.phase === 'gameover' ? null : actingPlayer(late.state);
+    // A espera da animação da ação anterior (o tempo só conta depois dela).
+    const hold = prev[3] ?? 0;
     if (running !== null) {
       // O tempo parado pelo Judge entre a ação anterior e este instante não conta.
       let pausedMs = 0;
       for (const [from, to] of this.data.pauses ?? []) pausedMs += Math.max(0, Math.min(to ?? this.deps.now(), at) - Math.max(from, prev[0]));
       // Nunca abaixo do que ele tinha na ação seguinte (o servidor pode ter ficado fora do ar no meio).
-      remaining[running] = Math.max(next ? next[1 + running] : 0, remaining[running] - Math.max(0, at - prev[0] - pausedMs));
+      remaining[running] = Math.max(next ? (running === 0 ? next[1] : next[2]) : 0, remaining[running] - Math.max(0, at - prev[0] - hold - pausedMs));
     }
     const pausedAt = this.data.pause && this.data.pause.at <= at ? this.data.pause : null;
-    return { remaining, running, total: TIME_BANK_MS, awaySince: null, paused: Boolean(pausedAt) };
+    return { remaining, running, total: TIME_BANK_MS, awaySince: null, paused: Boolean(pausedAt), hold: running !== null && !pausedAt ? Math.max(0, prev[0] + hold - at) : 0 };
   }
 
   private updatePresence() {
+    const now = this.deps.now();
+    for (const seat of [0, 1] as const) {
+      if (!this.data.seats[seat] || this.connected(seat)) this.gone[seat] = null;
+      else this.gone[seat] ??= now;
+    }
     if (this.running === null) return;
     if (this.connected(this.running)) this.awaySince = null;
-    else this.awaySince ??= this.deps.now();
+    else this.awaySince ??= now;
     if (this.state) this.schedule();
+  }
+
+  /** Há quanto tempo cada jogador está sem conexão com a sala (ms; null = conectado). */
+  private awayMs(): [number | null, number | null] {
+    const now = this.deps.now();
+    return [0, 1].map((s) => (this.gone[s] === null || this.connected(s as PlayerId) ? null : Math.max(0, now - this.gone[s]!))) as [number | null, number | null];
   }
 
   private broadcastPresence() {
     const presence = [0, 1].map((s) => this.connected(s as PlayerId));
-    const json = JSON.stringify({ connected: presence, spectators: this.spectators });
+    const json = JSON.stringify({ connected: presence, away: this.awayMs(), spectators: this.spectators });
     for (const c of this.conns) this.deliver(c, 'presence', json);
   }
 
@@ -1250,11 +1359,13 @@ export class Room {
     this.sendState([...this.conns].filter((c) => !this.isLate(c)));
   }
 
+  /** O relógio agora. `hold`: por quantos ms o tempo do jogador da vez ainda fica parado pela animação da última jogada. */
   clock() {
     const now = this.deps.now();
     const remaining = [...this.data.remaining] as [number, number];
-    if (this.running !== null && !this.paused) remaining[this.running] = Math.max(0, remaining[this.running] - (now - this.since));
-    return { remaining, running: this.running, total: TIME_BANK_MS, awaySince: this.awaySince, paused: this.paused };
+    const on = this.running !== null && !this.paused;
+    if (on) remaining[this.running!] = Math.max(0, remaining[this.running!] - Math.max(0, now - this.since));
+    return { remaining, running: this.running, total: TIME_BANK_MS, awaySince: this.awaySince, paused: this.paused, hold: on ? Math.max(0, this.since - now) : 0 };
   }
 
   /**
@@ -1263,6 +1374,7 @@ export class Room {
    */
   info(seat: PlayerId | null, late: LateTable | null = null, pov: PlayerId | null = seat) {
     const over = late ? late.state.phase === 'gameover' : this.status === 'finished';
+    const away = this.awayMs();
     return {
       id: this.id,
       code: this.data.code,
@@ -1270,6 +1382,8 @@ export class Room {
       format: this.data.format,
       ...(this.data.spoilers !== undefined ? { spoilers: this.data.spoilers } : {}),
       ...(this.data.spoilerSet ? { spoilerSet: this.data.spoilerSet } : {}),
+      ...(this.data.sealedSet ? { sealedSet: this.data.sealedSet } : {}),
+      ...(this.data.sealedPod ? { sealedPod: this.data.sealedPod } : {}),
       tournament: this.data.tournament
         ? {
             id: this.data.tournament.id,
@@ -1279,8 +1393,17 @@ export class Room {
             matchId: this.data.tournament.matchId,
             game: this.data.tournament.game,
             bestOf: this.data.tournament.bestOf,
-            /** Placar da série antes deste jogo, na ordem dos assentos. */
-            score: this.data.seats.map((s) => (s.userId ? (this.data.tournament!.wins[s.userId] ?? 0) : 0)),
+            /** Placar da série antes deste jogo, na ordem dos assentos (o bot da Sala do Tempo joga pelo virtual). */
+            score: this.data.seats.map((s) => {
+              const id = s.bot ? this.data.tournament!.virtualId : s.userId;
+              return id ? (this.data.tournament!.wins[id] ?? 0) : 0;
+            }),
+            /**
+             * Oponente desconectado (só na sala de torneio; a Sala do Tempo é contra o bot): depois de quanto
+             * tempo fora a mesa avisa para chamar o Judge, e a derrota automática marcada pelo organizador
+             * (ms na vez do desconectado; null = só o Judge ou o organizador decide).
+             */
+            ...(this.data.queue === 'tournament' ? { awayNoticeMs: AWAY_NOTICE_MS, abandonMs: this.abandonMs } : {}),
           }
         : null,
       status: late ? (over ? 'finished' : 'playing') : this.status,
@@ -1295,6 +1418,8 @@ export class Room {
         apprentice: Boolean(s.apprentice),
         leader: s.deck.leader,
         connected: this.connected(i as PlayerId),
+        /** Há quanto tempo está sem conexão (ms; null = conectado). Na mesa atrasada não vale: a conexão é a de agora. */
+        awayMs: late ? null : away[i],
         bot: Boolean(s.bot),
       })),
       spectators: this.spectators,
@@ -1305,6 +1430,12 @@ export class Room {
       manual: !late && this.paused && this.data.manual ? { name: this.data.manual.name, at: this.data.manual.at } : null,
       result: over ? this.data.result : null,
       rematch: over ? (this.data.rematch ?? [false, false]) : [false, false],
+      /** Treino contra o bot: o nível do bot do servidor (a nota e as marcações do Time citam o nível). */
+      ...(this.data.botLevel ? { botLevel: this.data.botLevel } : {}),
+      /** Treino contra o bot: o estilo do bot (ausente = equilibrado). */
+      ...(this.data.botPersonality ? { botPersonality: this.data.botPersonality } : {}),
+      /** Treino contra o bot: o deck que o bot joga (relatório do Bot do Time; os decks prontos não são segredo). */
+      ...(this.data.queue === 'bot' ? { botDeckId: this.data.seats.find((s) => s.bot)?.deckId ?? null, botDeckName: this.data.seats.find((s) => s.bot)?.deck.name ?? null } : {}),
       /** As mãos dos jogadores podem aparecer para quem transmite (torneio ou sala privada liberada). */
       handsAllowed: this.handsAllowed,
       /** As mãos podem aparecer ao vivo, sem o atraso mínimo (torneio com mãos ao vivo). */

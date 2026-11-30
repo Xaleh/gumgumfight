@@ -5,22 +5,24 @@ import {
   type CardData,
   type CardDef,
   chooseSimpleBotAction as chooseBotAction,
+  createGame,
   deckOfPlayer,
   type GameState,
   HIDDEN_CARD,
   legalActions,
   type LogEntry,
+  motionHoldMs,
   type PlayerId,
   REPLAY_VERSION,
 } from '@gumgum/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
-import { createSession, getUser, type Role, setUserRole, upsertGoogleUser } from '../src/auth/store';
+import { createSession, getUser, type Role, setUserRole, setUserTeam, upsertGoogleUser } from '../src/auth/store';
 import { broadcastView, DEFAULT_SETTINGS, handsDelayFor } from '../src/online/broadcast';
 import type { ServerOptions } from '../src/config';
 import { type DB, getCards, getDeck, openDb, upsertCards } from '../src/db';
 import { LEADER_PICK_MS, Lobby, type SeatRequest } from '../src/online/lobby';
-import { ABANDON_MS, type Connection, HANDS_DELAY_MS, Room, TIME_BANK_MS } from '../src/online/room';
+import { ABANDON_MS, AWAY_NOTICE_MS, type Connection, HANDS_DELAY_MS, Room, TIME_BANK_MS } from '../src/online/room';
 import { seed } from '../src/seed';
 
 const ALICE = { 'x-deck-owner': 'alice-0123456789abcdef' };
@@ -101,7 +103,7 @@ describe('partidas online: salas privadas', () => {
     const v1 = c1.view!;
     expect(c0.room.status).toBe('playing');
     expect(c1.room.players.map((p: { connected: boolean }) => p.connected)).toEqual([true, true]);
-    expect(c0.events.filter((e) => e.event === 'presence').pop()!.data).toEqual({ connected: [true, true], spectators: 0 });
+    expect(c0.events.filter((e) => e.event === 'presence').pop()!.data).toEqual({ connected: [true, true], away: [null, null], spectators: 0 });
     // Antes da escolha de quem começa, nem a própria mão aparece; os decks, nunca.
     expect(v0.players[0].hand.every((u) => v0.cards[u].cardId === HIDDEN_CARD)).toBe(true);
     expect(v0.players[0].deck.every((u) => v0.cards[u].cardId === HIDDEN_CARD)).toBe(true);
@@ -159,6 +161,26 @@ describe('partidas online: salas privadas', () => {
     const replay = await app.inject(`/api/online/rooms/${roomId}/replay?t=${tokens[0]}`);
     expect(replay.statusCode).toBe(200);
     expect(replay.json().seed128).toHaveLength(4);
+    // O replay baixado refaz a partida inteira, a começar pela escolha do vencedor do sorteio.
+    const file = replay.json();
+    expect(file.chooseFirst).toBe(true);
+    const ids = [...new Set<string>(file.decks.flatMap((d: { leader: string; cards: { id: string }[] }) => [d.leader, ...d.cards.map((c) => c.id)]))];
+    let again = createGame({
+      seed: 0,
+      seed128: file.seed128,
+      chooseFirst: file.chooseFirst,
+      cards: getCards(db, ids) as CardData[],
+      players: [
+        { name: file.names[0], deck: file.decks[0] },
+        { name: file.names[1], deck: file.decks[1] },
+      ],
+    });
+    for (const a of file.actions as Action[]) again = applyAction(again, a);
+    expect(again.phase).toBe('gameover');
+    expect(again.winner).toBe(end.winner);
+    // O traço do Bot do Time a partir desse arquivo (`bot:agent trace`) também refaz a partida até o fim.
+    const { fileTrace } = await import('../src/team/trace');
+    expect(fileTrace(db, file, 0)).toMatch(/FIM: .* no turno \d+/);
 
     const seats = db.prepare("SELECT controller, opp_controller, queue FROM match_seats ORDER BY seat").all();
     expect(seats).toEqual([
@@ -612,7 +634,7 @@ describe('partidas online: contadores do menu', () => {
       online: 0,
       playing: { private: 0, casual: 0, ranked: 0, bot: 0, tournament: 0 },
       waiting: 0,
-      queue: { casual: { standard: 0, egb: 0 }, ranked: { standard: 0, egb: 0 } },
+      queue: { casual: { standard: 0, egb: 0, allblue: 0 }, ranked: { standard: 0, egb: 0, allblue: 0 } },
       spectators: 0,
     });
 
@@ -866,6 +888,52 @@ describe('partidas online: relógio', () => {
     l.dispose();
   });
 
+  it('a animação da jogada não é cobrada de quem está na vez', () => {
+    vi.useFakeTimers();
+    let t = 1_000_000;
+    const db = freshDb();
+    const l = lobby(db, () => t);
+    const r = l.createPrivate(seat('a', 'st01-luffy', db), { format: 'standard', spoilers: true });
+    if ('error' in r) throw new Error(r.error);
+    const j = l.joinPrivate(r.room.data.code!, seat('b', 'st02-kid', db));
+    if ('error' in j) throw new Error(j.error);
+    const room = r.room;
+    const c0 = client(0);
+    const c1 = client(1);
+    room.attach(c0.conn);
+    room.attach(c1.conn);
+    const first = actingPlayer(c0.view!)!;
+    const other = (1 - first) as PlayerId;
+    room.act(first, 0, { type: 'answer', player: first, yes: true });
+    room.act(first, 1, { type: 'mulligan', player: first, redraw: false });
+    // Com o mulligan do outro, a Vida dos dois sai do deck e o primeiro compra e recebe DON!!. A mesa anima
+    // tudo isso antes de o primeiro poder jogar: o tempo dele espera a animação acabar.
+    const before = room.state!;
+    room.act(other, 2, { type: 'mulligan', player: other, redraw: false });
+    const hold = motionHoldMs(before, room.state!, room.data.actions[2]);
+    expect(hold).toBeGreaterThan(1000);
+    expect(room.clock()).toMatchObject({ running: first, hold });
+    expect(c0.room.clock.hold).toBe(hold);
+    expect(room.data.timeline![2][3]).toBe(hold);
+
+    // No meio da animação nada foi cobrado; depois dela, só o que passou além.
+    t += Math.floor(hold / 2);
+    expect(room.clock().remaining[first]).toBe(TIME_BANK_MS);
+    expect(room.clock().hold).toBe(hold - Math.floor(hold / 2));
+    t += hold - Math.floor(hold / 2) + 5_000;
+    expect(room.clock()).toMatchObject({ remaining: first === 0 ? [TIME_BANK_MS - 5_000, TIME_BANK_MS] : [TIME_BANK_MS, TIME_BANK_MS - 5_000], hold: 0 });
+
+    // O fim por tempo também espera a animação: o relógio vence `hold` depois do que venceria.
+    t += TIME_BANK_MS - 5_000 - 1;
+    vi.advanceTimersByTime(TIME_BANK_MS + hold - 1);
+    expect(room.state!.phase).not.toBe('gameover');
+    t += 2;
+    vi.advanceTimersByTime(10);
+    expect(room.state!.phase).toBe('gameover');
+    expect(room.state!.winner).toBe(other);
+    l.dispose();
+  });
+
   it('partida de torneio: o fim não revela a lista do oponente e o replay não sai da sala', async () => {
     const { app } = setup();
     const { roomId, tokens } = await privateMatch(app);
@@ -910,6 +978,88 @@ describe('partidas online: relógio', () => {
     vi.advanceTimersByTime(ABANDON_MS + 10);
     expect(room.state!.phase).toBe('gameover');
     expect(room.state!.winReason).toContain('abandonou');
+    l.dispose();
+  });
+
+  it('partida de torneio: sem o limite de 2 minutos; a sala diz há quanto tempo o jogador está fora e o Judge aplica a derrota', () => {
+    vi.useFakeTimers();
+    let t = 0;
+    const db = freshDb();
+    const l = lobby(db, () => t);
+    const r = l.createPrivate(seat('a', 'st01-luffy', db), { format: 'standard', spoilers: true });
+    if ('error' in r) throw new Error(r.error);
+    l.joinPrivate(r.room.data.code!, seat('b', 'st02-kid', db));
+    const room = r.room;
+    room.data.queue = 'tournament';
+    room.data.tournament = { id: 't-1', name: 'Copa', round: 1, label: 'Rodada 1', matchId: 1, game: 1, bestOf: 1, wins: {} };
+    expect(room.abandonMs).toBeNull();
+    const first = actingPlayer(room.state!)!;
+    const other = (1 - first) as PlayerId;
+    // Só o oponente está na mesa: o jogador da vez saiu.
+    const here = client(other);
+    room.attach(here.conn);
+    expect(here.room.tournament).toMatchObject({ awayNoticeMs: AWAY_NOTICE_MS, abandonMs: null });
+    expect(here.room.players[other].awayMs).toBeNull();
+    t += ABANDON_MS + 10;
+    vi.advanceTimersByTime(ABANDON_MS + 10);
+    // Passou o limite antigo e a partida segue: só o relógio dele correu.
+    expect(room.state!.phase).not.toBe('gameover');
+    expect(room.clock().remaining[first]).toBe(TIME_BANK_MS - ABANDON_MS - 10);
+    // Quem chega (ou reconecta) recebe há quanto tempo cada um está fora; o aviso de presença também.
+    const watcher = client(null);
+    room.attach(watcher.conn);
+    expect(watcher.room.players[first].awayMs).toBe(ABANDON_MS + 10);
+    expect(here.events.filter((e) => e.event === 'presence').at(-1)!.data).toMatchObject({ connected: first === 0 ? [false, true] : [true, false] });
+    expect(here.events.filter((e) => e.event === 'presence').at(-1)!.data.away[first]).toBe(ABANDON_MS + 10);
+    // A derrota aplicada pelo Judge só vale para quem está fora da mesa.
+    expect(room.judgeLoss(other)).toMatchObject({ ok: false, errorCode: 'playerBackOnline' });
+    expect(room.judgeLoss(first).ok).toBe(true);
+    expect(room.state!.phase).toBe('gameover');
+    expect(room.state!.winner).toBe(other);
+    expect(room.state!.winReason).toContain('abandonou');
+    l.dispose();
+  });
+
+  it('partida de torneio: com o tempo marcado pelo organizador, a derrota por desconexão é automática; pausada, a derrota aplicada retoma a sala', () => {
+    vi.useFakeTimers();
+    let t = 0;
+    const db = freshDb();
+    const l = lobby(db, () => t);
+    const mk = () => {
+      const r = l.createPrivate(seat('a', 'st01-luffy', db), { format: 'standard', spoilers: true });
+      if ('error' in r) throw new Error(r.error);
+      l.joinPrivate(r.room.data.code!, seat('b', 'st02-kid', db));
+      r.room.data.queue = 'tournament';
+      return r.room;
+    };
+    const auto = mk();
+    auto.data.tournament = { id: 't-1', name: 'Copa', round: 1, label: 'Rodada 1', matchId: 1, game: 1, bestOf: 1, wins: {}, disconnectMs: 5 * 60_000 };
+    const first = actingPlayer(auto.state!)!;
+    auto.attach(client((1 - first) as PlayerId).conn);
+    expect(auto.abandonMs).toBe(5 * 60_000);
+    t += ABANDON_MS + 10;
+    vi.advanceTimersByTime(ABANDON_MS + 10);
+    expect(auto.state!.phase).not.toBe('gameover');
+    t += 3 * 60_000;
+    vi.advanceTimersByTime(3 * 60_000);
+    expect(auto.state!.phase).toBe('gameover');
+    expect(auto.state!.winReason).toContain('abandonou');
+    // Fora dos torneios nada muda: a sala privada segue com os 2 minutos.
+    const casual = l.createPrivate(seat('c', 'st01-luffy', db), { format: 'standard', spoilers: true });
+    if ('error' in casual) throw new Error(casual.error);
+    expect(casual.room.abandonMs).toBe(ABANDON_MS);
+    expect(casual.room.judgeLoss(0)).toMatchObject({ ok: false, errorCode: 'judgeLossTournamentOnly' });
+    // Chamado de Judge aberto (partida pausada): a derrota aplicada termina o jogo e solta a pausa.
+    const paused = mk();
+    paused.data.tournament = { id: 't-1', name: 'Copa', round: 1, label: 'Rodada 1', matchId: 2, game: 1, bestOf: 1, wins: {} };
+    const gone = actingPlayer(paused.state!)!;
+    const stay = client((1 - gone) as PlayerId);
+    paused.attach(stay.conn);
+    expect(paused.pause((1 - gone) as PlayerId).ok).toBe(true);
+    expect(paused.judgeLoss(gone).ok).toBe(true);
+    expect(paused.isPaused).toBe(false);
+    expect(stay.room).toMatchObject({ status: 'finished', pause: null });
+    expect(stay.view!.winner).toBe(1 - gone);
     l.dispose();
   });
 
@@ -1000,8 +1150,12 @@ describe('partidas online: relógio', () => {
     restored.attach(streamer.conn);
     expect(restored.state!.actionCount).toBe(2);
     expect(streamer.view!.actionCount).toBe(0);
-    t += HANDS_DELAY_MS + 1;
-    vi.advanceTimersByTime(HANDS_DELAY_MS + 1);
+    // Nada antes do atraso; passado ele (o timer da mesa atrasada tem 5 ms de folga), as duas ações chegam.
+    t += HANDS_DELAY_MS - 1000;
+    vi.advanceTimersByTime(HANDS_DELAY_MS - 1000);
+    expect(streamer.view!.actionCount).toBe(0);
+    t += 1010;
+    vi.advanceTimersByTime(1010);
     expect(streamer.view!.actionCount).toBe(2);
     restored.dispose();
     l.dispose();
@@ -1180,7 +1334,7 @@ describe('modo espectador', () => {
     expect(Object.keys(a.last().defs).length).toBeGreaterThan(0);
     expect(a.last().log.from).toBe(0);
     // presence e emotes também vão prontos.
-    expect(JSON.parse(a.got.filter((e) => e.event === 'presence').at(-1)!.json)).toEqual({ connected: [true, false], spectators: 2 });
+    expect(JSON.parse(a.got.filter((e) => e.event === 'presence').at(-1)!.json)).toEqual({ connected: [true, false], away: [null, expect.any(Number)], spectators: 2 });
 
     // Uma jogada: a visão pública (`actionCount` + `cards`) é serializada uma vez para os dois espectadores e uma para o jogador.
     const stringify = vi.spyOn(JSON, 'stringify');
@@ -1202,7 +1356,9 @@ describe('modo espectador', () => {
     expect(Object.keys(c.last().defs)).toEqual(Object.keys(a.states()[0].defs));
     expect(c.last().log.from).toBe(0);
     expect(c.last().view).toEqual(a.last().view);
-    expect(c.last().room).toEqual({ ...a.last().room, spectators: 3, clock: c.last().room.clock });
+    // O resumo da sala é o mesmo, fora o que depende da hora do envio: o relógio e há quanto tempo o jogador está fora.
+    const timeless = (r: { players: Array<{ awayMs: number | null }> }) => ({ ...r, clock: null, players: r.players.map((p) => ({ ...p, awayMs: p.awayMs === null ? null : 0 })) });
+    expect(timeless(c.last().room)).toEqual(timeless({ ...a.last().room, spectators: 3 }));
     // Uma conexão de teste sem `sendJson` continua recebendo o objeto por `send`.
     const plain = client(null);
     room.attach(plain.conn);
@@ -1315,6 +1471,105 @@ describe('modo espectador', () => {
     expect((await app.inject('/api/online/live')).json().rooms).toHaveLength(3);
   });
 
+  it('nível do bot na sala: o Bot do Time só para quem é do Time; nível inválido recusado', async () => {
+    const { app, db } = setup();
+    const zoro = login(db, 'zoro');
+    const open = (headers: Record<string, string>, level: unknown) =>
+      app.inject({ method: 'POST', url: '/api/online/bot', headers, payload: { deckId: 'st01-luffy', botDeckId: 'st02-kid', format: 'egb', first: 0, level } });
+    expect((await open({ ...ALICE, cookie: zoro.cookie }, 'easy')).statusCode).toBe(400);
+    expect((await open({ ...ALICE, cookie: zoro.cookie }, 'chefe')).statusCode).toBe(400);
+    const refused = await open({ ...ALICE, cookie: zoro.cookie }, 'team');
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().errorCode).toBe('teamOnly');
+    // Sem nível: o padrão (hard).
+    const plain = await open({ ...ALICE, cookie: zoro.cookie }, undefined);
+    expect(plain.statusCode, plain.body).toBe(201);
+    expect(getRoom(app, plain.json().roomId).data.botLevel).toBe('hard');
+    // No Time: o nível fica na sala (e sobrevive ao reinício, como o resto de RoomData).
+    const sanji = login(db, 'sanji');
+    setUserTeam(db, sanji.id, true);
+    const team = await open({ ...BOB, cookie: sanji.cookie }, 'team');
+    expect(team.statusCode, team.body).toBe(201);
+    expect(getRoom(app, team.json().roomId).data.botLevel).toBe('team');
+    // Admin também pode (para testar).
+    const admin = login(db, 'nami', 'admin');
+    expect((await open({ 'x-deck-owner': 'carol-0123456789abcdef', cookie: admin.cookie }, 'team')).statusCode).toBe(201);
+  });
+
+  it('estilo do bot na sala (D3): fica na sala e na informação dela; estilo inválido recusado; o Bot do Time não tem', async () => {
+    const { app, db } = setup();
+    const open = (headers: Record<string, string>, personality: unknown, level: unknown = 'hard') =>
+      app.inject({ method: 'POST', url: '/api/online/bot', headers, payload: { deckId: 'st01-luffy', botDeckId: 'st02-kid', format: 'egb', first: 0, level, personality } });
+    const zoro = login(db, 'zoro');
+    const bad = await open({ ...ALICE, cookie: zoro.cookie }, 'maluco');
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().errorCode).toBe('invalidBotPersonality');
+    const aggro = await open({ ...ALICE, cookie: zoro.cookie }, 'aggressive');
+    expect(aggro.statusCode, aggro.body).toBe(201);
+    const room = getRoom(app, aggro.json().roomId);
+    expect(room.data.botPersonality).toBe('aggressive');
+    expect(room.info(0).botPersonality).toBe('aggressive');
+    // Equilibrado (ou sem estilo): nada guardado, como nas salas antigas.
+    const nami = login(db, 'nami');
+    const plain = await open({ ...BOB, cookie: nami.cookie }, 'balanced', 'normal');
+    expect(plain.statusCode, plain.body).toBe(201);
+    expect(getRoom(app, plain.json().roomId).data.botPersonality).toBeUndefined();
+    // O Bot do Time ignora o estilo (o dele vem do perfil do deck).
+    const sanji = login(db, 'sanji');
+    setUserTeam(db, sanji.id, true);
+    const team = await open({ 'x-deck-owner': 'carol-0123456789abcdef', cookie: sanji.cookie }, 'cautious', 'team');
+    expect(team.statusCode, team.body).toBe(201);
+    expect(getRoom(app, team.json().roomId).data.botPersonality).toBeUndefined();
+  });
+
+  it('Bot do Time: quem é do Time recebe a explicação de cada jogada do bot (evento coach), com a posição no replay', async () => {
+    const { app, db } = setup();
+    const sanji = login(db, 'sanji');
+    setUserTeam(db, sanji.id, true);
+    // O bot começa: joga o turno 1 inteiro sozinho.
+    const r = await app.inject({ method: 'POST', url: '/api/online/bot', headers: { ...ALICE, cookie: sanji.cookie }, payload: { deckId: 'st01-luffy', botDeckId: 'st02-kid', format: 'egb', first: 1, level: 'team' } });
+    expect(r.statusCode, r.body).toBe(201);
+    const { roomId, token } = r.json();
+    const room = getRoom(app, roomId);
+    const me = client(0);
+    me.conn.coach = true;
+    const watcher = client(null);
+    watcher.conn.coach = true; // espectador: nunca
+    room.attach(me.conn);
+    room.attach(watcher.conn);
+    expect(watcher.conn.coach).toBe(false);
+    // O humano responde ao que for dele (mulligan…) até o bot encerrar o primeiro turno dele.
+    for (let i = 0; i < 400 && !(me.view!.turn >= 2 && actingPlayer(me.view!) === 0 && !me.view!.pending); i++) {
+      const v = me.view!;
+      if (actingPlayer(v) === 0) {
+        const res = await act(app, roomId, token, v.actionCount, chooseBotAction(v, 0));
+        expect(res.statusCode, res.body).toBe(200);
+      } else await new Promise((done) => setTimeout(done, 1));
+    }
+    const coach = me.events.filter((e) => e.event === 'coach').map((e) => e.data);
+    expect(coach.length).toBeGreaterThan(0);
+    const turn = coach.find((c) => c.kind === 'turn');
+    expect(turn).toBeDefined();
+    expect(turn.seat).toBe(1);
+    expect(turn.actions[turn.actions.length - 1].type).toBe('endTurn');
+    // A posição é a da ação no replay: a jogada gravada ali é a primeira da linha. As jogadas vêm com os apelidos da
+    // visão de quem joga (nunca os uids do motor), e cada carta já à vista dele tem nome na mesa.
+    expect(turn.actions[0].type).toBe(room.data.actions[turn.index].type);
+    const view = me.view!;
+    const uidsOf = (a: Record<string, unknown>) => ['uid', 'attacker', 'target'].map((k) => a[k]).filter((u): u is string => typeof u === 'string');
+    for (const a of turn.actions) for (const u of uidsOf(a)) expect(u).not.toMatch(/^c\d+$/);
+    const seen = turn.actions.flatMap(uidsOf).filter((u: string) => view.cards[u]);
+    expect(seen.length).toBe(turn.actions.flatMap(uidsOf).length);
+    expect(Array.isArray(turn.terms)).toBe(true);
+    expect(watcher.events.some((e) => e.event === 'coach')).toBe(false);
+    // Quem reconecta recebe as explicações de novo.
+    const again = client(0);
+    again.conn.coach = true;
+    room.attach(again.conn);
+    expect(again.events.filter((e) => e.event === 'coach').length).toBe(coach.length);
+    for (const c of [me, watcher, again]) room.detach(c.conn);
+  }, 60_000);
+
   it('o bot do servidor joga a partida inteira e ela entra nas estatísticas como partida contra o bot', async () => {
     const { app, db } = setup();
     const r = await app.inject({ method: 'POST', url: '/api/online/bot', headers: { ...ALICE, cookie: login(db, 'zoro').cookie }, payload: { deckId: 'st03-crocodile', botDeckId: 'random', format: 'egb', first: 0 } });
@@ -1341,7 +1596,7 @@ describe('modo espectador', () => {
     expect((await app.inject(`/api/online/rooms/${roomId}/replay`)).statusCode).toBe(200);
   }, 120_000);
 
-  it('ver mãos: só streamer ou admin, só em partida de torneio e nunca na própria partida', async () => {
+  it('ver mãos: só streamer, organizador ou admin, só em partida de torneio e nunca na própria partida', async () => {
     const { app, db } = setup();
     const nami = login(db, 'nami', 'streamer');
     const usopp = login(db, 'usopp');
@@ -1349,6 +1604,8 @@ describe('modo espectador', () => {
     const { roomId, code } = created.json();
     await app.inject({ method: 'POST', url: '/api/online/rooms/join', headers: BOB, payload: { code, deckId: 'st02-kid' } });
     const admin = login(db, 'robin', 'admin');
+    // O Organizador tem as permissões do Streamer.
+    const organizer = login(db, 'franky', 'organizer');
     await app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = app.server.address() as { port: number };
     const open = async (cookie?: string, hands = true) => {
@@ -1369,6 +1626,8 @@ describe('modo espectador', () => {
     expect(await open(nami.cookie)).toBe(403); // nami joga esta partida
     expect(await open(nami.cookie, false)).toBe(200);
     expect(await open(admin.cookie)).toBe(200);
+    expect(await open(organizer.cookie)).toBe(200);
+    expect((await app.inject({ url: '/api/broadcast', headers: { cookie: organizer.cookie } })).statusCode).toBe(200);
     expect(await open(undefined, false)).toBe(200);
     // A lista avisa quem joga a partida, para assistir sem pedir as mãos.
     const byCode = async (cookie: string) => (await app.inject({ url: `/api/online/watch/${code}`, headers: { cookie } })).json().mine;

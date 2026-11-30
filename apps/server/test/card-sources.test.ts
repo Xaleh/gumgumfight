@@ -320,6 +320,7 @@ describe('Punk Records: mapeamento', () => {
       rarity: 'SR',
     });
     expect(mapPunkCard(pk('OP01-121', '569101', { effect: "Also treat this card's name as [Kouzuki Oden] according to the rules. [Double Attack]", rarity: 'SecretRare' }))).toMatchObject({ aliases: ['Kouzuki Oden'], rarity: 'SEC' });
+    expect(mapPunkCard(pk('ST11-005', '569011', { types: ['音楽', 'FILM'] }))!.types).toEqual(['Music', 'FILM']);
     expect(mapPunkCard(pk('OP01-999', '569101', { category: 'Don' }))).toBeNull();
     expect(mapPunkCard(pk('nada', '569101'))).toBeNull();
     expect(mapPunkCard(punkRows[8])).toMatchObject({ id: 'P-001', set: 'P', rarity: 'PR', imageUrl: 'https://en.onepiece-cardgame.com/images/cardlist/card/P-001.png' });
@@ -327,7 +328,7 @@ describe('Punk Records: mapeamento', () => {
 
   it('junta as impressões em artes com rótulo: Parallel, SP, outro produto; reimpressão e linha repetida ficam de fora', () => {
     const packs = packsOf(punkPacks);
-    const { cards, raw, ignored } = mapPunkRows(punkRows, packs);
+    const { cards, raw, artOnly, ignored } = mapPunkRows(punkRows, packs);
     const nami = cards.find((c) => c.id === 'OP01-016')!;
     expect(nami.imageUrl).toBe('https://en.onepiece-cardgame.com/images/cardlist/card/OP01-016.png');
     expect(nami.arts).toEqual([
@@ -336,13 +337,18 @@ describe('Punk Records: mapeamento', () => {
       { id: 'OP01-016_P3', imageUrl: 'https://en.onepiece-cardgame.com/images/cardlist/card/OP01-016_p3.png', label: 'SP' },
     ]);
     expect((raw.get('OP01-016') as { prints: string[] }).prints).toEqual(['OP01-016_p1', 'OP01-016_p2', 'OP01-016_p3', 'OP01-016_r1']);
-    // Sem filtro de coleções, a promo sem carta base vira a carta (a primeira impressão); o DON!! é ignorado.
+    // A promo sem a impressão base vira carta só de artes (artOnly); o DON!! é ignorado.
     expect(cards.map((c) => c.id).sort()).toEqual(['EB01-003', 'OP01-001', 'OP01-006', 'OP01-009', 'OP01-016', 'P-001', 'ST01-001']);
+    expect([...artOnly]).toEqual(['EB01-003']);
+    expect(cards.find((c) => c.id === 'EB01-003')!.arts).toEqual([
+      { id: 'EB01-003_P2', imageUrl: 'https://en.onepiece-cardgame.com/images/cardlist/card/EB01-003_p2.png', label: 'Promo' },
+    ]);
     expect(ignored).toBe(1);
-    // Pedindo só promocionais, a promo de carta de outra coleção é ignorada, como na optcgapi.
-    const promos = mapPunkRows(punkRows.filter((r) => r.pack_id === '569901'), packs, ['P']);
-    expect(promos.cards.map((c) => c.id)).toEqual(['P-001']);
-    expect(promos.ignored).toBe(2);
+    // Pedindo só promocionais, as impressões de cartas de coleção também só somam artes, como na optcgapi.
+    const promos = mapPunkRows(punkRows.filter((r) => r.pack_id === '569901' || r.pack_id === '569801'), packs, ['P']);
+    expect(promos.cards.map((c) => c.id).sort()).toEqual(['EB01-003', 'OP01-016', 'P-001']);
+    expect([...promos.artOnly].sort()).toEqual(['EB01-003', 'OP01-016']);
+    expect(promos.cards.find((c) => c.id === 'OP01-016')!.arts?.map((a) => `${a.id}=${a.label}`)).toEqual(['OP01-016_P2=Other Product Card', 'OP01-016=Promo']);
   });
 
   it('coleções pedidas viram pacotes: ST01, op-01 e P (Promotion card + Other Product Card)', () => {
@@ -359,13 +365,14 @@ describe('Punk Records: mapeamento', () => {
     const bodies: string[] = [];
     const src = punkrecordsSource({ fetchJson: net.fetchJson, base: `${PUNK}/`, onBody: (l, n) => bodies.push(`${l}: ${n}`) });
     expect(src).toMatchObject({ id: 'punkrecords', host: 'github.com/buhbbl/punk-records' });
-    const got = (await src.fetch({ sets: ['OP-01', 'P'] })) as { cards: CardData[]; ignored?: number };
+    const got = (await src.fetch({ sets: ['OP-01', 'P'] })) as { cards: CardData[]; artOnly?: Set<string>; ignored?: number };
     expect(net.calls).toEqual([punkRecordsPacksUrl(PUNK, 'english'), punkRecordsPackUrl(PUNK, 'english', '569101'), punkRecordsPackUrl(PUNK, 'english', '569801'), punkRecordsPackUrl(PUNK, 'english', '569901')]);
     expect(bodies).toHaveLength(3);
-    expect(got.cards.map((c) => c.id).sort()).toEqual(['OP01-001', 'OP01-006', 'OP01-009', 'OP01-016', 'P-001']);
+    expect(got.cards.map((c) => c.id).sort()).toEqual(['EB01-003', 'OP01-001', 'OP01-006', 'OP01-009', 'OP01-016', 'P-001']);
     // A arte do "Other Product Card" veio junto, porque a carta base está em OP-01; a do PRB-01 não foi baixada.
     expect(got.cards.find((c) => c.id === 'OP01-016')!.arts?.map((a) => a.label)).toEqual(['Parallel', 'Other Product Card']);
-    expect(got.ignored).toBe(2);
+    expect([...(got.artOnly ?? [])]).toEqual(['EB01-003']);
+    expect(got.ignored).toBe(1);
 
     const jp = fakeNet(punkRoutes(punkRows, 'japanese'));
     await punkrecordsSource({ fetchJson: jp.fetchJson, base: PUNK, lang: 'japanese' }).fetch({ sets: ['ST-01'] });
@@ -453,6 +460,50 @@ describe('spoilers pela cadeia Cardkaizoku > optcgleaks', () => {
     expect(only.spoiler?.source).toBe('cardkaizoku.com');
     expect(only.imageUrl).toBeUndefined();
     expect(getCards(db, ['EB05-016'])[0].spoiler?.source).toBe('optcgleaks.com');
+  });
+
+  it('as artes alternativas vêm da fonte da imagem e não se perdem com ela fora do ar', async () => {
+    const db = openDb(':memory:');
+    upsertCards(db, [card('OP01-016', { name: 'Nami', imageUrl: 'https://optcgapi.test/OP01-016.jpg' })], { provisional: false, source: 'api:test' });
+    const dir = feedDir({ 'eb05.json': { set: 'EB05', feed: true } });
+    const r = await refreshSpoilerFeeds(db, dir, { chain: chain(fakeNet({ ...kaizokuRoutes(rows), [optcgLeaksDataUrl('EB05')]: leaks.eb05 })) });
+    expect(r.sets).toEqual([{ set: 'EB05', written: 4, removed: 0, arts: { cards: 1, added: 1, removed: 0 } }]);
+    // A carta é a do Cardkaizoku; a imagem e as artes, do optcgleaks.
+    const artIds = () => getCards(db, ['EB05-010', 'OP01-016']).map((c) => c.arts?.map((a) => a.id));
+    expect(getCards(db, ['EB05-010'])[0].spoiler?.source).toBe('cardkaizoku.com');
+    expect(artIds()).toEqual([['eb05-010a'], ['op01-016sp_v2']]);
+    const down = fakeNet({ ...kaizokuRoutes(rows), [optcgLeaksDataUrl('EB05')]: new Error('ECONNRESET') });
+    await refreshSpoilerFeeds(db, dir, { chain: chain(down) });
+    expect(artIds()).toEqual([['eb05-010a'], ['op01-016sp_v2']]);
+  });
+
+  it('no lançamento, a carta antiga reimpressa (SP) não faz as outras fontes regravarem a coleção dela', async () => {
+    const db = openDb(':memory:');
+    // Coleção antiga já oficial, com imagem (a da optcgapi) e arte.
+    const old = [card('OP01-016', { name: 'Nami', imageUrl: 'https://optcgapi.test/OP01-016.jpg' }), card('OP01-017', { name: 'Usopp', imageUrl: 'https://optcgapi.test/OP01-017.jpg' })];
+    upsertCards(db, old, { provisional: false, source: 'api:optcgapi.test' });
+    const row = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+      card_set_id: id, card_image_id: id, card_name: name, set_id: 'EB-05', card_type: 'Character', card_color: 'Red', card_cost: '1', card_power: '2000',
+      counter_amount: '1000', sub_types: 'Alabasta', card_text: '[On Play] Draw 1 card.', card_image: `https://optcgapi.test/${id}.jpg`, ...extra,
+    });
+    const net = fakeNet({
+      // O Cardkaizoku tem a coleção nova e a antiga (sem imagens, com o texto dele).
+      ...kaizokuRoutes([kz('EB05-099', { cardName: 'Nova' }), kz('OP01-016', { cardName: 'Nami', text: 'Texto do Cardkaizoku.' }), kz('OP01-017', { cardName: 'Usopp', text: 'Texto do Cardkaizoku.' })]),
+      [optcgLeaksDataUrl('EB05')]: leaks.eb05,
+      [`${BASE}/allSets/`]: [{ set_id: 'EB-05' }],
+      [`${BASE}/allDecks/`]: [],
+      [`${BASE}/sets/EB-05/`]: [row('EB05-099', 'Nova'), row('OP01-016', 'Nami (OP01-016) (SP)', { card_image_id: 'OP01-016_p4', card_image: 'https://optcgapi.test/OP01-016_p4.jpg' })],
+    });
+    const dir = feedDir({ 'eb05.json': { set: 'EB05', feed: true } });
+    await refreshSpoilerFeeds(db, dir, { chain: chain(net) });
+    const r = await syncSpoilers(db, { base: BASE, fetchJson: net.fetchJson, chain: [cardkaizokuSource(net.fetchJson), source('optcgapi')] });
+    expect(r.errors).toEqual([]);
+    expect(r.official).toContain('EB05-099');
+    const [nami, usopp] = getCards(db, ['OP01-016', 'OP01-017']);
+    // A coleção antiga fica como estava (imagem e texto); a Nami só ganha a arte oficial, no lugar da do site.
+    expect(usopp).toMatchObject({ imageUrl: 'https://optcgapi.test/OP01-017.jpg', text: '[On Play] Draw 1 card.' });
+    expect(nami).toMatchObject({ imageUrl: 'https://optcgapi.test/OP01-016.jpg', text: '[On Play] Draw 1 card.' });
+    expect(nami.arts).toEqual([{ id: 'OP01-016_p4', imageUrl: 'https://optcgapi.test/OP01-016_p4.jpg', label: 'SP' }]);
   });
 
   it('com uma fonte fora do ar, grava o que veio e não apaga nada', async () => {

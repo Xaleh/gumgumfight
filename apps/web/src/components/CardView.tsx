@@ -6,6 +6,8 @@ import {
   cardDef,
   type CardStatus,
   cardStatuses,
+  counterValue,
+  eventCounterPower,
   type FieldCard,
   type GameState,
   costInHand,
@@ -15,13 +17,40 @@ import {
   hasKeyword,
   type Keyword,
 } from '@gumgum/engine';
-import { type ReactNode, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { useLongPress } from '../hooks/useLongPress';
 import { type MessageKey, useT, useTryT } from '../i18n';
 import { useSettings } from '../settings';
 
-/** 'disabled': carta mostrada numa escolha, mas que não pode ser escolhida. */
-export type Highlight = 'option' | 'selected' | 'attacker' | 'target' | 'playable' | 'ready' | 'disabled' | null;
+/**
+ * 'disabled': carta mostrada numa escolha, mas que não pode ser escolhida. 'counter1' / 'counter2': opção da
+ * etapa de Counter que vale +1000 (azul) ou +2000 ou mais (vermelho), com o valor numa etiqueta. 'counterEvent':
+ * Evento [Counter] cujo efeito dá (ou tira do oponente) poder, em roxo, com esse valor na etiqueta. 'inert': no
+ * seu turno, a carta em pé que não pode atacar nem ativar nada (acabou de entrar, por exemplo), apagada; no do
+ * oponente, o Personagem dele que entrou neste turno sem [Rush].
+ */
+export type Highlight =
+  | 'option'
+  | 'selected'
+  | 'attacker'
+  | 'target'
+  | 'playable'
+  | 'ready'
+  | 'disabled'
+  | 'counter1'
+  | 'counter2'
+  | 'counterEvent'
+  | 'inert'
+  | null;
+
+/**
+ * Escolha em que a ordem importa (as cartas da busca que voltam para o fundo do deck, a ordem da Vida…): a
+ * posição de cada carta já marcada, a partir de 1. Fora de uma escolha dessas, `null`.
+ */
+export const PickOrderContext = createContext<ReadonlyMap<string, number> | null>(null);
+
+/** "+4000" / "−2000": o valor da etiqueta da etapa de Counter. */
+const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
 // Nomes oficiais das palavras-chave, em inglês como no jogo (não se traduzem).
 const KEYWORD_LABEL: Record<Keyword, string> = {
@@ -60,6 +89,14 @@ export function CardView({ state, uid, fc, highlight, onClick, onDoubleClick, on
   const def = cardDef(state, uid);
   const { showImages } = useSettings();
   const t = useT();
+  // Só a carta desenhada como marcada leva o número: a mesma carta no zoom ou numa animação fica sem ele.
+  const pickOrder = useContext(PickOrderContext);
+  const order = highlight === 'selected' ? pickOrder?.get(uid) : undefined;
+  const orderTag = order !== undefined && (
+    <span className="status-tag order-tag" key={order} title={t('card.orderTagTitle', { n: order })}>
+      {order}
+    </span>
+  );
   const [imageFailed, setImageFailed] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   // Com a arte alternativa escolhida no deck, se houver.
@@ -87,7 +124,9 @@ export function CardView({ state, uid, fc, highlight, onClick, onDoubleClick, on
         className={['card', 'back', highlight ? `hl-${highlight}` : '', onClick ? 'clickable' : ''].join(' ')}
         onClick={onClick}
         data-uid={uid}
-      />
+      >
+        {orderTag}
+      </div>
     );
   }
 
@@ -143,6 +182,11 @@ export function CardView({ state, uid, fc, highlight, onClick, onDoubleClick, on
         </span>
       )}
       <StatusMarkers statuses={statuses} spoiler={def} />
+      {(highlight === 'counter1' || highlight === 'counter2') && (
+        <span className={['counter-chip', highlight].join(' ')}>{signed(counterValue(state, uid))}</span>
+      )}
+      {highlight === 'counterEvent' && <span className="counter-chip counterEvent">{signed(eventCounterPower(state, uid))}</span>}
+      {orderTag}
     </div>
   );
 }

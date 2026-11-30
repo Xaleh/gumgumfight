@@ -268,30 +268,110 @@ somem no fim do turno (o motor os apaga no `endTurn`, antes da avaliação da li
 |---|---|---|
 | −poder no oponente até o próximo turno dele | `evaluate.ts`: `lastingPowerMods`, `powerMod` | `usa a habilidade gratuita que enfraquece o oponente até o próximo turno dele (Jewelry Bonney)`, `avaliação: modificador de poder que dura até o próximo turno do oponente` |
 
+## 7c. Personagem congelado até o turno seguinte
+
+O mesmo ponto cego, com outro efeito: o Líder Shanks OP17-020 ("[Activate: Main] [Once Per Turn] descarte 1 carta
+ou vire 1 DON!!: até 1 Personagem virado do oponente não desvira na próxima Renovação dele") nunca era usado. O
+Personagem congelado passa o turno do oponente sem atacar nem bloquear e continua virado, ao alcance, no turno
+seguinte do bot; nada disso aparece na simulação do próprio turno. Pior: o "não desvira" é **consumido** na
+Renovação do oponente, que o motor executa dentro do mesmo `endTurn`, então no fim da linha nem o modificador
+existia mais. O motor passou a registrar as cartas que ficaram viradas na Renovação (`GameState.refreshSkipped`,
+zerado no fim do turno; vai na visão), e a avaliação desconta uma fração do valor do Personagem congelado:
+
+- `frozenRested` (0,5): virado e não desvira (Shanks OP17-020, Arlong OP15-023): não ataca, não bloqueia, e segue
+  virado para ser atacado;
+- `frozenActive` (0,35): "cannot be rested" (Oden ST32-002): não ataca nem bloqueia, mas fica ativo, fora do alcance;
+- `frozenNoAttack` (0,25): "cannot attack" (Stussy OP17-054): ainda bloqueia.
+
+Só modificadores que duram além do turno contam. O próprio Personagem congelado desconta do próprio lado.
+
+| Conceito | Onde está | Teste |
+|---|---|---|
+| Congelar o Personagem virado do oponente | `evaluate.ts`: `frozenFraction`; `engine/turn.ts`: `refreshSkipped` | `congela o Personagem virado do oponente com a habilidade do Líder (Shanks OP17-020)`, `avaliação: Personagem do oponente congelado até o turno seguinte vale menos` |
+
+## 7d. Planos de jogo como gabarito
+
+Um plano de jogo de um deck (como o Líder e a lista funcionam, o que fazer em cada fase) não vira regra no bot:
+a arquitetura é busca + avaliação, e uma regra "se X, faça Y" para um deck quebra em outro. O que o plano dá é o
+**gabarito**: monta-se o deck (`scripts`/rascunhos com as cartas da base), o bot joga partidas rastreadas com ele, e
+cada decisão que foge do plano aponta um conceito genérico que falta na avaliação. Foi assim com o Shanks Verde de
+OP17 (controle: buscar {Red-Haired Pirates}, congelar com o Líder, fechar com o Shanks de custo 10): a busca e o
+Shanks de 10 já saíam certos; o Líder nunca era ativado, e a correção (7c) vale para todo efeito que congela. No
+Rocks.D.Xebec (compra pelo Líder, sem Counter, defesa por Eventos e habilidades), o Líder, Shiki e Linlin já eram
+usados como o plano pede; o que fugia era a escolha do descarte (7e).
+
+## 7e. Qual carta descartar
+
+O plano do Rocks.D.Xebec (OP17: quase sem Counter, compra pelo Líder, defesa pelos Eventos de custo 0 com
+[Counter] +2000 e pelas habilidades) mostrou dois erros no descarte que paga o Líder:
+
+- As candidatas de uma escolha pendente são cortadas em `maxChoices` (10), e a ordem era "as de maior valor
+  primeiro", certa para alvos de dano ou de ajuda e errada para um descarte da própria mão: com 11 cartas na mão,
+  a Buckin e os Eventos de custo 0 ficavam de fora, e saía um Newgate. Num descarte, as candidatas vão em ordem
+  **crescente do valor na mão** (`handCardValue`, o mesmo da avaliação: custo, Counter, efeito guardado, piso de
+  combustível).
+- Um Evento [Counter] pagável valia um bônus fixo (`handCounterEvent`, 550) qualquer que fosse o +poder; os
+  Eventos de +2000 por 0 DON!! são a defesa do deck e valem o +poder como um Counter impresso (`handCounter` por
+  1000), além do bônus. O prêmio de remoção (`handEffect`) de um Evento vale metade: a remoção é o único uso da
+  carta, e o prêmio só pesa no descarte e no Counter. Abaixo do piso de combustível a carta vale quase o piso (90%
+  da distância até ele): entre duas que só servem de descarte, sai a que valia menos, e nenhuma passa à frente de
+  uma carta que já valia mais que o piso (a Linlin de custo 5 não sai antes da Buckin).
+
+| Conceito | Onde está | Teste |
+|---|---|---|
+| Descarte: as mais baratas primeiro | `planner.ts`: `pendingCandidates` | `num deck que descarta da mão…` (mão de 12 cartas, sem DON!!) |
+| Evento [Counter] vale o +poder | `evaluate.ts`: `handCardValue` | `avaliação: carta na mão` |
+
+## 7f. Mão cheia do oponente: a Vida dele vale menos
+
+Na partida #903 (Shanks OP17-020 do bot contra Law OP01-002), o oponente estava com 2 de Vida e 12 cartas na mão
+no turno 8. O bot foi com tudo na Vida (a tabela dava +52000 por levá-lo de 2 a 0) e deixou o campo dele
+inteiro; dois turnos depois, perdeu para três atacantes. Com 12 cartas, deixar o oponente em 0 de Vida não o
+deixa perto de perder: o último acerto esbarra nos Counters dele, e cada acerto ainda lhe dá uma carta. A busca
+não era o problema: com feixe de 16 e 20 segundos, a linha de ataques na Vida continuava à frente da de
+controle (o "Withdraw Now" que nocauteia dois Personagens).
+
+Os dois últimos degraus de `lifeOpp` (de 2 para 1 e de 1 para 0) encolhem com a mão do oponente: cada carta
+acima de `lifeOppHandFrom` (6) corta `lifeOppHand` (6%) desses degraus, até `lifeOppHandMax` (50%). Com 12
+cartas, o corte é de 36%: levá-lo de 2 a 0 vale 33 mil em vez de 52 mil, e o K.O. de um Personagem caro virado
+volta a competir. Com a mão pequena nada muda, e a linha fatal continua valendo a vitória (`win`): o corte mexe
+só na posição que sobra quando o oponente não perde.
+
+Medida (nível `hard`, decks prontos sorteados, assentos trocados): contra os pesos sem o corte, 135 x 105 (56%) em
+240 partidas (`duel.ts`, sementes 1 a 4); contra o humano cuidadoso (`HUMAN=careful vs-human.ts 120`), 100 x 20
+(83%), o mesmo da seção 10.
+
+| Conceito | Onde está | Teste |
+|---|---|---|
+| Os últimos degraus de Vida do oponente dependem da mão dele | `evaluate.ts`: `lifeValue` (`lifeOppHand*`) | `com a mão do oponente cheia, controla o campo…` (12 cartas: ataca o Kid virado; 1 carta: vai na Vida) |
+
 ## 8. O que o bot ainda não sabe
 
-- **Mão do oponente**: só o tamanho. Cartas reveladas por efeito não são lembradas de um turno para o outro.
+- **Mão do oponente**: a mão real nunca, mas, com o deck provável do Líder dele, a composição provável das cartas
+  escondidas (seção 13): o Counter que deve estar lá e o [Rush] que ele pode baixar. Sem deck provável, só o tamanho da
+  mão e as cartas reveladas (`GameState.knownHand`, seção 12). O resto do que o deck provável diz (remoções, a carta
+  que muda o turno dele) ainda não pesa em nada.
 - **O próprio deck** entra por sorteio (seção 7a), mas a composição não é usada para mais nada: quantos Counters
   ainda há e os **[Trigger]s** prováveis não pesam em decisão nenhuma.
 - **Sinergias de deck** além do que o texto das cartas faz quando simulado: nada. Um deck de combo
   precisa de leitura de várias jogadas à frente que a busca de um turno não alcança.
 - **Efeitos manuais (⚙)**: o bot só confirma; a simulação não aplica nada.
 - **O turno seguinte**: o planejamento olha só o próprio turno. A ameaça do oponente entra apenas nas
-  decisões de defesa (seção 3a); no planejamento ela deixou o bot pior (seção 9).
+  decisões de defesa (seção 3a); no planejamento ela deixou o bot pior (seção 9). Com o perfil do deck, a jogada
+  prevista para o turno seguinte já na mão vale um bônus (`nextTurn`, seção 12): uma aproximação, não um
+  planejamento de dois turnos.
 - **Pesos**: otimizados em auto-jogo contra versões do próprio bot (seção 9). Um estilo de jogo muito
   diferente (um humano que segura Counters até o fim, por exemplo) pode explorar o que o auto-jogo não
   mostra: relatos de partidas reais são o melhor guia para a próxima rodada. O "humano fraco" de
   `scripts/human.ts` (seção 10) é a primeira tentativa de medir isso sem gente.
-- **Desenvolver ou pressionar**: com o oponente em 2 de Vida e a mão cheia, a avaliação ainda prefere três
-  ataques com margem a baixar duas cartas e atacar com o resto. As tabelas de Vida (seção 2) vieram do
-  auto-jogo, em que a pressão paga; contra quem usa Counter em todo ataque com Vida baixa, o que o bot ganha
-  é só drenar a mão. Se os relatos apontarem isso, o próximo passo é reduzir os dois últimos degraus de
-  `lifeOpp` ou condicioná-los ao tamanho da mão do oponente.
+- **Desenvolver ou pressionar**: com o oponente em 2 de Vida e a mão cheia, a avaliação preferia três ataques
+  com margem a baixar cartas e controlar o campo. Os dois últimos degraus de `lifeOpp` agora dependem do tamanho
+  da mão dele (seção 7f); o resto das tabelas de Vida continua vindo do auto-jogo, em que a pressão paga.
 
 ## 9. Como os pesos foram ajustados (e o que não funcionou)
 
 **Busca mais rápida.** O motor copiava o estado com `structuredClone` a cada jogada, incluindo o
-histórico da partida, que cresce o jogo todo. `cloneState` (`engine.ts`) faz a mesma cópia ~4× mais
+histórico da partida, que cresce o jogo todo. `cloneState` (`engine/apply.ts`) faz a mesma cópia ~4× mais
 rápido (preserva objetos compartilhados, como o `structuredClone`), e o planejador simula sem o
 histórico e sem o checkpoint do "cancelar". Uma jogada simulada caiu de ~0,4 ms para ~0,1 ms — o
 servidor também ganha, porque toda ação passa pelo `applyAction`.
@@ -343,8 +423,10 @@ pelos testes de posição, não por uma medida: o que falta é o relato de quem 
 **Rodada 4 (efeitos desperdiçados).** Quatro relatos de partidas contra o `hard`: o bot baixava cartas com
 [On Play] de remoção sem usar o efeito (Vander Decken IX como corpo vanilla), recusava habilidades do Líder que
 só davam vantagem (Rocks.D.Xebec: pagar 1 carta para comprar 2), no mesmo deck baixava a Buckin no turno 1 em
-vez de guardá-la como Counter e combustível do Líder, e deixava a Jewelry Bonney em campo sem ativar o −1000. As
-causas e as correções estão nas seções 7, 7a e 7b: o efeito guardado passou a valer na mão (`handEffect`), o
+vez de guardá-la como Counter e combustível do Líder, deixava a Jewelry Bonney em campo sem ativar o −1000 e nunca
+usava o "não desvira" do Líder Shanks OP17-020 (a partir de um plano de jogo do deck, seção 7d) e, no plano do
+Xebec, descartava um Newgate com a Buckin na mão (seção 7e). As causas e as correções estão nas seções 7, 7a, 7b,
+7c e 7e: o efeito guardado passou a valer na mão (`handEffect`), o
 próprio deck passou a ser sorteado pela composição conhecida, com as perguntas pagas decididas pela média dos
 sorteios, a mão passou a valer o combustível das saídas de descarte (`handFuel`) e o custo das cartas
 (`handCost`), e o modificador de poder que dura até o turno do oponente passou a valer (`powerMod`). Medidas,
@@ -356,6 +438,8 @@ sorteios, a mão passou a valer o combustível das saídas de descarte (`handFue
 | + combustível (+1 000 por carta) e custo (300): descartado | 138 x 162 (46,0%) | 81% |
 | + combustível como piso (3 400) e custo (450) | 198 x 202 (49,5%; pesos novos x sem os dois termos, 400 partidas) | 82% |
 | + modificador de poder duradouro (`powerMod`, Bonney) | 101 x 99 (com x sem o termo, 200 partidas) | 81% |
+| + Personagem congelado (`frozen*`, Líder Shanks OP17-020) | 101 x 99 (com x sem o termo, 200 partidas) | 85% |
+| + descarte em ordem crescente e Evento [Counter] pelo +poder (plano do Xebec) | 100 x 100 (novo x anterior, 200 partidas) | 82% |
 
 Fora a versão descartada do combustível, tudo dentro do ruído, como nas rodadas anteriores: as situações são raras
 nos decks prontos, e o que muda é o que a pessoa vê quando joga. Os testes de posição cobrem os casos. O custo é tempo: a decisão média subiu de ~45 ms
@@ -493,6 +577,91 @@ defesa do Líder por Vida (humano, bot atual, bot ajustado) e o json dos pesos. 
 defesa dos melhores também imita os erros deles, então ele só vira padrão se não piorar no auto-jogo (`duel.ts`) nem
 contra o humano fraco (`vs-human.ts`).
 
+## 12. Bot do Time: o conhecimento do deck como valores
+
+O Bot do Time (`docs/plano-bot-time.md`) joga os decks do meta com um **perfil** (`packages/engine/src/bot/profile.ts`,
+`data/decks/meta/<id>.profile.json`), escrito a partir do guia do deck e revisado pelo Time. A arquitetura não muda: busca
++ avaliação; o perfil entra como termos e pesos, nunca como regra "se X faça Y". O que ele dá:
+
+| Conceito | Onde está | Teste |
+|---|---|---|
+| Arquétipo: aggro vale mais as últimas Vidas do oponente e menos a exposição; controle vale mais a mão | `profile.ts`: `ARCHETYPE_WEIGHTS`, `profileWeights` | `perfil de deck: pesos` |
+| Papel da carta: `engine` vale a mais em campo (e entra antes nas candidatas), `defense` vale a mais na mão, `fuel` vale a menos (sai primeiro no descarte) | `evaluate.ts`: `handCardValue`, `fieldCardValue`; `planner.ts`: `candidateMoves` | `a carta de defesa vale mais na mão…` |
+| Carta guardada até o DON!! certo (o Xebec de 10, o Shiki de 7): vale `holdBonus` na mão enquanto a regra vale | `profile.ts`: `holding`; `evaluate.ts`: `handCardValue` | `a carta guardada vale o bônus…` |
+| Mulligan pelo guia (as cartas que seguram a mão) | `profile.ts`: `keepHand`; `planner.ts`: `planAction` | `perfil de deck: mulligan` |
+| Confronto por Líder adversário: a chance de Counter escondido muda com o deck dele | `profile.ts`: `matchups` em `profileWeights` | `perfil de deck: pesos` |
+| A curva do próximo turno: ter na mão a jogada prevista para o DON!! seguinte vale `nextTurn` | `evaluate.ts`: `nextTurnPlay` | `nextTurn: ter na mão a jogada prevista…` |
+| Cartas da mão reveladas ficam lembradas enquanto estão na mão | `engine/messages.ts`: `log` (reveal) e `engine/apply.ts`: o começo de `applyAction`; `view.ts`: `visibleCards` | `knownHand: a carta da mão revelada…` |
+| A explicação de cada decisão (termos que mais mudaram, alternativas), para o painel do treinador | `evaluate.ts`: `evaluateTerms`; `planner.ts`: `explain` | `painel do treinador: explicação das decisões` |
+| Deck de jogador escolhido para o bot (o "G Shanks" da partida #903): joga com o perfil do deck do meta de mesmo Líder | `team/profiles.ts`: `profileFor`; `online/room.ts` e `GET /api/bot/profiles/:id?leader=` | `o bot joga o deck de um jogador com o perfil do deck do meta de mesmo Líder` |
+
+O ciclo de refinamento é o mesmo das rodadas anteriores, com mais fontes: as **marcações do Time** (`bot_feedback`,
+com a visão exata do bot na jogada) viram testes de posição; o extrator mede a concordância **por Líder**
+(`--leader`); o `decisions:tune --profile <deck>` ajusta os `weights` do perfil por imitação; e o agente
+(`npm run bot:agent`) escreve o rascunho do perfil a partir do guia e aponta, numa partida, onde o bot fugiu do plano.
+
+## 13. A mão provável do oponente
+
+O bot sabia só o tamanho da mão do oponente: todo deck tinha 72% de cartas com Counter, o Rocks.D.Xebec (quase sem
+Counter) e um Law cheio de +2000 do mesmo jeito. Um jogador de verdade sabe o Líder e, pelo meta, a lista que esse
+Líder costuma jogar: "ele já gastou três dos oito +2000", "esse deck tem quatro [Rush] de custo 5".
+
+**De onde vem o deck provável** (`DeckGuess`, `packages/engine/src/bot/handguess.ts`; montado no servidor por
+`apps/server/src/stats/handguess.ts`):
+
+1. As listas das partidas de pessoas com o Líder nos últimos 60 dias (as mesmas das estatísticas "Por Líder", sem os
+   torneios em andamento), com as cópias esperadas de cada carta (uma carta em 3 cópias em metade das partidas vale
+   1,5). Só com partidas de pelo menos 3 jogadores e 20 partidas, e **sem as partidas do próprio oponente**: o deck
+   provável nunca é a lista de quem está do outro lado.
+2. Senão, o deck do meta (`data/decks/meta`) com o mesmo Líder; senão, um deck pronto (ou do All Blue) com ele.
+3. Sem nenhum, nada muda: o modelo fixo da seção 3.
+
+**O que o bot deduz** (`handModel`, uma vez por decisão, na visão): do deck provável saem as cartas desse oponente que
+o bot já viu (campo, lixo, Vida aberta, cartas da mão reveladas). Cada carta escondida da mão é uma carta sorteada do
+que sobra, com uma vantagem opcional para as que têm Counter (`guessHold`, razão de chances: quem joga guarda os
+Counters e gasta as outras; 1,45 levaria os 64% de cartas com Counter dos decks prontos aos 72% do modelo fixo). O
+padrão é 1, a composição pura, que saiu um pouco melhor na medida abaixo. O
+Evento [Counter] conta pelo +poder só se o DON!! ativo dele paga o custo. O resultado é a chance de uma carta
+escondida cobrir 0, 1, 2, 3 ou 4 mil, e os [Rush] que ainda podem estar lá.
+
+**Onde entra:**
+
+- **Ataque** (`oppCounterChance` em `planner.ts`, no lugar de `counterAbility` quando há deck provável): as cartas
+  reveladas da mão contam pelo Counter delas, e as escondidas pela distribuição. Contra um deck sem Counter, o ataque
+  fatal de 6000 contra 5000 com 5 cartas na mão passa a valer a tentativa; contra um deck cheio de +2000, o bot
+  nocauteia o Personagem virado.
+- **Defesa** (`rushFromHand` em `incomingHits`): na ameaça do próximo ataque dele, um [Rush] que cabe no DON!! entra
+  como mais um atacante quando a chance de ele ter ao menos um na mão passa de `guessRush` (0,5); entra o mais provável
+  (um [Rush] revelado conta com certeza). Com 1 de Vida e o oponente com quatro [Rush] por 20 cartas, o bot deixa o
+  [Blocker] em pé em vez de usá-lo num K.O. — o ataque fatal do turno seguinte (Líder + [Rush]) é o que o `lethalPlan`
+  pune.
+
+| Conceito | Onde está | Teste |
+|---|---|---|
+| Deck provável sem as partidas do oponente | `stats/handguess.ts`: `expectedCopies`, `HandGuesses` | `handguess.test.ts` (servidor) |
+| O que já saiu sai do deck provável; Evento [Counter] só com DON!! | `handguess.ts`: `handModel` | `tira do deck provável o que o bot já viu…` |
+| Não lê a mão real | `handModel` só lê a visão | `não lê a mão real: trocar as cartas escondidas…` |
+| Counter pelo deck do Líder dele | `planner.ts`: `oppCounterChance` | `contra um deck sem Counter vai no ataque fatal…`, `as cartas reveladas da mão contam…` |
+| [Rush] provável na ameaça | `evaluate.ts`: `rushFromHand` | `o [Rush] provável entra na ameaça…`, `…com ele, fica em pé para bloquear` |
+
+**Medida** (`packages/engine/scripts/duel-handguess.ts`: nível `hard`, decks prontos sorteados, assentos trocados, o
+deck provável de cada lado é o deck pronto do Líder adversário):
+
+| Versão | Auto-jogo, com x sem a estimativa | Humano fraco (`GUESS=1 vs-human.ts`), com x sem, 200 partidas |
+|---|---|---|
+| `guessHold` 1,45 | 197 x 203 (49,3%, 400 partidas) | 160 x 155 vitórias do bot (80% x 77,5%) |
+| `guessHold` 1 (o padrão) | 206 x 194 (51,5%, 400 partidas) | 157 x 155 (78,5% x 77,5%) |
+| `guessHold` 1,45 sem o [Rush] (`guessRush` 2) | 93 x 107 (46,5%, 200 partidas) | — |
+
+Tudo dentro do ruído (±3,5 pontos no auto-jogo, ±4 contra o humano), como nas rodadas da seção 9: o ganho não
+aparece nessas medidas. Nos decks prontos, a composição de cada deck fica perto da média que o modelo fixo já usa
+(e o deck provável é exatamente o deck do oponente, o caso mais favorável à estimativa), e as posições em que ela
+muda a decisão (deck quase sem Counter, Evento [Counter] sem DON!! para pagar, [Rush] que fecha a partida) são raras.
+A parte do Counter sozinha, com a vantagem de 1,45, deixava o bot cauteloso demais: o mesmo que a seção 9 viu, o
+modelo mais otimista para o atacante ganha no auto-jogo. A estimativa fica pelo raciocínio e pelos testes de posição;
+o próximo passo é medir onde ela pesa de verdade: nos decks do meta (Rocks.D.Xebec, quase sem Counter) e nas partidas
+de gente (o extrator da seção 11 com `--leader`).
+
 ## Como medir
 
 ```bash
@@ -509,6 +678,9 @@ npx tsx packages/engine/scripts/trace-game.ts 3 hard hard st10-law st09-yamato
 # Contra o "humano fraco" (seção 10): taxa de vitória do bot, e uma partida jogada a jogada
 npx tsx packages/engine/scripts/vs-human.ts 200 hard
 HUMAN=careful npx tsx packages/engine/scripts/vs-human.ts 200 hard
+# Mão provável do oponente (seção 13): com x sem a estimativa, e contra o humano fraco com ela
+npx tsx packages/engine/scripts/duel-handguess.ts 1 200 hard
+GUESS=1 npx tsx packages/engine/scripts/vs-human.ts 200 hard
 npx tsx packages/engine/scripts/trace-human.ts 5 hard st02-kid st01-luffy
 ```
 

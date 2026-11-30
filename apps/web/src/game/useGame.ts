@@ -1,29 +1,31 @@
 import {
   type Action,
   actingPlayer,
-  actionFromView,
   applyAction,
   type BotLevel,
+  type BotPersonality,
   type CardEngineText,
-  chooseBotAction,
-  chooseSimpleBotAction,
+  type DeckGuess,
+  type DeckProfile,
   createGame,
+  createSandbox,
   type DeckList,
   type GameConfig,
   type GameState,
   hiddenDecision,
-  identityAliases,
   type PlayerId,
   REPLAY_VERSION,
   ReplayCursor,
-  viewFor,
+  type SandboxSpec,
 } from '@gumgum/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlayFormat } from '../api';
+import type { CoachEntry, PlayFormat } from '../api';
 import { t } from '../i18n';
+import { thinkBot } from './botClient';
 import { motionWait } from './motion';
 
-export type GameMode = 'bot' | 'replay';
+/** `sandbox`: mesa livre montada no Sandbox de regras, com a mesma pessoa jogando os dois lados. */
+export type GameMode = 'bot' | 'replay' | 'sandbox';
 
 export interface GameSetup {
   mode: GameMode;
@@ -37,10 +39,18 @@ export interface GameSetup {
   script?: Action[];
   /** Nível do bot (padrão `hard`). */
   botLevel?: BotLevel;
-  /** Replay: começa pausado (passo a passo) ou rodando, e em que velocidade. */
-  replayStart?: { paused: boolean; speed: number };
+  /** Estilo do bot (ausente = equilibrado; o Bot do Time ignora). */
+  botPersonality?: BotPersonality;
+  /** Bot do Time no navegador: o perfil do deck que o bot joga (pesos, papéis das cartas, mulligan). */
+  botProfile?: DeckProfile;
+  /** O deck provável do Líder de quem joga contra o bot: o bot deduz a mão dele por aqui, sem ler a mão real. */
+  botHandGuess?: DeckGuess;
+  /** Replay: começa pausado (passo a passo) ou rodando, e em que velocidade; `at`: já na posição `at` do roteiro. */
+  replayStart?: { paused: boolean; speed: number; at?: number };
   /** Aviso mostrado na mesa ao começar (ex.: a transmissão não abriu e o treino roda no navegador). */
   notice?: string;
+  /** Sandbox de regras: a mesa montada (a partida começa dela, não do `createGame`). */
+  sandbox?: SandboxSpec;
 }
 
 export interface ReplayFile {
@@ -64,8 +74,12 @@ export interface ReplayFile {
    * 12: "turn N cards from the top of your Life cards face-up" só olha as N do topo (não pula a já virada);
    *    nos antigos, a pergunta que o roteiro não tem é recusada (`answer`).
    * 13: "set up to N of your DON!! cards as active" pergunta quantos (`option`); nos antigos, o máximo.
+   * 14: "look at N … place them at the top or bottom" pergunta topo ou fundo para todas (`option`) e depois a
+   *    ordem; nos antigos, a escolha de "quais vão para o fundo" vira "fundo" (todas) ou "topo" (as demais).
+   * 15: "give … up to N rested DON!! cards" a mais de uma carta (Mr.0 & Ms. All Sunday OP18-046) pergunta quanto
+   *    cada carta recebe (`option`); nos antigos, o máximo a cada uma, na ordem do campo.
    */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
   seed: number;
   /** Partidas online: seed de 128 bits. */
   seed128?: number[];
@@ -93,16 +107,6 @@ interface Entry {
 
 const MAX_HISTORY = 400;
 
-/**
- * Jogada do bot a partir da visão dele (como no servidor): ele não enxerga a mão nem o deck do humano.
- * Se a tradução de volta falhar (não deveria), o bot heurístico decide pelo estado completo para a
- * partida não travar.
- */
-function botAction(state: GameState, p: PlayerId, level: BotLevel): Action {
-  const aliases = identityAliases(state);
-  const real = actionFromView(state, aliases, chooseBotAction(viewFor(state, p, aliases), p, level));
-  return typeof real === 'string' ? chooseSimpleBotAction(state, p) : real;
-}
 /** Faixa de tempo (ms) do bot nas decisões que escondem informação (Counter, carta da Vida). */
 const HIDDEN_DECISION_MS = [800, 2000] as const;
 
@@ -118,7 +122,7 @@ export function useGame(setup: GameSetup) {
   /** Replay (automático): quando (`performance.now()`) a próxima ação do roteiro será aplicada; null se nada está agendado. */
   const dueRef = useRef<number | null>(null);
   const [entries, setEntries] = useState<Entry[]>(() => {
-    const initial = createGame(setup.config);
+    const initial = setup.sandbox ? createSandbox(setup.sandbox, setup.config) : createGame(setup.config);
     startRef.current = initial;
     if (setup.mode === 'replay') cursorRef.current = new ReplayCursor(initial, setup.script ?? []);
     return [{ state: initial, action: null }];
@@ -134,8 +138,12 @@ export function useGame(setup: GameSetup) {
   const [auto, setAuto] = useState(false);
   /** A mesa segura o bot (sorteio inicial na tela). */
   const [hold, setHold] = useState(false);
+  /** Bot do Time: as explicações das jogadas do bot (painel do treinador). */
+  const [coach, setCoach] = useState<CoachEntry[]>([]);
 
-  const human: PlayerId | null = setup.mode === 'bot' ? 0 : null;
+  // Sandbox: quem joga é sempre quem tem de agir agora (a mesa vira para esse lado).
+  const sandbox = setup.mode === 'sandbox';
+  const human: PlayerId | null = setup.mode === 'bot' ? 0 : sandbox ? (actingPlayer(state) ?? state.activePlayer) : null;
 
   const dispatch = useCallback((action: Action) => {
     try {
@@ -149,13 +157,13 @@ export function useGame(setup: GameSetup) {
     }
   }, []);
 
-  /** Volta para antes da última ação do jogador humano. */
+  /** Volta para antes da última ação do jogador humano (no sandbox, a última ação, de qualquer lado). */
   const undo = useCallback(() => {
     if (human === null) return;
     setEntries((h) => {
       const copy = [...h];
       let removed = 0;
-      while (copy.length > 1 && copy[copy.length - 1].action?.player !== human) {
+      while (!sandbox && copy.length > 1 && copy[copy.length - 1].action?.player !== human) {
         copy.pop();
         removed++;
       }
@@ -168,9 +176,16 @@ export function useGame(setup: GameSetup) {
       return copy;
     });
     setError(null);
-  }, [human]);
+  }, [human, sandbox]);
 
-  const canUndo = human !== null && entries.some((e) => e.action?.player === human);
+  const canUndo = human !== null && entries.some((e) => e.action && (sandbox || e.action.player === human));
+
+  // Replay aberto numa jogada (a caixa de correções do Bot do Time): pula para ela ao começar.
+  const startAt = setup.replayStart?.at;
+  useEffect(() => {
+    if (startAt !== undefined && cursorRef.current) seek(startAt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startAt]);
 
   /** Replay: vai para a posição `n` do roteiro (0 = início da partida). */
   const seek = useCallback((n: number) => {
@@ -196,13 +211,9 @@ export function useGame(setup: GameSetup) {
     if (state.phase === 'gameover' || paused || hold) return;
     const cursor = cursorRef.current;
     const p = actingPlayer(state);
-    let next: Action | undefined;
-    if (cursor) {
-      if (cursor.pos < cursor.end) next = cursor.actions[cursor.pos];
-    } else if (p !== null && (state.players[p].isBot || (auto && p === human))) {
-      next = botAction(state, p, setup.botLevel ?? 'hard');
-    }
-    if (!next) return;
+    const scripted = cursor && cursor.pos < cursor.end ? cursor.actions[cursor.pos] : undefined;
+    const bot = !cursor && p !== null && (state.players[p].isBot || (auto && p === human));
+    if (!scripted && !bot) return;
     // Espera as cartas pousarem antes da próxima jogada.
     // A escolha de quem começa demora um pouco mais (dá tempo de ver quem venceu o sorteio).
     // Counter, carta da Vida, "pagar X?" e escolhas na mão ou no deck: tempo aleatório, para a
@@ -218,12 +229,47 @@ export function useGame(setup: GameSetup) {
             : 800;
     // No replay, depois de as cartas pousarem ainda há tempo de ver o clique do jogador (ReplayCue).
     const delay = Math.max(base / speed, motionWait() + 120 + (cursor ? 420 / speed : 0));
-    // A mesa mostra o clique do jogador (ReplayCue) sincronizado com este momento.
-    if (cursor) dueRef.current = performance.now() + delay;
-    const t = setTimeout(() => (cursor ? seek(cursor.pos + 1) : dispatch(next!)), delay);
+    if (cursor) {
+      // A mesa mostra o clique do jogador (ReplayCue) sincronizado com este momento.
+      dueRef.current = performance.now() + delay;
+      const t = setTimeout(() => seek(cursor.pos + 1), delay);
+      return () => {
+        clearTimeout(t);
+        dueRef.current = null;
+      };
+    }
+    // O bot pensa no Web Worker enquanto as cartas voam (a busca na página travava a animação) e a
+    // jogada sai no mesmo momento de antes: depois da espera, ou assim que a conta terminar, se demorar mais.
+    const seat = p!;
+    const isBot = state.players[seat].isBot;
+    // Bot do Time: a explicação da jogada vai para o painel do treinador (a posição é a da ação no replay).
+    const index = actionsRef.current.length;
+    const due = performance.now() + delay;
+    const job = thinkBot({
+      state,
+      player: seat,
+      level: setup.botLevel ?? 'hard',
+      ...(isBot && setup.botPersonality ? { personality: setup.botPersonality } : {}),
+      ...(isBot && setup.botProfile ? { profile: setup.botProfile } : {}),
+      ...(isBot && setup.botHandGuess ? { handGuess: setup.botHandGuess } : {}),
+      explain: isBot && setup.botLevel === 'team',
+    });
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    job.result.then(
+      ({ action, explanations }) => {
+        if (!live) return;
+        for (const e of explanations) setCoach((list) => (list.some((x) => x.index === index) ? list : [...list, { ...e, index, seat }]));
+        timer = setTimeout(() => dispatch(action), Math.max(0, due - performance.now()));
+      },
+      (e) => {
+        if (live) setError(e instanceof Error ? e.message : String(e));
+      },
+    );
     return () => {
-      clearTimeout(t);
-      dueRef.current = null;
+      live = false;
+      job.cancel();
+      clearTimeout(timer);
     };
   }, [state, paused, hold, speed, setup, dispatch, seek, auto, human]);
   const dueAt = useCallback(() => dueRef.current, []);
@@ -263,6 +309,9 @@ export function useGame(setup: GameSetup) {
         // A próxima ação do roteiro: a mesa mostra o clique/seleção do jogador antes de aplicá-la.
         next: cursor.pos < cursor.end ? cursor.actions[cursor.pos] : undefined,
         dueAt,
+        // A análise da partida e o trecho em vídeo/GIF refazem o roteiro inteiro a partir do começo.
+        initial: startRef.current!,
+        script: cursor.actions,
       }
     : undefined;
 
@@ -285,5 +334,6 @@ export function useGame(setup: GameSetup) {
     actions,
     replay,
     jumped: entries[entries.length - 1].jump ?? false,
+    coach,
   };
 }

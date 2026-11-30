@@ -11,6 +11,7 @@ import {
   parseArts,
   spoilerCards,
   validateDeck,
+  validateYonkoDeck,
   registerCardCdn,
 } from '@gumgum/engine';
 import Fastify from 'fastify';
@@ -34,6 +35,7 @@ import {
   listCards,
   listDecks,
   recentMatches,
+  recentSpoilers,
   renameDeck,
   setDeckFavorite,
   type StoredDeck,
@@ -48,22 +50,40 @@ import { registerBearerAuth, registerTokenRoutes } from './partners/tokens';
 import { WebhookDispatcher } from './partners/webhook';
 import { type ApiCard, presentCards } from './present';
 import type { LobbyLimits } from './online/lobby';
+import { registerYonkoRoutes } from './yonko/routes';
 import { registerOnlineRoutes } from './online/routes';
+import { registerFriendRoutes } from './friends/routes';
 import { type PushSender, registerPushRoutes } from './push/routes';
 import { vapidKeys } from './push/store';
 import { deckHash } from './stats/derive';
+import { deckVersions } from './decks/versions';
 import { registerStatsRoutes } from './stats/routes';
 import { registerReportRoutes } from './reports/routes';
-import { registerAccessGate } from './support/access';
+import { registerProfileRoutes } from './profiles/routes';
+import { type Complete, sdkCompleter } from './team/agent';
+import { MetaProfiles } from './team/profiles';
+import { HandGuesses } from './stats/handguess';
+import { ChamberPresets } from './tournaments/chamber';
+
+import { registerTeamRoutes } from './team/routes';
 import { apoiaseSyncHours, registerSupportRoutes, supportEnabled } from './support/routes';
 import { registerTournamentRoutes } from './tournaments/routes';
 import { registerEngineTextRoutes } from './card-engine-texts';
 import { registerCardGapRoutes } from './card-gaps';
 import { registerDeckCleanupRoutes } from './decks/cleanup';
 import { registerCardImageRoutes } from './card-images';
+import { registerDraftRoutes } from './draft/routes';
+import { registerSealedRoutes } from './sealed/routes';
 import { registerTutorialRoutes } from './tutorial/routes';
+import { registerDailyRoutes } from './daily/routes';
+import { registerMonitorRoutes } from './monitor/routes';
+import { SseMetrics } from './monitor/sse';
 import { reportFromGame } from './tournaments/store';
 import { currentSpoilerSet } from './spoiler-set';
+
+/** Por quantos dias um spoiler conta como novo (`/api/spoilers/recent`) e quantos a rota devolve no máximo. */
+const RECENT_SPOILER_DAYS = 7;
+const RECENT_SPOILER_LIMIT = 40;
 
 /** Objeto sem as chaves `undefined` (para não sobrescrever os padrões num spread). */
 const stripUndefined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
@@ -80,12 +100,18 @@ export function buildApp(
     onlineRateLimit?: number;
     botDelayMs?: number;
     onlineLimits?: Partial<LobbyLimits>;
-    /** Testes: fetch usado na consulta do plano à produção (ACCESS=supporters). */
+    /** Testes: fetch usado nas consultas a serviços de fora (Apoia.se, imagens, webhooks). */
     fetchImpl?: typeof fetch;
     /** Testes: envio das notificações (sem ele, vai para o serviço de push de verdade). */
     pushSend?: PushSender;
     /** Testes: esperas entre as tentativas do webhook dos parceiros (ms). */
     webhookRetryMs?: number[];
+    /** Testes: o modelo do agente do Bot do Time (sem ele, o SDK com BOT_AGENT_API_KEY). */
+    agentComplete?: Complete | null;
+    /** Testes: a pasta dos presets da Sala do Tempo (sem ela, `data/chamber`). */
+    chamberDir?: string;
+    /** Testes: versão mostrada no monitoramento (sem ela, `currentRelease()`). */
+    release?: string;
   } = {},
 ) {
   // trustProxy: em produção o servidor fica atrás do Nginx.
@@ -116,8 +142,6 @@ export function buildApp(
     googleClientId: server.googleClientId ?? null,
     /** O apoio está configurado: o item "Apoiar o projeto" aparece no menu. */
     support: supportEnabled(server.support),
-    /** supporters: o site só abre para apoiadores (homologação). */
-    access: server.access?.mode ?? 'open',
     /** Chave pública VAPID para o navegador se inscrever nas notificações (null = desligadas). */
     pushKey: pushKeys?.publicKey ?? null,
     /** Próxima coleção a ser lançada: a dos modos "+ spoilers" fora do Livre ("Standard + EB05"); null = nenhuma. */
@@ -125,6 +149,16 @@ export function buildApp(
   }));
 
   app.get<{ Querystring: { set?: string } }>('/api/cards', async (req) => present(listCards(db, req.query.set)));
+
+  /**
+   * Spoilers novos: as cartas ainda não lançadas que chegaram nos últimos 7 dias, da mais nova para a mais antiga
+   * (o cartão de dicas da espera por oponente alterna entre elas).
+   */
+  app.get('/api/spoilers/recent', async () => {
+    const rows = recentSpoilers(db, RECENT_SPOILER_DAYS, RECENT_SPOILER_LIMIT);
+    const cards = present(rows.map((r) => r.card));
+    return { days: RECENT_SPOILER_DAYS, cards: cards.map((c, i) => ({ ...c, addedAt: rows[i].addedAt })) };
+  });
 
   app.get<{ Params: { id: string } }>('/api/cards/:id', async (req, reply) => {
     const [card] = present(getCards(db, [req.params.id]));
@@ -181,8 +215,9 @@ export function buildApp(
     adminEmails: server.adminEmails,
     afterLogin,
   });
-  // Homologação só para apoiadores (ACCESS=supporters): antes de todas as outras rotas.
-  registerAccessGate(app, { db, user: auth.viewer, access: server.access ?? { mode: 'open' }, fetchImpl: opts.fetchImpl, now: opts.now });
+  // Monitoramento (A2): erros do servidor (hook onError) e do navegador, e as métricas dos canais SSE.
+  const sse = new SseMetrics({ db, now: opts.now });
+  registerMonitorRoutes(app, { db, user: auth.viewer, now: opts.now, release: opts.release, sse });
 
   /**
    * Dono dos decks e do perfil: a conta Google, se houver sessão; sem login, o
@@ -219,12 +254,18 @@ export function buildApp(
   /** Deck com resumo de validação (usado nas listas). */
   const summarize = (deck: StoredDeck, cards: Map<string, CardData>, viewer: string | null, usage: DeckUsage = usageFor(viewer)) => {
     const report = validateDeck(deck, cards);
+    // Yonko (mesa de todos contra todos): 60 cartas, uma cópia de cada (docs/regras-yonko.md).
+    const yonko = validateYonkoDeck(deck, cards).issues.filter((i) => i.level === 'error');
     const leader = cards.get(deck.leader);
-    const byFormat = FORMATS.map((f) => [f.id, formatIssues(deck, f.id)] as const);
+    const byFormat = FORMATS.map((f) => [f.id, formatIssues(deck, f.id, undefined, cards)] as const);
     return {
       id: deck.id,
       name: deck.name,
       kind: deck.kind,
+      /** Deck do meta global (data/decks/meta): o grupo "Decks do meta" e o Bot do Time. */
+      meta: deck.group === 'meta',
+      /** Deck pronto do All Blue (data/decks/allblue): só entra no sorteio do oponente nesse formato. */
+      allBlue: deck.group === 'allblue',
       leader: deck.leader,
       leaderName: leader?.name ?? null,
       leaderImage: (server.cardImages && leader && artImage(leader, deck.arts?.[leader.id])) || null,
@@ -239,6 +280,9 @@ export function buildApp(
         FormatId,
         Array<{ code: string; params: Record<string, string | number> }>
       >,
+      /** O que impede o deck de ser usado no Yonko (vazio = deck de 60 pronto para a mesa de todos contra todos). */
+      yonko: yonko.map((i) => i.message),
+      yonkoCodes: yonko.map(({ code, params }) => ({ code, params: params ?? {} })),
       unscripted: report.unscripted.length,
       /** Cartas de spoiler (ainda não lançadas): o deck não vale na ranqueada nem em torneio sem spoilers. */
       spoilers: spoilerCards(deck, cards),
@@ -246,6 +290,11 @@ export function buildApp(
       /** Hash da lista exata (o mesmo de `deckHash` nas partidas), para parceiros casarem deck e partida. */
       deckHash: deckHash(deck),
       mine: isMine(deck, viewer),
+      /**
+       * A lista exata (`{ id, count }`), só nos decks de quem pede: um app parceiro importa os
+       * decks do usuário a partir de `GET /api/decks?mine=1` sem buscar um a um em `/api/decks/:id`.
+       */
+      ...(isMine(deck, viewer) ? { cards: deck.cards } : {}),
       /** Favorito de quem pede (conta ou navegador). */
       favorite: usage.favorites.has(deck.id),
       /** Partidas jogadas com este deck (por pessoas, não pelo robô). */
@@ -282,13 +331,25 @@ export function buildApp(
     return { deck: { ...publicDeck(deck), mine: summary.mine }, cards, summary };
   });
 
+  /**
+   * Versões do deck (o que entrou e saiu de uma lista para a outra) com as partidas e a taxa de vitória de cada
+   * uma. Mesma regra de leitura do deck: com token, só os próprios e os prontos.
+   */
+  app.get<{ Params: { id: string } }>('/api/decks/:id/versions', { config: { scope: 'decks:read' } }, async (req, reply) => {
+    const deck = getDeck(db, req.params.id);
+    if (!deck) return reply.code(404).send(fail('deckNotFound', 'Deck não encontrado'));
+    if (req.apiAuth && deck.kind === 'user' && !isMine(deck, viewerHash(req))) return reply.code(403).send(fail('deckNotMine', 'Este deck pertence a outro jogador.'));
+    return deckVersions(db, deck);
+  });
+
   type DeckBody = { name?: unknown; leader?: unknown; cards?: unknown; arts?: unknown; expectedUpdatedAt?: unknown; checkDuplicate?: unknown };
   const parseDeckBody = (b: DeckBody | undefined): Omit<DeckList, 'id'> | PlayerError => {
     if (!b || typeof b !== 'object') return fail('invalidBody', 'Corpo inválido.');
     const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
     if (!name) return fail('deckNameRequired', 'Dê um nome ao deck.');
     const leader = typeof b.leader === 'string' ? b.leader.trim().toUpperCase() : '';
-    if (!Array.isArray(b.cards) || b.cards.length > 60) return fail('invalidCardList', 'Lista de cartas inválida.');
+    // Até 80 linhas: um deck do Yonko tem 60 cartas diferentes, e o rascunho pode passar disso enquanto é montado.
+    if (!Array.isArray(b.cards) || b.cards.length > 80) return fail('invalidCardList', 'Lista de cartas inválida.');
     const cards: DeckList['cards'] = [];
     for (const c of b.cards as Array<{ id?: unknown; count?: unknown }>) {
       if (typeof c?.id !== 'string' || !Number.isInteger(c.count) || (c.count as number) < 1 || (c.count as number) > 50) {
@@ -412,6 +473,7 @@ export function buildApp(
     fetchImpl: opts.fetchImpl,
   });
   registerPartnerMatchRoutes(app, { db, user: auth.viewer });
+  registerProfileRoutes(app, { db, viewerHash, present });
   registerTokenRoutes(app, { db, user: auth.viewer });
   const sendIndex = existsSync(WEB_DIST) ? (reply: FastifyReply) => reply.sendFile('index.html') : undefined;
   registerOAuthRoutes(app, { db, user: auth.viewer, now: opts.now, sendIndex });
@@ -424,6 +486,18 @@ export function buildApp(
     now: opts.now,
     sendIndex,
   });
+  // Bot do Time: os decks do meta com guia e perfil (data/decks/meta, e o que a tela salvou no banco).
+  const metaProfiles = new MetaProfiles(undefined, db);
+  // D2: o deck provável de cada Líder, para o bot deduzir a mão do oponente (stats/handguess.ts).
+  const handGuesses = new HandGuesses(db, opts.now ?? Date.now);
+  /**
+   * O deck provável de um Líder para o bot do navegador (o treino contra o bot roda na página). Sem as partidas de
+   * quem pede: é o deck que o meta joga com o Líder, nunca a lista da própria pessoa. É o que as estatísticas
+   * "Por Líder" já mostram em público.
+   */
+  app.get<{ Querystring: { leader?: string } }>('/api/bot/hand-guess', async (req) => ({ guess: handGuesses.forLeader(req.query.leader ?? null, viewerHash(req)) }));
+  // O agente fora da partida: só com a chave (BOT_AGENT_API_KEY); os testes passam um `complete` falso.
+  const agentComplete = opts.agentComplete ?? (server.botAgent ? sdkCompleter(server.botAgent) : null);
   const lobby = registerOnlineRoutes(app, {
     db,
     viewerHash,
@@ -437,11 +511,40 @@ export function buildApp(
     onTournamentGame: (game) => reportFromGame(db, game),
     onMatch: (id) => webhooks.matchFinished(id),
     notifier,
+    botProfile: (deckId, leader) => metaProfiles.profileFor(deckId, leader)?.profile,
+    botHandGuess: (leader, ownerHash) => handGuesses.forLeader(leader, ownerHash),
+    sse,
   });
   // Exposto para os testes (o estado das salas fica só na memória do servidor).
   app.decorate('onlineLobby', lobby);
+  // Mesas do Yonko (todos contra todos): sala com código, bots nos lugares vagos e partida de 3 ou 4 (yonko/).
+  const yonkoTables = registerYonkoRoutes(app, {
+    db,
+    viewerHash,
+    user: auth.viewer,
+    present,
+    now: opts.now,
+    botDelayMs: opts.botDelayMs,
+    rateLimit: opts.onlineRateLimit,
+    sweepMs: opts.now ? 0 : undefined,
+    sse,
+  });
+  app.decorate('yonkoTables', yonkoTables);
+  // Amigos e convite direto para partida ou mesa do Yonko (só com login; o status vem do lobby e das mesas).
+  registerFriendRoutes(app, { db, user: auth.viewer, lobby, yonko: yonkoTables, notifier, now: opts.now });
   // Com relógio injetado (testes), o relógio dos torneios não roda sozinho: os testes chamam `app.tournamentTick()`.
-  registerTournamentRoutes(app, { db, user: auth.viewer, present, lobby, cardImages: server.cardImages, now: opts.now, tickMs: opts.now ? 0 : undefined, notifier });
+  registerTournamentRoutes(app, {
+    db,
+    user: auth.viewer,
+    present,
+    lobby,
+    cardImages: server.cardImages,
+    now: opts.now,
+    tickMs: opts.now ? 0 : undefined,
+    notifier,
+    botRooms: server.onlineBotRooms ?? true,
+    ...(opts.chamberDir ? { chamberPresets: new ChamberPresets(opts.chamberDir) } : {}),
+  });
 
   // Imagens das cartas pelo mesmo domínio (kit de divulgação; em produção o Nginx atende antes).
   // A CDN própria entra como origem "cdn" do /card-img/ (e das URLs reescritas do kit de divulgação).
@@ -452,6 +555,7 @@ export function buildApp(
   registerDeckCleanupRoutes(app, { db, user: auth.viewer, now: opts.now });
 
   registerReportRoutes(app, { db, user: auth.viewer, notifier });
+  registerTeamRoutes(app, { db, user: auth.viewer, profiles: metaProfiles, complete: agentComplete });
   registerSupportRoutes(app, {
     db,
     user: auth.viewer,
@@ -462,6 +566,10 @@ export function buildApp(
     syncHours: opts.now ? 0 : apoiaseSyncHours(),
   });
   registerTutorialRoutes(app, { db, viewerHash, user: auth.viewer, now: opts.now });
+  registerDailyRoutes(app, { db, viewerHash, user: auth.viewer, present, now: opts.now });
+  registerSealedRoutes(app, { db, viewerHash });
+  // Exposto para os testes (os prazos das escolhas e os bots ficam na memória do servidor).
+  app.decorate('draftPods', registerDraftRoutes(app, { db, viewerHash, now: opts.now }));
 
   app.get('/api/matches', async () => recentMatches(db));
 

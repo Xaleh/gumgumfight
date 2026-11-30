@@ -1,5 +1,5 @@
 import { cardDef, cardImage, type GameState, HIDDEN_REF, MAX_CHARACTERS, type PlayerId } from '@gumgum/engine';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { CardBack, CardView, type Highlight, JollyRoger } from './CardView';
 
@@ -94,17 +94,12 @@ export function FieldCard({
   );
 }
 
-function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SideProps) {
+/** Pilha de Vida de um jogador (as viradas para cima mostram a carta). */
+export function LifeZone({ state, player, h }: { state: GameState; player: PlayerId; h: Pick<BoardHandlers, 'onCard' | 'onHover'> }) {
   const t = useT();
   const ps = state.players[player];
-  const isActive = state.activePlayer === player && state.phase === 'main';
-  const trashTop = ps.trash[ps.trash.length - 1];
-  const slots = Array.from({ length: MAX_CHARACTERS }, (_, i) => ps.characters[i] ?? null);
   const maxLife = cardDef(state, ps.leader.uid).life ?? ps.life.length;
-
-  const fieldCard = (uid: string, fc: FieldState) => <FieldCard key={uid} state={state} uid={uid} fc={fc} h={h} />;
-
-  const life = (
+  return (
     <div className="zone life-zone" title={t('board.lifeTitle', { n: ps.life.length })}>
       <div className="life-stack" key={ps.life.length} data-anchor={`life-${player}`} style={vars({ '--n': ps.life.length })}>
         {ps.life.map((uid, i) => {
@@ -132,33 +127,51 @@ function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SidePro
       </span>
     </div>
   );
+}
 
-  const stage = (
+type FieldHandlers = Pick<BoardHandlers, 'canDragAttached' | 'onCard' | 'highlight' | 'onHover' | 'canDragAttacker'>;
+
+export function StageZone({ state, player, h }: { state: GameState; player: PlayerId; h: FieldHandlers }) {
+  const t = useT();
+  const ps = state.players[player];
+  return (
     <div className="zone stage-zone">
-      {ps.stage ? fieldCard(ps.stage.uid, ps.stage) : <div className="slot-empty">{t('board.stageSlot')}</div>}
+      {ps.stage ? <FieldCard key={ps.stage.uid} state={state} uid={ps.stage.uid} fc={ps.stage} h={h} /> : <div className="slot-empty">{t('board.stageSlot')}</div>}
     </div>
   );
+}
 
-  const leader = (
+export function LeaderZone({ state, player, h }: { state: GameState; player: PlayerId; h: FieldHandlers }) {
+  const ps = state.players[player];
+  const isActive = state.activePlayer === player && state.phase === 'main';
+  return (
     <div className={['zone', 'leader-zone', isActive ? 'active' : ''].join(' ')}>
-      {fieldCard(ps.leader.uid, ps.leader)}
+      <FieldCard key={ps.leader.uid} state={state} uid={ps.leader.uid} fc={ps.leader} h={h} />
     </div>
   );
+}
 
-  const canDragDon = h.canDragDon(player);
-  const donGlow = h.donHighlight(player);
-  const donDrop = h.donDrop(player);
-  const picked = h.donPicked(player);
-  const attached = ps.leader.don + ps.characters.reduce((n, c) => n + c.don, 0) + (ps.stage?.don ?? 0);
-  const onField = ps.donActive + ps.donRested;
-  // Deck de DON!! fixo à esquerda; os DON!! entram à direita dele.
-  const donDeck = (
+/** Deck de DON!! (de onde os DON!! entram na área de custo). */
+export function DonDeck({ state, player }: { state: GameState; player: PlayerId }) {
+  const ps = state.players[player];
+  return (
     <div className="don-deck" data-anchor={`dondeck-${player}`}>
       {ps.donDeck > 0 ? <span className="don-card back" /> : <span className="don-card empty" />}
       <span className="pile-count">{ps.donDeck}</span>
     </div>
   );
-  const donCards = (
+}
+
+type DonHandlers = Pick<BoardHandlers, 'onDon' | 'donPicked' | 'donHighlight' | 'canDragDon'>;
+
+/** Os DON!! ativos e descansados na área de custo. */
+export function DonCards({ state, player, h }: { state: GameState; player: PlayerId; h: DonHandlers }) {
+  const ps = state.players[player];
+  const canDragDon = h.canDragDon(player);
+  const donGlow = h.donHighlight(player);
+  const picked = h.donPicked(player);
+  const onField = ps.donActive + ps.donRested;
+  return (
     <div className="don-cards" style={vars({ '--n': Math.max(onField, 1) })} data-anchor={`don-${player}`}>
         {Array.from({ length: ps.donActive }, (_, i) => (
           <span
@@ -178,7 +191,18 @@ function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SidePro
         ))}
       </div>
   );
-  const donStats = (
+}
+
+export function donAttached(ps: GameState['players'][number]): number {
+  return ps.leader.don + ps.characters.reduce((n, c) => n + c.don, 0) + (ps.stage?.don ?? 0);
+}
+
+/** Contadores de DON!!: deck, ativos, descansados, anexados. */
+export function DonStats({ state, player }: { state: GameState; player: PlayerId }) {
+  const t = useT();
+  const ps = state.players[player];
+  const attached = donAttached(ps);
+  return (
       <dl className="don-stats" aria-label="DON!!">
         <div>
           <dt>{t('board.donDeck')}</dt>
@@ -198,29 +222,54 @@ function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SidePro
         </div>
       </dl>
   );
-  const donRow = (children: ReactNode) => (
+}
+
+/** A fileira de DON!! (área de custo): recebe de volta um DON!! anexado arrastado e acende quando dá para anexar. */
+export function DonRow({
+  state,
+  player,
+  position,
+  className,
+  h,
+  children,
+}: {
+  state: GameState;
+  player: PlayerId;
+  position: 'top' | 'bottom';
+  className?: string;
+  h: Pick<BoardHandlers, 'donHighlight' | 'donDrop'>;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const ps = state.players[player];
+  const donGlow = h.donHighlight(player);
+  const donDrop = h.donDrop(player);
+  return (
     <div
-      className={['don-row', position, donGlow ? 'glow' : '', donDrop ? 'drop' : ''].join(' ')}
-      title={t('board.donTitle', { deck: ps.donDeck, active: ps.donActive, rested: ps.donRested, attached })}
+      className={['don-row', position, donGlow ? 'glow' : '', donDrop ? 'drop' : '', className ?? ''].join(' ')}
+      title={t('board.donTitle', { deck: ps.donDeck, active: ps.donActive, rested: ps.donRested, attached: donAttached(ps) })}
     >
       {children}
     </div>
   );
-  const don = donRow(
-    <>
-      {donDeck}
-      {donCards}
-      {donStats}
-    </>,
-  );
+}
 
-  const deckPile = (
+export function DeckPile({ state, player }: { state: GameState; player: PlayerId }) {
+  const t = useT();
+  const ps = state.players[player];
+  return (
     <div className="pile" title={t('board.deckTitle', { n: ps.deck.length })} data-anchor={`deck-${player}`}>
       <CardBack />
       <span className="pile-count">{ps.deck.length}</span>
     </div>
   );
-  const trashPile = (
+}
+
+export function TrashPile({ state, player, h }: { state: GameState; player: PlayerId; h: Pick<BoardHandlers, 'onTrash'> }) {
+  const t = useT();
+  const ps = state.players[player];
+  const trashTop = ps.trash[ps.trash.length - 1];
+  return (
     <div
       className="pile clickable"
       data-anchor={`trash-${player}`}
@@ -231,6 +280,37 @@ function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SidePro
       <span className="pile-count">{ps.trash.length}</span>
     </div>
   );
+}
+
+function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SideProps) {
+  const ps = state.players[player];
+  const isActive = state.activePlayer === player && state.phase === 'main';
+  const slots = Array.from({ length: MAX_CHARACTERS }, (_, i) => ps.characters[i] ?? null);
+
+  const fieldCard = (uid: string, fc: FieldState) => <FieldCard key={uid} state={state} uid={uid} fc={fc} h={h} />;
+
+  const life = <LifeZone state={state} player={player} h={h} />;
+  const stage = <StageZone state={state} player={player} h={h} />;
+  const leader = <LeaderZone state={state} player={player} h={h} />;
+  // Deck de DON!! fixo à esquerda; os DON!! entram à direita dele.
+  const donDeck = <DonDeck state={state} player={player} />;
+  const donCards = <DonCards state={state} player={player} h={h} />;
+  const donStats = <DonStats state={state} player={player} />;
+  const donRow = (children: ReactNode) => (
+    <DonRow state={state} player={player} position={position} h={h}>
+      {children}
+    </DonRow>
+  );
+  const don = donRow(
+    <>
+      {donDeck}
+      {donCards}
+      {donStats}
+    </>,
+  );
+
+  const deckPile = <DeckPile state={state} player={player} />;
+  const trashPile = <TrashPile state={state} player={player} h={h} />;
   // Mesa de quem transmite (`lifeAside`): só o descarte fica ao lado do Líder; o deck vai para a ponta, grande.
   const piles = (
     <div className="zone piles">
@@ -353,7 +433,15 @@ function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SidePro
   );
 }
 
-/** Mão em leque (a do jogador de baixo fica grande; a de cima, pequena no topo). */
+/**
+ * Mão em leque (a do jogador de baixo fica grande; a de cima, pequena no topo).
+ *
+ * Com o mouse, a carta erguida na mão de baixo é a da faixa sob o ponteiro (`peek`), e não a que o navegador
+ * diz estar por baixo dele (`:hover`). No leque cada carta só mostra uma faixa à esquerda (a vizinha da direita
+ * cobre o resto); com `:hover`, a carta erguida passava para a frente e cobria as faixas das vizinhas, e numa
+ * mão cheia o ponteiro pulava cartas indo para a direita. Pela faixa, andar com o mouse passa por todas as
+ * cartas, uma a uma, nos dois sentidos. No toque nada muda (a carta sob o dedo sobe, ver `lifted`).
+ */
 export function Hand({
   state,
   player,
@@ -377,25 +465,60 @@ export function Hand({
 }) {
   const hand = order ?? state.players[player].hand;
   const n = hand.length;
+  const slots = position === 'bottom' && reveal;
+  const [peekUid, setPeekUid] = useState<string | null>(null);
+  const peeked = useRef<string | null>(null);
+  // Enquanto uma carta é arrastada, nenhuma fica erguida.
+  const peek = slots && !ghost && peekUid !== null && hand.includes(peekUid) ? peekUid : null;
+  const setPeek = (uid: string | null) => {
+    if (uid === peeked.current) return;
+    peeked.current = uid;
+    setPeekUid(uid);
+    // O painel de detalhes segue a carta erguida (o `onHover` da própria carta fica desligado nesta mão).
+    h.onHover(uid);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    // No toque não há ponteiro parado em cima da carta: quem ergue é o dedo (`lifted`).
+    if (e.pointerType === 'touch') return;
+    // Botão apertado: é um arrasto (ou vai virar um); a carta erguida não muda no meio dele.
+    if (e.buttons !== 0) return;
+    const box = e.currentTarget;
+    const first = box.querySelector<HTMLElement>('.hand-card');
+    if (!first || !(e.target as HTMLElement).closest('.hand-card')) return setPeek(null);
+    // As mesmas contas do leque no CSS (`.hand-card`): a carta i começa em `left0 + i * step`.
+    const w = box.clientWidth;
+    const cw = first.offsetWidth;
+    const step = n > 1 ? Math.min(cw * 0.9, (w - cw - 34) / (n - 1)) : cw;
+    const x = e.clientX - (box.getBoundingClientRect().left + w / 2 - cw / 2 - ((n - 1) / 2) * step);
+    setPeek(hand[Math.max(0, Math.min(n - 1, Math.floor(x / Math.max(step, 1))))] ?? null);
+  };
   return (
-    <div className={['hand', position].join(' ')} style={vars({ '--n': n })} data-anchor={`hand-${player}`}>
+    <div
+      className={['hand', position].join(' ')}
+      style={vars({ '--n': n })}
+      data-anchor={`hand-${player}`}
+      onPointerMove={slots ? onPointerMove : undefined}
+      onPointerLeave={slots ? () => setPeek(null) : undefined}
+    >
       {hand.map((uid, i) => {
         const offset = i - (n - 1) / 2;
         return (
           <div
             key={uid}
-            className={['hand-card', uid === lifted ? 'lifted' : '', uid === ghost ? 'ghosted' : ''].join(' ')}
+            className={['hand-card', uid === lifted ? 'lifted' : '', uid === ghost ? 'ghosted' : '', uid === peek ? 'peek' : ''].join(' ')}
             data-hand-uid={uid}
             style={vars({ '--o': offset, '--a': Math.abs(offset), '--z': i })}
+            // A carta erguida deixa uma faixa do próprio lugar a descoberto (`::after` no CSS): o clique ali é nela.
+            onClick={slots ? (e) => e.target === e.currentTarget && h.onCard(uid) : undefined}
           >
-            {reveal ? (
+            {reveal && !uid.startsWith(HIDDEN_REF) ? (
               <CardView
                 state={state}
                 uid={uid}
                 highlight={h.highlight(uid)}
                 onClick={() => h.onCard(uid)}
                 onDoubleClick={() => h.onCardDouble(uid)}
-                onHover={h.onHover}
+                onHover={slots ? undefined : h.onHover}
                 drag={h.canDragHand(uid) ? 'hand' : undefined}
               />
             ) : (
@@ -433,6 +556,7 @@ export function MiniHand({
   open,
   canOpen,
   onToggle,
+  anchor = true,
 }: {
   state: GameState;
   player: PlayerId;
@@ -442,6 +566,8 @@ export function MiniHand({
   /** Dá para abrir (o servidor manda as mãos, ou dá para pedir). */
   canOpen: boolean;
   onToggle: () => void;
+  /** É para cá que as cartas voam nas animações (falso quando o leque de quem assiste está na tela: ver `WatchHand`). */
+  anchor?: boolean;
 }) {
   const t = useT();
   const ps = state.players[player];
@@ -449,7 +575,7 @@ export function MiniHand({
   const stack = Math.min(n, 7);
   const title = !canOpen ? t('watch.noHandsHint') : open ? t('board.hideHand') : t('board.showHandOf', { name: ps.name });
   return (
-    <div className={['mini-hand', position, open ? 'open' : '', canOpen ? '' : 'locked'].join(' ')} data-anchor={`hand-${player}`}>
+    <div className={['mini-hand', position, open ? 'open' : '', canOpen ? '' : 'locked'].join(' ')} data-anchor={anchor ? `hand-${player}` : undefined}>
       <button type="button" className="mini-hand-btn" onClick={onToggle} disabled={!canOpen} aria-expanded={open} aria-label={title} title={title}>
         <span className="mini-stack" style={vars({ '--n': Math.max(stack, 1) })}>
           {Array.from({ length: stack }, (_, i) => (
@@ -520,6 +646,81 @@ export function HandFan({
   );
 }
 
+/**
+ * Mão de um jogador para quem assiste (visão do Streamer): o leque fica sempre na tela, com as cartas de
+ * verso, no mesmo lugar em que ele abre para quem transmite (as bordas da tela na mesa lateral; em cima e
+ * embaixo na mesa em pé, só com a ponta à vista). Dá para ver quantas cartas cada um tem, nunca quais.
+ * Quem pode ver as mãos (`onToggle`) vira as cartas para a frente com um clique (`open`); `faces`: as
+ * frentes estão montadas (aberta ou virando de volta). `still`: sem a virada animada (opção "Animações").
+ */
+export function WatchHand({
+  state,
+  player,
+  position,
+  open,
+  faces,
+  onToggle,
+  still,
+  ...h
+}: Pick<BoardHandlers, 'highlight' | 'onCard' | 'onCardDouble' | 'onHover'> & {
+  state: GameState;
+  player: PlayerId;
+  position: 'top' | 'bottom' | 'left' | 'right';
+  open: boolean;
+  faces: boolean;
+  /** Abre o leque (só para quem pode ver as mãos). */
+  onToggle?: () => void;
+  still?: boolean;
+}) {
+  const t = useT();
+  const ps = state.players[player];
+  const hand = ps.hand;
+  const n = hand.length;
+  const canOpen = Boolean(onToggle) && !open;
+  return (
+    <div
+      className={['hand-fan', 'watch', position, open ? 'revealed' : '', canOpen ? 'can-open' : '', still ? 'still' : ''].join(' ')}
+      role="group"
+      aria-label={`${ps.name}: ${t('board.handCount', { n })}`}
+    >
+      <div className="fan-hand" style={vars({ '--n': Math.max(n, 1) })} data-anchor={`hand-${player}`}>
+        {hand.map((uid, i) => {
+          const offset = i - (n - 1) / 2;
+          // A posição é a chave: a carta que chega com a frente (as mãos liberadas) é a mesma que estava de verso, e vira.
+          return (
+            <div
+              key={i}
+              className="hand-card"
+              style={vars({ '--o': offset, '--a': Math.abs(offset), '--z': i, '--i': i })}
+              onClick={canOpen ? onToggle : undefined}
+              title={canOpen ? t('board.showHandOf', { name: ps.name }) : undefined}
+            >
+              <div className="fan-flip">
+                <div className="fan-face back">
+                  <CardBack />
+                </div>
+                {faces && !uid.startsWith(HIDDEN_REF) && (
+                  <div className="fan-face front">
+                    <CardView
+                      state={state}
+                      uid={uid}
+                      highlight={h.highlight(uid)}
+                      onClick={() => h.onCard(uid)}
+                      onDoubleClick={() => h.onCardDouble(uid)}
+                      onHover={h.onHover}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        {n === 0 && open && <span className="hand-fan-empty">{t('board.handEmpty')}</span>}
+      </div>
+    </div>
+  );
+}
+
 /** Faixa do jogador: nome, Líder, Vida e mão. */
 export function PlayerBanner({
   state,
@@ -583,10 +784,11 @@ interface BoardProps extends BoardHandlers {
   /** Conteúdo a mais na faixa de cada jogador (partidas online). */
   bannerExtra?: (player: PlayerId) => ReactNode;
   /**
-   * Visão do Streamer: as mãos ficam minimizadas (pilha de versos com a conta) e abrem num leque
-   * grande só quando clicadas (`open` = de quem são os leques abertos; as duas podem ficar abertas).
+   * Visão do Streamer: as mãos ficam nos leques de verso das bordas (`WatchHand`, por cima da mesa). Quem
+   * pode ver as mãos tem aqui o botão que vira as cartas (`open` = de quem são os leques abertos; as duas
+   * podem ficar abertas); para os outros (`canOpen` falso para aquele jogador) a faixa fica sem nada.
    */
-  miniHands?: { open: readonly PlayerId[]; canOpen: boolean; onToggle: (player: PlayerId) => void };
+  miniHands?: { open: readonly PlayerId[]; canOpen: (player: PlayerId) => boolean; onToggle: (player: PlayerId) => void };
   /** Visão do Streamer: a Vida grande na lateral do campo (ver `PlayerSide`). */
   lifeAside?: boolean;
 }
@@ -614,14 +816,15 @@ export function Board({
   const t = useT();
   const top = (bottom === 0 ? 1 : 0) as PlayerId;
   const miniHand = (player: PlayerId, position: 'top' | 'bottom') =>
-    miniHands && (
+    miniHands?.canOpen(player) && (
       <MiniHand
         state={state}
         player={player}
         position={position}
         open={miniHands.open.includes(player)}
-        canOpen={miniHands.canOpen}
+        canOpen
         onToggle={() => miniHands.onToggle(player)}
+        anchor={false}
       />
     );
   return (

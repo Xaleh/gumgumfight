@@ -38,6 +38,17 @@ const extraCards: CardData[] = [
   },
   { id: 'OP17-040', name: 'Edward.Newgate', category: 'character', colors: ['blue'], cost: 6, power: 8000, counter: 0, types: ['Rocks Pirates'], text: '[On Play] Draw 1 card.' },
   {
+    id: 'OP17-020',
+    name: 'Shanks',
+    category: 'leader',
+    colors: ['green'],
+    life: 5,
+    power: 5000,
+    attributes: ['Slash'],
+    types: ['Red-Haired Pirates', 'The Four Emperors'],
+    text: "[Activate: Main] [Once Per Turn] You may trash 1 card from your hand or rest 1 of your DON!! cards: Up to 1 of your opponent's rested Characters will not become active in your opponent's next Refresh Phase.",
+  },
+  {
     id: 'EB05-001',
     name: 'Jewelry Bonney',
     category: 'character',
@@ -296,6 +307,17 @@ describe('bot com busca: fase principal', () => {
     expect(b.actions.some((x) => x.type === 'answer' && x.yes), 'deveria pagar o custo do Xebec').toBe(true);
     expect(b.state.players[0].trash).toContain(buckin2);
     expect(b.state.players[0].characters.map((c) => c.uid)).not.toContain(buckin2);
+
+    // Mão grande (12 cartas, a Buckin por último) e nenhum DON!! ativo (nada a jogar, só o ataque do Líder): as
+    // candidatas ao descarte são cortadas em `maxChoices`; a ordem tem de deixar as mais baratas, não as mais
+    // caras, senão a Buckin fica de fora e sai um Newgate.
+    const big = game(5);
+    big.players[0].donActive = 0;
+    for (let i = 0; i < 11; i++) inject(big, 0, 'OP17-040', 'hand');
+    const buckin3 = inject(big, 0, 'OP08-051', 'hand');
+    const c = botTurn(big, 0);
+    expect(c.actions.some((x) => x.type === 'answer' && x.yes), 'deveria pagar o custo do Xebec').toBe(true);
+    expect(c.state.players[0].trash).toContain(buckin3);
   });
 
   it('usa a habilidade gratuita que enfraquece o oponente até o próximo turno dele (Jewelry Bonney)', () => {
@@ -308,6 +330,27 @@ describe('bot com busca: fase principal', () => {
     const { state, actions } = botTurn(s, 0);
     expect(actions.some((a) => a.type === 'activate' && a.uid === bonney)).toBe(true);
     expect(state.modifiers.some((m) => m.kind === 'power' && m.amount === -1000 && m.duration === 'nextOpponentTurn')).toBe(true);
+  });
+
+  it('congela o Personagem virado do oponente com a habilidade do Líder (Shanks OP17-020)', () => {
+    // Shanks: "[Activate: Main] [Once Per Turn] descarte 1 carta ou vire 1 DON!!: até 1 Personagem virado do oponente não
+    // desvira na próxima Renovação dele". O Líder já atacou; o Kid (custo 7, 7000) virado do outro lado continuaria
+    // virado: não ataca, não bloqueia e segue ao alcance no próximo turno. Com DON!! sobrando, vale virar um.
+    const shanks: typeof kid = { id: 'shanks', name: 'Shanks', leader: 'OP17-020', cards: [{ id: 'ST01-010', count: 50 }] };
+    let s = createGame({ seed: 1, firstPlayer: 0, cards, players: [{ name: 'Shanks', deck: shanks }, { name: 'Luffy', deck: luffy }] });
+    s = applyAction(s, { type: 'mulligan', player: 0, redraw: false });
+    s = applyAction(s, { type: 'mulligan', player: 1, redraw: false });
+    s = toTurn(s, 7);
+    clearHand(s, 0);
+    s.players[0].donActive = 3;
+    s.players[0].leader.rested = true;
+    const target = inject(s, 1, 'ST02-013', 'field', { rested: true });
+    const { state, actions } = botTurn(s, 0);
+    expect(actions.some((a) => a.type === 'activate' && a.uid === s.players[0].leader.uid)).toBe(true);
+    // No turno do oponente, o Kid continua virado (o "não desvira" foi consumido na Renovação dele).
+    expect(state.activePlayer).toBe(1);
+    expect(state.refreshSkipped).toContain(target);
+    expect(state.players[1].characters.find((c) => c.uid === target)?.rested).toBe(true);
   });
 
   it('acha o ataque fatal com vários atacantes pequenos', () => {
@@ -326,6 +369,27 @@ describe('bot com busca: fase principal', () => {
     const { state } = botTurn(s, 0);
     expect(state.phase).toBe('gameover');
     expect(state.winner).toBe(0);
+  });
+
+  it('com a mão do oponente cheia, controla o campo em vez de ir só na Vida (partida #903)', () => {
+    // Oponente com 2 de Vida e 12 cartas na mão; do lado dele, o Kid (custo 7, 7000) virado. Levá-lo a 0 de Vida
+    // não o deixa perto de perder (o último acerto esbarra nos Counters dele); o K.O. do Kid tira um atacante.
+    const setup = (oppHand: number) => {
+      const s = position([kid, luffy], 9);
+      s.players[1].life = s.players[1].life.slice(0, 2);
+      clearHand(s, 1);
+      s.players[1].hand = s.players[1].deck.splice(0, oppHand);
+      s.players[0].donActive = 4;
+      const koby = inject(s, 0, 'ST02-006', 'field'); // Koby 6000
+      const target = inject(s, 1, 'ST02-013', 'field', { rested: true }); // Kid 7000, custo 7, virado
+      return { s, koby, target };
+    };
+    const hitsTarget = (oppHand: number) => {
+      const { s, target } = setup(oppHand);
+      return botTurn(s, 0).actions.some((a) => a.type === 'attack' && a.target === target);
+    };
+    expect(hitsTarget(12)).toBe(true);
+    expect(hitsTarget(1)).toBe(false);
   });
 
   it('conta com o Blocker do oponente', () => {
@@ -439,6 +503,14 @@ describe('avaliação', () => {
     expect(evaluate(s, 0, w)).toBeGreaterThan(base);
     s.modifiers = [{ uid: leader, kind: 'power', amount: -1000, duration: 'turn' }];
     expect(evaluate(s, 0, w)).toBe(base);
+  });
+
+  it('Personagem do oponente congelado até o turno seguinte vale menos', () => {
+    const s = started(1, [kid, luffy]);
+    const franky = inject(s, 1, 'ST01-010', 'field', { rested: true });
+    const base = evaluate(s, 0, w);
+    s.modifiers.push({ uid: franky, kind: 'skipRefresh', amount: 0, duration: 'nextOpponentTurn', untilTurn: s.turn + 1 });
+    expect(evaluate(s, 0, w)).toBeGreaterThan(base);
   });
 
   it('Blocker', () => {

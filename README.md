@@ -2,7 +2,7 @@
 
 Simulador de **One Piece Card Game** no navegador, inspirado no [Duels.ink](https://duels.ink/) (Lorcana).
 
-> **Status:** partidas contra um bot, replays, **multiplayer online** (salas privadas, fila casual e
+> **Status:** partidas contra um bot, replays com **análise da partida**, **multiplayer online** (salas privadas, fila casual e
 > ranqueada) e **torneios** (suíço com top cut e eliminação simples, com melhor de 3 e de 5). Cartas importadas da [optcgapi.com](https://optcgapi.com/documentation),
 > com textos em português (tradução automática) ou inglês e imagens opcionais. Interface em **seis idiomas**
 > (🇧🇷 português do Brasil, 🇬🇧 inglês, 🇪🇸 espanhol, 🇯🇵 japonês, 🇫🇷 francês e 🇩🇪 alemão), escolhidos pela bandeira.
@@ -59,11 +59,14 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | (vazio) | Conta (o Account ID ou o endpoint S3 inteiro), bucket e token do Cloudflare R2 da CDN (segredos: só no `deploy.env`) |
 | `R2_ENDPOINT`   | (vazio)                       | Só para bucket com jurisdição (ex.: `https://<id>.eu.r2.cloudflarestorage.com`) |
 | `CARD_IMAGE_SOURCES` | `bandai-en,bandai-asia,bandai-jp` | Listas oficiais da Bandai onde procurar a imagem das cartas sem imagem, em ordem (com a CDN ligada); `off` desliga |
+| `CARD_RELEASE_SOURCE` | `bandai`                | No dia do lançamento, a coleção que a optcgapi ainda não publicou vira oficial pela lista oficial da Bandai (veja [Spoilers](#spoilers-coleções-ainda-não-lançadas)); `off` desliga |
 | `SPOILER_SYNC`  | `6`                           | Horas entre as buscas dos spoilers na API oficial; `off` desliga |
 | `GLOBAL_STATS_API_KEY` | (vazio) | Chave da OPTCG Logpose API (meta global do TCG Matchmaking; veja [Meta global](#meta-global-tcg-matchmaking)); vazio = escopo Global desligado (segredo: só no `deploy.env`) |
 | `GLOBAL_STATS_CLIENT` | `gumgum` | O `x-client-name` cadastrado junto com a chave |
 | `GLOBAL_STATS_API_URL` | `https://optcg-api.vercel.app` | Endereço da API |
 | `GLOBAL_STATS_SYNC` | `6` | Horas entre as buscas das filas do TCG Matchmaking; `off` desliga |
+| `BOT_AGENT_API_KEY` | (vazio) | Chave da API da Anthropic do agente do Bot do Time (guia → perfil, revisão de partidas; veja [Bot do Time](#bot-do-time)); vazio = agente desligado (segredo: só no `deploy.env`) |
+| `BOT_AGENT_MODEL` | `claude-opus-5-5` | Modelo usado pelo agente |
 | `GOOGLE_CLIENT_ID` | (vazio)                    | Client ID do login com Google; vazio = login desligado |
 | `ADMIN_EMAILS`  | (vazio)                       | E-mails (separados por vírgula) das contas Google que viram Admin ao entrar (um Dev continua Dev) |
 | `ONLINE_BOT_ROOMS` | `on`                       | Transmitir o treino contra o bot (o servidor joga pelo bot; exige login); `off` desliga |
@@ -74,39 +77,35 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `VAPID_SUBJECT` | `https://gumgumfight.app`     | Contato do servidor para os serviços de push (`mailto:` ou `https:`) |
 | `PM2_MAX_MEMORY` | `1500M` (só no `deploy.env` da VM) | Memória a partir da qual o pm2 reinicia o app |
 | `SUPPORT_PIX_KEY` / `SUPPORT_PIX_NAME` / `SUPPORT_PIX_CITY` | (vazio) | Pix do "Doe um Cafezim": chave (de preferência aleatória), nome e cidade de quem recebe |
-| `SUPPORT_MONTHLY_URL` | (vazio) | Página da campanha mensal na Apoia.se (Grumete, Tripulante, Capitão, Almirante) |
+| `SUPPORT_MONTHLY_URL` | (vazio) | Página da campanha mensal na Apoia.se (Grumete, Capitão, Almirante) |
 | `APOIASE_API_KEY` / `APOIASE_API_SECRET` | (vazio) | Chave e segredo da API da Apoia.se: o plano vem de lá pelo e-mail da conta (segredos: só no `deploy.env`) |
 | `APOIASE_SYNC` | `6` | Horas entre as reconsultas de quem tem plano da Apoia.se; `off` desliga |
 | `SUPPORT_COFFEE_URL` | (vazio) | Opcional: página de doação com cartão (ex.: Ko-fi, para público de fora do Brasil) |
 | `SUPPORT_GOAL_BRL` | (vazio) | Custo mensal do site, mostrado como meta no "Apoiar o projeto" |
 | `SUPPORT_CONTACT_URL` | (vazio) | Contato para lojas que querem patrocinar (`mailto:` ou link) |
 | `KOFI_WEBHOOK_TOKEN` | (vazio) | Opcional: token do webhook do Ko-fi; vazio = desligado (segredo: só no `deploy.env`) |
-| `INTERNAL_TOKEN` | (vazio) | Token da consulta de plano entre homologação e produção (igual nos dois; segredo) |
-| `ACCESS` | `open` | `supporters`: o site só abre para apoiadores Tripulante ou acima e admins (homologação) |
-| `SUPPORT_SOURCE_URL` | (vazio) | Com `ACCESS=supporters`: site onde o plano é consultado (a produção) |
 | `PARTNER_IPS` | (vazio; só no `deploy.env` da VM) | IPs dos servidores de apps parceiros, separados por vírgula: ficam fora do limite por IP do Nginx (o app limita cada token) |
 | `REPLAY_EMBED_ORIGINS` | (vazio) | Sites que podem pôr o replay embutido (`/replay/<id>`) num iframe, separados por vírgula (ex.: `https://sweetapp.com.br`); vazio = só o próprio site |
 | `REPLAY_LINK_SECRET` | (gerado) | Segredo das assinaturas dos links de replay; sem ele, o servidor gera um na primeira vez e guarda no banco (trocar invalida os links abertos) |
 
 Sem nenhuma variável de apoio, o item "Apoiar o projeto" não aparece e as estatísticas ficam todas abertas, como
 antes. Com o apoio configurado, as Estatísticas Pro (ranqueada, torneios e filtro por faixa) passam a exigir o plano
-Tripulante. Detalhes, planos e o passo a passo estão em [`docs/apoio/`](docs/apoio/README.md).
+Capitão. Detalhes, planos e o passo a passo estão em [`docs/apoio/`](docs/apoio/README.md).
 
 O backup é só copiar o arquivo `.db`.
 
 ## Deploy automático (GitHub Actions)
 
-O workflow `.github/workflows/ci-deploy.yml` roda os testes em todo push e publica em dois ambientes:
+O workflow `.github/workflows/ci-deploy.yml` roda os testes em todo push e publica a `main` na produção:
 
 | Branch   | Environment (GitHub) | Site                               | Servidor                                   |
 |----------|----------------------|------------------------------------|--------------------------------------------|
 | `main`   | `production`         | https://gumgumfight.app            | VPS da Hostinger (`deploy/bootstrap-hostinger.sh`) |
-| `hmg`    | `homologacao`        | https://gumgumfight.duckdns.org    | servidor de testes (`deploy/setup-vm.sh`)  |
 
-**Fluxo:** cada branch de trabalho é mesclado na **`hmg`** (push → deploy na homologação); depois de testado em
-`gumgumfight.duckdns.org`, a `hmg` é mesclada na **`main`** (push → deploy na produção). "Run workflow" em
-qualquer outro branch publica aquele branch na homologação, para testar sem mesclar (o próximo push na `hmg`
-sobrescreve). Em cada deploy o workflow:
+**Fluxo:** cada branch de trabalho vira um pull request para a **`main`**; os testes de unidade e os de ponta a ponta
+rodam no PR, e o merge na `main` (push) faz o deploy na produção assim que os testes de unidade e o smoke test do
+pacote passam (os de ponta a ponta não rodam de novo na `main`; um push direto, sem PR, é publicado sem eles). Não há servidor de homologação: nenhum outro
+branch é publicado ("Run workflow" fora da `main` só roda os testes). Em cada deploy o workflow:
 
 1. Monta o pacote e o testa (sobe o servidor e consulta a API) antes de enviar.
 2. Copia o pacote por SSH para uma pasta de releases no servidor e troca o link `current`.
@@ -140,8 +139,8 @@ Node padrão for mais antigo) e um site separado no proxy.
      bash setup-vm.sh "COLE AQUI O CONTEÚDO DE gumgum_deploy.pub"
      ```
    Variáveis opcionais: `DOMAIN`, `PORT`, `CERTBOT_EMAIL` (veja o início de cada script).
-4. **No GitHub** → Settings → **Environments** → *New environment*: crie `production` e `homologacao`. Em cada um,
-   *Environment secrets* com os dados **daquele** servidor (use uma chave de deploy por servidor):
+4. **No GitHub** → Settings → **Environments** → *New environment*: crie `production`, com os dados do servidor em
+   *Environment secrets*:
 
    | Secret               | Valor                                                  |
    |----------------------|--------------------------------------------------------|
@@ -152,18 +151,14 @@ Node padrão for mais antigo) e um site separado no proxy.
 
    Use sempre **Secrets** (nunca *Variables*, que ficam visíveis para quem lê o repositório).
    A exceção é a Variable `GOOGLE_CLIENT_ID` do login com Google, que é pública (veja [Contas](#contas-login-com-google)).
-   Secrets e Variables cadastrados no **repositório** valem para os dois ambientes; os do Environment têm
-   prioridade. (Se o servidor de testes já estava nos *Repository secrets*, basta criar os secrets do
-   Environment `production` para a VPS nova: a homologação continua usando os do repositório.)
-5. **No GitHub** → Settings → General → *Default branch*: `main`. Crie o branch `hmg` a partir da `main`
-   (`git checkout -b hmg main && git push -u origin hmg`). Recomendado, em *Branches → Branch protection*:
+   Secrets e Variables cadastrados no **repositório** também valem; os do Environment têm prioridade.
+5. **No GitHub** → Settings → General → *Default branch*: `main`. Recomendado, em *Branches → Branch protection*:
    proteger `main` para receber mudanças só por pull request.
-6. **Primeiro deploy:** Actions → "CI e deploy" → *Run workflow* (branch `main` para a produção, `hmg` para a
-   homologação), com `import_sets` = `ST-01 ST-02` para já importar as cartas reais num servidor novo. Depois
-   disso, todo push na `main` ou na `hmg` publica sozinho no ambiente correspondente.
+6. **Primeiro deploy:** Actions → "CI e deploy" → *Run workflow* (branch `main`), com `import_sets` =
+   `ST-01 ST-02` para já importar as cartas reais num servidor novo. Depois disso, todo push na `main` publica
+   sozinho.
 
-Enquanto os secrets de um ambiente não existirem, o deploy nele é pulado com um aviso (os testes continuam rodando).
-Cada ambiente tem o seu banco: decks, contas e partidas da homologação não vão para a produção.
+Enquanto os secrets não existirem, o deploy é pulado com um aviso (os testes continuam rodando).
 
 ### Operação (no servidor)
 
@@ -174,6 +169,27 @@ pm2 restart gumgumfight     # reiniciar
 
 (Na VPS preparada pelo `bootstrap-hostinger.sh`, o app roda no usuário `gumgum`: como root, use
 `sudo -u gumgum pm2 logs gumgumfight`, ou entre com `ssh gumgum@<IP>`.)
+
+### Monitoramento (erros, canais ao vivo e site fora do ar)
+
+- **Administração → Monitoramento** (admin e dev): os erros do servidor (toda rota que responde 5xx por uma exceção, e
+  as exceções e promessas rejeitadas sem tratamento antes de o processo cair) e do navegador (erros sem tratamento,
+  promessas rejeitadas e telas que o `ErrorBoundary` segura). Erros iguais ficam numa linha só, com quantas vezes e
+  quando; dá para abrir a pilha, marcar como resolvido (volta a abrir se acontecer de novo) e apagar os resolvidos.
+  Nada que identifique a pessoa ou a partida é guardado: as URLs perdem a query string (os links das salas levam o
+  token do lugar), e tokens, ids longos e e-mails viram `[…]`.
+- **Canais ao vivo (SSE)** das partidas online, dos espectadores e do Yonko: quantos estão abertos agora, e por hora
+  os abertos, as quedas (o navegador ou a rede fechou), os encerrados pelo servidor, as reconexões (o mesmo lugar volta
+  em até 2 min) e o pico. O histórico por hora fica 30 dias no banco e sobrevive aos deploys.
+- **Teste:** os botões **Forçar erro no servidor** e **Forçar erro no navegador** geram um erro de verdade em cada
+  lado; ele aparece na lista marcado como *teste*.
+- **Site fora do ar:** o workflow **Site no ar** (`.github/workflows/uptime.yml`) confere `https://gumgumfight.app/api/health`
+  de fora da VPS a cada 5 min. Três falhas seguidas abrem a issue **"Site fora do ar"** (rótulo `site-fora-do-ar`,
+  atribuída ao dono do repositório: o GitHub avisa por e-mail e no app) e, se o secret `ALERT_WEBHOOK_URL` existir
+  (webhook do Discord ou do Slack, ou um tópico do ntfy.sh para notificação no celular), avisam lá também. Quando o
+  site volta, o workflow comenta quanto tempo ficou fora e fecha a issue. Para **simular uma queda**: Actions →
+  "Site no ar" → *Run workflow* com uma URL que falhe (ex.: `https://gumgumfight.app/api/simula-queda`); a issue sai
+  como "(simulação)" e a próxima conferência normal a fecha. `UPTIME_URL` (Variables) troca o endereço conferido.
 
 Para importar mais coleções, use `import-cards.mjs` do release atual com o `DB_PATH` do banco compartilhado
 (para `--spoilers`, informe também `DATA_DIR=<release>/data`; o app no pm2 já recebe essa variável);
@@ -188,10 +204,41 @@ Na barra do topo (ou no menu ☰, no celular), **Montar decks** abre o construto
 2. Clique nas cartas para adicionar e use o botão direito (ou os botões −/+ na lista) para remover. Por padrão
    aparecem só cartas com a cor do Líder. Dá para filtrar por nome/texto, cor, tipo, custo e coleção (no
    celular, atrás do botão **Filtros**; a busca e os filtros ficam presos no topo enquanto o catálogo rola).
+   A busca também aceita atalhos, que se combinam: `c3` (custo 3), `c2000` (Counter +2000), `p5000` (poder),
+   `c3+`/`c2-4` (faixas), `red`/`azul` (cor), `blocker`, `onplay`, `-blocker` (exclui), `"straw hat"` (frase
+   exata), `n:luffy` (só no nome) e outros; o botão **?** ao lado da busca lista todos.
    Com o mouse sobre uma carta (no catálogo, no Líder ou na lista do deck), ela aparece ampliada ao lado, com
    o texto do efeito; no toque, segure o dedo na carta para abri-la ampliada.
 3. O painel à direita mostra o total, a curva de custo, os Counters e os problemas do deck. **Salvar** grava
    no banco. Decks incompletos ficam salvos como rascunho e aparecem desabilitados no menu.
+4. **Mão de teste** (o quarto modo do painel do deck, ao lado de Lista, Grade e Curva) sorteia a mão inicial do deck como
+   ele está: **Nova mão**, **Mulligan** (devolve a mão, embaralha e compra 5 de novo, uma vez só) e **Comprar** (a compra
+   de cada turno). Abaixo ficam as **chances exatas**, calculadas no motor (`packages/engine/src/handtest.ts`, distribuição
+   hipergeométrica, sem sorteio), jogando em 1º ou em 2º (quem começa não compra no turno 1):
+   - ter um **Personagem do custo escolhido** na mão até cada um dos turnos 1 a 5;
+   - ter a **carta-chave** escolhida do deck até cada um dos turnos 1 a 5;
+   - a soma de **Counter na mão inicial** (chance de ter ≥ 1000, 2000, 3000 e 4000, e a média).
+   Com **Mulligan quando a mão inicial não tem a carta** marcado, a conta supõe que você troca a mão quando ela não tem o
+   Personagem ou a carta-chave. Tudo roda no navegador: nada vai para o servidor.
+5. **Sugestões** (o quinto modo, com 💡) compara o deck com as estatísticas do Líder no formato escolhido (Standard ou
+   EGB; começa no formato em que o deck vale), as mesmas da tela de Estatísticas (partidas casuais, ou todas as filas
+   com as Estatísticas Pro):
+   - **Os decks deste Líder usam e você não:** cartas em pelo menos metade das partidas do Líder, com a fração, as
+     partidas e as cópias mais comuns;
+   - **No seu deck, com lift negativo** e **Ganham mais e você não usa:** cartas com lift (vitórias com a carta no deck
+     menos as do Líder em geral) de pelo menos 5 pontos para baixo ou para cima;
+   - **Cópias diferentes do Deck médio**, e quantas cartas do Deck médio o deck já tem.
+   Cada sugestão mostra o número de partidas por trás e tem o botão **+** ou **−** para mexer no deck. As que têm menos
+   de 20 partidas, ou um lift dentro da margem da própria amostra (um erro padrão), ficam escondidas, e o painel diz
+   quantas foram escondidas. Com menos de 20 partidas do Líder no formato, nenhuma sugestão aparece. O servidor só
+   entrega os números do Líder (`GET /api/stats/suggestions?leader=`); a comparação roda no navegador
+   (`packages/engine/src/suggest.ts`), e o deck não sai dele.
+6. **Versões** (o sexto modo, só em deck salvo) mostra o histórico do deck: cada lista salva é uma versão, com a data,
+   **o que entrou e o que saiu** em relação à anterior (por exemplo, "+2 Nefeltari Vivi (2→4)" e "−2 Usopp (4→2)") e as
+   **partidas e a taxa de vitória** daquela lista (vitórias, derrotas e empates de pessoas; o lado do robô não conta).
+   As partidas caem na versão certa pelo hash da lista exata (`deck_lists`), inclusive as jogadas antes de existirem as
+   versões. Renomear não cria versão; voltar a uma lista antiga leva aquela versão para o topo, com as partidas que ela
+   já tinha. **Restaurar** põe a lista de uma versão no rascunho (com desfazer), e ela só vale depois de salvar.
 
 Regras verificadas: 1 Líder, exatamente 50 cartas, no máximo 4 cópias por número e toda carta com ao menos uma
 cor do Líder. Cartas cujo efeito ainda não é automatizado aparecem com ⚙: elas entram no jogo, mas sem o efeito.
@@ -206,9 +253,12 @@ começar uma partida online e antes de gravar uma partida nas estatísticas.
 - **Extra Grand Battle (EGB):** todas as cartas lançadas, menos as banidas.
 - **Standard:** além das banidas, ficam de fora as cartas com o ícone de bloco ① (OP-01 a OP-04 e ST-01 a ST-09),
   que rotacionaram em 1º/04/2026, salvo as exceções oficiais (bloco X e cartas tratadas como bloco ④).
+- **Selado:** não é um formato de deck construído: o deck sai dos boosters. Veja [Selado](#selado-pré-release).
+- **All Blue:** formato da comunidade, no estilo Pauper. Só valem cartas **comuns (C), incomuns (UC), raras (R) e
+  promocionais (P)**; SR e SEC ficam de fora, e o **Líder é livre**. Veja [All Blue](#all-blue).
 
 As cartas banidas (com data de início, quando a proibição ainda não vale), os pares proibidos e as exceções da
-rotação ficam em `packages/engine/src/formats.ts`: atualizar a lista é só mexer lá. A data de início conta a partir da
+rotação valem para os dois formatos oficiais (Standard e EGB) e ficam em `packages/engine/src/formats.ts`: atualizar a lista é só mexer lá. A data de início conta a partir da
 meia-noite no horário de Brasília. Para uma carta voltar ao jogo, basta tirá-la da lista.
 
 Nos torneios, o deck precisa valer **no início do torneio**: com data de início marcada depois de um banimento, a
@@ -219,28 +269,54 @@ canceladas (com aviso por notificação). O construtor mostra em quais
 formatos o deck vale, marca no catálogo as cartas banidas (🚫) e rotacionadas (①), e o menu desabilita os decks que
 não valem no formato escolhido.
 
+#### All Blue
+
+O All Blue não é formato da Bandai: é um formato de fã para decks baratos e meta variado.
+
+- **Cartas:** C, UC, R e promo (P ou PR) de qualquer coleção. SR e SEC não valem. A raridade é a do número da carta:
+  uma arte alternativa (Parallel, SP, Manga) não muda nada. O Líder é livre.
+- **Sem a lista da Bandai:** as banidas, os pares proibidos e a rotação **não se aplicam**. O All Blue tem uma lista
+  de banidas própria (`ALL_BLUE_BANNED`, em `formats.ts`), **vazia no lançamento**: uma carta só entra nela se
+  desbalancear o formato.
+- **Onde se joga:** fila casual própria (quem espera no All Blue só é pareado com quem também escolheu All Blue), sala
+  privada, treino contra o bot e torneios. **Não tem ranqueada** e as partidas **não entram nas estatísticas** nem no
+  meta do construído.
+- **Decks prontos:** seis versões dos primeiros starters sem as cartas SR, em `data/decks/allblue/` ("Luffy Vermelho
+  (All Blue)", Kid, Crocodile, Kaido, Sakazuki e Yamato). São os decks que o bot usa no formato; eles não entram no
+  sorteio do oponente nem na Sala do Tempo dos outros formatos.
+- **No construtor:** o deck ganha o selo "All Blue" quando vale no formato. A opção **Montar para o All Blue** (nos
+  filtros) mostra só as cartas que valem, marca na lista as que não valem e troca os avisos pelos do formato. Na busca,
+  `allblue` filtra as cartas que valem e `-allblue` as que não valem.
+- **Raridade desconhecida:** a regra depende do campo `rarity` das cartas. Carta sem raridade conhecida fica **fora** do
+  All Blue até ser corrigida, para uma SR não passar por falta de dado. `npm run cards:check-rarity -w @gumgum/server`
+  lista quantas cartas há de cada raridade e quais estão sem; vale rodar depois de importar uma coleção nova.
+
 **Spoilers** (cartas anunciadas e ainda não lançadas, veja [Spoilers](#spoilers-coleções-ainda-não-lançadas)) não fazem
 parte de formato nenhum: valem na fila casual, mas **nunca na ranqueada**, que só aceita cartas já lançadas. Nos
-torneios, nas salas privadas e no treino contra o bot, quem cria escolhe entre cinco opções:
+torneios, nas salas privadas e no treino contra o bot, quem cria escolhe o formato e se aceita spoilers:
 
-| Opção | Banidas | Rotacionadas (bloco ①) | Spoilers | Estatísticas e meta |
-|---|---|---|---|---|
-| **Extra Grand Battle** | não | sim | não | sim |
-| **Extra Grand Battle + EB05** (próxima coleção) | não | sim | só a próxima coleção | não |
-| **Standard** | não | não | não | sim |
-| **Standard + EB05** (próxima coleção) | não | não | só a próxima coleção | não |
-| **Livre (vale tudo)** | sim | sim | sim | não |
+| Opção | Banidas (Bandai) | Rotacionadas (bloco ①) | SR e SEC | Spoilers | Estatísticas e meta |
+|---|---|---|---|---|---|
+| **Extra Grand Battle** | não | sim | sim | não | sim |
+| **Extra Grand Battle + EB05** (próxima coleção) | não | sim | sim | só a próxima coleção | não |
+| **Standard** | não | não | sim | não | sim |
+| **Standard + EB05** (próxima coleção) | não | não | sim | só a próxima coleção | não |
+| **All Blue** | sim | sim | não | não | não |
+| **All Blue + EB05** (próxima coleção) | sim | sim | não | só a próxima coleção | não |
+| **Livre (vale tudo)** | sim | sim | sim | sim | não |
 
 Fora do Livre, "+ spoilers" quer dizer **só a próxima coleção a ser lançada**, e as telas mostram o nome dela no lugar
 de "spoilers" ("Standard + EB05"). A próxima coleção sai sozinha dos arquivos `data/spoilers` (campo `release`): entre as
 coleções que ainda têm cartas de spoiler no banco, a de lançamento mais cedo (starters e promos sem data não contam).
 Quando ela é lançada e a [sincronização](#spoilers-coleções-ainda-não-lançadas) troca as cartas pelas oficiais, a
-seguinte assume (hoje EB05; depois, OP18). As outras coleções de spoiler só valem no Livre (e na fila casual). A sala
+seguinte assume (hoje EB06; depois, OP19). Os **Starter Decks ainda não lançados** (hoje ST37 e ST38) valem junto com
+ela, mesmo sem aparecer no nome do modo, e continuam valendo quando não há próxima coleção. As outras coleções de
+spoiler e as promocionais anunciadas só valem no Livre (e na fila casual). A sala
 privada guarda a coleção de quando foi criada, e o torneio grava a dele ao começar (o histórico continua dizendo
 "+ EB05"); antes de começar, vale a próxima de agora. O servidor informa a coleção em `/api/config` (`spoilerSet`).
 
 O **Livre** não é formato oficial: vale toda carta, inclusive as banidas e os pares proibidos. É só por diversão e não
-existe nas filas. No menu, o formato (Standard ou EGB) vale para todos os modos, e as salas privadas e o treino contra
+existe nas filas. No menu, o formato (Standard, EGB ou All Blue) vale para todos os modos, e as salas privadas e o treino contra
 o bot têm a escolha **Cartas**: lançadas, + a próxima coleção (ex.: "+ EB05") ou Livre. Quem entra numa sala privada joga nas regras de quem a
 criou. O servidor confere na fila ranqueada, na sala privada e na inscrição do torneio; o construtor avisa quando o
 deck tem spoilers e o menu desabilita a ranqueada para ele.
@@ -250,6 +326,258 @@ Sem login, cada navegador recebe um código aleatório (guardado no navegador) e
 que criou; limpar os dados do site faz perder a edição deles. Decks de outros jogadores aparecem em "Decks da
 comunidade": dá para jogar com eles e duplicá-los.
 **Exportar/Importar lista** usa o formato de texto da comunidade (`4xOP01-016`, uma carta por linha).
+
+## Selado (Pré-release)
+
+Na tela inicial, em **Modos especiais**, o **Selado** é o modo limitado: o deck não vem dos decks salvos, sai dos
+boosters que o jogador abre na hora.
+
+1. **Escolha a coleção e abra 6 boosters.** Cada booster tem 12 cartas, com as vagas e as taxas do booster daquela
+   linha de produto (veja [Os boosters](#os-boosters)); a tela mostra a composição e as chances da coleção marcada. Dá
+   para abrir um por vez ou todos de uma vez, **em qualquer ordem**: um clique num booster fechado o seleciona e o
+   segundo clique abre (o duplo clique também); o botão "Abrir" abre o selecionado ou, sem seleção, o próximo.
+2. **Monte um deck de 40 cartas** com o que saiu. Vale **qualquer cor com qualquer Líder**, não há limite de cópias
+   (vale o que você abriu) e **não há lista de banidas, pares proibidos nem rotação**. **Montar sozinho** preenche um
+   deck jogável (curva de custo, Counters e alguns Eventos). O deck é salvo sozinho enquanto você monta. Para achar
+   carta entre as que saíram, a montagem tem **a mesma busca e os mesmos filtros do construtor de decks**: o texto com
+   os atalhos (`c3`, `c2000`, `blocker`, `-indeck`…) e o painel "?" que os explica, as cores (mais de uma ao mesmo
+   tempo), o tipo de carta, o custo e, quando há mais de uma coleção (Pack Rush, Cubo), a coleção. A barra fica presa
+   no topo enquanto as cartas rolam e, no celular, os filtros ficam atrás do botão "Filtros". Vale também para os decks
+   de Draft e de Draft Cubo, que usam a mesma tela.
+3. **Jogue:** contra o bot (ele abre os próprios 6 boosters da mesma coleção e monta sozinho; a partida roda no
+   navegador) ou numa **sala privada** de Selado. Quem entra na sala precisa de um deck aberto **da mesma coleção**;
+   quem chega pelo convite com um deck construído recebe o aviso de montar um deck selado antes.
+
+- **Líder:** um dos que saíram nos boosters ou o **Luffy de 6 cores**, que todo jogador tem sempre. É o Líder dos
+  eventos Sealed Battle da Bandai (Vida 5, 5000, "treated as a card with all card names, types, and attributes"): o
+  motor trata o Líder como tendo qualquer nome, tipo e atributo, inclusive nas condições do tipo "o tipo do seu Líder
+  inclui "CP"" (os [Trigger] do Jabra e do Kumadori, por exemplo). A carta não tem número impresso, então o id é nosso
+  (`SEALED-001`, em `data/cards/sealed.json`, com a imagem em `apps/web/public/cards/`). Ela **só vale no Selado** (e
+  no Livre): num deck construído, o aviso é "só pode ser usada no Selado".
+- **Coleções disponíveis:** as de booster (OP e EB) que estão completas no banco (cartas comuns, raras e, onde o
+  booster leva, incomuns suficientes, com raridade conhecida) e com pelo menos 70% dos efeitos automatizados. Os
+  Premium Boosters (PRB) ficam de fora: são reimpressões, e o banco só tem as cartas novas deles. Uma coleção de spoiler entra
+  sozinha quando fica completa, com o selo "Pré-release".
+- **O servidor é a autoridade:** ele sorteia os boosters (seed do `crypto`), grava as cartas na tabela `sealed_pools`
+  e confere o deck contra elas ao salvar e antes de cada partida. Recarregar a página não muda o que saiu. Cada
+  jogador (conta ou navegador) guarda os 12 decks selados mais recentes.
+- **Placar e estatísticas:** as partidas do Selado ficam **fora das estatísticas e do meta**. Cada deck selado tem o
+  próprio placar (vitórias e derrotas), que conta as partidas entre pessoas nas salas privadas; os treinos contra o
+  bot não contam.
+- **Ainda não tem:** fila de Selado, torneio de Selado e Cubo (veja
+  [`docs/plano-modos-de-jogo.md`](docs/plano-modos-de-jogo.md)).
+- Código: `packages/engine/src/sealed.ts` (boosters, validação do deck de 40 e montagem automática),
+  `apps/server/src/sealed/` (tabela e rotas `/api/sealed`) e `apps/web/src/components/Sealed.tsx`.
+
+### Os boosters
+
+A Bandai **não publica as taxas** dos boosters: as páginas oficiais dizem só quantas cartas de cada raridade a coleção
+tem. As taxas daqui vêm de **aberturas de caixas registradas pela comunidade** (caixa em inglês, 24 boosters de 12
+cartas), e cada linha de produto tem o seu booster (`BOOSTER_MODELS`, em `packages/engine/src/sealed.ts`):
+
+| Booster | Vagas (12 cartas) | SR | SEC | Líder |
+|---|---|---|---|---|
+| **Principal de hoje** (OP04 em diante) | 7 comuns, 3 incomuns, 1 rara e 1 vaga de destaque (rara, SR ou SEC) | 32,5% dos boosters (7,8 por caixa) | 3,3% (0,8 por caixa) | 34,7% (8,3 por caixa) |
+| **Primeiras coleções** (OP01 a OP03) | 8 comuns, 3 incomuns e 1 vaga de destaque | 30,4% (7,3 por caixa) | 2,3% (0,55 por caixa) | 33,3% (8 por caixa) |
+| **Extra Booster** (EB) | 10 comuns, 1 rara e 1 vaga de destaque; não tem incomuns | 30% (7,2 por caixa) | 2,9% (0,7 por caixa) | 2 por caixa para cada Líder da coleção (EB01: 25%; as de um Líder só: 8,3%) |
+
+- **O Líder entra no lugar de uma comum.** Nos boosters de hoje, o que traz Líder fica com duas raras: Líder e SR não
+  saem juntos. Nas primeiras coleções, o Líder é sorteado à parte e pode vir com SR.
+- **Artes alternativas contam como a carta que são.** Por caixa, os registros dão 7 SR, 2 SEC a cada 3 caixas e 4
+  artes alternativas a cada 3 caixas (mais um Líder de arte alternativa a cada 3). As artes alternativas foram
+  repartidas em 60% SR, 30% R e 10% SEC, que é uma estimativa.
+- **O DON!! do booster não é carta de deck.** Nas três primeiras coleções todo booster trazia um DON!!: aqui entra
+  uma comum no lugar, para o booster ter 12 cartas de deck. O DON!! de arte alternativa dos boosters de hoje (2 por
+  caixa) vira uma rara.
+- **O que é sólido e o que é estimativa:** 7 SR e 8 Líderes por caixa e as SEC dos boosters de hoje aparecem em
+  registros de vários casos (centenas de caixas). As taxas das três primeiras coleções e dos Extra Boosters têm menos
+  dados; as de Líder dos EB02 a EB05 e todas as do EB05 não foram encontradas e seguem a regra do EB01.
+- **O que não segue o produto:** em inglês, o EB04 saiu dentro dos boosters OP14 e OP15; aqui o OP14 e o OP15 abrem só
+  as próprias cartas, e o EB04 é um booster à parte. A partir do OP17 a quantidade de destaques por caixa varia mais;
+  o modelo usa a média.
+- **Fontes:** as páginas de produto da Bandai ([OP01](https://en.onepiece-cardgame.com/products/boosters/op01.php),
+  [EB01](https://en.onepiece-cardgame.com/products/boosters/eb01.php)) para a composição das coleções; registros de
+  caixas no r/OnePieceTCG ([20+ caixas](https://www.reddit.com/r/OnePieceTCG/comments/1jgnfii/),
+  [14 casos de OP14](https://www.reddit.com/r/OnePieceTCG/comments/1q8k8dd/),
+  [6 casos de OP16](https://www.reddit.com/r/OnePieceTCG/comments/1txjolt/),
+  [Extra Boosters](https://www.reddit.com/r/OnePieceTCG/comments/1kby34v/)) e o
+  [guia do OP17 do TCG Talk](https://tcgtalk.com/guides/op17-pull-rates-case-opening) para as taxas.
+- **A arte dos boosters** é a do produto em inglês (`apps/web/public/boosters/<COLEÇÃO>.webp`, das páginas da Bandai;
+  o EB04 usa a do produto japonês, o único que existe). Coleção sem arquivo aparece com um booster desenhado; para
+  uma coleção nova, basta pôr o arquivo na pasta.
+- **Pack Rush, Cubo e Draft têm arte própria**, do GumGum Fight (`RUSH.webp`, `CUBE.webp` e `DRAFT.webp`, na mesma
+  pasta; os desenhos e o jeito de refazê-los estão em `apps/web/art/boosters`). No Pack Rush, o booster fechado é o
+  "Pack Rush"; na abertura ele chega assim e, quando o brilho passa, **vira o booster da coleção sorteada** antes de
+  estourar.
+- **Abrir um booster** é uma cena: ele vem ao centro com um brilho, treme e gira carregando, **estoura em raios de
+  luz** enquanto a embalagem rasga em duas, a pilha de cartas sobe e as cartas **voam para a mesa viradas para baixo**.
+  As de destaque já chegam brilhando (SR e Líder em dourado, SEC em arco-íris). Aí o jogador **vira as cartas**, uma a
+  uma ou com "Revelar tudo", e segue com "Continuar". Tem som em cada etapa (usa o volume dos efeitos).
+  - "Abrir os que faltam" passa booster por booster numa versão mais rápida, com as cartas virando sozinhas (uns 3 s
+    cada). "Pular" e Esc pulam tudo; Enter e Espaço fazem o botão da vez.
+  - No Draft, o booster de cada rodada estoura numa versão curta, sem a mesa (o relógio da escolha já está correndo).
+  - Segue a opção **Animações** das configurações: "Completas" mostra a cena inteira, "Suaves" só o estouro curto
+    (e as cartas viram na tela dos boosters) e "Desligadas" nada. Como no resto do app, só essa opção decide: o
+    "reduzir movimento" do sistema não desliga a abertura, porque muitos celulares o ligam sozinhos na economia de
+    bateria.
+
+### Pack Rush
+
+Na mesma tela, **Pack Rush** é o Selado com **várias coleções**: quem abre escolhe de 2 a 12 coleções, e **cada um
+dos 6 boosters é sorteado entre elas** na hora. O booster inteiro é de uma coleção só (as coleções não se misturam
+dentro dele), a mesma coleção pode sair mais de uma vez e alguma pode não sair. O resto é o Selado: deck de 40,
+qualquer cor, sem limite de cópias e sem banidas.
+
+- **Líder no Pack Rush selado:** como no Selado de uma coleção, é **um dos que saírem nos boosters ou o Luffy de 6
+  cores**. Os boosters trazem Líder normalmente.
+- **Líder no Draft de Pack Rush (e no Draft Cubo):** vale **qualquer Líder do jogo**, inclusive os banidos nos formatos
+  oficiais e o Luffy de 6 cores, escolhido ao fim do draft, na montagem. Por isso **os boosters desse draft não trazem
+  Líder**: a vaga fica com outra carta da coleção (a comum que ele tiraria do lugar), e SR e SEC saem nas mesmas
+  taxas. "Escolher qualquer Líder" abre todos, com busca e filtro por cor; os primeiros são os que mais combinam com
+  os tipos das cartas escolhidas. Líder de coleção ainda não lançada só vale se a coleção dele estiver entre as do
+  draft.
+- **O Luffy de 6 cores vale em todos os modos especiais** (Selado, Pack Rush, Draft e Draft Cubo).
+- **Sala privada:** os dois precisam ter aberto **as mesmas coleções** (a ordem da escolha não importa). Quem abriu
+  só uma delas, ou outra combinação, recebe o aviso com as coleções da sala.
+- **Bot:** abre os próprios boosters, sorteados entre as mesmas coleções.
+- No banco, o deck de Pack Rush é uma linha de `sealed_pools` com `kind = 'rush'`, a chave das coleções em `set_code`
+  ("OP01+OP05", em ordem) e a coleção de cada booster em `pack_sets`. Nas salas, essa chave vai em `sealedSet`.
+- O Pack Rush também vale no Draft (abaixo): na tela do Draft, com "Pack Rush" marcado, o pod drafta as coleções
+  escolhidas.
+
+### Draft
+
+O **Draft** tem cartão próprio em **Modos especiais**, ao lado do Selado, e uma tela só dele: escolher a fonte (uma
+coleção, Pack Rush ou Cubo), criar um pod ou entrar num pelo código, e a lista dos seus decks de Draft (os decks de
+boosters abertos ficam na tela do Selado). **Criar pod de Draft** abre um **pod de 8 lugares** com a coleção marcada
+(ou, no Pack Rush, com as coleções marcadas). Quem criou recebe um **código de 6 letras**; os outros entram por "Entrar no pod". Quem criou
+começa quando quiser, e **os lugares vazios viram bots**: dá para draftar sozinho contra 7 bots.
+
+- **Como é:** cada um abre um booster de 12 cartas, **fica com 1** e passa o resto para o vizinho, até o booster
+  acabar. São **4 boosters por jogador (48 escolhas)**, e o sentido do rodízio inverte a cada booster. No Pack Rush,
+  a coleção de cada booster é sorteada entre as escolhidas, lugar por lugar: numa mesma rodada, cada um pode abrir
+  uma coleção diferente.
+- **Tempo:** cada escolha tem um prazo que encurta com o booster (10 s + 3 s por carta: 46 s com 12 cartas, 13 s com
+  a última). Sem escolha no prazo, o **servidor escolhe** pela pessoa, com a mesma nota dos bots. Depois de dois
+  prazos perdidos seguidos **com a tela fechada**, o lugar passa a escolher sozinho na hora, para não segurar o pod;
+  voltar à tela devolve o controle. Quem só está devagar, com a tela aberta, não perde o lugar.
+- **Bots:** escolhem na hora, pela nota que a montagem automática usa (custo, poder, Counter, palavras-chave) mais um
+  bônus de raridade e um pouco de acaso. Pegam no máximo um Líder.
+- **Sair e voltar:** sair no meio deixa o lugar escolhendo sozinho, e o deck fica guardado. Recarregar a página ou
+  fechar o app não tira ninguém: as telas do Draft e do Selado mostram "Você está num pod de Draft" com o botão para
+  voltar. Cada
+  jogador fica em **um pod por vez**.
+- **O deck:** no fim, as 48 escolhas viram um deck selado (aparece na lista "Seus decks de Draft" como "Draft OP01") e
+  a montagem é a do Selado: 40 cartas, qualquer cor, "Montar sozinho". O Líder é um dos que você pegou ou o Luffy de 6
+  cores; no Pack Rush draft, qualquer Líder do jogo.
+- **Jogar:** a **sala privada** de um deck de Draft só aceita decks **do mesmo pod**. **Contra o bot**, o oponente é
+  um dos bots que draftaram com você, com o deck que ele montou das próprias escolhas (os decks dos bots ficam
+  guardados por 14 dias; depois disso, ou se o pod só tinha pessoas, o
+  bot abre boosters da coleção, como no Selado).
+- **O servidor é a autoridade:** ele sorteia os 32 boosters, guarda todos e manda a cada um só o booster que está na
+  mão dele. O pod fica gravado (`draft_pods`), então um deploy no meio não perde o draft: ele volta com os prazos
+  zerados. Pod que não começa fecha em 2 horas; o servidor aceita até 300 pods abertos ao mesmo tempo.
+- **Ainda não tem:** chave ou rodadas entre os 8 do pod (cada um chama quem quiser pela sala privada), fila pública
+  para achar pod, link de convite (hoje é o código) e torneio de Draft.
+- Código: `packages/engine/src/draft.ts` (rodízio e escolha dos bots), `apps/server/src/draft/` (pods e rotas
+  `/api/draft`) e `apps/web/src/components/Draft.tsx`. A tela consulta o pod a cada segundo.
+
+### Draft Cubo
+
+Na tela do Draft, a opção **Cubo** troca as coleções pelo **Cubo GumGum**: uma lista fixa de **420 cartas, uma cópia
+de cada, 70 por cor**, com as cartas mais usadas de One Piece em todas as coleções. "Ver a lista" mostra as 420, por
+cor, com o uso de cada uma; "Criar pod de Draft Cubo" abre um pod igual ao do Draft (8 lugares, bots nos vazios,
+código para chamar os amigos, 4 boosters de 12, o mesmo relógio).
+
+- **Boosters:** a lista é embaralhada e repartida, sem vaga de raridade. **Nenhuma carta se repete no pod**: os 8
+  lugares usam 384 das 420.
+- **Líder:** qualquer Líder do jogo (inclusive os banidos nos formatos oficiais e o Luffy de 6 cores), escolhido na
+  montagem. O Cubo não tem Líderes. Líder de coleção ainda não lançada não vale.
+- **Deck e partidas:** como no Draft: 40 cartas, qualquer cor, sala privada só entre decks do mesmo pod, e o treino é
+  contra um dos bots que draftaram com você. Não existe Selado de Cubo: as cartas só saem num pod.
+- **Bots:** no Cubo a raridade não diz nada, então a nota do bot soma o **uso da carta** no lugar dela.
+- **De onde sai a lista:** das **decklists de torneios do mundo todo**, e não das partidas daqui. O meta global que o
+  app já baixa (TCG Matchmaking) só tem Líderes, sem as cartas dos decks; por isso a fonte do Cubo é a plataforma de
+  torneios online do **Limitless TCG**, pela [API pública](https://docs.limitlesstcg.com/developer.html) deles (sem
+  chave). A Temporada 1 saiu de **30.420 decks em 87 torneios**, de junho de 2023 a novembro de 2026: os 6 maiores
+  torneios de cada trimestre, com 32 jogadores ou mais.
+- **A conta do uso:** em cada trimestre, a fração dos decks que jogaram a carta. A nota é a **média dos 4 melhores
+  trimestres** dela (uma carta que existe há menos tempo é medida pelos trimestres que tem). Assim entram tanto as
+  bases de 2023 quanto as de hoje. É essa porcentagem que aparece na lista.
+- **A escolha das 420:** por cor, as de maior nota, com no máximo 14 Eventos e 2 Stages, e faixas de custo para o
+  booster ter carta de toda fase da partida (custo 0 a 2: 18 a 26 cartas; 3 e 4: 20 a 28; 5 e 6: 10 a 18; 7 ou mais:
+  4 a 10). **Líderes e cartas com efeito ainda não automatizado ficam de fora.** Carta de duas cores conta na primeira.
+- **O arquivo:** `data/cubes/t1.json`, com os ids, a nota (`usage`) e os decks de cada carta. É **editável à mão**:
+  troque cartas e o servidor passa a usar a lista nova (ele relê a pasta a cada minuto). O Cubo em uso é o de
+  `publishedAt` mais recente; carta que o banco do servidor não tem some da lista sem quebrar nada, e um Cubo com
+  menos de 384 cartas válidas não aparece.
+- **Gerar uma temporada nova:**
+
+  ```bash
+  npm run cards:import -- --all                         # o banco precisa ter todas as coleções
+  npm run cube:build -- --id T2 --name "Temporada 2"    # grava data/cubes/t2.json
+  npm run cube:build -- --id T2 --dry-run               # só mostra o resumo por cor
+  ```
+
+  Opções: `--per-quarter N` (torneios por trimestre, padrão 6), `--min-players N` (padrão 32) e `--cache PASTA` (as
+  decklists baixadas ficam guardadas, sem nome nem país de jogador). O comando respeita o limite de pedidos da API e
+  leva poucos minutos.
+- **Ainda não tem:** uma tela de Admin para revisar e publicar a lista (hoje é o arquivo), Cubos com mais de uma
+  lista ao mesmo tempo e o histórico das temporadas na tela.
+- Código: `packages/engine/src/cube.ts` (boosters do Cubo e a escolha da lista), `apps/server/src/draft/cubes.ts`
+  (arquivos), `apps/server/src/draft/cube-source.ts` e `apps/server/src/cube-cli.ts` (a coleta e o comando) e
+  `apps/web/src/components/Cube.tsx` (a lista).
+
+## Yonko (mesa de 4, todos contra todos)
+
+Na tela inicial, o cartão **Yonko** abre a **Mesa dos 4 Imperadores**: o formato da comunidade "Four Emperors", em
+que quatro capitães jogam cada um por si e vence o último de pé. As regras seguem o manual do formato, resumido em
+[`docs/regras-yonko.md`](docs/regras-yonko.md). Há duas formas de jogar, e nenhuma entra nas estatísticas:
+
+- **Mesa online (com amigos):** quem cria recebe um **código de 6 letras** e um link de convite (`/?yonko=CÓDIGO`)
+  para até três pessoas, e com login chama os amigos do jogo pelo painel **Chamar amigos** (veja
+  [Amigos e convite direto](#amigos-e-convite-direto)). Na sala de espera cada um escolhe o deck e marca **"Estou pronto"**; quem criou a mesa
+  põe **bots** nos lugares vagos, tira alguém (ou um bot) da mesa, muda as regras e começa quando houver 3 ou 4
+  lugares ocupados e todos estiverem prontos. Cada jogador tem **25 minutos** para a partida inteira, e o relógio
+  só corre nas decisões dele. Quem fica sem tempo, ou **2 minutos desconectado** na própria decisão, sai da mesa e
+  ela segue. Recarregar a página (ou fechar e abrir o app) volta para a mesa; a tela do Yonko também mostra
+  "Voltar para a mesa" enquanto ela existir. No fim, quem criou a mesa pode **jogar de novo** com os mesmos
+  lugares. Sair no meio da partida é desistir.
+- **Mesa local (contra três bots):** a partida roda no navegador, sem servidor e sem relógio.
+
+**Deck:** o formato pede **60 cartas da cor do Líder, uma cópia de cada número**. No construtor, a opção **"Montar
+para o Yonko (60, 1 de cada)"** troca o alvo para 60 e o limite para uma cópia, com o selo "Yonko" quando o deck
+fecha as regras (ela liga sozinha ao abrir ou importar uma lista com mais de 50 cartas). Na biblioteca, esses decks
+aparecem com o selo **Yonko**. Um deck comum de 50 também serve: na mesa ele vira um **deck de teste** (o Líder e
+uma cópia de cada carta dele, completado até 60 com cartas sorteadas da mesma cor), e a sala mostra isso a todos.
+Os bots jogam com decks prontos montados do mesmo jeito.
+
+**Na mesa:** cada lugar é um **playmat na cor do Líder**, com tudo o que é público desenhado como na mesa de dois:
+a Vida empilhada, o deck, o descarte (o toque abre a lista), os DON!! em cartas, o Líder, o Stage, os Personagens e,
+nos oponentes, a mão num leque de versos (no online, também o relógio e quem está desconectado). Os oponentes ficam
+no alto, a sua mesa embaixo com a mão em leque, e no meio a **faixa de ação**, que mostra quem a mesa espera, a
+pergunta aberta e, numa batalha, o poder do atacante contra o do alvo; ao lado dela fica **"Encerrar turno"**. A
+barra de cima traz a **ordem dos turnos** com o Líder de cada um, e a coluna do lado a carta em destaque e o
+registro. Dá para jogar **por clique** (toque numa carta da mão para jogar, numa carta sua em campo para atacar, dar
+DON!! ou ativar) ou **arrastando**, como na mesa de dois: a carta da mão até a sua mesa (joga, ou usa de Counter
+na defesa), o Líder ou um Personagem até o alvo (ataca) e um DON!! ativo até uma carta sua (anexa). Ao atacar, os
+alvos válidos acendem nas três mesas e uma seta liga o atacante ao alvo. Quando uma carta sai da sua **Vida**, ela
+aparece grande no centro, com o texto do **[Trigger]** quando tem, e você escolhe entre ativar e levar para a mão
+("Ver a mesa" recolhe a janela para olhar o campo antes de decidir). A pergunta de **usar um efeito** abre na
+mesma janela da mesa de dois: a carta que pergunta ao lado, o custo numa linha à parte, o texto dela e as duas
+respostas ("Pagar e usar" ou "Usar o efeito", e "Não usar"). Só quem foi atacado usa Counter (o manual
+também deixa os outros usarem Evento [Counter]; por ora isso fica desligado).
+**No celular**, os oponentes viram abas (com o Líder, a Vida e a mão de cada um), a mesa cabe na tela sem rolar, e
+o registro, a carta (toque e segure, ou toque numa carta que não tem ação) e o descarte abrem em janelas.
+
+**Animações e som:** a mesa usa as animações da mesa de dois (cartas e DON!! voando entre as zonas, a carta jogada
+e o ataque no centro, o impacto no alvo, a faixa de troca de turno) e os mesmos sons e música. Tudo segue a opção
+**Animações** das Configurações (completas, suaves ou desligadas), que também abre pelo botão de opções da própria
+mesa, junto com os volumes: desligadas, a mesa muda na hora e nada se move.
+
+O que ainda **não** tem: espectadores, replay, chat e avisos no celular na mesa online; reordenar a mão e
+devolver um DON!! anexado arrastando; dar o valor de Counter a outra carta que não a atacada; e o bot com busca (os
+bots são o bot simples, que completa a mesa mas joga mal).
 
 ## Estatísticas
 
@@ -284,6 +612,30 @@ fora das estatísticas (`match_seats.listed = 0`) e do meta dos torneios.
   pelo próprio servidor de partidas (modo `online`), o único que grava a ranqueada.
 - O jogador é a conta Google ou, sem login, o navegador (o mesmo código de dono dos decks). O nome do cartaz de
   "WANTED" é o nome público e pode ser trocado na tela de estatísticas (o nome da conta Google não aparece para os outros).
+
+### Perfil público
+
+Cada jogador tem uma página pública aberta por link, **`/?perfil=<id>`** (o botão **👤 Meu perfil público**, embaixo do
+cartaz das Estatísticas, abre a sua e **🔗 Copiar link** copia o endereço). A página mostra:
+
+- o cartaz **WANTED** com o nome público, a recompensa, o tier, as partidas ranqueadas e desde quando a pessoa joga;
+- os **Líderes mais jogados** (partidas e taxa de vitória) e o total de partidas e vitórias;
+- as **10 partidas mais recentes**: o Líder de cada lado, o resultado, a fila, o formato, a data e, na ranqueada, quanto a
+  recompensa subiu ou desceu, com o botão **▶ Replay** quando o replay é público;
+- os **decks** que o jogador escolheu mostrar (até 6), com as partidas e a taxa de vitória de cada um e o botão
+  **Abrir no construtor**, que abre uma cópia sem salvar nada.
+
+O dono escolhe o que aparece no painel **O que aparece no seu perfil**, que só ele vê na própria página, e a mudança
+vale na hora:
+
+- **Perfil visível**: desligado, o link responde como se o perfil não existisse (só o dono ainda vê a página).
+- **Líderes mais jogados** e **Partidas recentes**: cada seção pode ser escondida.
+- **Replays das partidas** (desligado no começo): o replay mostra a mão e o deck dos dois lados. Contra o bot, basta o
+  dono liberar. Contra outra pessoa, o replay só abre se ela também liberar os replays dela num perfil visível.
+- **Decks no perfil**: só os decks do próprio jogador.
+
+O que nunca aparece: o nome e o perfil do oponente (só o Líder dele e se era bot ou pessoa) e as partidas de torneios que
+ainda não terminaram (as listas de um torneio só se abrem no fim).
 
 ### Meta global (TCG Matchmaking)
 
@@ -338,6 +690,34 @@ sem sobrepor pedidos e espaçando as tentativas quando o servidor não responde;
 presença: quem fecha a tela inicial sai dos "conectados" depois de 30 s. Jogadores conectados a uma partida, quem
 está na fila e os espectadores também contam.
 
+**Enquanto o oponente não chega.** A janela "Procurando oponente" (fila casual e ranqueada) não prende mais o jogador:
+
+- **Minimizar** (ou Esc, ou tocar fora) deixa só uma pílula com o tempo de busca, e o jogador segue pelo app. A busca
+  continua nas telas de navegar: tela inicial, estatísticas, perfis, a lista de lições, torneios e as partidas para
+  assistir (ao vivo e replays). Tocar na pílula reabre a janela. Na mesa (assistindo ou num replay) a pílula vira uma
+  etiqueta com o tempo no canto da mesa, junto das outras, para não cobrir nada da partida.
+- **Partida encontrada** em qualquer uma dessas telas leva direto para a mesa, com um toque e, no celular, uma vibração.
+- **Telas onde se joga ou se edita algo** (construtor de decks, lição, desafio do dia, Sandbox, Selado, Draft, Yonko,
+  Administração) perguntam antes: "Sair da fila e abrir" ou "Continuar na fila". Na fila, os outros modos da tela
+  inicial ficam desligados. Assim a partida que chega nunca tira o jogador do meio de outra coisa nem apaga um deck
+  que ele estava editando.
+- **Cartão de dicas**: gira a cada 9 s (ou pelo botão) entre dicas de regra, os Líderes mais jogados da semana e o
+  histórico do jogador com o Líder do deck (vitórias contra outras pessoas, o melhor e o pior confronto, quando há
+  partidas suficientes). Todo item tem imagem: cada dica de regra tem uma ilustração própria do GumGum Fight (cartas
+  genéricas, sem arte da Bandai nem da Toei), o meta mostra os três Líderes com a arte e a fatia de cada um, e o
+  histórico mostra a arte do Líder do jogador (no confronto, também a do oponente). Com as imagens desligadas, a arte
+  dos Líderes vira a inicial na cor da carta.
+- **Spoilers novos**: quando chegaram cartas de spoiler nos últimos 7 dias, o cartão alterna entre elas e o resto (um
+  item sim, um não), da mais nova para a mais antiga, com a miniatura, o nome e "Chegou hoje / ontem / há N dias".
+  Tocar na carta abre o texto ampliado, e o cartão espera enquanto ela está aberta. A data é a de quando a carta
+  entrou no banco deste servidor (o site de spoilers não informa o dia da revelação); as cartas que já estavam no
+  banco antes dessa data existir não aparecem, e a que vira oficial sai da lista.
+- **Mão de teste** com o deck da fila: a mesma do construtor (sortear, mulligan, comprar e as chances), sem sair da busca.
+
+A **sala privada** à espera do oponente ganhou o mesmo cartão de dicas e a mão de teste do deck com que a sala foi
+aberta; a sala de torneio à espera, o cartão de dicas. Tudo respeita a opção **Animações**: com ela desligada, o cartão
+só troca pelo botão e nada pulsa.
+
 - **O servidor é a autoridade.** Ele guarda o estado completo e aplica as ações com o motor; cada jogador recebe só a
   própria visão (`packages/engine/src/view.ts`): mão do oponente, decks e Vida virada para baixo chegam como cartas
   escondidas, sem seed nem RNG. Os ids das cartas viram apelidos aleatórios por partida, porque os ids do motor seguem a
@@ -351,9 +731,10 @@ está na fila e os espectadores também contam.
   partidas locais poderia ser descoberta por força bruta a partir da mão inicial. Replays e estatísticas antigos não mudam.
 - **Relógio:** cada jogador tem **17:30** na partida inteira. O tempo só corre quando a ação ou a decisão (incluindo
   mulligan, Blocker, Counter e escolhas de efeitos) é daquele jogador. Sem tempo, ele perde. Se o jogador da vez ficar
-  2 minutos desconectado, perde por abandono.
-- **Ranqueada:** só com login Google e só com decks sem cartas ⚙ (efeito ainda não automatizado). O pareamento junta
-  recompensas parecidas e a faixa abre com o tempo de espera.
+  2 minutos desconectado, perde por abandono (nas partidas de torneio não: lá o Judge decide, veja
+  **Oponente desconectado** em [Torneios](#torneios)).
+- **Ranqueada:** só com login Google, só nos formatos oficiais (o All Blue não tem ranqueada) e só com decks sem
+  cartas ⚙ (efeito ainda não automatizado). O pareamento junta recompensas parecidas e a faixa abre com o tempo de espera.
 - **Sem desfazer, Auto ou pausa** no online. Chat da partida (mensagens curtas, com palavrões censurados no servidor, e
   emotes de uma lista fixa; em Configurações dá para esconder o que o oponente manda), revanche nas salas privadas e
   o replay completo para baixar no fim.
@@ -379,6 +760,43 @@ está na fila e os espectadores também contam.
 - Código: `apps/server/src/online/` (`room.ts`: uma partida e o relógio; `lobby.ts`: salas, filas e gravação;
   `routes.ts`: rotas e SSE) e `apps/web/src/game/useOnlineGame.ts` (canal e ações).
 
+### Amigos e convite direto
+
+Com login Google, o item **Amigos** do menu abre a lista de amigos:
+
+- **Adicionar:** cada conta tem um **código de amigo** de 8 letras e um link (`/?amigo=CÓDIGO`, botão **Copiar link**).
+  Quem recebe o código digita em **Adicionar pelo código**; o outro lado vê o pedido em **Pedidos recebidos** e
+  aceita ou recusa. Quem pediu pode cancelar, e qualquer um dos dois remove a amizade quando quiser. Se os dois
+  pedirem, a amizade vale na hora. Até 200 amigos por conta e 30 pedidos por hora (o código não dá para ser varrido).
+- **Quem está online:** cada amigo aparece como **Jogando** (numa partida online, num treino transmitido ou numa
+  mesa do Yonko), **Online** (com o app aberto no menu ou na lista de amigos, numa sala de espera ou na fila) ou
+  **Offline**. Só
+  amigos aceitos veem o status, e nunca qual partida nem o código da sala. O nome mostrado é o apelido do jogador,
+  nunca o da conta Google.
+- **Foto:** cada amigo aparece com a foto em círculo, como a arte dos Líderes, com o aro na cor do status. É a foto
+  que a pessoa enviou em "Trocar foto"; a do Google nunca vai para os amigos. Sem foto enviada, aparece a inicial do
+  apelido numa cor de carta. O cartão do topo da folha mostra como os amigos veem você, e a linha do amigo traz
+  também a recompensa dele.
+- **Convidar escolhendo o formato:** **Convidar** abre a escolha do formato por cima da folha, sem mexer na lista
+  de amigos: **1 contra 1** nas regras da Sala privada como estão escolhidas nela, em cada formato (Standard, Extra
+  Grand Battle, All Blue) e no Livre, ou **Yonko · mesa de 4**. Cada grupo diz com qual deck você vai; o formato em
+  que o deck equipado não vale fica apagado, com o motivo embaixo. Esc ou um toque fora fecha a escolha. O 1 contra 1 cria uma sala privada com o deck equipado, leva você para a sala de espera e avisa o amigo por
+  notificação. Tocar no aviso (`/?convite=CÓDIGO`) abre o app e entra direto na sala com o deck equipado (com a
+  confirmação do deck, se ela estiver ligada nas Configurações). Com o app aberto, o convite aparece como faixa na
+  tela inicial, com **Entrar** e **Recusar**. O convite vale enquanto a sala espera (no máximo 30 min) e dá para
+  repetir a cada 15 s.
+- **Convite para o Yonko:** a opção **Yonko** abre uma mesa online com o deck e as regras da sua última mesa (ou
+  usa a mesa em que você já espera) e avisa o amigo. Na sala de espera, o painel **Chamar amigos** lista os amigos
+  com o status e um botão **Convidar** para cada um, sem sair da mesa: qualquer pessoa sentada chama os amigos dela,
+  não só quem criou. Quem recebe toca no aviso (`/?yonko=CÓDIGO&convite=1`) ou em **Entrar** na faixa e senta direto
+  na mesa com o deck do Yonko dele; lá dá para trocar o deck antes de marcar "Estou pronto". O convite vale enquanto
+  a mesa espera com lugar vago.
+- **Busca:** a partir de 6 amigos, a lista ganha o campo **Buscar amigo**, que filtra pelo apelido sem diferenciar
+  maiúsculas nem acentos (Esc limpa a busca). O painel **Chamar amigos** da mesa do Yonko tem a mesma busca e rola
+  por dentro, para a sala de espera não crescer com a lista.
+- O item **Amigos** mostra quantos pedidos e convites estão esperando. Código: `apps/server/src/friends/` e
+  `apps/web/src/components/Friends.tsx`.
+
 ### Modo espectador
 
 No menu, **Assistir partidas** lista as partidas online em andamento (ranqueadas primeiro), atualizada a cada 5 s.
@@ -387,10 +805,14 @@ da sala. Jogadores e espectadores veem quantas pessoas estão assistindo (👁);
 espectadores seguem para a partida nova.
 
 - **O que o espectador vê:** a visão pública da mesa (`viewFor` com `viewer = null`): campo, descarte, Vida virada para
-  cima, cartas reveladas e o log público. Mãos, decks e Vida virada para baixo chegam escondidas.
-- **Ver mãos (Streamer e Admin, só em torneio e em sala privada liberada):** nas partidas de torneio e nas salas
+  cima, cartas reveladas e o log público. Mãos, decks e Vida virada para baixo chegam escondidas. No computador, a mão
+  de cada jogador aparece num **leque de cartas de verso** (nas bordas da tela na mesa lateral; em cima e embaixo, só a
+  ponta, na mesa em pé): dá para ver quantas cartas cada um tem, nunca quais. Na mesa lateral as zonas ficam juntas,
+  perto do meio, para as bordas ficarem com os leques.
+- **Ver mãos (Streamer, Organizador e Admin, só em torneio e em sala privada liberada):** nas partidas de torneio e nas salas
   privadas em que quem criou marcou **Liberar as mãos para transmissão** (no card de Sala privada), a lista e a mesa
-  têm o botão **Ver mãos**, que mostra as mãos dos dois jogadores (decks e Vida continuam escondidos). Assim um streamer
+  têm o botão **Ver mãos**, que mostra as mãos dos dois jogadores (decks e Vida continuam escondidos): os leques de
+  verso viram para a frente pelo botão **Ver mão** de cada jogador, ou clicando no leque. Assim um streamer
   combina uma partida entre dois amigos e transmite com as mãos. Os dois jogadores veem o aviso "📡 Mãos liberadas" na
   mesa, e a revanche mantém a escolha. Fora disso, ninguém vê a mão do oponente. O servidor confere o perfil da conta,
   a partida e recusa para quem está jogando a própria partida. Com as mãos, a mesa chega **atrasada** (ações, relógio, chat, emotes e resultado): o atraso escolhido nas
@@ -402,7 +824,7 @@ espectadores seguem para a partida nova.
 - **Interagir assistindo:** quem assiste toca numa carta à vista para ampliá-la e ler o efeito (no computador, passar
   o mouse mostra a carta no painel lateral), abre o descarte dos dois jogadores e o histórico, e o botão **Chat** da
   faixa do espectador esconde ou mostra as mensagens e emotes dos jogadores só para si (lembrado no navegador).
-- **Modo transmissão (OBS, Streamer e Admin):** em **Assistir partidas**, o painel **Modo transmissão** cria um link
+- **Modo transmissão (OBS, Streamer, Organizador e Admin):** em **Assistir partidas**, o painel **Modo transmissão** cria um link
   secreto (`/?transmissao=<chave>`) para colocar no OBS como **Fonte de navegador** (1920 × 1080). A fonte do OBS não
   tem o login do Google: a chave faz esse papel, só para assistir. Cada partida da lista ganha o botão **📡 Transmitir**,
   o campo do código de sala privada também (essas salas não aparecem na lista), e o menu de qualquer partida aberta
@@ -422,14 +844,14 @@ espectadores seguem para a partida nova.
   **Gerar novo link** invalida o anterior; a conta que perde o perfil perde o link.
 - **Transmitir o treino contra o bot:** em **Contra o bot**, quem entrou com o Google pode marcar **Transmitir esta
   partida**. A partida roda no servidor, que joga pelo bot (decidindo só com a visão do bot), e aparece na lista para
-  assistir. "Quem começa" vale como no treino local; a seed e o desfazer ficam só no treino no navegador. Entra nas
+  assistir. "Quem começa" e o [estilo do bot](#estilos-do-bot) valem como no treino local; a seed e o desfazer ficam só no treino no navegador. Entra nas
   estatísticas como partida contra o bot. Com a transmissão lotada (`ONLINE_MAX_BOT_ROOMS`), o treino roda no
   navegador, com um aviso na mesa. `ONLINE_BOT_ROOMS=off` tira a opção do menu e essas salas da lista.
 
 ### Perfis (Player, Streamer, Organizador, Admin, Dev)
 
 Cada conta Google tem um perfil (coluna `users.role`): **Player** (padrão: joga e assiste sem ver as mãos),
-**Streamer** (assiste vendo as mãos, com atraso, e usa o modo transmissão), **Organizador** (cria torneios e gerencia os que criou), **Admin** (tudo
+**Streamer** (assiste vendo as mãos, com atraso, usa o modo transmissão e troca a logo do playmat), **Organizador** (tudo do Streamer, e cria torneios e gerencia os que criou), **Admin** (tudo
 isso, gerencia qualquer torneio, muda os perfis e vê os relatos de partidas em **Administração**, no menu) ou **Dev** (tudo do Admin e as
 funções de desenvolvimento). Sem login, a pessoa assiste como Player.
 
@@ -437,6 +859,9 @@ O primeiro admin vem da variável `ADMIN_EMAILS`: quem entra com um desses e-mai
 no login (um Dev continua Dev). Em produção, crie a *Variable* `ADMIN_EMAILS` no GitHub (como a `GOOGLE_CLIENT_ID`);
 o próximo deploy a grava em `shared/deploy.env`. Quem já estava logado precisa sair e entrar de novo. Um admin não
 muda o próprio perfil, exceto para se promover a Dev.
+
+Além do perfil, uma conta pode fazer parte do **Time** (interruptor na mesma tela, à parte do perfil e do plano de
+apoio): quem é do Time joga contra o **Bot do Time** e envia correções das jogadas dele (veja [Bot do Time](#bot-do-time)).
 
 ### Funções de desenvolvimento (só Dev)
 
@@ -447,12 +872,132 @@ Para o público em geral o app esconde o que serve só ao desenvolvimento. Essas
 - **Opções de teste** no menu (seed do embaralhamento). Baixar e assistir a um replay é para todos (um jogador pode
   mandar o replay a um Dev ao relatar um problema).
 
+## Análise da partida
+
+Revisão depois do jogo, como a do chess.com. Em qualquer **replay terminado**, o botão **Analisar a partida** (na barra do
+replay) faz o bot rever cada decisão de cada jogador que tinha escolha de verdade e comparar a jogada feita com a melhor
+jogada que ele acha:
+
+- **Só o que o jogador sabia**: cada decisão é avaliada sobre a visão de quem decidiu (`viewFor`), a mesma com que o bot
+  joga. A mão e o deck do oponente ficam escondidos; do próprio deck, só a composição. Por isso a análise só roda em
+  replay terminado: numa partida em andamento, a jogada sugerida contaria o que há na mão de quem joga.
+- **Marcadores na linha do tempo**: a jogada que perdeu valor na avaliação do bot vira um marcador colorido na barra
+  de busca, com a gravidade (**?!** imprecisão a partir de −1.500, **?** erro a partir de −4.000, **??** erro grave a
+  partir de −10.000; 1.000 ≈ +1000 de poder num ataque). Um toque leva a mesa à decisão e abre o cartão com o tipo
+  ("aqui havia letal", "Counter desperdiçado", "faltou bloquear", "atacar o Líder era melhor que o Personagem",
+  "encerrou o turno com jogada melhor por fazer"…), o que foi jogado e a **jogada sugerida** (a linha do turno).
+  ‹ e › pulam entre os marcadores.
+- **Resumo**: a precisão de cada jogador (média das decisões; a melhor jogada vale 100%) e a contagem de erros graves,
+  erros, imprecisões e letais perdidos, com a lista dos marcadores.
+- A conta (uma ou duas buscas do bot por decisão) roda num Web Worker, com o progresso na barra e os marcadores
+  aparecendo enquanto ela anda; dá para cancelar. Leva de alguns segundos a cerca de um minuto, conforme o tamanho da
+  partida e o aparelho. Como a busca do bot tem um teto de tempo, aparelhos diferentes podem dar números um pouco
+  diferentes.
+
+Fases seguintes (análise guardada no servidor, precisão em "Minhas partidas", prévia da jogada sugerida na mesa):
+[`docs/plano-analise-partida.md`](docs/plano-analise-partida.md).
+
+## Estilos do bot
+
+Em **Contra o bot**, o botão com o resumo ("Bot: Difícil · Controle") abre as **Opções do bot**: quem começa, o
+**Nível** (Fácil, Normal, Difícil) e o **Estilo do bot**, salvo no navegador:
+
+- **Equilibrado** (padrão): o bot de sempre, com os pesos ajustados em auto-jogo.
+- **Agressivo**: vai na Vida do oponente. Defende pouco (não bloqueia nem na última Vida, guarda o Counter), aceita
+  deixar Personagens expostos e prefere bater no Líder a tirar um Personagem médio.
+- **Controle**: a mão e o campo são o recurso. Tira os Personagens do oponente antes de ir no Líder (mesmo com o
+  oponente em 2 de Vida), guarda cartas e protege os próprios Personagens.
+- **Conservador**: protege a própria Vida. Usa Counter com até 3 de Vida e bloqueia com 2, e evita deixar
+  Personagens virados expostos.
+
+O estilo vale nos três níveis: no Normal e no Difícil é uma camada de pesos sobre a avaliação do bot com busca
+(`packages/engine/src/bot/personality.ts`, `PERSONALITY_WEIGHTS`); no Fácil muda os limiares do bot heurístico
+(`SIMPLE_STYLES`). Vale também no treino transmitido (o servidor joga com o estilo escolhido). O **Bot do Time** não tem
+estilo: o dele vem do perfil do deck. Cada estilo tem testes de posição que mostram a diferença
+(`packages/engine/test/bot-personality.test.ts`).
+
+## O bot deduz a sua mão
+
+O bot nunca vê a sua mão, mas sabe o seu Líder. Nos níveis normal, difícil e Time, ele parte do **deck provável** desse
+Líder, como um jogador que conhece o meta: as listas que as pessoas jogam com ele nas estatísticas dos últimos 60 dias
+(com partidas de pelo menos 3 jogadores, e **sem as suas partidas**: nunca é a sua lista), senão o deck do meta ou o
+deck pronto do mesmo Líder. Do deck provável ele tira o que você já mostrou (campo, lixo, Vida aberta, cartas
+reveladas) e estima o que sobra na sua mão:
+
+- **Ataque**: a chance de você ter o Counter que para o ataque sai do seu deck, e não de uma média. Contra um deck com
+  pouco Counter, ele arrisca o ataque fatal; contra um cheio de +2000, prefere o K.O. Um Evento [Counter] só conta se o
+  seu DON!! ativo paga, e uma carta revelada conta pelo que ela é.
+- **Defesa**: se o seu deck tem [Rush] que cabe no seu DON!!, ele conta com mais um atacante no seu turno e guarda o
+  [Blocker] ou o Counter quando esse ataque a mais seria fatal.
+
+Funciona no treino no navegador (o menu busca o deck provável em `GET /api/bot/hand-guess?leader=`) e nas salas de bot
+do servidor. Sem deck provável para o Líder, o bot joga como antes. Os detalhes e a medida contra a versão anterior estão
+em [`docs/bot-tempo.md`, seção 13](docs/bot-tempo.md).
+
+## Bot do Time
+
+Um quarto nível do bot, **Time**, que só aparece em "Contra o bot" para quem faz parte do Time (e para admins). É o
+bot `difícil` com mais relógio e, o que importa, com o **perfil do deck** que ele joga: os decks do meta global ficam em
+`data/decks/meta/` (a lista, o guia em markdown e o perfil JSON que o bot lê; veja o
+[README da pasta](data/decks/meta/README.md)) e aparecem no grupo "Decks do meta" do seletor. O perfil entra na
+avaliação como valores (arquétipo, papel de cada carta, carta guardada até o DON!! certo, mulligan, a curva do deck e o
+modelo de Counter por Líder adversário), nunca como regras. Sem perfil, o deck joga como o `difícil`.
+
+- **No servidor sempre que dá**: o treino no nível Time abre uma sala de bot no servidor (aparece em "Assistir");
+  lotado, roda no navegador com o mesmo perfil.
+- **Painel do treinador** na mesa: cada jogada do bot com a nota, os termos da avaliação que mais pesaram e as
+  alternativas consideradas. Cada **passo** da jogada é um botão: um toque o marca como errado, e "o certo era" (uma
+  das alternativas) e "por quê" são opcionais. As marcações vão montando o **relatório da partida** (texto em
+  markdown, com prévia e "Copiar" no alto do painel).
+- **Fim da partida**: o relatório com nota (1 a 5) e comentário opcionais. "Salvar e baixar o pacote" grava o
+  relatório (e, por marcação, a visão exata do bot na jogada, refeita do replay, que é o que um teste de posição
+  precisa) e baixa o **pacote para o Claude**: um markdown com o relatório, o guia e o perfil atuais do deck e o replay.
+  Esse pacote, colado numa conversa com o Claude no repositório, faz o trabalho do agente sem a API.
+- **Tela "Bot do Time"** (menu, para o Time; também uma aba da Administração): os decks do meta com o guia (à esquerda)
+  e o perfil (à direita), o editor de guia e perfil (admin; salvo no banco, por cima dos arquivos, e copiado para o
+  repositório quando estiver pronto) e os **relatórios das partidas**: ver, copiar, baixar o pacote de um relatório ou
+  de vários selecionados (o guia e o perfil de cada deck vão uma vez só) e marcar como usado (admin).
+- **Agente fora da partida** (`BOT_AGENT_API_KEY`): escreve o rascunho do perfil a partir do guia e compara as jogadas
+  do bot numa partida com o guia (discrepâncias e o conceito genérico que falta). Na tela, os botões "Gerar perfil" e
+  "Revisar a partida"; no terminal, `npm run bot:agent -w @gumgum/server -- profile <deck> | review <matchId>`. Sem a chave,
+  `npm run bot:agent -w @gumgum/server -- trace <matchId|replay.json>` imprime só o traço da partida (turno a turno, por
+  nome de carta) para revisar à mão ou colar numa conversa com o Claude: o mesmo trabalho, sem a API.
+- **Medir por deck**: `npm run decisions -w @gumgum/server -- --leader OP17-039` (concordância do bot com as pessoas
+  por Líder) e `npm run decisions:tune -w @gumgum/server -- --leader OP17-039 --profile op17-xebec` (ajusta os `weights`
+  do perfil por imitação).
+
+O plano completo, as telas e as fases estão em [`docs/plano-bot-time.md`](docs/plano-bot-time.md); os conceitos do bot,
+em [`docs/bot-tempo.md`](docs/bot-tempo.md).
+
+## Sala do Tempo
+
+Um **torneio simulado** para o Time treinar como num evento real (um Regional de 700 jogadores, por exemplo): em
+**Torneios**, quem é do Time abre uma Sala do Tempo a partir de um **evento** (`data/chamber/<id>.json`: formato, tamanho,
+rodadas e top cut sugeridos e a **distribuição dos Líderes**; veja o [README da pasta](data/chamber/README.md)). Só o Time
+se inscreve; quem abriu gerencia e **gera e inicia cada rodada** no ritmo do grupo (sem relógio nem W.O. automático).
+
+- **Ao começar**, as vagas que o Time não ocupou são preenchidas por **jogadores virtuais** sorteados pela distribuição do
+  evento, cada um com o deck que o bot joga por aquele Líder (o deck do meta com guia e perfil, quando há; senão um deck
+  pronto com o Líder) e uma força sorteada. Basta um humano.
+- **O suíço pareia todos juntos**: quem vai bem cai contra os decks que também vão bem, como no evento. Humano x humano
+  joga na sala de torneio de sempre; **humano x virtual joga contra o Bot do Time** com o deck do virtual (o resultado
+  entra na série sozinho; a partida conta nas estatísticas como partida contra o bot); mesa só de virtuais é decidida no
+  sorteio (confronto dos Líderes pela matriz do evento e diferença de força), sem jogo.
+- A página do torneio mostra a distribuição com o deck de cada Líder, quantos virtuais há de cada um, só as mesas com
+  humano (e quantas foram decididas no sorteio), a classificação do evento inteiro (os 32 primeiros, o Time, seus
+  oponentes e vizinhos) e, em "Sua partida", o Líder e a campanha do virtual da vez. Top cut e kit de divulgação valem.
+- A Sala do Tempo fica fora do painel do meta e só aparece na lista para o Time. Precisa do treino contra o bot do
+  servidor ligado (`ONLINE_BOT_ROOMS`).
+
+O desenho e os limites estão em [`docs/plano-sala-do-tempo.md`](docs/plano-sala-do-tempo.md).
+
 ## Torneios
+
 
 Em **Torneios** (no menu), contas com perfil **Organizador** ou **Admin** criam torneios; qualquer conta Google se
 inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia qualquer um.
 
-- **Criação:** nome, descrição e regras, formato (Standard, Extra Grand Battle ou Livre) e se aceita spoilers (veja
+- **Criação:** nome, descrição e regras, formato (Standard, Extra Grand Battle, All Blue ou Livre) e se aceita spoilers (veja
   [Formatos](#formatos); o Livre sempre aceita), estrutura, limite de jogadores e
   início previsto. Dá para editar tudo enquanto as inscrições estão abertas.
 - **Check-in, início automático e W.O. por ausência** (torneios com data de início; ligado por padrão ao criar):
@@ -461,6 +1006,11 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
   - Na hora marcada o torneio **começa sozinho**: a rodada 1 é sorteada entre todos os inscritos e a sala de cada mesa
     fica pronta para os dois jogadores (o atalho da tela inicial vira **Entrar na sala**). O organizador ainda pode
     começar antes à mão.
+  - Com o início automático, **as rodadas seguintes também saem sozinhas**: assim que todas as partidas de uma rodada
+    têm resultado, a próxima rodada (o suíço, o top cut, a próxima fase da chave ou o encerramento) é gerada e já
+    iniciada. Ela fica à espera se houver **relatos não resolvidos**, **chamados de Judge abertos** ou **warnings à
+    espera da decisão do organizador**: o organizador e os Judges são avisados uma vez, e o torneio segue sozinho
+    quando tudo for resolvido (ou o organizador gera a rodada à mão).
   - Em cada rodada, cada jogador tem a **tolerância escolhida pelo organizador** (1 a 60 minutos; padrão 5) para
     entrar na sala. Quem não entra **perde por W.O.** e sai do torneio; se nenhum dos dois entra, **os dois perdem**
     (W.O. duplo: na chave, a mesa seguinte fica com bye). Na rodada 1, o check-in feito antes já vale como presença.
@@ -496,6 +1046,13 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
   sala: o placar da série soma sozinho, quem perdeu um jogo começa o seguinte e a tela de fim de jogo tem o botão do
   próximo jogo. A partida aparece em **Assistir partidas** com o nome do torneio e a fase. Cada jogo entra nas
   estatísticas na fila **Torneio**.
+- **Chat do torneio:** o **🏟 Lobby do torneio** (na página do torneio) tem um chat para o torneio inteiro, ao lado das
+  mesas (no celular, uma barra embaixo com a última mensagem e a contagem das que chegaram com ele fechado). **Qualquer
+  pessoa lê**; **escrevem** os inscritos (mesmo quem já foi eliminado), os Judges e o organizador, que aparecem com o
+  papel ao lado do nome. As mensagens têm até 240 caracteres, com palavrões censurados e o mesmo ritmo do chat da
+  partida (uma a cada 1,5 s, 10 por minuto). Quem escreveu **apaga** a própria mensagem; o Judge e o organizador
+  apagam qualquer uma. O chat aparece com as 100 últimas mensagens, aceita mensagens até **2 horas depois** do fim do
+  torneio e depois fica só para leitura. A [Sala do Tempo](#sala-do-tempo) não tem chat.
 - **Organização:** o organizador lança o placar de qualquer partida (W.O., queda de conexão, partida jogada fora do
   site), tira jogadores e avança: próxima rodada do suíço, início do top cut, próxima fase da chave e, depois da
   final, o encerramento. **Encerrar agora** termina antes.
@@ -514,7 +1071,7 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
   painel do Judge, no canto da mesa, tem o guia **"O que posso fazer como Judge?"**:
   - **⏸ Pausar** congela a partida (relógio parado, nenhuma jogada aceita, o chat continua). Os jogadores também
     podem **⚖ Chamar o Judge**: escolhem com um toque o que aconteceu (uma carta não fez o que devia, escolhi e não
-    aconteceu o esperado, cliquei errado, a partida travou, dúvida de regra, problema com o oponente), tocam na linha
+    aconteceu o esperado, a partida travou, dúvida de regra, problema com o oponente), tocam na linha
     do histórico da jogada do problema e, se quiserem, escrevem uma frase. O Judge e o organizador recebem a
     notificação, e o chamado aparece no topo do painel do Judge com **📜 Ver a jogada** (a lista abre na jogada
     apontada, em destaque).
@@ -525,22 +1082,29 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
     descarte: o Perospero estava entre as opções? Ele foi o escolhido? Ele voltou ao campo?). Há filtro por carta ou
     jogador e "Só escolhas e respostas". Depois do jogo, o mesmo vale em **📜 Jogadas**, em Jogos gravados.
   - **🛠 Modo manual** (pausa a partida; os jogadores não confirmam nada e cada correção pede o motivo, que vai para
-    as Ocorrências do torneio):
-    - **Voltar jogada:** "Escolher a jogada para voltar" abre as jogadas da partida inteira; "Voltar para antes desta"
-      desfaz a jogada e todas as seguintes (a partida é refeita até ali, com as mesmas compras e embaralhamentos).
-      Depois de retomar, o jogador refaz a jogada.
+    as Ocorrências do torneio). **Não há desfazer:** jogada feita não volta (o Judge não refaz a partida para antes de
+    uma jogada, e "cliquei errado" não é mais um motivo de chamado).
     - **No lugar do jogador:** responde a pergunta aberta (escolher os alvos, bloquear ou não, usar ou não Counter,
       sim/não, uma opção, a carta da Vida, concluir um efeito manual) ou encerra o turno, quando o app travou ou não
       ofereceu a opção certa. A resposta fica marcada nas jogadas como dada pelo Judge.
     - **Corrigir a mesa** pelo lado de cada jogador: comprar, embaralhar, mover uma carta entre as zonas, K.O., virar e
       desvirar, ±1000 de poder e DON!!.
   - **▶ Retomar** libera a partida (e sai do modo manual): o Judge fecha o chamado escolhendo o desfecho, sem precisar
-    escrever (sem problema no app / erro do jogador, jogada refeita / erro do app, com ou sem correção na mesa /
-    dúvida de regra / conduta / outro, este com o relato). Depois de voltar jogadas ou corrigir a mesa, "erro do app"
-    já vem marcado. **Erro do app abre sozinho um chamado de ajuste da plataforma** em Administração → Relatos de
+    escrever (sem problema no app / erro do app, com ou sem correção na mesa / dúvida de regra / conduta /
+    desconexão / outro, este com o relato). Depois de corrigir a mesa, "erro do app" já vem marcado. **Erro do app abre sozinho um chamado de ajuste da plataforma** em Administração → Relatos de
     partidas (e na aba Relatos do torneio) assim que o jogo termina, com o replay, a jogada apontada, o relato do
     jogador e o que o Judge fez. **Warnings** valem o torneio
     inteiro; só o organizador elimina. Tudo fica na aba **Ocorrências** do torneio.
+- **Oponente desconectado:** numa partida de torneio não existe mais a derrota automática com 2 minutos fora. Se um
+  jogador desconecta e **não volta em 30 segundos**, quem ficou na mesa vê o aviso com o botão **⚖ Chamar o Judge** (a
+  partida pausa e o Judge é avisado de quem saiu). No painel do Judge aparece há quanto tempo o jogador está fora, e é
+  ele (ou o organizador) quem decide: **esperar** a volta (com a partida pausada, o relógio do jogador fica parado) ou
+  **Aplicar derrota**, que encerra aquele jogo a favor de quem ficou (numa série melhor de 3, vale o jogo, não a série).
+  A derrota só pode ser aplicada enquanto o jogador segue desconectado, fica nas Ocorrências e ele é avisado. Ao criar
+  ou editar o torneio, o organizador escolhe em **Jogador desconectado no meio da partida** entre **Só o Judge ou o
+  organizador decide** (o padrão) e uma **derrota automática** com 2, 3, 5, 10 ou 15 minutos fora na própria vez; com
+  o tempo marcado, o aviso e a decisão do Judge continuam valendo antes dele. A [Sala do Tempo](#sala-do-tempo), que é
+  contra o bot, segue com os 2 minutos.
 - **Correção de resultados:** um placar lançado errado pode ser corrigido em qualquer rodada, inclusive passadas (a
   classificação é recalculada). Na chave, corrigir quem venceu troca o jogador da partida seguinte, desde que ela
   ainda não tenha começado (senão, corrija ou zere antes a partida seguinte). Resultados do suíço não mudam depois
@@ -565,8 +1129,13 @@ cookie `HttpOnly` / `SameSite=Lax` (e `Secure` em HTTPS). O banco guarda só o i
   já tinha perfil, as partidas do navegador vão para ele.
 - **Foto da conta**: no menu da conta, "Trocar foto" (ou o clique no avatar) envia uma imagem própria no lugar da
   foto do Google. O navegador recorta o centro e reduz para 256×256 JPEG antes de enviar; o servidor aceita JPEG, PNG
-  ou WebP (até 256 KB, tipo conferido pelos primeiros bytes) e guarda a imagem em `users.custom_picture`. Só o
-  próprio usuário e os admins a veem (`/api/users/:id/picture`). "Usar a foto do Google" volta para a original.
+  ou WebP (até 256 KB, tipo conferido pelos primeiros bytes) e guarda a imagem em `users.custom_picture`. O
+  próprio usuário, os amigos aceitos dele (a folha de amigos) e os admins a veem (`/api/users/:id/picture`). A foto
+  do Google continua só com o dono. "Usar a foto do Google" volta para a original.
+- **Logo no playmat** (perfis Streamer, Organizador e Admin): assistindo a uma partida na mesa lateral, o menu da partida tem
+  "Logo no playmat" para trocar a logo do Uai Uai no Mi, no centro do playmat, pela logo de quem transmite. Ela fica
+  guardada na conta (`users.playmat_logo`, até 512 KB) e aparece só na tela de quem enviou; os outros espectadores
+  continuam vendo a padrão. "Usar a logo padrão" desfaz.
 - **Sair** apaga a sessão. Os decks continuam na conta (no navegador, aparecem como "da comunidade" até entrar de novo).
 - Código: `apps/server/src/auth/` (verificação do token, sessões e rotas) e `apps/web/src/auth.tsx` (botão e estado).
 
@@ -575,14 +1144,13 @@ cookie `HttpOnly` / `SameSite=Lax` (e `Secure` em HTTPS). O banco guarda só o i
 1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), crie (ou escolha) um projeto e
    configure a **tela de consentimento OAuth** (tipo *Externo*; só os escopos básicos: e-mail, perfil e openid).
 2. **Credenciais → Criar credenciais → ID do cliente OAuth**, tipo **Aplicativo da Web**. Em **Origens JavaScript
-   autorizadas**, inclua `https://gumgumfight.app`, `https://gumgumfight.duckdns.org`, `http://localhost:5173` e `http://localhost` (o botão do
+   autorizadas**, inclua `https://gumgumfight.app`, `http://localhost:5173` e `http://localhost` (o botão do
    Google exige as duas formas do localhost). Não é preciso URI de redirecionamento nem a chave secreta.
 3. Copie o **ID do cliente** (termina em `.apps.googleusercontent.com`). Ele não é segredo: vai para todo navegador.
    - **Desenvolvimento:** crie um arquivo `.env` na raiz do projeto com `GOOGLE_CLIENT_ID=...` (o arquivo é ignorado
      pelo git) e reinicie o `npm run dev`.
-   - **Produção e homologação:** no GitHub → Settings → Secrets and variables → Actions → aba **Variables** → *New
-     repository variable* `GOOGLE_CLIENT_ID` (vale para os dois ambientes; para usar um Client ID diferente em um
-     deles, cadastre a Variable no Environment). O próximo deploy grava o valor em `shared/deploy.env` na VM.
+   - **Produção:** no GitHub → Settings → Secrets and variables → Actions → aba **Variables** → *New
+     repository variable* `GOOGLE_CLIENT_ID`. O próximo deploy grava o valor em `shared/deploy.env` na VM.
 
 Sem `GOOGLE_CLIENT_ID`, o botão não aparece e `POST /api/auth/google` responde 503.
 
@@ -615,7 +1183,7 @@ ativos por conta), vê o que cada app pode fazer e quando foi usado pela última
 | Scope | Libera |
 |---|---|
 | `profile` | `GET /api/auth/me` (só `{ user: { id, role: 'player' }, player: { id, name, bounty, tier } }`: nunca e-mail, nome ou foto do Google) e `GET /api/players/me` |
-| `decks:read` | `GET /api/decks?mine=1` (os próprios, com `updatedAt`, `deckHash` e a validação por formato), `GET /api/decks/:id` (os próprios e os prontos) |
+| `decks:read` | `GET /api/decks?mine=1` (os próprios, com a lista `cards` (`{ id, count }`), `size`, `updatedAt`, `deckHash` e a validação por formato), `GET /api/decks/:id` (os próprios e os prontos, com as definições das cartas), `GET /api/decks/:id/versions` (as versões do deck, com o que entrou e saiu e as partidas e a taxa de vitória de cada uma) |
 | `decks:write` | `POST /api/decks`, `PUT /api/decks/:id`, `DELETE /api/decks/:id` (só os próprios) |
 | `matches:read` | `GET /api/players/me/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/replay` e `POST /api/matches/:id/replay-link` (só partidas que o usuário jogou) |
 | `stats:read` | `GET /api/stats*` (com `mine=1`, as próprias; sem ele, as consultas públicas de sempre) |
@@ -707,8 +1275,7 @@ mexido ou de outra partida: `replay_link_invalid` (a página mostra o erro). Par
 Só `/replay/*` pode ir para um iframe, e só nos sites de `REPLAY_EMBED_ORIGINS`
 (`Content-Security-Policy: frame-ancestors 'self' <origens>`); o resto do site responde `frame-ancestors 'none'`
 e `X-Frame-Options: DENY`. Imagens, CSS e textos vêm do nosso domínio; o replay chega com as definições só das
-cartas usadas (`GET /api/replay/:id?t=`), então não há CORS. Na homologação só para apoiadores, o replay com link
-assinado abre sem login.
+cartas usadas (`GET /api/replay/:id?t=`), então não há CORS.
 
 **postMessage** (os dois lados conferem a origem): a página do app manda para o iframe
 `{ type: 'seek', pos }` (posição = número de ações já aplicadas, de 0 ao total), `{ type: 'play' }` e
@@ -772,12 +1339,89 @@ Para quem nunca jogou One Piece Card Game: **Aprender** no menu (ou o convite "P
 **Rota do Aprendiz**, com 14 lições curtas em 4 capítulos (Fundamentos, O turno, Combate e Domínio). As lições rodam
 na mesa de verdade, com cenários prontos montados pelo motor: um treinador explica cada passo, destaca as áreas da mesa
 e pede uma jogada, travando as outras até a hora certa. Há também a anatomia da carta (toque e descubra), quizzes, um
-glossário de termos e uma partida final contra o bot fácil com dicas. Não precisa de login; o progresso fica no
+glossário de termos e uma partida final contra o bot fácil com dicas. As lições sem mesa são um gibi que se folheia: a
+página vira com a dobra do papel, pelos botões ou puxando a ponta da folha (no computador o gibi abre como um livro e só
+a folha da direita vira), sempre seguindo a opção **Animações**. Não precisa de login; o progresso fica no
 navegador e é guardado também no servidor (por conta ou por navegador). Quem termina as 14 lições ganha o título
 **Aprendiz da Grand Line** (mostrado só no hub do tutorial). Fora das lições: **Dicas do treinador** nas partidas contra
 o bot (opção nas Configurações, desligada por padrão), palavras-chave clicáveis no texto das cartas e, para a
 administração, o funil anônimo das lições (onde as pessoas desistem). Detalhes e como escrever uma lição nova:
 [`docs/tutorial.md`](docs/tutorial.md).
+
+## Sandbox de regras
+
+Mesa livre para testar como duas cartas interagem sem jogar a partida inteira. Fica em **Sandbox de regras** no menu
+(junto de Configurações e Replay) e no link **Testar cartas no Sandbox** da tela Aprender.
+
+- **Montar a mesa:** para cada lado (Lado A e Lado B), o Líder (virado ou não, com DON!! dados), até 5 Personagens
+  (virado, DON!! dados, "jogado neste turno" para quem não tem [Rush]), o Stage, a mão, o lixo, as cartas do topo do
+  deck (a primeira é a de cima), a Vida e os DON!! ativos e virados. Também o turno e de quem é a vez. As cartas vêm da
+  base inteira, de qualquer cor e coleção, sem as regras de construção de deck; o resto do deck são cópias das
+  cartas que estão na mesa. O editor aponta o que impede a mesa (carta que não é Personagem, DON!! demais, Vida acima
+  de 10…) e guarda a última mesa no navegador.
+- **Jogar os dois lados:** **Jogar a situação** abre a mesa de verdade na Main Phase de quem tem a vez. A mesma pessoa
+  joga os dois lados: a mesa vira para quem tem de agir (o defensor no Blocker e no Counter, por exemplo), as duas mãos
+  ficam abertas e o **Desfazer** volta uma ação de qualquer lado. No menu da mesa, **Recomeçar a situação** monta a
+  mesa de novo e **Editar a mesa** volta para o editor. Nada é gravado: não conta para as estatísticas, não tem replay
+  nem relato de partida.
+- **Compartilhar:** **Copiar link** gera `/?sandbox=<mesa>` com a situação inteira. Quem abre vê o editor preenchido e
+  decide se joga (um link ilegível abre a última mesa montada, com um aviso).
+
+As regras ficam no motor (`packages/engine/src/sandbox.ts`): validação (`sandboxIssues`), montagem dos decks
+(`sandboxConfig`), a mesa (`createSandbox`, sobre o `createScenario` do tutorial) e a leitura do link
+(`parseSandboxSpec`).
+
+## Desafio do dia
+
+Um cenário novo por dia (vira à meia-noite de Brasília), em **Desafio do dia** no menu, no cartão da home ou pelo
+link `/?desafio`. Há dois tipos: **Ache o letal neste turno** (derrote o oponente antes de passar a vez) e **Sobreviva a
+este turno** (o oponente ataca numa ordem dada; escolha o que bloquear e quais Counters usar). O oponente segue regras
+fixas, listadas no painel do desafio: bloqueia e usa o Counter dos Personagens da mão só quando isso segura um ataque
+ao Líder dele. Cada desafio pode ligar mais duas coisas: usar os Eventos de [Counter] que dão poder (pagando os DON!!
+ativos) e ativar o [Trigger] das cartas que saem da Vida; nas escolhas desses efeitos, a ajuda vai na carta atacada e o
+dano no atacante. Sem isso, ele não usa Eventos nem ativa [Trigger]. No "sobreviva", ele ataca na ordem do roteiro. Em
+alguns desafios a mão dele faz parte do enunciado e fica aberta na mesa (as cartas que ele compra depois continuam de
+verso), e o desafio pode trazer um enunciado próprio, nos seis idiomas.
+
+O navegador recebe só a visão do jogador; cada jogada vai ao servidor, que refaz a tentativa, joga pelo oponente e
+confere o objetivo. Não precisa de login: o resultado fica com a conta ou com o navegador. Cada tentativa terminada
+conta, e depois de resolver o resultado do dia não muda (dá para jogar de novo). A tela mostra a **sequência de dias
+seguidos**, o recorde e os últimos dias. **Compartilhar** gera um texto com o número do desafio, as tentativas, a
+sequência e os quadradinhos dos últimos dias (✅/⬛), sem nada das jogadas.
+
+No computador o painel do desafio fica ao lado da mesa. No celular ele fica em cima: recolhido (como começa), é uma
+barra com o número, a dificuldade, o objetivo e de quem é a vez, e a mesa encolhe para caber inteira abaixo dela (a
+mão, o Líder e o deck do oponente ficam à vista); aberto pela seta, mostra o enunciado por cima da mesa. Ele abre
+sozinho quando a tentativa termina e volta a ser a barra em **Tentar de novo**. O painel de **Gravar jogando** do
+editor de desafios funciona do mesmo jeito.
+
+A fila é o catálogo em código (`apps/server/src/daily/catalog.ts`, a semente) seguido dos desafios montados na
+Administração. Cada dia publicado recebe o próximo ainda não usado e, depois de usar todos, recomeça pelo publicado há
+mais tempo.
+
+**Montar um desafio (Administração › Desafio do dia › Novo desafio):** escolha o objetivo, a dificuldade, o turno e o
+deck de cada lado (qualquer deck do servidor: do meta, pronto ou seu, então dá para usar as coleções atuais) e ponha as
+cartas área por área: mão, Personagens (virados, com DON!! ou jogados neste turno), Stage, Líder, Vida (quantidade ou
+cartas exatas), topo do deck, descarte e DON!! ativos e virados. No "sobreviva", monte também o roteiro de ataques do
+oponente. Depois, **Ir para a mesa e gravar**: jogue a solução na mesa de verdade, com o oponente respondendo pelas
+regras do desafio, e marque a tentativa como solução (e, se quiser, uma que falha como linha errada). Ao salvar, o
+servidor monta a mesa de novo com as cartas dele, confere que a solução resolve e que a linha errada falha, e só então
+põe o desafio na fila. As listas dos decks ficam congeladas no desafio (editar o deck depois não muda nada). Carta com
+efeito ⚙ na mesa pede uma confirmação, porque o efeito não roda sozinho. Um desafio que ainda não saiu pode ser apagado.
+No "ache o letal", **Defesa do oponente** liga os Eventos de [Counter] e o [Trigger] (mudar a defesa pede gravar a
+solução de novo), e o **Enunciado** é um texto livre para quem joga, em português e, se quiser, nos outros idiomas
+(sem tradução, aparece o português).
+
+**Arrumar a fila (mesma aba):** **Datas fixas** mostra os desafios marcados para um dia ("este no dia do torneio");
+**Próximos na fila** mostra a ordem dos dias seguintes com o dia previsto de cada um (pulando as datas fixas), com
+↑↓ para mudar a ordem dos que ainda não saíram e um campo de data para fixar o dia. Uma data fixa pode ser solta, e
+uma que passou sem ninguém abrir o desafio deixa de valer (ele volta para a fila). **Editar** abre no editor um desafio
+montado aqui que ainda não saiu (mudar só a dificuldade, a nota ou a mão revelada mantém a solução gravada; mexer na
+mesa pede gravar de novo); **Duplicar** abre a cópia de qualquer desafio, inclusive dos do catálogo, como ponto de
+partida de outro. **Já saíram** traz, por dia, quantos abriram a mesa do desafio, quantos tentaram, quantos resolveram
+e a média de tentativas de quem resolveu.
+O catálogo em código continua aceitando desafios novos com a solução escrita (o teste `daily.test.ts` joga a solução e
+a linha errada contra o servidor), mas só com cartas que existem no repositório.
 
 ## Como jogar
 
@@ -785,7 +1429,30 @@ administração, o funil anônimo das lições (onde as pessoas desistem). Detal
 - **Jogar carta:** clique duplo numa carta destacada em verde na mão, ou selecione e use o painel "Ações".
 - **DON!!:** clique na área de DON!! e depois no líder/personagem para anexar (+1000 de poder no seu turno).
 - **Atacar:** selecione o líder ou um personagem ativo, clique em "⚔ Atacar" e escolha o alvo (líder ou personagem virado).
-- **Defesa:** quando for atacado, o jogo pede Blocker, Counter e [Trigger] quando aplicável.
+- **Defesa:** quando for atacado, o jogo pede Blocker, Counter e [Trigger] quando aplicável. Na etapa de Counter, as
+  cartas da mão que servem de Counter ganham a cor do valor (**+1000 azul**, **+2000 ou mais vermelho**) e uma
+  etiqueta com o número. O Evento [Counter] vai em **roxo**, com o poder que o efeito dele dá agora (ou tira do
+  oponente, com o sinal de menos); o Evento cujo efeito não é de poder fica com o destaque comum.
+- **Quem ainda pode agir:** no seu turno, quem pode atacar brilha em laranja; o Líder e os Personagens em pé que não
+  podem atacar nem ativar nada (acabaram de entrar em campo, é o primeiro turno, um efeito proíbe) ficam apagados.
+  No turno do oponente, ficam apagados os Personagens dele que entraram em campo neste turno e não atacam nele; os
+  com [Rush] (ou [Rush: Character]) seguem normais, porque ainda podem atacar.
+- **Mão cheia (mouse):** a carta erguida é a da faixa sob o ponteiro, então andar com o mouse pela mão passa por todas
+  as cartas, uma a uma. Na mesa larga, com a mão no canto, o leque abre por cima da mesa enquanto o mouse está nele.
+  "Ver mão" continua abrindo a mão inteira em tamanho grande.
+- **Animações** (Configurações ou menu da partida): **Completas**, **Suaves** (as cartas só vão de um lugar ao outro,
+  sem as paradas no centro da mesa nem a faixa animada de troca de turno) ou **Desligadas**. Fora da mesa, só as
+  completas mostram as páginas virando: as lições sem mesa do tutorial e a entrada e a saída de Aprender, Montar decks,
+  Torneios e Estatísticas a partir do menu.
+- **Atalhos de teclado** (Configurações ou menu da partida, desligados por padrão; **Ver atalhos** mostra a lista):
+  **Espaço** encerra o turno, **Enter** confirma (o botão principal que está na tela) e **Esc** cancela. **Q W E R T**
+  escolhem os seus Personagens, da esquerda para a direita, e **L** o Líder (com **Shift**, a carta do oponente; na
+  escolha de um alvo a tecla sozinha já vale para a carta do oponente quando a sua não é uma opção). Com a carta
+  escolhida, **A** ataca, **H** usa a habilidade e **X** anexa todos os DON!! ativos. Os **números** marcam essa
+  quantidade de DON!! (0 = 10), que vão para a carta da tecla seguinte, e respondem as perguntas com uma lista de
+  opções. **M** é o **Ver a mesa** das perguntas que têm esse botão (de novo, volta à pergunta). **D** abre o seu
+  descarte e **O** o do oponente. Exemplo: `Q`, `X`, `A`, `L` anexa todos os DON!! ao 1º
+  Personagem e ataca o Líder do oponente. Os atalhos não valem enquanto se escreve (chat, apelido), com a pesquisa do histórico aberta nem no tutorial.
 - **Desfazer** volta para antes da sua última ação. **Replay** baixa um `.json` com a seed, as listas dos decks e todas as ações.
 - **Assistir replay** (no topo da página inicial e no menu): carregue o `.json` (escolher ou arrastar), veja o resumo
   (jogadores, Líderes, ações, turnos e, se quiser, o resultado) e assista no modo **automático** ou **passo a passo**.
@@ -797,6 +1464,17 @@ administração, o funil anônimo das lições (onde as pessoas desistem). Detal
   replay" (nas configurações, ao abrir o replay ou no botão 👆 da barra).
   Replays antigos continuam abrindo (são convertidos para a versão atual); os que não trazem as listas precisam
   que os decks ainda existam.
+- **Trecho em vídeo ou GIF** ("jogada da semana" para Reels): no replay, **✂ Trecho** na barra abre o painel. Vá até
+  onde o trecho começa e toque em **Marcar início**; depois, até onde termina, e em **Marcar fim** (o trecho fica
+  marcado em amarelo na barra, com a duração). **Baixar vídeo** grava o vídeo vertical 1080 × 1920 (MP4 onde o
+  navegador grava, como o Safari e o Chrome recente; WebM no Firefox) em tempo real, então a aba precisa ficar aberta;
+  **Baixar GIF** sai em 360 × 640, em poucos segundos. Cada ação vira um quadro: a mesa vista por quem assiste
+  (Líder, Personagens, Stage, poder, DON!!, Vida, mão e deck em quantidade, topo do descarte), a seta do ataque e a
+  carta jogada, o Counter e o efeito ativado ampliados no meio, como o destaque da tela de transmissão; a carta em
+  destaque fica mais tempo na tela. **Nada escondido sai:** os quadros vêm do motor (`clipFrames`, em
+  `packages/engine/src/clip.ts`) com a visão de espectador, sem revelar nada nem no fim de jogo (o `.json` do replay
+  tem as duas mãos e os dois decks; o vídeo não). Ações que não mudam nada à vista não geram quadro, e o trecho para
+  em 90 s (o limite dos Reels). Não aparece no replay embutido em apps parceiros nem no tutorial.
 - Em **Opções de teste** (no menu, só para o perfil Dev), a **seed** controla o embaralhamento: a mesma seed com as mesmas jogadas
   reproduz a mesma partida.
 
@@ -814,6 +1492,7 @@ original em inglês, como nas cartas oficiais. Nomes de cartas, DON!!, Blocker, 
 
 A documentação técnica completa do produto (stacks, banco, cartas, partidas, torneios, transmissão ao vivo,
 infraestrutura e capacidade da VPS, com medições) está em [`docs/documentacao-tecnica.md`](docs/documentacao-tecnica.md).
+O que vem pela frente, em ordem e com o que já foi feito marcado, está em [`docs/roadmap.md`](docs/roadmap.md).
 
 ```
 packages/engine   Motor de regras em TypeScript puro (sem dependências), bot e testes
@@ -831,6 +1510,11 @@ data/decks        Listas dos decks
 - Efeitos, batalhas e dano são *frames* numa pilha. Quando um jogador precisa decidir algo (alvo, bloqueio,
   counter, trigger), o motor para em `state.pending` até a próxima ação.
 - `legalActions(estado, jogador)` lista as ações possíveis (usada pela interface e pelo bot).
+- O código do `applyAction` fica em `src/engine/`, um módulo por etapa: preparação (`setup`), ações (`apply`), fluxo de
+  turno (`turn`), pilha de resolução (`stack`), efeitos disparados (`triggers`), batalha e dano (`battle`), passos de
+  efeito (`effects`, `exec-step` e um arquivo por família em `steps/`), custos (`costs`), K.O. e substituição
+  (`removal`), zonas (`zones`), além das consultas (`queries`, `conditions`, `options`). O `src/engine/index.ts` lista todos e reexporta a API; quem usa o motor importa
+  de `@gumgum/engine` e não vê a divisão ([plano](docs/plano-divisao-motor-e-mesa.md)).
 - Os efeitos das cartas são **dados**, escritos com uma DSL em `src/cards/scripts.ts`:
 
 ```ts
@@ -893,8 +1577,7 @@ npm run cards:import -- --file resp.json  # importa uma resposta da optcgapi sal
 
 ### Cadeia de fontes
 
-Cada carta pode vir de mais de uma fonte, numa ordem de prioridade definida no `deploy.env` (homologação e produção
-precisam da mesma cadeia, senão as bases ficam diferentes):
+Cada carta pode vir de mais de uma fonte, numa ordem de prioridade definida no `deploy.env`:
 
 ```bash
 CARD_SOURCES=punkrecords,optcgapi        # cartas lançadas (padrão: optcgapi)
@@ -936,8 +1619,8 @@ e as imagens nos domínios da Bandai (já aceitos pela CDN própria), em sete id
   Card". Coleção que ainda não existe no repositório simplesmente não vem (sem erro).
 - **Mapeamento:** cada impressão é uma linha; `OP01-016_p1`, `_p2`… viram artes da carta (rótulo "Parallel" na mesma coleção,
   "SP", "Treasure Rare" ou o produto de origem: "Promo", "Other Product Card", "ONE PIECE CARD THE BEST (PRB-01)"); `_r1` é
-  reimpressão com a mesma ilustração e fica de fora. Promo de carta de outra coleção só entra se a carta veio junto (como na
-  optcgapi). Nos Líderes o custo é a Vida; raridade por extenso vira sigla (`SuperRare` → `SR`, `SecretRare` → `SEC`,
+  reimpressão com a mesma ilustração e fica de fora. Impressões de uma carta de outra coleção (a promo de uma carta de coleção,
+  a SP de uma carta antiga) só somam artes à carta já gravada (`artOnly`, como na optcgapi). Nos Líderes o custo é a Vida; raridade por extenso vira sigla (`SuperRare` → `SR`, `SecretRare` → `SEC`,
   `Promo` → `PR`…); `null` em poder e custo é 0 (poder 0 da Otama, Evento de custo 0). No texto, o custo "➁" vira "②",
   "<Slash>" vira `"Slash"`, e o `[Trigger]` que vem junto do efeito é separado.
 - Só lista o que a Bandai já publicou: serve em `CARD_SOURCES`, não em `SPOILER_SOURCES`.
@@ -946,9 +1629,9 @@ e as imagens nos domínios da Bandai (já aceitos pela CDN própria), em sete id
 
 ### Spoilers (coleções ainda não lançadas)
 
-A optcgapi só publica uma coleção depois do lançamento. As cartas já anunciadas (hoje EB05 e OP18; com o Cardkaizoku na cadeia,
+A optcgapi só publica uma coleção depois do lançamento. As cartas já anunciadas (hoje EB06 e OP19; com o Cardkaizoku na cadeia,
 também ST37, ST38 e promocionais ainda sem versão em inglês) entram no jogo como **spoilers**, com a etiqueta **SPOILER**, e viram cartas oficiais sozinhas
-quando a API publica a coleção.
+quando a API publica a coleção ou, no dia do lançamento, pela lista oficial da Bandai (o que vier primeiro).
 
 Cada coleção futura tem um arquivo `data/spoilers/<coleção>.json`:
 
@@ -966,12 +1649,14 @@ Cada coleção futura tem um arquivo `data/spoilers/<coleção>.json`:
 
 `release` (data de lançamento) define a ordem das coleções: a de data mais cedo que ainda tem cartas de spoiler é a
 "próxima coleção" dos modos "+ spoilers" fora do Livre (veja [Formatos](#formatos)). Arquivo sem `release` (starters,
-promos) nunca é a próxima coleção.
+promos) nunca é a próxima coleção; os Starter Decks em spoiler valem junto com ela, sem precisar de data.
 
 - **Busca automática** (`"feed": true`; arquivos antigos com `"feed": "optcgleaks"` também valem): o servidor baixa as
   cartas reveladas das fontes de `SPOILER_SOURCES`, juntadas pela [cadeia](#cadeia-de-fontes):
   - [optcgleaks.com](https://optcgleaks.com/) (`https://images.optcgleaks.com/<coleção>/<coleção>.json`), com textos em
-    inglês e imagens. Ficam de fora as cartas ainda sem número ("EB05-XXX") e as reimpressões de outras coleções.
+    inglês e imagens. Ficam de fora as cartas ainda sem número ("EB05-XXX"). As outras imagens de cada carta ("Alt-Art",
+    "Treasure Rare"…) e as cartas de outras coleções reimpressas com arte nova (`sp_cards`) entram como
+    [artes alternativas](#artes-alternativas).
   - [cardkaizoku.com](https://www.cardkaizoku.com/spoilers) (`https://cdn.cardkaizoku.com/manifest.json` aponta o arquivo
     com todas as cartas do site), sem imagens. Carta com o texto ainda não revelado fica de fora.
 
@@ -988,11 +1673,30 @@ promos) nunca é a próxima coleção.
   imagem oficiais substituem os do spoiler e a etiqueta some. Os decks
   continuam iguais, porque o número da carta não muda. Coleções já oficiais não são mais buscadas no site de spoilers.
   Para fazer tudo na hora: `npm run cards:import -- --spoilers`.
+- **No dia do lançamento, sem esperar a optcgapi** (`CARD_RELEASE_SOURCE`, ligado por padrão): a optcgapi copia a lista
+  oficial da Bandai e costuma publicar a coleção dias depois. Quando a data de lançamento chega (meia-noite no
+  horário de Brasília) e a API ainda não tem a coleção, a sincronização lê a página dela na
+  [lista oficial em inglês](https://en.onepiece-cardgame.com/cardlist/) e as cartas viram oficiais com os dados e o
+  texto da carta impressa (`cards.source = api:en.onepiece-cardgame.com`). A lista entra no lugar da optcgapi na
+  [cadeia](#cadeia-de-fontes), então as outras fontes continuam valendo na ordem configurada.
+  - **A data de lançamento** é a "Release Date" da [página de produtos da Bandai](https://en.onepiece-cardgame.com/products/)
+    (boosters e starter decks), lida a cada rodada enquanto a coleção está em spoiler: um adiamento ou uma
+    antecipação vale sem mexer em nada. O `release` do arquivo só vale quando a página está fora do ar ou não tem a
+    coleção; se as duas datas divergem, o log avisa. Sem data em nenhum dos dois (promocionais), a coleção continua
+    em spoiler, assim como a carta que a lista ainda não tem.
+  - As imagens da lista só abrem no site dela: com a [CDN própria](#cdn-própria-das-imagens-cloudflare-r2) a carta
+    fica com a imagem oficial e as paralelas da lista viram artes; sem a CDN, fica com a imagem e as artes que já
+    tinha (as do site de spoilers).
+  - Enquanto a API não publica, a cada rodada a lista é relida (as paralelas e as correções entram depois do
+    lançamento) e a API continua sendo consultada. Quando ela publica, a importação dela vale, como sempre, e a lista
+    não é mais consultada para essa coleção.
+  - Além das rodadas de `SPOILER_SYNC`, o servidor marca uma rodada para 00:01 (Brasília) de cada dia de lançamento
+    (as datas dos arquivos e, depois de cada rodada, as da página), então a coleção vira oficial no primeiro minuto do dia.
 - Uma carta que já veio da API nunca é sobrescrita por um spoiler, então não é preciso limpar os arquivos depois do lançamento.
 - No construtor de decks, o filtro de coleção tem a opção "Só spoilers" e marca as coleções com "(spoilers)".
 - Deck com spoiler não entra na ranqueada nem em torneio, sala privada ou treino sem spoilers (veja [Formatos](#formatos)),
-  e a partida com ele não conta nas estatísticas. Com spoilers, fora do Livre, só vale a próxima coleção a ser
-  lançada (veja [Formatos](#formatos)). Na carta, a etiqueta **SPOILER** fica junto das tags de efeito, abaixo do poder.
+  e a partida com ele não conta nas estatísticas. Com spoilers, fora do Livre, só valem a próxima coleção a ser
+  lançada e os Starter Decks ainda não lançados (veja [Formatos](#formatos)). Na carta, a etiqueta **SPOILER** fica junto das tags de efeito, abaixo do poder.
   Quando a coleção sai e a etiqueta some, o mesmo deck passa a valer em todo lugar.
 - O [cardkaizoku.com](https://www.cardkaizoku.com/spoilers) costuma revelar antes e tem promocionais que as outras fontes não
   têm, mas errou contador, cor e poder em algumas e as imagens dele só abrem no próprio site. Por isso fica desligado por
@@ -1024,8 +1728,8 @@ imagens, e o parceiro SweetApp pode usar a mesma CDN. Código em `apps/server/sr
 - O kit de divulgação dos torneios continua usando `/card-img/` (origem `cdn`), com o cache do Nginx.
 
 **Imagens oficiais da Bandai** (`card-cdn/official.ts`): carta sem imagem em nenhuma fonte de dados (promos japonesas,
-cartas que só o Cardkaizoku tem) ou com um desenho provisório (o SVG que a optcgapi manda em algumas promos de evento)
-procura a imagem nas listas oficiais, na ordem de `CARD_IMAGE_SOURCES`: inglês (`en.onepiece-cardgame.com`), inglês
+cartas que só o Cardkaizoku tem), com um desenho provisório (o SVG que a optcgapi manda em algumas promos de evento)
+ou de spoiler (com a foto do site de spoilers) procura a imagem nas listas oficiais, na ordem de `CARD_IMAGE_SOURCES`: inglês (`en.onepiece-cardgame.com`), inglês
 da Ásia (`asia-en.onepiece-cardgame.com`) e japonês (`www.onepiece-cardgame.com`).
 
 - Só as coleções das cartas que faltam são consultadas (promocionais: as séries "Promotion card" e "Other Product
@@ -1034,6 +1738,10 @@ da Ásia (`asia-en.onepiece-cardgame.com`) e japonês (`www.onepiece-cardgame.co
 - A primeira região que tem a carta vence. A impressão base vira a imagem; as outras (`_p1`…) viram artes, com o
   produto de origem como rótulo. Imagem japonesa vai para a CDN como `/P/jp/P-152.png` e a carta ganha `imageLang: "jp"`.
 - Desenho provisório recusado fica registrado (não é baixado de novo) e, na rodada seguinte, a carta procura a oficial.
+- **Spoilers:** a lista oficial publica a coleção antes do lançamento (OP18: as 119 cartas uma semana antes). O spoiler
+  que a lista já tem troca a foto da revelação (optcgleaks) pela imagem oficial e fica com ela nas rodadas seguintes,
+  mesmo com o site de spoilers mandando a foto de novo; o que a lista ainda não tem continua com a do site. No
+  lançamento, a importação oficial manda a imagem dela, como sempre. Para trocar na hora: `npm run cards:import -- --images`.
 - Tudo roda junto da cópia para a CDN (importação, sincronização dos spoilers e `--images`).
 
 **Imagens que vêm por fora** (`card-cdn/local.ts`): promos que nenhuma fonte tem (as da China, por exemplo) entram de
@@ -1061,11 +1769,11 @@ npm run cards:import -- --images-from ./promos-cn --images-lang cn --images-labe
    simples é levar só o `gumgumfight.cloud` para o Cloudflare (plano grátis: trocar os nameservers na Hostinger e
    recriar os registros A de `@` e `www` para a VPS) e usar `cards.gumgumfight.cloud`.
 2. **R2 → Create bucket** (ex.: `ggf-cards`). Em **Settings → Custom Domains**, conecte `cards.gumgumfight.cloud`.
-3. Em **Settings → CORS policy**, libere leitura (`GET`, `HEAD`) para `https://gumgumfight.app`,
-   `https://gumgumfight.duckdns.org` e as origens dos parceiros (SweetApp).
+3. Em **Settings → CORS policy**, libere leitura (`GET`, `HEAD`) para `https://gumgumfight.app` e as origens dos
+   parceiros (SweetApp).
 4. **R2 → Manage API tokens → Create API token** com *Object Read & Write* só nesse bucket. Guarde o Access Key ID e o
    Secret (aparecem uma vez) e o Account ID.
-5. No `shared/deploy.env` da VPS (homologação e produção):
+5. No `shared/deploy.env` da VPS:
    ```bash
    CARD_CDN_URL=https://cards.gumgumfight.cloud
    R2_ACCOUNT_ID=<account id>
@@ -1085,6 +1793,15 @@ arte alternativa em todas as cartas do deck que têm uma, e o ícone de paleta n
 Líder) abre o seletor para trocar uma por uma. A escolha é salva no deck (`decks.arts`), não muda o deck nas
 estatísticas e aparece na mesa para os dois jogadores (o oponente só vê a arte das cartas que estão à vista).
 Com `CARD_IMAGES=off`, as artes somem junto com as imagens.
+
+- **Carta antiga reimpressa numa coleção nova** (a SP do Loki OP17-119 dentro do OP-18): a resposta da coleção nova traz
+  só essa impressão, sem a original. A carta que já está no banco fica como está (dados e imagem) e só ganha a arte;
+  as outras fontes da cadeia não são consultadas para a coleção dela.
+- **Coleção ainda em spoiler:** as artes vêm do optcgleaks (hoje, OP18: 35 artes em 29 cartas da coleção e 7 em 6
+  cartas antigas) e ficam marcadas como provisórias (`CardArt.spoiler`, a coleção do feed). A cada rodada valem as que
+  o site tem. Quando a importação oficial traz arte nova da carta, as do site saem (a mesma arte chega com o
+  identificador oficial, e um deck que tinha a do site volta para a imagem normal); enquanto a fonte oficial não tem
+  as artes da carta, as do site continuam.
 
 ### Textos em português
 
@@ -1111,7 +1828,8 @@ carregar, sem piscar o tema claro. As cores das cartas, dos DON!! e dos dados n�
 
 O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e duas músicas originais:
 "Brisa do Leste" no menu e "Valsa do Mar" na partida. Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
-com botão de mudo, guardados no navegador. O som só começa depois do primeiro toque na página (regra dos
+com botão de mudo, guardados no navegador. Os dois começam em **20%** (quem já tinha as configurações salvas fica com o
+volume que estava). O som só começa depois do primeiro toque na página (regra dos
 navegadores) e, no iPhone, respeita a chave de silencioso. Os efeitos são CC0 (Kenney e OpenGameArt) e a música foi
 composta para o projeto: veja `apps/web/src/assets/audio/CREDITS.md`.
 
@@ -1130,6 +1848,8 @@ O site é um PWA: dá para instalar na tela de início e ele abre em tela cheia,
     (no máximo um aviso a cada 30 s). O app conta ao servidor quando sai da tela; com ele na tela, nada é enviado.
   - **Torneios:** check-in aberto (para quem ainda não confirmou), rodada nova (com o oponente e o prazo de
     tolerância, ou o aviso de bye) e oponente esperando você na sala.
+  - **Amigos:** pedido de amizade, amizade aceita e convite para partida (veja
+    [Amigos e convite direto](#amigos-e-convite-direto)).
 
   Tocar no aviso abre o app direto na partida ou na página do torneio. Desligar cancela a inscrição deste navegador no
   servidor. No iPhone/iPad, as notificações só funcionam com o app instalado na tela de início (iOS 16.4 ou mais novo).
@@ -1144,10 +1864,45 @@ Mozilla, Microsoft ou Apple). As chaves nascem sozinhas no banco; não há nada 
 ## Testes
 
 ```bash
-npm test                                   # regras, tradução, importador, API, 200 partidas bot x bot e as lições do tutorial
+npm test                                   # regras, tradução, importador, API, 200 partidas bot x bot, as lições do tutorial e os desafios do dia
 npm run simulate -w @gumgum/engine -- 500  # estatísticas de N partidas bot x bot
+npm run fingerprint -w @gumgum/engine      # hash de 640 partidas com sementes fixas: igual antes e depois de mover código do motor
 npm run typecheck
+npm run e2e                                # testes de ponta a ponta no navegador (Playwright)
 ```
+
+### Testes de ponta a ponta (Playwright)
+
+`npm run e2e` compila o web e roda os fluxos de `e2e/` num navegador de verdade, contra o servidor de verdade com um
+banco novo (em `e2e/.tmp/`, apagado a cada execução): partida contra o bot do menu ao fim de jogo (com o **Auto**, cerca
+de 2 minutos), desistir pelo menu da mesa, abrir os boosters do Selado e as partidas online com dois navegadores — na
+**Partida rápida** (fila, a mão do oponente escondida, o turno passando de um para o outro, recarregar a página no meio
+e voltar para a mesma sala, desistência), na **espera pela fila** (o cartão de dicas, a mão de teste, a busca
+minimizada que segue para as estatísticas, a pergunta "Sair da fila?" ao abrir o construtor e a partida que chega
+com o jogador em outra tela, e os spoilers novos alternando com as dicas e abrindo ampliados) e na **Ranqueada** com duas contas de teste (o bounty de quem vence sobe), e
+um **torneio** do começo ao fim (o organizador cria, os jogadores se inscrevem pelo link de convite, a rodada abre, a
+partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação). A mesa também
+é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa
+carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. O gibi das
+lições sem mesa do tutorial também (`e2e/tutorial.spec.ts`): virar a página pelo botão e puxando a ponta. E a tela
+virando como página ao entrar e sair das seções do menu (`e2e/screen-turn.spec.ts`). E o painel do desafio do dia no
+celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). As
+contas de teste são criadas direto no banco temporário, com as funções do servidor (`e2e/support/account-cli.ts`): não
+há rota de login de teste. Os testes marcados com `@iphone` rodam também no iPhone 13 com o WebKit, o motor do Safari
+(onde os boosters abertos já saíram do lugar), entre eles a inscrição num torneio pelo celular.
+
+```bash
+npx playwright install chromium webkit     # uma vez: os navegadores do Playwright
+npm run e2e                                # tudo (desktop e iphone)
+npm run e2e -- --project=iphone            # só o iPhone; -g "boosters" filtra pelo nome; --headed mostra o navegador
+```
+
+Sem o WebKit instalado, o projeto `iphone` roda no Chromium com a tela e o toque do iPhone (e avisa). A porta padrão é
+3410 (`E2E_PORT` muda). No workflow **CI e deploy**, o job "Testes de ponta a ponta" roda em Chromium e WebKit no pull request
+(e no "Run workflow"), uma vez por mudança, e guarda o relatório e os traces quando falha. Ele não roda no push e o
+deploy da `main` não espera por ele. Os textos dos testes vêm do dicionário pt-BR
+pela chave, e um erro não tratado na página reprova o teste. O plano e o que ficou de fora estão em
+[`docs/plano-testes-e2e.md`](docs/plano-testes-e2e.md).
 
 ## API
 
@@ -1164,15 +1919,19 @@ pode chamar sem login nem token:
 | GET | `/api/decks` · `/api/decks/:id` | Decks prontos e da comunidade, com validação por formato; `mine=1` filtra os seus (navegador ou conta) |
 | GET | `/api/stats/meta` · `/api/stats` · `/api/stats/trend?weeks=` · `/api/stats/cards?leader=` | Estatísticas gerais: filtros, totais, Líderes, matchups, tendência semanal e cartas de um Líder |
 | GET | `/api/stats/decks?leader=` | Decks de um Líder (mesmos filtros de `/api/stats`): cartas no deck, deck médio e decks populares |
+| GET | `/api/stats/suggestions?leader=` | Números de um Líder para as sugestões do construtor (mesmos filtros de `/api/stats`): partidas e vitórias do Líder, de cada carta e o Deck médio |
 | GET | `/api/stats/global?queue=` · `/api/stats/global/trend?queue=&weeks=` · `/api/stats/global/compare?queue=&format=` | Meta global (TCG Matchmaking): Líderes e matchups de uma fila, tendência e a comparação com as partidas daqui (404 sem a chave) |
 | GET | `/api/online/stats` · `/api/online/live` · `/api/online/rooms/:id` | Contadores do menu, partidas para assistir e o resumo de uma sala |
+| GET · POST | `/api/yonko/active` · `/api/yonko/tables` · `/api/yonko/tables/join` · `/api/yonko/tables/:id/…` | Mesas online do Yonko: as suas (com o token), criar, entrar pelo código, o canal `events` (SSE) e os pedidos da mesa (`deck`, `ready`, `rules`, `bot`, `clear`, `start`, `action`, `reopen`, `leave`), todos com o token do lugar |
 | GET | `/api/tournaments` · `/api/tournaments/:id` | Torneios e o detalhe de um torneio (o que quem pede pode fazer vem na resposta) |
 | GET | `/api/sponsors` · `/api/support` · `/api/support/supporters` | Lojas parceiras, apoio ao projeto e lista pública de apoiadores |
+| POST | `/api/monitor/errors` | Relato de erro do navegador para o monitoramento (`{kind, message, stack?, url?, release?}`; 20 por IP a cada 10 min) |
+| GET · POST | `/api/daily[?brief=1]` · `/api/daily/play` | Desafio do dia: enunciado, mesa (visão do jogador), resultado e sequência; e a tentativa (as jogadas), conferida no servidor (com o código do navegador) |
 
 Filtros de `/api/stats` e `/api/stats/cards`: `format` (standard, egb), `queue` (casual, ranked, tournament), `opponent` (bot,
 human), `by` (human = padrão, bot = simulações bot x bot de versões antigas), `tiers` (ids separados por vírgula), `leader`, `oppLeader`,
 `first` (first, second), `days`, `mine=1` e `deck`. Com o apoio configurado, a ranqueada e os torneios (`queue`) só saem para quem tem o
-plano Tripulante, salvo com `mine=1`.
+plano Capitão, salvo com `mine=1`.
 
 Para apps parceiros (tokens e OAuth), veja [API para parceiros](#api-para-parceiros-apps-que-agem-em-nome-do-usuário).
 

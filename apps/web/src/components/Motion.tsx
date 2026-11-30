@@ -13,6 +13,10 @@
 //
 // Também anima os DON!! (deck de DON!! → área de custo → cartas) e o impacto do
 // dano no Líder. O tempo total fica em `holdMotion` para o bot esperar.
+//
+// O servidor refaz estas contas de tempo só pelo estado (`motionHoldMs`, packages/engine/src/motion.ts)
+// para não cobrar a animação do relógio de quem joga online: ao mudar um tempo, um grupo ou um limite
+// aqui (`plan`, `spotPlan`, `donPlan`), mude lá também.
 
 import { type Action, cardDef, type GameState, getPower, hasKeyword, HIDDEN_CARD, type PlayerId } from '@gumgum/engine';
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
@@ -131,6 +135,11 @@ interface PlanOptions {
   /** A ação que levou a este estado (para a vitrine de habilidade ativada). */
   lastAction?: Action;
   lang: Locale;
+  /**
+   * Animações suaves: as cartas só voam de um lugar ao outro, sem as paradas no centro da mesa (a vitrine da
+   * carta jogada e o destaque do ataque, da habilidade ativada e do [Trigger]).
+   */
+  calm?: boolean;
 }
 
 /** De onde para onde as cartas sem identidade costumam ir, em ordem de preferência. */
@@ -159,6 +168,9 @@ const PAIRS: [Zone, Zone][] = [
 /** Uma troca maior que isso (desfazer, ferramentas manuais) aparece sem animação. */
 const MAX_MOVES = 16;
 const MAX_DON = 12;
+
+/** Os lugares da mesa: dois no jogo normal, três ou quatro no Yonko. */
+const seats = (state: GameState): PlayerId[] => state.players.map((ps) => ps.id);
 
 function spots(state: GameState): Map<string, Spot> {
   const m = new Map<string, Spot>();
@@ -214,10 +226,12 @@ function capture(root: Element | null): Boxes {
     const b = measure(el);
     if (!b) return;
     const rested = el.classList.contains('rested');
-    // Carta virada: rotate(90deg) scale(0.72) no CSS.
+    // Carta virada: rotate(90deg) no CSS, com ou sem scale (a mesa em coluna encolhe para 72%; a mesa
+    // larga mantém o tamanho): a escala real sai da caixa na tela (deitada, a altura é a largura da carta).
+    const k = rested ? Math.min(1, Math.max(0.5, el.getBoundingClientRect().height / (el.offsetWidth || 1))) : 1;
     m.set(`field:${el.dataset.uid}`, {
       ...b,
-      ...(rested ? { w: b.w * 0.72, h: b.h * 0.72, rot: true } : {}),
+      ...(rested ? { w: b.w * k, h: b.h * k, rot: true } : {}),
       face: !el.classList.contains('back'),
     });
   });
@@ -323,7 +337,7 @@ interface Planned {
 function plan(prev: GameState, next: GameState, before: Boxes, after: Boxes, root: Element, tempo: number, opts: PlanOptions): Item[] {
   // Desfazer volta o estado: só troca a mesa.
   if (next.log.length < prev.log.length) return [];
-  const spot = spotPlan(prev, next, before, after, root, tempo, opts);
+  const spot = opts.calm ? null : spotPlan(prev, next, before, after, root, tempo, opts);
   // Com uma carta em destaque, o resto da mesa espera ela voltar ao lugar.
   const lead = spot ? spot.duration - 100 * tempo : 0;
   const a = spots(prev);
@@ -351,7 +365,7 @@ function plan(prev: GameState, next: GameState, before: Boxes, after: Boxes, roo
   // A carta do [Trigger] em destaque faz o próprio caminho (da Vida ao destino).
   const own = spot?.tone === 'trigger' ? spot.uid : null;
   for (const [uid, t] of b) if (!a.has(uid) && uid !== own) push(added, key(t), uid);
-  for (const p of [0, 1] as PlayerId[]) {
+  for (const p of seats(next)) {
     for (const [fz, tz] of PAIRS) {
       const r = removed.get(`${p}:${fz}`);
       const ad = added.get(`${p}:${tz}`);
@@ -374,9 +388,9 @@ function plan(prev: GameState, next: GameState, before: Boxes, after: Boxes, roo
           known(next, m.dst) &&
           (cardDef(next, m.dst).category === 'event' || prev.pending?.kind === 'counter')),
     );
-    const showcaseMove = showy.length === 1 && arena ? showy[0] : null;
+    const showcaseMove = showy.length === 1 && arena && !opts.calm ? showy[0] : null;
     // Cartas de Vida novas: cada voo pousa numa delas (escondida até lá).
-    const lifeSlots = ([0, 1] as PlayerId[]).map((p) => {
+    const lifeSlots = seats(next).map((p) => {
       const els = Array.from(root.querySelectorAll<HTMLElement>(`[data-anchor="life-${p}"] .life-card`));
       return { els: els.slice(Math.min(prev.players[p].life.length, els.length)), next: 0 };
     });
@@ -580,7 +594,7 @@ function findEl(root: Element, zone: Zone, uid: string): Element | null {
 /** DON!!: do deck de DON!! para a área de custo, da área para as cartas e de volta. */
 function donPlan(prev: GameState, next: GameState, before: Boxes, after: Boxes, root: Element, tempo: number, out: Planned[]) {
   let count = 0;
-  for (const p of [0, 1] as PlayerId[]) {
+  for (const p of seats(next)) {
     const a = prev.players[p];
     const b = next.players[p];
     const attached = (ps: typeof a) => {
@@ -670,7 +684,7 @@ function hits(prev: GameState, next: GameState, after: Boxes, root: Element, del
     out.push({ id: nextId++, kind: 'label', at: box, text: label, tone, delay: delay + 40, duration: 750 });
   };
   const lifeTargets = new Set<string>();
-  for (const p of [0, 1] as PlayerId[]) {
+  for (const p of seats(next)) {
     const lost = prev.players[p].life.length - next.players[p].life.length;
     if (lost <= 0) continue;
     const uid = next.players[p].leader.uid;
@@ -703,17 +717,32 @@ function hits(prev: GameState, next: GameState, after: Boxes, root: Element, del
  */
 export function useBoardMotion(
   state: GameState,
-  { enabled, tempo, lastAction, lang }: { enabled: boolean; tempo: number; lastAction?: Action; lang: Locale },
+  {
+    enabled,
+    tempo,
+    lastAction,
+    lang,
+    calm,
+    root: rootSelector = '.mat',
+  }: {
+    enabled: boolean;
+    tempo: number;
+    lastAction?: Action;
+    lang: Locale;
+    calm?: boolean;
+    /** O elemento que contém a mesa inteira (zonas, mãos e âncoras): `.mat` no jogo de dois, `.yk` no Yonko. */
+    root?: string;
+  },
 ): { layer: ReactNode; busy: boolean } {
   const [items, setItems] = useState<Item[]>([]);
-  const optsRef = useRef<PlanOptions>({ lastAction, lang });
-  optsRef.current = { lastAction, lang };
+  const optsRef = useRef<PlanOptions>({ lastAction, lang, calm });
+  optsRef.current = { lastAction, lang, calm };
   const last = useRef<GameState | null>(null);
   const transition = useRef<{ prev: GameState; next: GameState; boxes: Boxes } | null>(null);
 
   // Ainda na renderização: o DOM mostra o estado anterior. Mede onde cada carta está.
   if (last.current !== state) {
-    if (last.current && enabled) transition.current = { prev: last.current, next: state, boxes: capture(document.querySelector('.mat')) };
+    if (last.current && enabled) transition.current = { prev: last.current, next: state, boxes: capture(document.querySelector(rootSelector)) };
     else transition.current = null;
     last.current = state;
   }
@@ -721,11 +750,11 @@ export function useBoardMotion(
   useLayoutEffect(() => {
     const t = transition.current;
     transition.current = null;
-    const root = document.querySelector('.mat');
+    const root = document.querySelector(rootSelector);
     if (!t || t.next !== state || !root) return;
     const planned = plan(t.prev, t.next, t.boxes, capture(root), root, tempo, optsRef.current);
     if (planned.length) setItems((cur) => [...cur, ...planned]);
-  }, [state, tempo]);
+  }, [state, tempo, rootSelector]);
 
   // Mesa mudada sem animação (pulo no replay, animações desligadas): o que ainda voava some junto.
   useLayoutEffect(() => {

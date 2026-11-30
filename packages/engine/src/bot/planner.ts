@@ -18,18 +18,23 @@
 //   resultado de um deck só.
 //
 // Quem chama decide o nível: `easy` é o bot heurístico (`simple.ts`), `normal` olha uma jogada à
-// frente, `hard` planeja o turno inteiro.
+// frente, `hard` planeja o turno inteiro. `team` (o Bot do Time) é o `hard` com mais relógio e feixe e,
+// quando o deck tem perfil (`profile.ts`), com os pesos e o conhecimento do deck na avaliação.
 
 import { legalActions } from '../actions';
-import { applyAction, cardDef, getPower, locate, opponent } from '../engine';
+import { applyAction, cardDef, counterValue, getPower, locate, opponent, playCost } from '../engine';
 import type { Action, GameState, Pending, PlayerId } from '../types';
 import { HIDDEN_CARD } from '../view';
-import { DEFAULT_WEIGHTS, evaluate, type Weights } from './evaluate';
+import { DEFAULT_WEIGHTS, evaluate, evaluateTerms, handCardValue, hasDiscardOutlet, type Weights } from './evaluate';
+import { counterChance, counterEventPowerOf, type DeckGuess, handModel } from './handguess';
+import { type BotPersonality, personalityWeights, SIMPLE_STYLES } from './personality';
+import { type DeckProfile, keepHand, opponentLeader, profileWeights } from './profile';
 import { chooseBotAction as simpleBot } from './simple';
 
-export type BotLevel = 'easy' | 'normal' | 'hard';
+export type BotLevel = 'easy' | 'normal' | 'hard' | 'team';
 
-export const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard'];
+export const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard', 'team'];
+export const isBotLevel = (v: unknown): v is BotLevel => BOT_LEVELS.includes(v as BotLevel);
 
 export interface PlannerOptions {
   /** Linhas mantidas a cada passo da busca em feixe. */
@@ -47,11 +52,53 @@ export interface PlannerOptions {
   now: () => number;
   /** Depuração: recebe cada candidata avaliada numa escolha pendente e a linha escolhida na fase principal. */
   onDecision?: (info: string, depth: number) => void;
+  /** Perfil do próprio deck (Bot do Time): os pesos saem dele em `chooseBotAction`; o mulligan o lê aqui. */
+  profile?: DeckProfile;
+  /**
+   * O deck provável do Líder adversário (`handguess.ts`): em `chooseBotAction` vira a mão provável dele
+   * (`weights.oppHand`), que o risco de Counter e a ameaça do próximo ataque leem. Só vale se o Líder bate.
+   */
+  handGuess?: DeckGuess;
+  /**
+   * Personalidade (`personality.ts`): nos níveis com busca, os pesos dela entram por cima de `weights`; no fácil, os
+   * limiares do bot heurístico. O Bot do Time (com perfil) a ignora.
+   */
+  personality?: BotPersonality;
+  /** Painel do treinador: recebe a explicação de cada decisão de verdade (a linha ou a resposta escolhida, a nota e os termos). */
+  explain?: (e: BotExplanation) => void;
+}
+
+/** A explicação de uma decisão do bot, para o painel do treinador (as ações estão nos uids da visão). */
+export interface BotExplanation {
+  /** `turn`: a linha da fase principal; `pending`: a resposta a uma escolha pendente. */
+  kind: 'turn' | 'pending';
+  turn: number;
+  /** A linha escolhida (até o `endTurn`) ou a resposta. */
+  actions: Action[];
+  score: number;
+  /** Os termos da avaliação que mais mudaram entre a posição de agora e o fim da linha (os maiores em módulo). */
+  terms: Array<{ key: string; delta: number }>;
+  /** As outras linhas (ou respostas) consideradas, da melhor para a pior, com a nota. */
+  alternatives: Array<{ actions: Action[]; score: number }>;
+}
+
+/** Os termos que mais mudaram de `before` para `after` (até `n`, em ordem de módulo). */
+function termDeltas(before: GameState, after: GameState, player: PlayerId, w: Weights, n = 4): BotExplanation['terms'] {
+  const a = evaluateTerms(before, player, w);
+  const b = evaluateTerms(after, player, w);
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys]
+    .map((key) => ({ key, delta: Math.round((b[key] ?? 0) - (a[key] ?? 0)) }))
+    .filter((d) => Math.abs(d.delta) >= 50)
+    .sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta))
+    .slice(0, n);
 }
 
 export const LEVELS: Record<Exclude<BotLevel, 'easy'>, Pick<PlannerOptions, 'beamWidth' | 'maxDepth' | 'timeBudgetMs' | 'maxChoices'>> = {
   normal: { beamWidth: 1, maxDepth: 1, timeBudgetMs: 80, maxChoices: 6 },
   hard: { beamWidth: 6, maxDepth: 16, timeBudgetMs: 250, maxChoices: 10 },
+  // Mais feixe e relógio que o `hard`: no servidor só o Time joga contra ele (docs/plano-bot-time.md).
+  team: { beamWidth: 8, maxDepth: 20, timeBudgetMs: 600, maxChoices: 12 },
 };
 
 export function plannerOptions(level: Exclude<BotLevel, 'easy'>, over: Partial<PlannerOptions> = {}): PlannerOptions {
@@ -95,8 +142,18 @@ interface Sim {
 
 /** Ação do bot no nível pedido (padrão `hard`). */
 export function chooseBotAction(state: GameState, player: PlayerId, level: BotLevel = 'hard', over?: Partial<PlannerOptions>): Action {
-  if (level === 'easy') return simpleBot(state, player);
-  return planAction(state, player, plannerOptions(level, over));
+  const personality = level === 'team' ? undefined : over?.personality;
+  if (level === 'easy') return simpleBot(state, player, SIMPLE_STYLES[personality ?? 'balanced']);
+  const oppLeader = opponentLeader(state, player);
+  let weights = over?.weights ?? DEFAULT_WEIGHTS;
+  // Com o perfil do deck, os pesos saem dele (arquétipo, ajustes do guia e o confronto com o Líder adversário).
+  // Sem perfil, a personalidade escolhida pelo jogador (o Bot do Time não tem: o estilo dele é o do deck).
+  if (over?.profile) weights = profileWeights(over.profile, oppLeader, weights);
+  else if (personality && personality !== 'balanced') weights = personalityWeights(personality, weights);
+  // Com o deck provável do Líder adversário, a mão provável dele, deduzida só do que o bot vê.
+  const model = over?.handGuess && over.handGuess.leader === oppLeader ? handModel(state, player, over.handGuess, weights.guessHold) : undefined;
+  if (model) weights = { ...weights, oppHand: model };
+  return planAction(state, player, plannerOptions(level, { ...over, weights }));
 }
 
 export function planAction(full: GameState, player: PlayerId, opts: PlannerOptions): Action {
@@ -118,9 +175,11 @@ export function planAction(full: GameState, player: PlayerId, opts: PlannerOptio
     // tem 2 DON!! no primeiro turno); nos replays, os melhores colocados dos torneios escolhem jogar primeiro em
     // só 15% das vezes (docs/bot-tempo.md, seção 11).
     if (pending.kind === 'chooseFirst') return { type: 'answer', player, yes: false };
-    if (pending.kind === 'mulligan' || pending.kind === 'manual') return simpleBot(view, player);
+    // Mulligan: pelo perfil do deck (as cartas que seguram a mão), senão pela regra do bot heurístico.
+    if (pending.kind === 'mulligan') return { type: 'mulligan', player, redraw: !keepHand(view, player, opts.profile, (uid) => cardDef(view, uid)) };
+    if (pending.kind === 'manual') return simpleBot(view, player);
     const o = defenseOrPlan(view, player, opts);
-    if (!sampled) return decidePending(determinize(view, player, opts.random), player, actions, o, 2)?.action ?? simpleBot(view, player);
+    if (!sampled) return decidePending(determinize(view, player, opts.random), player, actions, o, 2, true)?.action ?? simpleBot(view, player);
     const chosen = decideSampled(view, player, actions, o) ?? simpleBot(view, player);
     // O plano guardado continua se previa exatamente esta resposta; senão, a próxima decisão replaneja.
     const steps = plans.get(gameKey(view, player));
@@ -182,16 +241,29 @@ function decideSampled(view: GameState, player: PlayerId, legal: Action[], opts:
   }
   let best: Action | undefined;
   let bestScore = -Infinity;
+  const scored: Array<{ action: Action; score: number }> = [];
   candidates.forEach((c, i) => {
     const sc = scores[i];
     if (!sc.length) return;
     const score = sc.reduce((a, b) => a + b, 0) / sc.length + opts.random() * NOISE;
     opts.onDecision?.(`candidata ${JSON.stringify(c)}: ${score.toFixed(0)} (média de ${sc.length} sorteio(s))`, 2);
+    scored.push({ action: c, score });
     if (score > bestScore) {
       bestScore = score;
       best = c;
     }
   });
+  if (opts.explain && best) {
+    const chosen = best;
+    opts.explain({
+      kind: 'pending',
+      turn: view.turn,
+      actions: [chosen],
+      score: Math.round(bestScore),
+      terms: [],
+      alternatives: scored.filter((s) => s.action !== chosen).sort((a, b) => b.score - a.score).slice(0, 3).map((o) => ({ actions: [o.action], score: Math.round(o.score) })),
+    });
+  }
   return best;
 }
 
@@ -336,6 +408,26 @@ export function counterAbility(hand: number, need: number, w: Weights = DEFAULT_
 }
 
 /**
+ * Chance de o oponente somar `need` de Counter com a mão de `state`, sem as `less` cartas escondidas mais novas
+ * (as que os acertos seguintes da linha lhe dariam). Com a mão provável (`weights.oppHand`), as cartas reveladas
+ * contam pelo Counter delas (Evento [Counter] só se o DON!! ativo paga) e as escondidas pela distribuição do deck
+ * provável; sem ela, toda carta é igual (`counterAbility`).
+ */
+function oppCounterChance(state: GameState, opp: PlayerId, less: number, need: number, w: Weights): number {
+  const ps = state.players[opp];
+  if (!w.oppHand) return counterAbility(ps.hand.length - less, need, w);
+  const known: number[] = [];
+  let hidden = 0;
+  for (const uid of ps.hand) {
+    const def = cardDef(state, uid);
+    if (def.id === HIDDEN_CARD) hidden++;
+    else if (def.category === 'event') known.push(playCost(state, uid) <= ps.donActive ? Math.floor(counterEventPowerOf(def) / 1000) : 0);
+    else known.push(Math.floor(counterValue(state, uid) / 1000));
+  }
+  return counterChance(known, Math.max(0, hidden - less), need, w.oppHand.counter);
+}
+
+/**
  * Vontade do oponente de gastar Counter para salvar o alvo. Um ataque fatal ao Líder ele defende
  * sempre que pode; nos outros, cresce com o que está em jogo (Vida baixa, Personagem caro) e cai a cada
  * 1000 a mais que ele teria de cobrir (`counterStack`: gastar duas cartas por uma Vida é raro).
@@ -376,9 +468,9 @@ function counterAdjust(before: GameState, after: GameState, me: PlayerId, action
     // Para sobreviver ele só precisa parar um dos acertos da linha: o mais barato, com a mão que tinha
     // na hora (cada acerto anterior lhe deu uma carta da Vida). Um ataque fatal ele defende sempre que pode.
     p = 0;
-    [...prior, need].forEach((n, i, all) => (p = Math.max(p, counterAbility(hand - (all.length - 1 - i), n, w))));
+    [...prior, need].forEach((n, i, all) => (p = Math.max(p, oppCounterChance(before, opp, all.length - 1 - i, n, w))));
   } else {
-    p = counterAbility(hand, need, w) * counterWill(before, action.target, opp, need, w);
+    p = oppCounterChance(before, opp, 0, need, w) * counterWill(before, action.target, opp, need, w);
   }
   if (p <= 0) return 0;
   // Ataque falhou: a posição de antes (o atacante virado não muda a avaliação no próprio turno) e as
@@ -427,12 +519,14 @@ function pendingCandidates(state: GameState, player: PlayerId, legal: Action[], 
       // "Até N": também a escolha cheia.
       out.push({ type: 'choose', player, uids: byValue.slice(0, Math.min(pending.max, byValue.length)) });
     }
-    // Escolhas de uma carta só: as de maior valor primeiro (o corte abaixo fica com as melhores).
-    out.sort((a, b) => {
-      const va = a.type === 'choose' && a.uids.length === 1 ? staticValue(state, a.uids[0]) : -1;
-      const vb = b.type === 'choose' && b.uids.length === 1 ? staticValue(state, b.uids[0]) : -1;
-      return vb - va;
-    });
+    // Escolhas de uma carta só: as de maior valor primeiro (o corte abaixo fica com as melhores). Num descarte da
+    // própria mão é o contrário: as que valem menos na mão primeiro, pelo valor da avaliação (custo, Counter,
+    // efeito guardado, combustível), senão o corte deixava de fora justamente a Buckin e os Eventos de custo 0.
+    const me = state.players[player];
+    const floor = hasDiscardOutlet(state, me) ? opts.weights.handFuel : 0;
+    const single = (a: Action) => (a.type === 'choose' && a.uids.length === 1 ? a.uids[0] : null);
+    const value = (u: string | null) => (u === null ? -1 : pending.intent === 'discard' && me.hand.includes(u) ? -handCardValue(state, opts.weights, me, u, opts.weights.handCard, floor) : staticValue(state, u));
+    out.sort((a, b) => value(single(b)) - value(single(a)));
   }
   if (pending.kind === 'counter' && state.battle) {
     // O valor de Counter de um Personagem pode ir para outro alvo (o Líder, ou quem está em batalha).
@@ -455,18 +549,33 @@ function pendingCandidates(state: GameState, player: PlayerId, legal: Action[], 
 }
 
 /** Escolhe a resposta a uma pergunta pendente simulando cada candidata. null = nenhuma simulável. */
-function decidePending(state: GameState, player: PlayerId, legal: Action[], opts: PlannerOptions, depth: number): (Sim & { action: Action }) | null {
+function decidePending(state: GameState, player: PlayerId, legal: Action[], opts: PlannerOptions, depth: number, explain = false): (Sim & { action: Action }) | null {
   let best: (Sim & { action: Action }) | null = null;
   let bestScore = -Infinity;
+  const scored: Array<{ action: Action; score: number; end: GameState }> = [];
   for (const c of pendingCandidates(state, player, legal, opts)) {
     const r = simulate(state, player, c, opts, depth);
     if (!r) continue;
     const score = evaluate(r.state, player, opts.weights) + r.penalty + opts.random() * NOISE;
     opts.onDecision?.(`candidata ${JSON.stringify(c)}: ${score.toFixed(0)} (risco ${r.penalty.toFixed(0)})`, depth);
+    if (explain) scored.push({ action: c, score, end: r.state });
     if (score > bestScore) {
       bestScore = score;
       best = { ...r, action: c };
     }
+  }
+  if (explain && opts.explain && best) {
+    const chosen = best;
+    const others = scored.filter((s) => s.action !== chosen.action).sort((a, b) => b.score - a.score).slice(0, 3);
+    const end = scored.find((s) => s.action === chosen.action)?.end ?? state;
+    opts.explain({
+      kind: 'pending',
+      turn: state.turn,
+      actions: [chosen.action],
+      score: Math.round(bestScore),
+      terms: termDeltas(state, end, player, opts.weights),
+      alternatives: others.map((o) => ({ actions: [o.action], score: Math.round(o.score) })),
+    });
   }
   return best;
 }
@@ -522,10 +631,12 @@ function dedupeKey(state: GameState, player: PlayerId): string {
  * a busca o descartaria antes de ver o ataque: por isso "anexar k DON!! e atacar" entra como uma jogada
  * composta, com k suficiente para empatar o poder do alvo, superá-lo e sobrar margem para Counter.
  */
-function candidateMoves(state: GameState, player: PlayerId): Action[][] {
+function candidateMoves(state: GameState, player: PlayerId, roles?: Weights['roles']): Action[][] {
   const legal = legalActions(state, player);
   const me = state.players[player];
   const out: Action[][] = [];
+  // Perfil do deck: as cartas motor entram antes (a ordem só pesa quando o relógio corta a busca).
+  if (roles) legal.sort((a, b) => Number(b.type === 'playCard' && roles[cardDef(state, b.uid).id] === 'engine') - Number(a.type === 'playCard' && roles[cardDef(state, a.uid).id] === 'engine'));
   const attacks = legal.filter((a): a is Extract<Action, { type: 'attack' }> => a.type === 'attack');
   for (const a of legal) {
     switch (a.type) {
@@ -680,16 +791,40 @@ export function resetPlanner(): void {
   plans.clear();
 }
 
-function planTurn(state: GameState, player: PlayerId, opts: PlannerOptions): Action {
-  const start = opts.now();
-  const over = () => opts.now() - start > opts.timeBudgetMs;
+/** Uma linha completa oferecida pela busca do turno: a nota, as decisões do bot e o estado no fim. */
+interface Offer {
+  score: number;
+  trace: Step[];
+  /** O nó foi expandido por inteiro (a linha não foi cortada pela profundidade ou pelo relógio). */
+  complete: boolean;
+  end: GameState;
+}
+
+/**
+ * Busca em feixe sobre o turno a partir de `state` (a fase principal de `player`, sem nada pendente). Devolve a
+ * melhor linha e, com `keepOffers` (o painel do treinador, a análise da partida), todas as linhas oferecidas.
+ * `start`: a linha já começou (`depth` ações, `penalty` e os acertos `hits` até aqui), como na análise de uma
+ * jogada feita.
+ */
+function searchTurn(
+  state: GameState,
+  player: PlayerId,
+  opts: PlannerOptions,
+  keepOffers: boolean,
+  start: { depth: number; penalty: number; hits: number[] } = { depth: 0, penalty: 0, hits: [] },
+): { best: Offer; offers: Offer[] } {
+  const t0 = opts.now();
+  const over = () => opts.now() - t0 > opts.timeBudgetMs;
   const noise = () => opts.random() * NOISE;
   const score = (s: GameState, penalty: number, depth: number) => evaluate(s, player, opts.weights) + penalty - depth * ACTION_COST + noise();
 
-  let beam: Node[] = [{ state, trace: [], depth: 0, penalty: 0, hits: [], score: evaluate(state, player, opts.weights) }];
-  let best: { score: number; trace: Step[]; complete: boolean } | null = null;
-  const offer = (candidate: { score: number; trace: Step[]; complete: boolean }) => {
+  let beam: Node[] = [{ state, trace: [], depth: start.depth, penalty: start.penalty, hits: start.hits, score: evaluate(state, player, opts.weights) }];
+  let best: Offer | null = null;
+  /** As linhas oferecidas (para a explicação: as melhores alternativas). */
+  const offers: Offer[] = [];
+  const offer = (candidate: Offer) => {
     opts.onDecision?.(`oferta (${candidate.score.toFixed(0)}): ${candidate.trace.map((st) => JSON.stringify(st.action)).join(' → ')}`, 1);
+    if (keepOffers) offers.push(candidate);
     if (!best || candidate.score > best.score) best = candidate;
   };
 
@@ -702,6 +837,7 @@ function planTurn(state: GameState, player: PlayerId, opts: PlannerOptions): Act
       score: value + node.penalty - node.depth * ACTION_COST + noise(),
       trace: [...node.trace, ...(r?.trace ?? [{ key: stateKey(node.state, player), action: end }])],
       complete,
+      end: r?.state ?? node.state,
     });
   };
 
@@ -714,7 +850,7 @@ function planTurn(state: GameState, player: PlayerId, opts: PlannerOptions): Act
       if (!expand) continue;
       // As linhas "tudo no Líder" só antes do primeiro ataque da linha.
       const attacked = node.trace.some((st) => st.action.type === 'attack');
-      const moves = [...candidateMoves(node.state, player).map((m) => ({ m, allOut: false })), ...(attacked ? [] : allOutLines(node.state, player).map((m) => ({ m, allOut: true })))];
+      const moves = [...candidateMoves(node.state, player, opts.weights.roles).map((m) => ({ m, allOut: false })), ...(attacked ? [] : allOutLines(node.state, player).map((m) => ({ m, allOut: true })))];
       // Variantes da mesma jogada (DON!! a mais no mesmo ataque) não podem encher o feixe sozinhas:
       // no máximo `SIBLINGS` filhos por jogada, para o feixe manter alternativas de verdade.
       const groups = new Map<string, Node[]>();
@@ -727,7 +863,7 @@ function planTurn(state: GameState, player: PlayerId, opts: PlannerOptions): Act
         // Partida decidida, ou a simulação parou numa pergunta que a profundidade não cobriu: a linha
         // termina aqui (o que vier depois é replanejado na hora).
         if (r.state.phase === 'gameover' || r.state.pending || r.state.activePlayer !== player) {
-          offer({ score: score(r.state, penalty, d), trace, complete: true });
+          offer({ score: score(r.state, penalty, d), trace, complete: true, end: r.state });
           continue;
         }
         const child: Node = { state: r.state, trace, depth: d, penalty, hits: r.hits, score: score(r.state, penalty, d) };
@@ -760,12 +896,117 @@ function planTurn(state: GameState, player: PlayerId, opts: PlannerOptions): Act
     }
   }
 
-  const chosen = best!;
+  return { best: best!, offers };
+}
+
+function planTurn(state: GameState, player: PlayerId, opts: PlannerOptions): Action {
+  const { best, offers } = searchTurn(state, player, opts, Boolean(opts.explain));
+  const chosen = best;
   const steps = chosen.trace;
   opts.onDecision?.(`linha escolhida (${chosen.score.toFixed(0)}): ${steps.map((st) => JSON.stringify(st.action)).join(' → ')}`, 0);
+  if (opts.explain) {
+    const line = (o: Offer) => o.trace.map((st) => st.action);
+    const key = (o: Offer) => JSON.stringify(line(o));
+    const seen = new Set([key(chosen)]);
+    const alternatives: BotExplanation['alternatives'] = [];
+    for (const o of offers.sort((a, b) => b.score - a.score)) {
+      if (seen.has(key(o))) continue;
+      seen.add(key(o));
+      alternatives.push({ actions: line(o), score: Math.round(o.score) });
+      if (alternatives.length >= 3) break;
+    }
+    opts.explain({ kind: 'turn', turn: state.turn, actions: line(chosen), score: Math.round(chosen.score), terms: termDeltas(state, chosen.end, player, opts.weights), alternatives });
+  }
   // Linha cortada pela profundidade ou pelo tempo: o `endTurn` do fim não foi comparado com
   // continuar jogando, então fica de fora do plano (a próxima decisão replaneja).
   const rest = chosen.complete ? steps.slice(1) : steps.slice(1).filter((st) => st.action.type !== 'endTurn');
   savePlan(state, player, rest);
   return steps[0].action;
+}
+
+// ---------------------------------------------------------------------------
+// Análise da partida: a nota da jogada feita contra a da melhor jogada
+// ---------------------------------------------------------------------------
+
+/** Uma linha (ou resposta) com a nota dela e o estado em que a simulação parou. */
+export interface ScoredLine {
+  actions: Action[];
+  score: number;
+  end: GameState;
+}
+
+/** A melhor jogada que a busca acha numa posição e a jogada feita, na mesma escala (ver `scoreDecision`). */
+export interface DecisionScore {
+  /** `turn`: uma jogada da fase principal; `pending`: a resposta a uma escolha pendente. */
+  kind: 'turn' | 'pending';
+  best: ScoredLine;
+  played: ScoredLine;
+}
+
+/** A mesma ação (a ordem dos alvos só importa nas escolhas ordenadas, que a análise compara como vieram). */
+export function sameAction(a: Action, b: Action): boolean {
+  if (a.type === 'choose' && b.type === 'choose') return a.player === b.player && [...a.uids].sort().join(',') === [...b.uids].sort().join(',');
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Análise da partida (`analysis.ts`): a nota da melhor jogada que a busca acha na posição `view` (a visão de
+ * `player`, montada por quem chama com `viewFor`) e a nota da jogada feita (`played`, nos uids da visão), as duas
+ * na escala da avaliação e com o mesmo sorteio do próprio deck. Na fase principal, a jogada feita vale a melhor
+ * continuação do turno depois dela; numa escolha pendente, a resposta é simulada como as outras candidatas (com a
+ * média dos sorteios nas perguntas pagas e nas opções). null quando a decisão não se analisa (mulligan, quem
+ * começa, modo manual, a vez do oponente) ou quando a jogada feita não é simulável na visão.
+ */
+export function scoreDecision(view0: GameState, player: PlayerId, played: Action, opts: PlannerOptions): DecisionScore | null {
+  const view: GameState = { ...view0, log: [], checkpoint: undefined };
+  const pending = view.pending;
+  if (view.phase === 'gameover' || played.player !== player) return null;
+  if (pending) {
+    if (pending.player !== player || pending.kind === 'chooseFirst' || pending.kind === 'mulligan' || pending.kind === 'manual') return null;
+  } else if (view.phase !== 'main' || view.activePlayer !== player) return null;
+  const o: PlannerOptions = { ...defenseOrPlan(view, player, opts), onDecision: undefined, explain: undefined };
+
+  if (pending) {
+    const candidates = pendingCandidates(view, player, legalActions(view, player), o);
+    if (!candidates.some((c) => sameAction(c, played))) candidates.push(played);
+    const samples = pending.kind === 'confirm' || pending.kind === 'option' ? SAMPLES : 1;
+    const scores: number[][] = candidates.map(() => []);
+    const ends: Array<GameState | null> = candidates.map(() => null);
+    for (let k = 0; k < samples; k++) {
+      const state = determinize(view, player, o.random);
+      candidates.forEach((c, i) => {
+        const r = simulate(state, player, c, o, 2);
+        if (!r) return;
+        scores[i].push(evaluate(r.state, player, o.weights) + r.penalty);
+        ends[i] ??= r.state;
+      });
+      if (state === view) break;
+    }
+    const mean = (i: number) => (scores[i].length ? scores[i].reduce((a, b) => a + b, 0) / scores[i].length : -Infinity);
+    const p = candidates.findIndex((c) => sameAction(c, played));
+    if (!Number.isFinite(mean(p))) return null;
+    let b = p;
+    candidates.forEach((_, i) => {
+      if (mean(i) > mean(b)) b = i;
+    });
+    const line = (i: number): ScoredLine => ({ actions: [candidates[i]], score: Math.round(mean(i)), end: ends[i]! });
+    return { kind: 'pending', best: line(b), played: line(p) };
+  }
+
+  const state = determinize(view, player, o.random);
+  const found = searchTurn(state, player, o, false).best;
+  const best: ScoredLine = { actions: found.trace.map((st) => st.action), score: Math.round(found.score), end: found.end };
+  if (best.actions.length && sameAction(best.actions[0], played)) return { kind: 'turn', best, played: best };
+  const r = simulate(state, player, played, o, 1);
+  if (!r) return null;
+  let line: ScoredLine;
+  if (played.type === 'endTurn' || r.state.phase === 'gameover' || r.state.pending || r.state.activePlayer !== player) {
+    // A jogada encerrou o turno (ou parou numa pergunta que a busca não cobre): vale onde parou, como na busca.
+    line = { actions: r.trace.map((st) => st.action), score: Math.round(evaluate(r.state, player, o.weights) + r.penalty - (played.type === 'endTurn' ? 0 : ACTION_COST)), end: r.state };
+  } else {
+    const rest = searchTurn(r.state, player, o, false, { depth: 1, penalty: r.penalty, hits: r.hits }).best;
+    line = { actions: [...r.trace.map((st) => st.action), ...rest.trace.map((st) => st.action)], score: Math.round(rest.score), end: rest.end };
+  }
+  // A busca da posição cortou a linha que começa com a jogada feita: ela vira a melhor.
+  return { kind: 'turn', best: line.score > best.score ? line : best, played: line };
 }

@@ -40,7 +40,7 @@ O GumGum Fight é um simulador do **One Piece Card Game** que roda no navegador.
 | **Backend (API)** | Fastify + SQLite. Cartas, decks, contas, estatísticas, salas online, torneios. Em produção também entrega a interface compilada. | Um único processo Node na VPS, atrás do Nginx. |
 | **Frontend** | React + Vite. Menu, construtor de decks, mesa de jogo, espectador, estatísticas, torneios, administração. | Navegador (SPA instalável como PWA: service worker com cache da casca e notificações). |
 | **Importador de cartas** | Busca as cartas oficiais e os spoilers numa cadeia de fontes com prioridade (`CARD_SOURCES` / `SPOILER_SOURCES`: optcgapi.com, optcgleaks.com, cardkaizoku.com); normaliza e grava no SQLite. | CLI no servidor + sincronização periódica dentro do próprio processo da API. |
-| **Deploy** | GitHub Actions monta um pacote autocontido, envia por SSH, ativa no pm2 com rollback automático. | GitHub + VPS (Hostinger, produção) + servidor de homologação. |
+| **Deploy** | GitHub Actions monta um pacote autocontido, envia por SSH, ativa no pm2 com rollback automático. | GitHub + VPS (Hostinger, produção). |
 
 Princípios que explicam várias decisões do código:
 
@@ -97,6 +97,7 @@ Não há roteador (react-router), gerenciador de estado nem biblioteca de compon
 |---|---|
 | `esbuild ^0.24` | Empacota `apps/server/src/{index,import-cards,seed-cli}.ts` em `release/server/*.mjs` (ESM, `--platform=node --target=node22`). |
 | `vitest ^3` | Testes do motor (46 arquivos, ~440 casos, inclui simulações bot x bot) e do servidor (9 arquivos: API, auth, decks, online, spoilers, stats, torneios…). |
+| `@playwright/test 1.63.0` | Testes de ponta a ponta no navegador (`e2e/`, `npm run e2e`): Chromium e WebKit (Safari do iPhone). |
 | `concurrently`, `wait-on` | `npm run dev` sobe API e Vite; o Vite só sobe quando `/api/health` responde. |
 | GitHub Actions | `.github/workflows/ci-deploy.yml`: typecheck, testes, build, smoke test do pacote, deploy por SSH. |
 | pm2 | Mantém o processo no ar (`deploy/ecosystem.config.cjs`, modo `fork`, 1 instância, `max_memory_restart: 400M`). |
@@ -113,14 +114,23 @@ gumgumfight/
 ├── package.json                 workspaces, scripts (dev, test, typecheck, build:release, cards:import, db:seed)
 ├── tsconfig.base.json
 ├── packages/engine/             motor de regras (TS puro)
-│   ├── src/engine.ts            createGame, applyAction (5.149 linhas)
+│   ├── src/engine/              createGame, applyAction: o motor, um módulo por etapa (index.ts lista todos e reexporta a API)
+│   │   ├── setup, apply, cancel, turn        criação e preparação, ações, cancelar a ação, fluxo de turno
+│   │   ├── stack, triggers, battle           pilha de resolução, efeitos disparados (CR 8-6), batalha e dano
+│   │   ├── effects, exec-step, costs         um passo de efeito por vez, o começo e o despacho de cada passo (execStep), custos
+│   │   ├── steps/                            o que cada passo de efeito faz, por família: power, field, don, hand, deck, life, play, choice
+│   │   ├── removal, zones, defeat, manual    K.O. e substituição, zonas/DON!!/Vida, derrota, ferramentas manuais
+│   │   └── queries, conditions, options, table, messages, constants   consultas (custo, poder, filtros), condições, o que dá para fazer, quem é o oponente, textos, limites
 │   ├── src/types.ts             CardData, GameState, Action, Pending, Frame, DSL de efeitos (1.400 linhas)
 │   ├── src/actions.ts           legalActions, actingPlayer
 │   ├── src/view.ts              viewFor (visão por jogador/espectador), apelidos, actionFromView
 │   ├── src/rng.ts               mulberry32 (32 bits) e sfc32 (128 bits)
 │   ├── src/replay.ts            REPLAY_VERSION, upgrade de replays antigos
+│   ├── src/clip.ts              trecho do replay em vídeo/GIF: clipFrames (quadros só com o público), highlightedCard
 │   ├── src/deck.ts              validateDeck, parse/format de listas
-│   ├── src/formats.ts           Standard / Extra Grand Battle, banidas, rotação
+│   ├── src/handtest.ts          mão de teste do construtor: sorteio, mulligan e chances exatas (hipergeométrica)
+│   ├── src/suggest.ts           sugestões de cartas do construtor: compara o deck com os números do Líder (lift, Deck médio)
+│   ├── src/formats.ts           Standard / Extra Grand Battle / All Blue, banidas, rotação
 │   ├── src/errata.ts, source-fixes.ts   correções de dados (errata oficial / erros da optcgapi)
 │   ├── src/cards/parser.ts      texto da carta → habilidades (DSL) (3.180 linhas)
 │   ├── src/cards/scripts.ts     scripts escritos à mão (62 cartas, prioridade sobre o parser)
@@ -128,6 +138,9 @@ gumgumfight/
 │   ├── src/bot/simple.ts        bot heurístico (nível fácil)
 │   ├── src/bot/evaluate.ts      função de avaliação do bot com busca
 │   ├── src/bot/planner.ts       bot com busca (níveis normal e difícil)
+│   ├── src/bot/personality.ts   estilos do bot (agressivo, controle, conservador): pesos e limiares
+│   ├── src/bot/analysis.ts      análise da partida: cada decisão do replay contra a melhor jogada do bot
+│   ├── src/bot/handguess.ts     a mão provável do oponente: deck provável do Líder dele − o que já saiu (D2)
 │   ├── scripts/simulate*.ts     simulações bot x bot na linha de comando
 │   └── test/                    46 arquivos de teste + fixtures
 ├── apps/server/                 API Fastify
@@ -154,11 +167,16 @@ gumgumfight/
 │   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), broadcast.ts (modo transmissão)
 │   ├── src/stats/               catalog.ts (tiers, Elo), derive.ts (refaz replay), store.ts (SQL), routes.ts,
 │   │                            global.ts e global-routes.ts (meta global: TCG Matchmaking pela OPTCG Logpose API)
-│   ├── src/tournaments/         pairing.ts (suíço, chave), store.ts (SQL), routes.ts
+│   │                            handguess.ts (o deck provável de cada Líder para o bot deduzir a mão do oponente, D2)
+│   ├── src/profiles/            perfil público do jogador: store.ts (SQL, regras do replay), routes.ts
+│   ├── src/tournaments/         pairing.ts (suíço, chave), store.ts (SQL), chat.ts (chat do lobby), routes.ts
 │   ├── src/push/                webpush.ts (VAPID + RFC 8291), store.ts (SQL), messages.ts (textos), routes.ts (Notifier)
+│   ├── src/friends/             store.ts (código de amigo e amizades), routes.ts (lista, pedidos, status online e convite para sala privada ou mesa do Yonko)
+│   ├── src/monitor/             store.ts (erros agrupados e horas dos canais SSE, SQL), sse.ts (SseMetrics), routes.ts (onError, relato do navegador, painel)
 │   └── test/                    9 arquivos de teste + fixtures da optcgapi/optcgleaks
 ├── apps/web/                    React + Vite
 │   ├── src/App.tsx              seleção de tela (useState<Screen>, sem roteador)
+│   ├── src/pageTurn.ts, screenTurn.ts   a dobra da virada de página (a conta e o desenho) e a tela virando como página
 │   ├── src/api.ts               todos os fetches, header x-deck-owner, URLs de SSE
 │   ├── src/auth.tsx, settings.tsx   contexts (login; configurações, inclusive o idioma `locale`)
 │   ├── src/i18n/                idiomas da interface: index.ts (t/useT, plural), pt-BR.ts (chaves), en.ts, es.ts, ja.ts, fr.ts, de.ts, format.ts
@@ -166,10 +184,16 @@ gumgumfight/
 │   ├── src/audio.ts             efeitos e música (Web Audio); src/assets/audio/ com os MP3 e CREDITS.md
 │   ├── src/game/useMatchAudio.ts   sons derivados das mudanças de estado da partida
 │   ├── src/game/useGame.ts      partida local (motor + bot no navegador, undo, replay)
+│   ├── src/clip/                trecho do replay (F2): draw.ts (quadro 1080 × 1920 em canvas), gif.ts (GIF sem
+│   │                            dependências), record.ts (MediaRecorder MP4/WebM e GIF), plan.ts (tempos e limite)
+│   ├── src/game/botWorker.ts    Web Worker do bot (botClient.ts pede a jogada; botMove.ts é a conta, também usada sem worker)
+│   ├── src/game/analysisWorker.ts  Web Worker da análise da partida (useReplayAnalysis.ts pede; analysis.ts é a conta)
+│   ├── src/game/preloadImages.ts   baixa antes, com o navegador ocioso, as imagens das cartas já visíveis
+│   ├── src/hooks/useBoardSize.ts   mede a coluna da mesa (--bw/--bh, data-landscape/data-narrow) no lugar da container query
 │   ├── src/game/useOnlineGame.ts   canal SSE, reconexão, fila de ações
 │   ├── src/pwa.ts               service worker, convite de instalação, Wake Lock, inscrição nas notificações
 │   ├── src/service-worker.js    fonte do /sw.js (o plugin em vite.config.ts preenche versão e arquivos)
-│   ├── src/components/          Menu, DeckBuilder, GameScreen (2.319 linhas), Board, Watch, Tournaments, Stats, Admin…
+│   ├── src/components/          Menu, DeckBuilder, GameScreen (as telas da partida: bot, online, replay, assistir, lição), table/ (a mesa: Table.tsx e os hooks e componentes dela), Board, Watch, Tournaments, Stats, Admin…
 │   └── public/                  manifest, ícones, marca
 ├── data/
 │   ├── cards/*.json             34 arquivos de cartas provisórias (750 cartas; ST01–ST36 parciais, OP01, OP02)
@@ -178,6 +202,10 @@ gumgumfight/
 │   ├── translations/pt.json     traduções revisadas (hoje vazio)
 │   └── card-types.json          172 tipos conhecidos (para separar "Heart Pirates Supernovas")
 ├── deploy/                      bootstrap-hostinger.sh, setup-vm.sh, remote-deploy.sh, ecosystem.config.cjs, HOSTINGER.md
+├── e2e/                         testes de ponta a ponta (Playwright): playwright.config.ts, serve.ts (servidor com banco
+│                                temporário), support/ (textos pela chave do pt-BR, fixture de erros e de mais jogadores,
+│                                contas de teste e spoilers novos no banco temporário, passos comuns, da fila online e do torneio),
+│                                *.spec.ts (bot, boosters, fila online, torneio)
 ├── scripts/build-release.sh     monta release/
 ├── docs/rules/                  base de regras (CR v1.2.1), interações, divergências do motor, mapeamento da DSL
 └── .github/workflows/ci-deploy.yml
@@ -192,14 +220,14 @@ Tamanho do código (linhas, sem testes): motor ≈ 14.400, servidor ≈ 5.600, w
 ### Modelo
 
 - **Estado** (`GameState`, `types.ts:1200`): JSON puro, sem classes. Campos principais: `turn`, `firstPlayer`,
-  `activePlayer`, `phase` (`mulligan | main | gameover`), `players[2]` (líder, personagens, stage, mão, deck, lixo,
+  `activePlayer`, `phase` (`mulligan | main | gameover`), `players` (dois; até quatro na mesa de Yonko: líder, personagens, stage, mão, deck, lixo,
   Vida, DON!! ativos/virados/no deck), `cards` (instâncias `uid → {cardId, owner}`), `defs` (definições das cartas
   usadas), `stack` (frames de efeito/batalha/dano), `pending` (decisão esperada: alvo, bloqueio, counter, carta de
   Vida, confirmação, opção, mulligan, quem começa), `modifiers`, `log`, `winner`, `winReason`, `actionCount`,
   `rng`/`rng128`.
-- **`createGame(config)`** (`engine.ts:59`): recebe `seed` (32 bits) ou `seed128` (4 inteiros), `players` (nome, deck,
+- **`createGame(config)`** (`engine/setup.ts`): recebe `seed` (32 bits) ou `seed128` (4 inteiros), `players` (nome, deck,
   `isBot`), `cards: CardData[]`, `firstPlayer?`, `chooseFirst?`, `legacySetup?`. Embaralha com Fisher–Yates.
-- **`applyAction(prev, action)`** (`engine.ts:998`): clona o estado (sem clonar `defs`), aplica e devolve o novo;
+- **`applyAction(prev, action)`** (`engine/apply.ts`): clona o estado (sem clonar `defs`), aplica e devolve o novo;
   lança `IllegalActionError`. Nunca muda `prev`, então uma ação recusada não deixa rastro.
 - **`legalActions(state, player)`** e **`actingPlayer(state)`** (`actions.ts`): usadas pela UI, pelo bot e pelo servidor.
 - **Ações** (18 tipos): `mulligan`, `playCard`, `attachDon`, `detachDon`, `cancel`, `activate`, `attack`, `endTurn`,
@@ -238,7 +266,8 @@ Tamanho do código (linhas, sem testes): motor ≈ 14.400, servidor ≈ 5.600, w
 ### Visão por jogador (`view.ts`)
 
 `viewFor(state, viewer, aliases, extra?)` devolve um `GameState` com: cartas fora de vista como `?`/`~` (com handle
-de posição `~dono:zona:índice`), `defs` só das cartas visíveis (e das do próprio deck), `seed`/`rng` zerados, `rng128`
+de posição `~dono:zona:índice`), `defs` só das cartas visíveis, das reveladas ou citadas pelo nome no histórico (como
+esse jogador o lê) e das do próprio deck, `seed`/`rng` zerados, `rng128`
 e `checkpoint` removidos, passos de efeito do oponente esvaziados, `pending` do oponente sem opções, `log.secret` só
 para o dono. Só o próprio jogador recebe `players[viewer].unseen`: a composição (id → quantidade) do que ele não vê
 do próprio deck e da Vida virada para baixo (a lista dele menos o que está à vista), que o bot usa para sortear o
@@ -247,14 +276,208 @@ deck ao simular efeitos que leem o topo.
 troca cada um por um apelido aleatório (`createAliases`, HMAC-SHA256 com salt da sala). `actionFromView` traduz de
 volta a ação feita sobre a visão.
 
+### Cenários e Sandbox de regras (`scenario.ts`, `sandbox.ts`)
+
+`createScenario(config, spec)` monta uma partida já em andamento: cria a partida normalmente (decks, mulligans) e
+redistribui as cartas do deck de cada jogador entre mão, Personagens, Stage, Vida, lixo e topo do deck, com os DON!!
+somando o deck de DON!! do Líder. Serve às lições do tutorial e ao Sandbox de regras.
+
+O Sandbox usa uma `SandboxSpec` (turno, de quem é a vez e, por lado, o Líder e as áreas do cenário):
+
+- `parseSandboxSpec(raw)` lê a mesa vinda de fora (o JSON do link): só a forma e os limites (`SANDBOX_LIMITS`), e
+  devolve a forma compacta, sem os valores padrão. `null` se não for uma mesa.
+- `sandboxIssues(spec, cards)` lista o que impede a mesa (códigos `turn`, `leader`, `unknownCard`,
+  `leaderOutOfPlace`, `notCharacter`, `notStage`, `tooManyCharacters`, `tooManyCards`, `tooManyDon`, `life`). O texto
+  de cada código fica na interface (`sandbox.issue.*`).
+- `sandboxDeck(side, cards)` monta o deck de 50 de um lado: as cartas citadas e cópias delas em rodízio (sem nenhuma,
+  um Personagem da cor do Líder). Não segue as regras de construção: é só o estoque do `createScenario`.
+- `sandboxConfig(spec, cards, names, seed)` dá a `GameConfig` (os dois lados humanos, só as cartas usadas) e
+  `createSandbox(spec, config)` a mesa na Main Phase do jogador ativo.
+
+A partida do Sandbox roda só no navegador (`useGame` no modo `sandbox`) e não é gravada: não decide resultado nem
+recompensa, e a pessoa vê as duas mãos de propósito (joga os dois lados).
+
+### Desafio do dia (`challenge.ts`)
+
+`ChallengeSpec` descreve um desafio: o objetivo (`lethal`: o jogador 0 vence antes de passar a vez; `survive`: chega
+vivo ao próprio turno), os decks, a semente, a mesa (`ScenarioSpec` de `scenario.ts`) e, no `survive`, o roteiro de
+ataques do oponente. O oponente não sorteia nem usa o bot: na defesa, bloqueia e usa o Counter dos Personagens da mão
+(do maior para o menor) só quando isso segura um ataque ao Líder dele; no ataque, faz o primeiro ataque do roteiro que
+ainda é legal e então passa a vez. `defense` liga mais duas coisas no letal: `eventCounters` (os Eventos [Counter] que
+dão poder, pelo valor de `eventCounterPower`, pagando os DON!! ativos; no empate, Personagem antes de Evento) e
+`triggers` (ativa o [Trigger] das cartas de Vida). Com uma delas ligada, as escolhas dos efeitos do oponente seguem
+`effectChoice`: alvo de ajuda é a carta atacada (senão o Líder), alvo de dano é o atacante (senão o Personagem mais
+forte de quem resolve), descarte só o mínimo, custo opcional pago, a primeira opção nas opções. Uma jogada do oponente
+que o motor recusar vira a resposta passiva. Assim a mesma lista de jogadas sempre dá o mesmo resultado. `intro` (o
+enunciado livre por idioma) o motor não lê.
+`runChallenge(início, spec, ações, traduzir)` aplica as jogadas do jogador (só as de jogo: nada de ferramentas manuais
+ou desistência), com as do oponente entre elas, e para no fim do desafio ou na primeira jogada recusada.
+`resolveMove`/`playMoves` jogam uma solução escrita por número de carta (usadas nos testes do catálogo).
+
+No servidor (`apps/server/src/daily/`), a fila (`challenges.ts`, `allChallenges`) é o catálogo em código
+(`catalog.ts`, com a solução e uma linha errada escritas por número de carta) seguido dos desafios montados na
+Administração (tabela `daily_challenges`). O editor (`DailyEditor.tsx`) monta o `ChallengeSpec` no navegador
+(`game/dailyEditor.ts`), joga na mesa com `runChallenge` (o oponente responde como no servidor) e manda a solução e a
+linha errada como ações com os uids reais; `verifyChallenge` congela as listas dos dois decks, recusa cartas ⚙ na mesa
+sem `allowManual`, monta a mesa com as cartas do servidor e exige que a solução resolva e a linha errada falhe. As
+soluções nunca saem do servidor.
+
+A ordem da fila (`store.ts`, `queueOrder`): primeiro os que ainda não saíram, na ordem manual (`daily_queue.position`)
+e, sem ela, na da lista; depois os que já saíram, do mais antigo para o mais recente. Os que têm data fixa por vir ficam
+fora: `publish` usa o desafio fixado no dia, se houver, e senão o primeiro da fila. A visão vai com apelidos de carta (HMAC com o segredo `daily` e o dia), e as jogadas voltam
+traduzidas por `actionFromView`; com `revealHand`, a mão inicial do oponente entra como cartas visíveis (`extra`). A
+cada pedido o servidor refaz a tentativa inteira a partir da mesa montada (guardada na memória por 10 minutos).
+
 ### Formatos (`formats.ts`)
 
-`standard` e `egb` (`FormatId`, os oficiais: filas, selos do deck e estatísticas) e `free`, o Livre (`PlayFormat`: só
-torneios, salas privadas e treino contra o bot), em que `cardLegality`/`formatIssues` aceitam tudo. `PlayMode` =
+`standard`, `egb` e `allblue` (`FormatId`: os que têm fila e selo no deck) e `free`, o Livre (`PlayFormat`: só
+torneios, salas privadas e treino contra o bot), em que `cardLegality`/`formatIssues` aceitam tudo. `standard` e `egb`
+são os oficiais (`OFFICIAL_FORMATS`): só eles têm ranqueada (`hasRanked`) e estatísticas. O `allblue` é o All Blue,
+formato da comunidade: valem C, UC, R e promo (`ALL_BLUE_RARITIES`, lidas com `rarityCode`) e qualquer Líder; as
+banidas, os pares e a rotação da Bandai não se aplicam (lista própria `ALL_BLUE_BANNED`, vazia). Como a regra depende
+da raridade, `cardLegality(id, formato, agora, carta)` e `formatIssues(deck, formato, agora, catálogo)` recebem as
+cartas, e carta sem raridade conhecida não vale (`rules.rarityUnknown`). Os decks prontos do All Blue
+(`data/decks/allblue`) entram no banco com `deck_group = 'allblue'`. `PlayMode` =
 formato + `spoilers` (`playMode` liga os spoilers no Livre); `countsInStats` diz se a partida entra nas estatísticas
-(só Standard e EGB puros, sem spoilers). Banidas (6 cartas, uma com `since: 2026-10-12`), 3 pares proibidos, rotação
+(só Standard e EGB puros, sem spoilers). Banidas dos formatos oficiais (6 cartas, uma com `since: 2026-10-12`), 3 pares proibidos, rotação
 do bloco ① em Standard (`/^(OP0[1-4]|ST0[1-9])-/`, exceto 20 ids). `validateDeck` confere 50 cartas, 4 cópias, cor do Líder e
 regras especiais do Líder.
+
+### Selado (`sealed.ts`)
+
+Modo limitado (Pré-release): `openBoosters(cartas da coleção, seed, 6)` sorteia os boosters com o RNG do motor (seed de
+32 bits ou as 4 palavras do sfc32) pelo `BoosterModel` da coleção (`boosterModelOf`: `BOOSTER_MODELS.early` para OP01 a
+OP03, `.extra` para EB, `.main` para o resto): vagas fixas de C, UC e R, uma vaga de destaque (SR ou SEC com as chances de
+`hits`, senão R) e o Líder no lugar de uma comum (`leaderChance`; com `leaderTakesHit`, Líder e destaque são fatias do
+mesmo sorteio e não saem juntos; `leaderChancePerLeader` limita a chance nas coleções com poucos Líderes). Todo modelo dá
+12 cartas (`boosterSize`), e `boosterOdds` devolve as chances que a tela mostra (`pack`, em `/api/sealed/sets`).
+`boosterReady(cartas, modelo)` diz se a coleção está completa no banco; `validateLimitedDeck(deck, catálogo, cartas abertas)` confere
+40 cartas (`LIMITED_DECK_SIZE`), Líder que saiu ou o de 6 cores, e nenhuma carta além das cópias abertas, sem cor e sem
+limite de cópias; `autoBuildLimited` monta um deck por nota e curva de custo (o "Montar sozinho" e o deck do bot).
+`createGame` aceita deck de 50 ou de 40. O formato da partida é `sealed` (`PlayFormat`, fora de `isPlayFormat`: só as
+rotas do Selado o criam), com `PlayMode.sealedSet`; nele `cardLegality`/`formatIssues` aceitam tudo. O Líder de 6 cores
+(`SEALED_LEADER_ID`) tem `CardDef.wild` (qualquer nome, tipo e atributo em `hasName`/`hasType`/`hasAttribute`, e também em
+`typeIncludes`/`nameIncludes`, as condições "type includes"/"name includes") e é
+`eventOnly` nos formatos de deck construído. No servidor (`sealed/store.ts`, `sealed/routes.ts`), a tabela
+`sealed_pools` guarda dono, coleção, seed, boosters, deck e placar; nas salas, o `deckId` de um assento do Selado é
+`sealed:<id>` e o deck é conferido contra as cartas abertas (`sealedDeckFor`, em `online/routes.ts`). **Pack Rush**
+(`kind = 'rush'`): `openMixedBoosters` sorteia a coleção de cada booster entre as escolhidas, `rushKey` dá a chave
+("OP01+OP05", gravada em `set_code` e usada como `sealedSet` da sala); `pack_sets` guarda a coleção de cada booster.
+O Líder segue `poolRules` (`sealed/store.ts`): `LimitedRules.leaders = 'any'` (qualquer Líder do jogo; `anyLeaderAllowed`:
+os de spoiler, só das coleções da chave) vale só nos drafts em que os boosters não trazem Líder, o Draft de Pack Rush
+(`openDraftBoosters` com mais de uma coleção) e o Draft Cubo. No Selado, de uma coleção ou Pack Rush, e no Draft de uma
+coleção, o Líder é um dos que saíram ou o de 6 cores, que vale em todos.
+
+A busca e os filtros de cartas são um componente só (`apps/web/src/components/CardFilterBar.tsx`), usado no construtor
+de decks e na montagem do Selado: `CardFilterBar` (a barra, com o painel de atalhos), `CardFilters` (o estado, guardado
+por quem usa), `matchesCardFilters` (cores, categoria, custo, coleção e a busca de `cardSearch.ts`) e `useSearchAliases`
+(nomes de cores e categorias no idioma em vigor). O construtor acrescenta as caixas dele como `children`.
+
+### Draft (`draft.ts`)
+
+`openDraftBoosters` abre os boosters de todos os lugares (`DRAFT_SEATS = 8`, `DRAFT_ROUNDS = 4`; no Pack Rush, uma
+coleção sorteada por rodada, igual para o pod). `DraftState` é o rodízio puro: cada lugar tem uma fila de boosters;
+`draftPick` tira a carta do booster da frente e o põe na fila do vizinho (`draftPassTo`: o sentido inverte a cada
+rodada), e a rodada seguinte abre quando todos os boosters acabam. `draftChoice` é a escolha dos bots e a automática
+(`limitedScore` + bônus de raridade + acaso do RNG do motor; só um Líder). `draftPickSeconds(n) = 10 + 3n`.
+
+No servidor, `DraftPods` (`draft/pods.ts`) guarda os pods em memória e em `draft_pods` (estado inteiro em JSON, para
+voltar depois de um deploy com prazos novos). `advance` faz os bots e os lugares ausentes escolherem e dá prazo a quem
+recebeu booster; `tick` (a cada segundo) escolhe por quem deixou o prazo acabar. Um lugar vira `away` depois de
+`AWAY_AFTER_TIMEOUTS` prazos seguidos só se a pessoa não consulta o pod há `AWAY_UNSEEN_MS`; `touch` (toda consulta)
+desfaz. `view` devolve a cada jogador só o booster da frente da própria fila. No fim, `finish` cria uma linha de
+`sealed_pools` por pessoa (`kind = 'draft'`, `pod_id`, as escolhas por rodada no lugar dos boosters) e monta os decks
+dos bots (`autoBuildLimited`), que ficam no pod para o treino (`podBotDecks`). Nas salas, `PlayMode.sealedPod` leva o
+id do pod: `sealedDeckFor` só aceita deck com o mesmo `pod_id` (`sealedRoomIsDraft` / `sealedRoomNotDraft`).
+
+### Draft Cubo (`cube.ts`)
+
+O Cubo usa o lugar da coleção nos modos limitados com uma chave própria: `cubeKey('T1')` = `"CUBE:T1"` (`isCube`,
+em `formats.ts`), que vai em `draft_pods`, `sealed_pools.set_code` e `PlayMode.sealedSet`. `openCubeBoosters` embaralha
+a lista e a reparte (`packs[rodada][assento]`, o formato de `openDraftBoosters`), então nenhuma carta se repete no
+pod; `cubeCardsNeeded(8, 4)` = 384. `pickCube(uso, cartas, formato)` escolhe a lista: por cor, o mínimo de cada faixa
+de custo, depois as de maior uso dentro dos tetos (`DEFAULT_CUBE_SHAPE`: 70 por cor, 14 Eventos, 2 Stages), e os
+tetos cedem se a cor não tem cartas usadas o bastante. `cubeEligible` deixa de fora Líder e carta com `needsManual`.
+Em `draftChoice`, o quinto argumento (`usage`) troca o bônus de raridade pelo uso da carta.
+
+No servidor, `draft/cubes.ts` lê `data/cubes/*.json` (`CubeFile`), fica com as cartas que o banco tem e que são
+`cubeEligible`, e descarta o Cubo que não dá um pod (`cubes`, memo de 1 minuto; `currentCube` = `publishedAt` mais
+recente; `setCubeDir` para os testes). `DraftPods.create(..., { cube: true })` abre o pod com a chave do Cubo em uso;
+`begin` sorteia com `openCubeBoosters`; `poolRules` devolve `{ leaders: 'any', sets: [] }` para chave de Cubo, e
+`botDeck` sem bots do pod tira 48 cartas do Cubo. A lista é gerada por `cube-cli.ts` (`npm run cube:build`), com
+`draft/cube-source.ts`: `listTournaments` e `tournamentDecks` (API do Limitless, cache em disco só com as cartas de
+cada deck, cabeçalho `ratelimit` respeitado), `sampleTournaments` (os maiores de cada trimestre) e `usageByCard`
+(fração de decks por trimestre; a nota é a média dos `USAGE_BEST_QUARTERS` melhores).
+
+### Mesa com mais de dois jogadores (Yonko)
+
+O motor, a mesa local e a mesa online (fases 1 a 3 de `docs/plano-modos-de-jogo.md`, seção 4; o servidor está em
+"Mesas do Yonko", na seção 11): replay, espectador e o bot com busca continuam de dois jogadores. As regras são as do manual do formato, resumidas em `docs/regras-yonko.md`, que traz também o que
+é interpretação nossa. `createGame` aceita de 2 a `MAX_PLAYERS` (4) em `players`; `PlayerId` é o lugar (índice em
+`players`) e a ordem dos turnos segue os lugares. Com mais de dois (`isMultiplayer`), o estado ganha `table`
+(`TableRules`: `extraLife`, `curveChoice`, `eliminationDraw`; `YONKO_TABLE` é o do manual), `eliminated` (ordem de
+queda), `turnsTaken` (ninguém ataca no próprio primeiro turno), `curve` (a largada de cada um) e `dealt`. Com dois,
+nenhum desses campos existe e o caminho do código é o de sempre (`opponent(p)`, `untilTurn` numérico): uma partida
+1x1 dá o mesmo estado que dava antes.
+
+- **Deck**: `validateYonkoDeck` (`deck.ts`) é `validateDeck` com `size: 60` e `maxCopies: 1`.
+- **Alvos**: `targetCandidates` com `side: 'opponent'` junta as cartas de todos os oponentes (`opponentSides`);
+  `side: 'any'` são as cartas de toda a mesa. As auras `side: 'opponent'` e os eventos "do oponente" já comparavam
+  dono com dono, então valem para todos os oponentes sem mudança.
+- **Mão, Vida, DON!! e deck "do oponente"**: em `stepEffect`, um passo `eachOpponent` (lista explícita de tipos de
+  passo) é trocado por uma cópia para cada oponente vivo, na ordem dos turnos, cada uma com `vs`. A cópia roda com
+  esse oponente fixado (`withOpponent`), a condição `if` dela inclusive; os passos que ela insere e os efeitos que
+  empilha herdam o oponente (`vs` nos passos, `focus` no frame). `opponentOf(state, p)` devolve o oponente fixado
+  (`fixedOpponent`: a cópia em execução, o `focus` do frame ou o único oponente vivo).
+- **DON!! do oponente** segue o texto da carta. Entram em `eachOpponent` os passos em que o oponente age
+  (`opponentReturnsDon`, `opponentAddDon`, `skipRefreshDon` com `atMainPhase`…). Os que viram DON!! do oponente são
+  um alvo: `restOpponentDon` pergunta, para cada DON!!, de qual oponente (`donTargetOpponent`, chave
+  `engine.whoseDonToRest`); `skipRefreshDon` sem `atMainPhase` faz o mesmo (`engine.whoseDonSkipsRefresh`);
+  `restDonOrCharacter` põe uma opção por oponente com DON!! (`engine.optRestDonOf`, memória `don:<id>`).
+  `donMatchOpponent` compara com o oponente que tem mais DON!! em campo.
+- **Condições**: `conditionHolds` sem oponente fixado vale se algum oponente cumpre (`anyOpponent`).
+- **Batalha**: o defensor é o dono do alvo atual. Só ele usa Counter. Com `TableRules.bystanderCounter` (desligado
+  por padrão), `stepBattle` percorre antes `battle.bystanders` (os oponentes do atacante que não são o defensor) e
+  abre `counter` com `bystander` para quem tem Evento [Counter] pagável (`bystanderCounterOptions`). [On Your
+  Opponent's Attack] é empilhado para todos os oponentes do atacante.
+- **Durações**: `setExpiry` (em `addModifier`, `restrict`, `negateOnPlay`). Na mesa, `untilTurn` fica em `FAR_TURN` e
+  `untilStartOf`/`untilEndOf` dizem de quem é o turno que encerra o efeito; `turnExpiries`, no começo de cada turno,
+  remove os primeiros e converte os segundos no número do turno em curso.
+- **Preparação**: `continueSetup` (largadas com a escolha `option`/`curve`, mãos, "at the start of the game",
+  mulligans na ordem, Vida, primeiro turno); `refreshDrawDon` lê a largada no primeiro turno de cada um.
+- **Eliminação**: `eliminate` substitui o antigo `defeat` (com dois jogadores, chama `gameOver` como antes).
+  `removePlayer` marca `out`, esvazia as áreas, encerra a batalha e os frames/efeitos do jogador, corta as cartas
+  dele das escolhas abertas dos outros e, se era a vez dele, deixa só um frame `endTurn` na pilha (o turno fecha
+  pelo caminho normal). `locate` não encontra o Líder de quem saiu; `alivePlayers` é a lista para percorrer a
+  mesa. O último a cair não é marcado `out`: a partida acabou e a mesa fica como estava. `concede` e `timeout`
+  eliminam (e seguem com `run`) em vez de encerrar.
+- **Deck**: `validateYonkoDeck` (60, uma cópia de cada, cor do Líder) e `yonkoTableDeck` (o deck que vai para a mesa:
+  o de 60 como está, ou o de teste de `yonkoDeckFrom` a partir de um de 50). O resumo dos decks no servidor traz
+  `yonko`/`yonkoCodes`, e o construtor tem o modo "Montar para o Yonko".
+- **Visão**: as referências a cartas escondidas (`~lugar:zona:posição`) aceitam qualquer lugar (`actionFromView`).
+- **Etiquetas de duração** (`status.ts`): `modifierUntilInfo` lê `untilStartOf`/`untilEndOf` e diz de quem é o turno
+  que encerra o efeito.
+- **Telas** (`apps/web`): `components/Yonko.tsx` (a sala) monta o `GameConfig` com `yonkoDeckFrom` (deck de teste de
+  60 a partir de um deck comum) e as regras escolhidas; `game/useYonkoGame.ts` roda a partida no navegador
+  (`createGame`/`applyAction`), faz os bots jogarem com `chooseSimpleBotAction` sobre a visão do lugar deles e
+  entrega à mesa a visão de quem joga (`viewFor`); `components/YonkoTable.tsx` é a mesa, por clique ou arrastando
+  (`useTableGestures`, o mesmo gancho da mesa de dois: as cartas levam `data-drag` `hand`/`attacker`, os DON!!
+  ativos `data-drag="don"`, a mesa de quem joga `data-drop="field"`; não há reordenar a mão nem devolver DON!!
+  anexado). A carta que sai da Vida de quem joga abre a janela `LifeReveal` (a carta, o [Trigger] e a escolha), e
+  a pergunta de sim ou não do motor (`confirm`) abre a `AskEffect`, com o desenho e os textos da mesa de dois (as
+  classes `.ask-*` e `askText`/`hasCost`, de `table/Prompt.tsx`), em qualquer largura de tela. As janelas da mesa
+  levam `sheet-<tipo>`, nunca o tipo sozinho (`card` é a classe das cartas).
+  Cada lugar é um
+  playmat na cor do Líder, com as zonas marcadas do mesmo jeito que na mesa de dois (`.field-card`, `.pile`,
+  `[data-hand-uid]` e as âncoras `data-anchor` de Vida, deck, descarte, mão, DON!! e `arena`): é isso que deixa a
+  mesa usar `useBoardMotion` (`Motion.tsx`, com `root: '.yk'`) e `useMatchAudio`, que valem para qualquer número de
+  lugares. A opção "Animações" (`full`/`soft`/`off`) vira a classe `anim-*` da mesa: `off` desliga o
+  `useBoardMotion`, a faixa de troca de turno e toda animação e transição do CSS; os enfeites que se repetem só
+  existem em `anim-full`. Os bots da mesa local esperam as animações (`motionWait`). O tamanho das cartas sai do
+  tabuleiro (`useBoardSize`: `--cw` na mesa de quem joga, `--ow` nas dos oponentes). Os estilos ficam no fim de
+  `styles.css` (prefixo `.yk-`), sempre no tema escuro; os textos em `i18n/yonko/`.
+- **Diagnóstico**: `setOpponentProbe` avisa quando um passo consulta "o oponente" sem um fixado (um tipo de passo que
+  `eachOpponent` ainda não conhece). `scripts/simulate-yonko.ts` usa isso e confere os invariantes por jogador.
 
 ### Tradução
 
@@ -264,8 +487,11 @@ frase). Resultado `complete: boolean` → o servidor marca `i18n.pt.source = man
 ### Bot (`bot/`)
 
 Três níveis (`BotLevel`), escolhidos no menu "Contra o bot"; o servidor (treino transmitido, `queue: 'bot'`) usa o `hard`.
-Todos decidem pela **visão** do jogador (`viewFor`): no navegador, `useGame.ts` monta a visão com `identityAliases`
-e traduz a jogada de volta com `actionFromView`, como o servidor já fazia.
+Todos decidem pela **visão** do jogador (`viewFor`): no navegador, `game/botMove.ts` monta a visão com `identityAliases`
+e traduz a jogada de volta com `actionFromView`, como o servidor já fazia. A conta roda num **Web Worker**
+(`game/botWorker.ts`, pedido por `game/botClient.ts`): a busca do `hard`/`team` leva até 250/600 ms (mais num
+celular) e, na página, travava a tela no começo de cada voo das cartas. O plano guardado do bot vive no worker.
+Sem worker (navegador antigo, arquivo indisponível, testes), a mesma conta roda na página, numa tarefa à parte.
 
 - **`easy`** (`simple.ts`): heurístico (valor = custo × 1000 + poder): joga a carta mais cara, anexa DON!! até superar
   o Líder inimigo, ataca para K.O. de custo ≥ 3 ou o Líder, bloqueia/conta só quando vale a pena. Rápido (< 1 ms);
@@ -281,6 +507,14 @@ e traduz a jogada de volta com `actionFromView`, como o servidor já fazia.
   as cartas escondidas somam, e um ataque fatal ele defende sempre que pode, parando o acerto mais barato da linha).
   Uma vitória provável vale `winCap` vezes a chance de passar, não `win`, para a posição que sobra se o ataque
   for parado continuar pesando.
+- **Personalidade** (`personality.ts`, roadmap D3): eixo independente do nível, `BotPersonality` =
+  `balanced | aggressive | control | cautious`, passado em `chooseBotAction(..., { personality })`. No `normal`/`hard`,
+  `PERSONALITY_WEIGHTS[p]` entra por cima de `DEFAULT_WEIGHTS` (só pesos numéricos que já existem, como o perfil de
+  deck); no `easy`, `SIMPLE_STYLES[p]` troca os limiares do `simple.ts` (Vida para Counter e bloqueio, custo do
+  Personagem que vale salvar, custo a partir do qual o K.O. vem antes do Líder). O `team` ignora (o estilo sai do
+  perfil). No navegador, `GameSetup.botPersonality` vai para o Worker (`BotRequest.personality`); no servidor,
+  `POST /api/online/bot` valida `personality` (`invalidBotPersonality`) e guarda em `RoomData.botPersonality` (ausente =
+  equilibrado; vai também em `info()`). Sem tabela nova.
 - Para a simulação funcionar na visão, os frames de efeito **do próprio jogador** vão inteiros na visão (passos,
   escolhas, alvos, com uids apelidados); os do oponente seguem só com a carta de origem.
 - O próprio deck é sorteado antes de simular (`determinize`, a partir de `unseen`): efeitos que leem o topo
@@ -289,7 +523,41 @@ e traduz a jogada de volta com `actionFromView`, como o servidor já fazia.
   entrada remove algo do oponente vale o efeito guardado (`handEffect`), para o bot não a baixar sem alvo; com
   cartas em campo que se pagam descartando da mão, cada carta da mão vale o combustível (`handFuel`), e o custo de
   um Personagem conta no valor dele na mão (`handCost`): descarta-se a de custo 1, não a de custo 6. Um modificador
-  de poder que dura até o turno do oponente vale no fim do turno (`powerMod`): o bot ativa o −1000 da Bonney.
+  de poder que dura até o turno do oponente vale no fim do turno (`powerMod`): o bot ativa o −1000 da Bonney. Um
+  Personagem congelado até o turno seguinte ("não desvira": `GameState.refreshSkipped`, preenchido na Renovação;
+  "cannot be rested"; "cannot attack") vale uma fração a menos (`frozen*`): o bot usa o Líder Shanks OP17-020.
+
+**Nível `team` (Bot do Time)** (`docs/plano-bot-time.md`): o `hard` com mais feixe e relógio (`LEVELS.team`) e com o
+**perfil do deck** (`bot/profile.ts`, `DeckProfile`): `profileWeights` monta os pesos a partir de `DEFAULT_WEIGHTS` ←
+arquétipo (`ARCHETYPE_WEIGHTS`) ← `weights` do perfil ← confronto com o Líder adversário (`matchups`), e põe neles os
+papéis das cartas (`roles`), as regras de guardar (`hold`) e a curva (`plan`), que a avaliação lê carta a carta
+(`roleEngine`, `roleDefense`, `roleFuel`, `holdBonus`, `nextTurn`). O mulligan segue `mulligan.keep` (`keepHand`). O
+planejador explica cada decisão de verdade pelo gancho `explain` (`BotExplanation`: a linha ou a resposta, a nota, os
+termos de `evaluateTerms` que mais mudaram e as alternativas), que o servidor manda ao jogador do Time (evento SSE
+`coach`) e o navegador guarda (`useGame.coach`). `GameState.knownHand` lembra as cartas da mão reveladas ao oponente
+enquanto ficam lá (a visão as mostra; cada ação tira as que saíram).
+
+**Mão provável do oponente** (`bot/handguess.ts`, roadmap D2, [`docs/bot-tempo.md`, seção 13](bot-tempo.md)): com
+`PlannerOptions.handGuess` (`DeckGuess`: o deck provável do Líder adversário, com o Counter, o Evento [Counter] e o
+[Rush] de cada carta), `chooseBotAction` calcula `handModel` na visão (o deck provável menos as cartas desse oponente
+que o bot vê; `guessHold` favorece as cartas com Counter) e o põe em `weights.oppHand`. O risco de Counter dos ataques
+passa a usar a distribuição (`oppCounterChance`/`counterChance`; as cartas reveladas da mão contam pelo valor) e a
+ameaça do próximo ataque conta o [Rush] provável que cabe no DON!! dele (`rushFromHand` em `incomingHits`). Sem deck
+provável, ou com o de outro Líder, tudo fica como antes. O deck provável vem do servidor (`stats/handguess.ts`,
+`HandGuesses`): as listas das estatísticas do Líder (60 dias, ≥ 3 jogadores e ≥ 20 partidas, **sem as partidas do
+próprio oponente**), senão o deck do meta ou o pronto de mesmo Líder; guardado por 1 h. As salas de bot o passam ao
+bot (`botHandGuess` nas dependências da sala); o navegador o busca em `GET /api/bot/hand-guess` ao começar o treino.
+
+**Análise da partida** (`bot/analysis.ts`, roadmap B1, [`docs/plano-analise-partida.md`](plano-analise-partida.md)):
+`analyzeReplay(initial, actions)` refaz um replay **terminado** (senão `AnalysisError('notFinished')`) e, em cada decisão
+com escolha de verdade (`isDecision`), chama `reviewDecision`, que monta a visão de quem decide (`viewFor` com
+`identityAliases`) e pede ao planejador `scoreDecision`: na fase principal, a melhor linha da busca do turno (`searchTurn`,
+a mesma do `planTurn`) contra a melhor continuação depois da jogada feita; numa escolha pendente, cada resposta simulada
+como em `decidePending` (média de sorteios nas perguntas pagas e nas opções). A perda (`melhor − feita`) vira gravidade
+(`ANALYSIS_LIMITS`), precisão (`accuracyOf`) e, nos marcadores, um tipo (`AnalysisTag`); `summarizeAnalysis` faz o resumo
+por jogador. O sorteio usa um gerador fixo por decisão. No navegador, a `ReplayBar` pede a análise
+(`useReplayAnalysis`), que roda no Web Worker `game/analysisWorker.ts` (sem worker, `runAnalysisInPage`, uma decisão por
+tarefa) e mostra os marcadores na barra de busca e o cartão da decisão (`ReplayAnalysis.tsx`). Nada é gravado (fase 1).
 
 Os conceitos de tempo que a avaliação representa e os testes de posição que os cobrem estão em
 [`docs/bot-tempo.md`](bot-tempo.md). Medição: `npm run compare-bots -w @gumgum/engine -- 100 hard easy`; contra um
@@ -314,6 +582,9 @@ no pacote de produção é `release/server/decisions-cli.mjs`. `--tournament <id
 ### Ciclo de vida do processo (`index.ts`)
 
 1. `env.ts` lê `.env` (só fora de produção).
+   `watchProcess(db)` (`monitor/routes.ts`) escuta `uncaughtExceptionMonitor`: exceções e promessas rejeitadas sem
+   tratamento ficam gravadas em `monitor_errors` antes de o processo cair (o comportamento de cair não muda; o pm2
+   sobe de novo).
 2. `openDb()` abre `DB_PATH` (padrão `apps/server/var/gumgum.db`; produção `~gumgum/apps/gumgumfight/shared/gumgum.db`),
    `PRAGMA journal_mode = WAL`, `foreign_keys = ON`, roda as migrações (`CREATE TABLE IF NOT EXISTS` + `ALTER` condicionais).
 3. `seed(db)`: cartas provisórias de `data/cards` (nunca sobrescrevem cartas da API), spoilers de `data/spoilers`,
@@ -324,7 +595,8 @@ no pacote de produção é `release/server/decisions-cli.mjs`. `--tournament <id
 ### Módulos e rotas
 
 `app.ts` registra, nesta ordem: health/config, cartas, coverage, traduções pendentes, `registerBearerAuth` (hook
-`onRequest` dos tokens de parceiros, antes de todas as rotas), `registerAuth`, decks,
+`onRequest` dos tokens de parceiros, antes de todas as rotas), `registerAuth`, `registerMonitorRoutes` (hook `onError`
+de todas as rotas e o `SseMetrics` que vai para as rotas online e do Yonko; ver seção 13), decks,
 `registerPushRoutes` (devolve o `Notifier`), `registerStatsRoutes` (que registra também as rotas do meta global,
 `stats/global-routes.ts`), `registerPartnerMatchRoutes`,
 `registerTokenRoutes`, `registerOAuthRoutes`, `registerOnlineRoutes` (devolve o `Lobby`; recebe o
@@ -343,7 +615,8 @@ no pacote de produção é `release/server/decisions-cli.mjs`. `--tournament <id
 - Rate limit nas ações das salas (60 ações / 10 s por assento), nos emotes (1 / 3 s) e no chat (1 / 1,5 s e 10 / min por
   assento). O chat (`Room.chat`) limpa o texto (sem controle/quebras, até 120 caracteres) e censura palavrões em PT/EN
   (`online/profanity.ts`: palavra inteira, sem acentos, com trocas de letra por número/símbolo, repetição e soletrado) antes
-  de repassar; nada fica gravado.
+  de repassar; nada fica gravado. As regras do texto e do ritmo ficam em `online/chat-rules.ts` (`chatText`, `chatPace`)
+  e valem também para o chat do lobby do torneio (até 240 caracteres, por conta e por torneio; ver "Chat do lobby").
 - **Tetos de salas** (`online/lobby.ts`, `DEFAULT_LIMITS`, conferidos em `lobby.admit` antes de criar sala, entrar numa,
   entrar na fila ou abrir treino contra o bot): 400 salas ativas no servidor (`ONLINE_MAX_ROOMS`, 503 acima), 100 salas de
   bot (`ONLINE_MAX_BOT_ROOMS`, 503; o menu cai para o treino no navegador), 16 salas ou lugares na fila por IP ao mesmo tempo (429) e 60 criações por IP a cada
@@ -374,22 +647,41 @@ partida, torneio ou nome de jogador) não muda, com TTL de segurança (30 s e 5 
 ### Telas
 
 `App.tsx` mantém `useState<Screen>`: `menu`, `builder`, `coverage` (Dev), `stats`, `admin` (Admin), `watch-list`,
-`watch`, `tournaments`, `game` (contra o bot / replay) e `online`. As telas `online` e `watch` ficam em
+`watch`, `tournaments`, `game` (contra o bot / replay), `online` e `profile` (perfil público, `PublicProfile.tsx`). As telas `online` e `watch` ficam em
 `sessionStorage.gumgum.openMatch` para sobreviver a recarga. Parâmetros de URL, lidos uma vez e removidos com
 `history.replaceState`: `?sala=CÓDIGO` (convite de sala privada), `?partida=<sala>` e `?torneio=<id>` (abertos ao tocar
-numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio).
+numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio), `?perfil=<id>`
+(perfil público de um jogador; `profileLink.ts` só aceita um id `p-` + 12 hex) e `?sandbox=<mesa em base64url>` (abre
+o Sandbox de regras com a mesa do link; `game/sandboxLink.ts`).
+
+**A tela vira como página** (`screenTurn.ts`): entrar em Aprender, Montar decks, Torneios e Estatísticas a partir do
+menu, e voltar delas para o menu, troca a tela com a dobra de papel de `pageTurn.ts` (a mesma do gibi das lições, ver
+`docs/tutorial.md`), em cerca de meio segundo e sem o dedo. No celular a tela inteira é a folha; a partir de 1000 px a
+tela é um livro aberto e só a metade direita vira, por cima do meio. Vale só com as **Animações** completas (e sem o
+sistema pedindo menos movimento): com as suaves e as desligadas, e em todas as outras trocas de tela (entrar numa
+partida, numa lição, num torneio), a tela troca na hora. É o `flip` do `App.tsx` que decide, e só é chamado de cliques.
+A dobra usa cópias paradas do `#root` (o que estava na tela e, onde a folha cobre, o que vai ficar), numa camada fixa por
+cima do app (`.screen-turn`); onde a folha só descobre a tela nova não há cópia, e aparece a tela de verdade, que
+continua carregando por baixo. Um `<canvas>` não viria na cópia: as cinco telas de hoje não têm nenhum.
+
+**Sandbox de regras** (`components/Sandbox.tsx`, tela `sandbox`): editor da mesa; "Jogar" abre a tela `game` com
+`GameSetup.mode = 'sandbox'` e `setup.sandbox` (a mesa), e a volta da mesa leva de novo ao editor. No modo `sandbox`
+o `useGame` cria a partida com `createSandbox`, `human` é sempre quem tem de agir (`actingPlayer`), o desfazer volta
+uma ação de qualquer lado, e o `GameScreen` abre as duas mãos e não grava a partida, não oferece replay nem relato.
 
 ### Dados no navegador
 
 | Chave | Conteúdo |
 |---|---|
 | `localStorage.gumgum.owner` | token do dono dos decks/perfil (sem login) |
-| `localStorage.gumgum.settings` | `{locale, images, quickCounter, animations, replayCues, theme, opponentChat, sfxVolume, musicVolume, keepAwake, notify, notifyMatches, notifyTournaments}` (`lang: 'pt'\|'en'` antigo é migrado para `locale`) |
+| `localStorage.gumgum.settings` | `{locale, images, confirmActions (desligado: a escolha de alvos sai sem o botão "Confirmar" e o Counter é usado no toque), quickCounter, shortcuts (atalhos de teclado na mesa, desligados por padrão; as teclas em `game/shortcuts.ts`, o que cada uma faz em `onShortcut` no `GameScreen.tsx`), animations (`'full' \| 'soft' \| 'off'`; o `true`/`false` antigo é migrado), replayCues, theme, opponentChat, sfxVolume, musicVolume, keepAwake, notify, notifyMatches, notifyTournaments}` (`lang: 'pt'\|'en'` antigo é migrado para `locale`) |
 | `localStorage.gumgum.installDismissed` | quando o convite de instalação foi dispensado ("Agora não" esconde por 30 dias) |
 | Cache Storage `gumgum-<versão>` | casca do app guardada pelo service worker |
 | `localStorage.gumgum.lastDecks`, `gumgum.format` | últimos decks e formato escolhidos |
 | `localStorage.gumgum.watchHands`, `gumgum.watchChatOff`, `gumgum.statsFilters`, `gumgum.statsMin` | preferências de espectador e estatísticas |
 | `sessionStorage.gumgum.openMatch` | partida/transmissão aberta |
+| `sessionStorage.gumgum.lobbyChatSeen.<torneio>` | a última mensagem do chat do lobby que a pessoa já viu (a contagem de não lidas da barra do celular) |
+| `localStorage.gumgum.sandbox` | última mesa montada no Sandbox de regras (`SandboxSpec`) |
 
 Nada de cache de cartas: o construtor baixa `GET /api/cards` inteiro toda vez que abre.
 
@@ -414,13 +706,16 @@ deck), `status` (estados das cartas), `errors` (erros do servidor), `labels`, `s
   `Msg = { key, params?, parts? }` (`parts` = parâmetros que também são texto a traduzir, ex. a lista de custos, juntada por
   `log.listAnd`/`engine.cost.join`). Onde aparece:
   - `LogEntry.key/params/parts` (histórico, seção `log`; a linha secreta tem `secretKey…`, que `view.ts` só entrega ao dono);
+    `LogEntry.cards` traz os ids das cartas que a linha cita pelo nome, na ordem do texto (`secretCards` na linha
+    secreta): o nome sozinho não diz qual é a carta quando Líder e Personagem têm o mesmo nome, e é por esse campo
+    que o histórico abre a carta certa (`resolveLogCard`, usado pelo `table/LogPanel.tsx`);
   - `GameState.winReasonKey/winReasonParams` (motivo do fim de jogo, `log.win*`);
   - `Pending.promptKey/promptParams/promptParts` e `optionKeys/optionParts` (perguntas de efeito, seção `engine`);
   - `Ability.labelKey/labelParams` (rótulos de habilidades roteirizadas);
   - `StatusInfo.textKey/untilKey/tagKey` (marcadores de estado nas cartas, seção `status`);
   - `DeckIssue`/`FormatIssue.code/params` e `parseDeckList().errorDetails` (validação de deck e formato, seção `rules`).
   `apps/web/src/game/engineText.ts` (`msgText`, `logText`, `winReasonText`) traduz isso na interface; sem chave, mostra o texto.
-  Os avisos da mesa (`NOTICE_KEYS` em `GameScreen.tsx`) são decididos pela chave do log, com um regex de reserva para estados
+  Os avisos da mesa (`NOTICE_KEYS` em `table/useTableNotices.ts`) são decididos pela chave do log, com um regex de reserva para estados
   antigos. Ainda só em português: as recusas `IllegalActionError` do motor (a interface só oferece ações legais, então só
   aparecem em corridas) e os rótulos de "Escolha um" que vêm da DSL do leitor.
 - **Carga:** `pt-BR` vai no bundle principal; os outros são chunks separados (`import()` em `loadLocale`), baixados ao escolher.
@@ -438,8 +733,11 @@ deck), `status` (estados das cartas), `errors` (erros do servidor), `labels`, `s
 
 ### Partida contra o bot
 
-Roda **inteira no navegador** (`useGame.ts`): `createGame`, `applyAction`, `chooseBotAction` com atrasos de 500–2000 ms
-para parecer humano, undo com até 400 estados, replay `.json`. No fim, `POST /api/matches` envia `{mode, format,
+Roda **inteira no navegador** (`useGame.ts`): `createGame`, `applyAction`, `chooseBotAction` (no Web Worker do bot,
+que pensa enquanto as cartas voam; a jogada sai depois do atraso ou quando a conta termina) com atrasos de 500–2000 ms
+para parecer humano, undo com até 400 estados, replay `.json`. Ao começar (fora do `easy`), o menu busca o deck provável
+do Líder de quem joga (`GET /api/bot/hand-guess`, `GameSetup.botHandGuess`) e o entrega ao worker: o bot deduz a mão da
+pessoa por ele (seção 4, "Bot"); sem rede, joga com o modelo fixo. No fim, `POST /api/matches` envia `{mode, format,
 seed, firstPlayer, chooseFirst, deckIds, decks, actions}`; o servidor refaz e grava (seção 9).
 
 Com login, a opção **Transmitir esta partida** troca o navegador pelo servidor: `POST /api/online/bot {deckId,
@@ -449,7 +747,8 @@ responde 503 (transmissão lotada), o menu começa o treino no navegador e a mes
 **Assistir replay** (`ReplayLoader.tsx` + modo `replay` do `useGame`): o `.json` vira um `GameSetup` com o roteiro já
 convertido; com `decks` no arquivo (online e, desde o card 73, também os baixados no navegador) os decks não precisam
 existir. O `useGame` usa um `ReplayCursor`; a `ReplayBar` (abaixo da mesa) avança, volta e pula. Pulos e a velocidade 8×
-mudam a mesa sem animação. Nada é gravado em `matches`.
+mudam a mesa sem animação. Nada é gravado em `matches`. A `ReplayBar` também pede a **análise da partida** (seção 4,
+"Bot"): os marcadores ficam sobre a barra de busca e o cartão do marcador aparece quando a mesa está na decisão.
 
 **Clique/seleção no replay** (`game/replayCue.ts` + `ReplayCue.tsx`): antes de cada ação do roteiro ser aplicada, a mesa
 mostra o que o jogador tocou, para quem assiste ou audita ver a decisão e não só o resultado. O replay não grava cliques à
@@ -463,13 +762,89 @@ escrito. Pausado (passo a passo), contorno e legenda ficam parados em "Próxima 
 configuração `replayCues` ("Cliques no replay", em `settings.tsx`; também na folha de abrir o replay e no botão 👆 da
 `ReplayBar`) desliga tudo.
 
+### Layout da mesa (desktop)
+
+No PC (`wide`, ≥ 1000 px) quem joga escolhe a mesa em Configurações › Layout da mesa (`boardStyle`, em
+`settings.tsx`). O padrão é a **mesa clássica** (`classic`): a `Board.tsx` deitada (`[data-landscape]`), cada lado
+numa faixa só (você = Vida · Stage · Líder · Deck, os cinco Personagens, os DON!!; o oponente espelhado), a mão
+embaixo e o painel lateral com a carta em detalhe e o histórico. Ela não tem ajustes. A outra é a **mesa larga**
+(`custom`, `WideBoard.tsx`), montada bloco a bloco. Celular, tutorial, transmissão, replay embutido e visão do
+Streamer ficam sempre com a `Board.tsx`. `parseStyle` lê a escolha salva; quem salvou as configurações quando a mesa
+larga era a única do desktop só continua nela se tinha mexido no layout (quem estava no padrão volta à clássica).
+
+Na mesa larga, cada metade tem os
+Personagens (com a Vida numa coluna ao lado), a fileira do Líder (área de custo dos DON!!, Stage, Deck, Descarte) e,
+se o jogador quiser, uma fileira de DON!! própria; as mãos ficam nos cantos, fora da mesa, e o hover de carta e o
+histórico moram no painel lateral ou nas laterais da mesa. O que fica onde, e de que tamanho, é o `boardLayout` das
+configurações (`game/boardLayout.ts`): dez blocos (DON!!, mão, Vida, Líder, Stage, Descarte, deck de DON!!, Deck,
+histórico, hover), cada um com tamanho (P · M · G = 0,8× · 1× · 1,25×), posição por encaixe e, nos dois de que o jogo
+não depende (histórico e hover), se aparece. `parseLayout` valida campo a campo o que está salvo; `effectiveLayout`
+aplica as regras de conflito (se o histórico ou o hover está no painel, o outro "ao lado da mesa" entra nele; com a
+fileira de DON!! abaixo do Líder a mão não fica embaixo da mesa); `measureLayout` estima `rows`/`cols` em larguras de
+carta e o CSS faz `--cw = min((altura - fixa) / rows, largura / cols, 150px)`, então nada sai da tela; a mesa ainda mede
+a própria caixa depois de renderizar e aperta a conta se algo passou (até três vezes). O markup das zonas é o mesmo da
+mesa em coluna (`LifeZone`, `DonRow`, `DeckPile`... exportados de `Board.tsx`), então as animações (`data-anchor`), a
+seta de ataque e o arrasto (`data-drop`, `.don-row.bottom`, `.hand.bottom`) não mudam. A tela de personalização
+(`BoardLayoutEditor.tsx`, em Configurações › Layout da mesa › Personalizar e no menu da partida) mostra a prévia viva
+(a própria partida, ou uma de exemplo montada com `createScenario` a partir do primeiro deck pronto) e, nas
+predefinições, a **Clássica** e as quatro da mesa larga (Mesa larga, Compacta, Cartas grandes, Mesa aberta). Com a
+clássica escolhida não há cartões de bloco, só o botão que leva à mesa larga; nela, um cartão por bloco, e as opções
+que outra escolha bloqueia ficam desabilitadas com o motivo no `title`. "Restaurar padrão" volta à mesa clássica (o
+layout da mesa larga fica guardado para quando a pessoa voltar a ela).
+
 ### Partida online e espectador
 
 `useOnlineGame.ts` abre um `EventSource` (`/events?t=<token>` para jogador, `/watch[?hands=1]` para espectador),
 acumula `defs` e `log` incrementalmente, envia ações por `POST /action` com `seq = actionCount` numa fila de um por vez,
-mostra relógio local (`clock.remaining` − tempo desde o último snapshot). Reconexão: se o `EventSource` fecha e a
+mostra relógio local (`clock.remaining` − tempo desde o último snapshot, descontada a espera da animação `clock.hold`). Reconexão: se o `EventSource` fecha e a
 partida não acabou, espera 3 s, consulta `/api/online/active` (jogador) ou `/api/online/rooms/:id` (espectador) e
 reabre; watchdog de 10 s reconecta se não chega nada há 50 s. Detalhes do protocolo na seção 11.
+
+### Espera por oponente (fila e sala privada)
+
+O estado da fila mora na raiz do app, não na tela inicial: `MainApp` (`App.tsx`) chama `useQueue`
+(`components/OnlineMenu.tsx`) e entrega a busca aos componentes por contexto (`QueueProvider` / `useAppQueue`, em
+`components/QueueDock.tsx`). As telas ficam num componente à parte (`Pages`, com `memo`), para a consulta à fila (a cada
+1,5 s) não redesenhar a tela aberta; só quem lê o contexto (a tela inicial) redesenha.
+
+- **`QueueDock`** desenha a busca por cima de qualquer tela, em três formas: a janela "Procurando oponente" (com o
+  cartão de dicas, "Mão de teste", "Minimizar" e "Cancelar"), a pílula minimizada (presa embaixo; com ela aberta, o
+  `#root` ganha um espaço no fim para o último conteúdo da página rolar por cima dela) e a folha da mão de teste.
+  Trocar de tela minimiza. Nas telas de mesa (`queueChipInTable`: assistir e replay) não há pílula solta, que
+  encostaria nos controles da partida: a busca minimizada é a etiqueta `QueueChip`, dentro do canto da própria mesa
+  (na barra do espectador, onde a etiqueta "Assistindo · N" encolhe para "👁 N", ou sob o botão do menu no replay).
+  Como a mesa também é usada fora do app principal (transmissão, replay embutido), a etiqueta lê o contexto sem
+  exigir o provedor. A forma da busca (`view`) mora no `MainApp` e vai no mesmo contexto.
+- **Quais telas mantêm a fila** (`queueScreens.ts`, `queuePolicy`): `keep` nas telas de navegar (`menu`, `stats`,
+  `profile`, `learn`, `tournaments`, `watch-list`, `watch` e `game` em modo replay); `leave` em `online` e
+  `yonko-online` (o jogador já tem um lugar numa sala, e o servidor tirou o bilhete: `lobby.leaveQueue`); `ask` em todas
+  as outras, inclusive uma tela nova ainda sem regra. O `setScreen` que as telas recebem passa por essa política: em
+  `ask`, a tela pedida fica guardada até o "Sair da fila e abrir" (`QueueLeaveConfirm`).
+- **Partida encontrada**: o `onEnter` do `useQueue` toca o efeito `turn`, vibra (`navigator.vibrate`, onde existe) e
+  abre a tela `online`. A recusa do servidor que encerra a busca aparece junto dos modos na tela inicial e, nas outras
+  telas, num aviso (`QueueStopped`).
+- **Cartão de dicas** (`components/WaitTips.tsx`, lógica em `waitTips.ts`): duas dicas de regra (`RULE_TIPS`, textos
+  em `i18n/wait`, embaralhadas a cada espera) e um item de dados, em ciclo. Os dados vêm de duas consultas feitas uma
+  vez ao abrir o cartão: `GET /api/stats?days=7` (os 3 Líderes mais jogados) e `GET /api/stats?mine=1&leader=&opponent=human`
+  (o histórico com o Líder do deck: o total a partir de 5 partidas, e o melhor e o pior confronto entre os que têm 3
+  ou mais). Sem resposta, o cartão fica só com as dicas.
+- **Imagens do cartão**: a dica de regra leva a ilustração dela (`components/TipArt.tsx`: uma cena em SVG por chave
+  de `RULE_TIPS`, o TypeScript falha se faltar alguma; arte original, de cores fixas sobre um fundo creme, só com
+  números e termos do jogo que não se traduzem). O meta e o histórico levam a arte dos Líderes (`LeaderArt`), com o
+  nome, as cores e a imagem que já vêm em `cards` nas respostas de `/api/stats` (`TipLeader`, em `waitTips.ts`).
+- **Spoilers novos**: a terceira consulta do cartão é `GET /api/spoilers/recent` (as cartas ainda não lançadas que
+  entraram no banco nos últimos 7 dias, até 40, da mais nova para a mais antiga, com `addedAt`). Havendo alguma, o
+  `nextTip` alterna: um item do ciclo de dicas e dados, um spoiler, cada lista no seu contador. O item mostra a
+  miniatura (`StaticCard`), o nome e há quantos dias do calendário do jogador a carta chegou (`daysAgo`); tocar abre o
+  `StaticCardZoom`, e o temporizador para enquanto ele está aberto. A data vem de `cards.added_at` (seção 7): o feed de
+  spoilers não traz o dia da revelação, então vale o dia em que a carta entrou neste servidor.
+- **Mão de teste** (`components/WaitHandTest.tsx`): o `HandTestPanel` do construtor com o deck da espera
+  (`GET /api/decks/:id`). Simulação local, sem relação com a mão da partida.
+- **Sala privada à espera** (`OnlineWaiting`, em `Online.tsx`): o mesmo cartão e, quando a sala foi aberta pela tela
+  inicial nesta aba, a mão de teste. O servidor não devolve o id do deck de quem espera, então o navegador guarda o par
+  sala/deck em `sessionStorage.gumgum.roomDeck` (`roomDeck.ts`). A sala de torneio à espera tem só o cartão.
+- **Animações** (`settings.animations`): em `full` e `soft` o cartão troca sozinho a cada 9 s, com uma entrada curta; a
+  barrinha do tempo e o pulso do ponto da pílula, que se repetem, só existem em `full`; em `off` nada troca sozinho.
 
 ### Polling (todas as consultas periódicas)
 
@@ -486,7 +861,7 @@ voltava (23/10/2026).
 | Menu (bloco "ao vivo") | `GET /api/online/live` | 15 s | aba visível |
 | Menu (bloco meta) | `GET /api/stats?days=7` | 5 min | aba visível |
 | Assistir partidas | `GET /api/online/live` | 5 s | sempre, enquanto a lista está aberta (cache no servidor + ETag/304) |
-| Fila casual/ranqueada | `GET /api/online/queue/:ticket` | 1,5 s | enquanto está na fila |
+| Fila casual/ranqueada | `GET /api/online/queue/:ticket` | 1,5 s | enquanto está na fila, em qualquer tela (`MainApp`) |
 | Página do torneio | `GET /api/tournaments/:id` | 5 s | torneio `running` (304 sem corpo quando nada mudou) |
 | Partida online | `ping` SSE (servidor → cliente) | 20 s | canal aberto |
 
@@ -501,9 +876,12 @@ As URLs apontam para `https://optcgapi.com/media/static/Card_Images/<ID>.jpg` (o
 ### Áudio
 
 `audio.ts` (Web Audio API) tem dois canais com volume próprio, efeitos e música, ligados às configurações
-`sfxVolume` e `musicVolume`. O primeiro toque ou tecla destrava o áudio (os navegadores exigem um gesto) e
+`sfxVolume` e `musicVolume` (os dois começam em 20%). O primeiro toque ou tecla destrava o áudio (os navegadores exigem um gesto) e
 pré-carrega os efeitos; a música só é baixada quando pedida e toca num `AudioBufferSourceNode` em loop (emenda
-sem corte), com crossfade na troca. `game/useMatchAudio.ts` deriva os sons da diferença entre o estado anterior e o
+sem corte), com crossfade na troca. Com a aba escondida o contexto é suspenso; na volta, e a cada gesto enquanto não
+estiver `running`, o `resume()` é tentado de novo, e a recusa do aparelho é engolida (no iPhone, com uma ligação em
+curso ou outro app segurando o áudio, o WebKit rejeita com `InvalidStateError: Failed to start the audio device`).
+Com o contexto suspenso os efeitos são descartados, para não tocarem todos juntos na volta. `game/useMatchAudio.ts` deriva os sons da diferença entre o estado anterior e o
 novo da partida (como `Motion.tsx` faz com as animações), então valem para a partida contra o bot, online,
 espectador e replay (mudos nos pulos e no replay em 8×); `App.tsx` toca a música do menu fora da mesa e a mesa troca
 para a da partida. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a licença de cada um em
@@ -527,7 +905,7 @@ para a da partida. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a l
   `watch` com `keepAwake` ligado; pedida de novo no `visibilitychange` (o navegador solta a trava em segundo plano).
 - **Notificações** (desligadas por padrão). Ligar em Configurações pede `Notification.requestPermission()` (num toque),
   inscreve com `pushManager.subscribe` usando a chave VAPID de `/api/config` e manda a inscrição com o idioma e os
-  tipos escolhidos (`PUT /api/push/subscription`). `usePushSync` (em `App.tsx`) reenvia quando muda o idioma, a conta
+  tipos escolhidos (partidas, torneios e amigos; `PUT /api/push/subscription`). `usePushSync` (em `App.tsx`) reenvia quando muda o idioma, a conta
   ou os tipos; desligar (ou a permissão revogada no navegador) cancela a inscrição aqui e no servidor. No `push`, o
   service worker não mostra o aviso se o app estiver visível (no Safari mostra sempre: o WebKit cancela inscrições que
   recebem push sem notificação, e o servidor já evita esses envios); no clique, foca a janela aberta e manda
@@ -558,11 +936,12 @@ baixadas quando tocam) + `public/`.
 - **Transações**: `transaction(db, fn)` (BEGIN/COMMIT/ROLLBACK) nas gravações compostas (importar cartas, gravar
   partida, iniciar torneio, migrar dados do navegador para a conta).
 
-### Tabelas (29)
+### Tabelas (44)
 
 | Tabela | Chave | Conteúdo | Quem escreve |
 |---|---|---|---|
-| `cards` | `id` (ex. `OP01-001`) | `set_code`, `name`, `category`, **`data` (JSON `CardData`)**, `provisional` (0/1), `source`, `raw` (JSON da API), `updated_at`. Índice `cards_set`. | importador, seed, sync de spoilers |
+| `cards` | `id` (ex. `OP01-001`) | `set_code`, `name`, `category`, **`data` (JSON `CardData`)**, `provisional` (0/1), `source`, `raw` (JSON da API), `updated_at`, `added_at` (quando a carta entrou no banco pela primeira vez; as regravações não mexem nela, e é NULL nas cartas anteriores à coluna). Índice `cards_set`. | importador, seed, sync de spoilers; `added_at` é lida por `/api/spoilers/recent` |
+| `set_releases` | `set_code` | Coleções que viraram oficiais pela lista oficial da Bandai no dia do lançamento e que a optcgapi ainda não publicou: `source` (domínio da lista), `released_at` | `syncSpoilers` (entra quando a lista torna oficial, sai quando a API publica) |
 | `card_translations` | `(card_id, lang)` | `text`, `trigger` revisados à mão | seed (de `data/translations`) |
 | `card_engine_texts` | `card_id` | Texto para o motor: `text`, `trigger`, `base_key` (hash do texto oficial quando foi escrito; diferente = não vale), `author_id`, `author_name`, `updated_at` | `PUT/DELETE /api/dev/engine-texts/:id` |
 | `card_engine_text_history` | `id` | Cada gravação (`action = set`, com o texto) e remoção (`remove`) do texto para o motor, com quem e quando | idem |
@@ -571,19 +950,30 @@ baixadas quando tocam) + `public/`.
 | `card_official_images`, `card_official_checks` | `(card_id, variant, region)`, `(region, series)` | Impressões vistas nas listas oficiais da Bandai (`image_url`, `lang`, `label`) e quando cada série foi consultada | `fillOfficialImages` (`card-cdn/official.ts`) |
 | `card_local_images` | `object_key` | Imagens que vieram por fora (`--images-from`): `card_id`, `art_id`, `lang`, `hash`, `main` (1 = impressão base), `label`, `content_type`, `bytes`. Reaplicadas nas cartas em toda rodada da CDN | `importLocalImages` / `applyLocalImages` (`card-cdn/local.ts`) |
 | `decks` | `id` (`st01-luffy`, `u-xxxxxxxx`) | `name`, `leader`, **`cards` (JSON `[{id,count}]`)**, `kind` (`builtin`/`user`), `owner_hash`, `updated_at` | seed (builtin), `POST/PUT /api/decks` |
-| `users` | `id` (`u-` + 12 hex) | `google_sub` (único), `email`, `name`, `picture`, `role` (`player/streamer/organizer/admin/dev`), `created_at`, `last_login_at` | login Google, admin |
+| `users` | `id` (`u-` + 12 hex) | `google_sub` (único), `email`, `name`, `picture`, `role` (`player/streamer/organizer/admin/dev`), `playmat_logo` + `playmat_logo_type` + `playmat_logo_at` (logo de quem transmite no playmat; a versão em ms entra no endereço), `created_at`, `last_login_at` | login Google, admin |
 | `sessions` | `token_hash` | `user_id`, `created_at`, `expires_at` (60 dias) | login/logout |
 | `broadcasts` | `user_id` | `key` (único: segredo do link do OBS, guardado como está para o streamer copiar de novo), `room_id` (partida na transmissão), opções `delay_s` (0–600), `hands_players`, `hands_own`, `delay_tournaments`, `chat` (0/1), `rev` (sobe a cada troca), `updated_at` | `/api/broadcast/*` |
 | `players` | `id` (`p-` + 12 hex) | `owner_hash` (único: `sha256(navegador)` ou `user:<id>`), `name` (público, "Pirata XXXX"), `bounty` (Beries), `ranked_games` | primeira partida/consulta, ranqueada, `PUT /api/players/me` |
-| `deck_lists` | `hash` (16 hex) | `leader`, `cards` (JSON) — lista **exata** e imutável usada numa partida | gravação de partida |
+| `player_profiles` | `player_id` (FK `players`, `ON DELETE CASCADE`) | Perfil público: `visible`, `leaders`, `matches`, `replays` (0/1), `decks` (JSON com até 6 ids de decks do próprio jogador), `updated_at`. Sem linha = os padrões (visível, com Líderes e partidas, sem replays e sem decks) | `PUT /api/players/me/profile` |
+| `deck_lists` | `hash` (16 hex) | `leader`, `cards` (JSON) — lista **exata** e imutável usada numa partida ou salva como versão de um deck | gravação de partida, `upsertDeck` |
+| `deck_versions` | `(deck_id, hash)` `WITHOUT ROWID` (FK `decks`, `ON DELETE CASCADE`; `hash` → `deck_lists`) | Versões do deck (C2): cada lista que o deck já teve, `seq` (ordem das gravações) e `saved_at` (última vez que a lista passou a ser a do deck). Na criação, a lista atual de cada deck entra como versão | `upsertDeck` (só quando a lista muda: renomear não cria versão) |
 | `matches` | `id` autoincrement | `seed`, `mode`, `deck0`, `deck1`, `winner`, `turns`, `reason`, `format`, `queue`, `first_player`, **`replay` (JSON; nas online, com os `engineTexts` do começo da partida, para refazê-la depois com as mesmas regras)**, `created_at` | gravação de partida |
 | `match_seats` | `(match_id, seat)` | tabela de **fatos** das estatísticas (uma linha por lado): `controller`, `player_id`, `deck_id`, `deck_hash`, `leader`, `opp_leader`, `opp_controller`, `tier`, `bounty_before/after`, `went_first`, `won`, `mulligan`, `format`, `queue`, `played_at`, `listed` (0 = fora das estatísticas: Livre ou spoilers). Índices `seats_dims`, `seats_matchup`, `seats_player`. | gravação de partida |
 | `match_cards` | `(match_id, seat, card_id)` `WITHOUT ROWID` | `copies`, `opening`, `drawn`, `played` por carta do deck. Índice `match_cards_card`. | gravação de partida |
 | `live_matches` | `id` (sala) | **`data` (JSON `RoomData`)**: tudo para refazer uma sala online após reinício (inclui `engineTexts`, os textos para o motor do começo da partida, para refazer e derivar as estatísticas com as mesmas regras) | lobby (a cada ação) |
-| `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
-| `server_keys` | `name` | `value`: par de chaves VAPID gerado na primeira vez (`vapid`) | servidor |
+| `yonko_tables` | `id` (mesa) | **`data` (JSON `YonkoTableData`)**: regras, lugares (com os decks), seed de 128 bits e ações de uma mesa do Yonko aberta ou em andamento, para refazê-la após reinício | `YonkoTables` (a cada mudança; apagada quando a mesa fecha) |
+| `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
+| `friend_codes` | `user_id` | `code` (único: 8 letras do alfabeto das salas, sem 0/O e 1/I), `created_at`. Nasce na primeira vez que a conta abre a lista de amigos | `GET /api/friends` |
+| `friendships` | `(user_low, user_high)` (`user_low < user_high`) | Um par de contas: `requested_by` (quem pediu), `status` (`pending`/`accepted`), `created_at`, `accepted_at`. Recusar, cancelar ou desfazer apaga a linha. Índice por `user_high` | `/api/friends/*` |
+| `server_keys` | `name` | `value`: par de chaves VAPID gerado na primeira vez (`vapid`), segredo do link do replay (`replay_link`) e dos apelidos de carta do Desafio do dia (`daily`) | servidor |
+| `daily_schedule` | `day` (AAAA-MM-DD, horário de Brasília) | Desafio do dia publicado: `challenge_id` (id em `daily/catalog.ts`), `number` (único: o "#N"), `published_at`. Fixo depois de publicado | `GET /api/daily` (publica o próximo da fila na primeira consulta do dia) |
+| `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `updated_at`. Índice por dia. A sequência de dias seguidos sai daqui | `POST /api/daily/play` |
+| `daily_challenges` | `id` (`a-` + 10 hex) | Desafio montado na Administração: `spec` (JSON `ChallengeSpec` com as listas dos dois decks congeladas), `solution` e `wrong` (JSON: ações com os uids reais da mesa montada), `note`, `created_by`, `created_at`. Entra na fila depois do catálogo, na ordem de criação | `POST /api/admin/daily/challenges` (depois de conferido); `DELETE` enquanto não saiu |
+| `daily_queue` | `challenge_id` | Fila arrumada na Administração (catálogo e banco): `position` (ordem manual dos que ainda não saíram; NULL = depois deles, na ordem padrão) e `pinned_day` (único: o dia em que o desafio sai; uma data que passou sem publicação deixa de valer) | `PUT /api/admin/daily/queue`, `PUT /api/admin/daily/challenges/:id/pin` |
 | `tournaments` | `id` (`t-` + 10 hex) | configuração, `status`, `round`, `organizer_id` | organizador |
 | `tournament_players` | `(tournament_id, user_id)` | `name`, `deck_id`, **`deck` (JSON `DeckList` congelado)**, `seed`, `dropped` | inscrição, início, drop |
+| `tournament_virtuals` | `(tournament_id, id)` | Sala do Tempo: `name`, `leader`, `deck_id`, `skill`, `seed` dos jogadores virtuais (`id` = `v:17`, usado em `tournament_matches`) | início da Sala do Tempo |
+
 | `supporter_payments` | `id` (`apoiase:<conta>:<mês>` ou transação do Ko-fi) | `email`, `kind`, `tier`, `amount`, `currency`, `paid_at`, `user_id` | consulta à Apoia.se, webhook do Ko-fi |
 | `tournament_quota` | `tournament_id` | `organizer_id`, `created_at`: torneios criados pela cota de apoiador | criação de torneio |
 | `sponsors` | `id` (`sp-` + 8 hex) | `name`, `url`, `offer`, `placements`, `starts_at`, `ends_at`, `sort`, `logo` (BLOB), `logo_type` | admin |
@@ -593,18 +983,25 @@ baixadas quando tocam) + `public/`.
 | `oauth_codes` | `code_hash` | `client_id`, `user_id`, `scopes`, `redirect_uri`, `code_challenge` (S256), `expires_at` (5 min), `used_at`, `token_id` (refresh emitido; revogado se o code for reusado) | consentimento, `/api/oauth/token` |
 | `global_stats_queues` | `queue` (chave da fila na OPTCG Logpose API, ex. `lw`) | `name`, `sort`, `last_modified` (do JSON na API), `fetched_at`, **`body` (JSON `GlobalSnapshot`: Líderes e matchups normalizados)** | sync do meta global (`stats/global.ts`) |
 | `global_stats_history` | `(queue, day)` | `body` (JSON `[[leader, games, wins], …]`): resumo diário dos Líderes de cada fila, para a tendência | sync do meta global (um por dia) |
+| `bot_feedback` | `id` autoincrement | Correções do Bot do Time: `match_id`, `user_id`, `kind` (`mark`/`rating`), `bot_level`, `bot_seat`, `bot_deck`, `leader`, `opp_leader`, `action_index`, `step` (o passo da linha marcado), `turn`, `bot_action` (JSON), `expected` (JSON), **`position` (JSON: a visão do bot na jogada)**, `rating`, `comment`, `status` (`open/test/fixed/dismissed`), `note`, `resolved_at/by` | `POST /api/bot/feedback`, admin |
+| `bot_reports` | `id` autoincrement | Relatório de uma partida contra o Bot do Time (o texto que a mesa monta com os passos marcados como errados): `match_id`, `user_id`, `bot_level`, `bot_deck`, `leader`, `opp_leader`, `rating`, `marks`, **`report` (markdown)**, `used_at/by`, `created_at`; um por pessoa e partida (o reenvio substitui) | `POST /api/bot/feedback`, admin |
+| `meta_profiles` | `deck_id` | Guia (`guide`, markdown) e perfil (`profile`, JSON `DeckProfile`) de um deck do meta salvos pela tela "Bot do Time", por cima dos arquivos de `data/decks/meta` (a semente); `updated_by`, `updated_at` | `PUT /api/bot/profiles/:id` |
+| `monitor_errors` | `id` (impressão digital, 16 hex) | Erros do monitoramento (A2), agrupados: `source` (`server`/`web`), `kind` (`route`, `uncaught`, `rejection`, `window`, `promise`, `render`, `test`), `message`, `stack`, `url` (rota ou caminho, sem query), `status`, `release`, `user_agent`, `count`, `first_seen`, `last_seen`, `resolved_at` (null = aberto; o mesmo erro de novo reabre). Sem conta nem IP; no máximo 500 linhas (saem as mais antigas por `last_seen`). Índice por `last_seen` | hook `onError` (5xx), `watchProcess`, `POST /api/monitor/errors`; admin resolve e apaga |
+| `monitor_sse_hours` | `(hour, channel)` `WITHOUT ROWID` | Canais SSE por hora (UTC, `AAAA-MM-DDTHH`) e canal (`online`/`yonko`): `opened`, `client_closed` (quedas), `server_closed`, `reconnects` (o mesmo lugar em até 2 min), `peak`, `seconds` (duração somada). Somado a cada minuto (o deploy não zera a hora); 30 dias | `SseMetrics.flush` |
 | `sqlite_sequence` | — | interna (autoincrement) | — |
 
 Diagrama das relações principais:
 
 ```
 users 1──n sessions            users 1──n tournaments (organizer_id)
+users 1──1 friend_codes        users n──n users (friendships: user_low, user_high)
 users 1──n api_tokens ──(client_id)──> oauth_clients 1──n oauth_codes
 users 1──n tournament_players n──1 tournaments 1──n tournament_matches ──(match_id)──> matches
 players (owner_hash = user:<id> | sha256(navegador))
 matches 1──2 match_seats ──n match_cards
 match_seats ──(deck_hash)──> deck_lists
-match_seats ──(player_id)──> players
+decks 1──n deck_versions ──(hash)──> deck_lists
+match_seats ──(player_id)──> players 1──1 player_profiles
 decks (owner_hash → players.owner_hash, por convenção, sem FK)
 cards (sem FK; decks e partidas referenciam por id textual)
 ```
@@ -637,7 +1034,7 @@ limite relevante é o tempo das consultas de estatísticas (seção 15).
 | Efeito automatizado (DSL) | **não é gravado**: `buildCardDef` calcula a partir do texto (parser) ou de `CARD_SCRIPTS` em tempo de execução | — |
 | Erratas e correções de fonte | código (`errata.ts`, `source-fixes.ts`), aplicadas ao ler e ao gravar (`fixCard`) | — |
 | Imagem | **não é armazenada**: só a URL em `data.imageUrl`; o navegador baixa do site de origem | URL |
-| Artes alternativas | `data.arts` (`CardArt[]`: `id` = nome do arquivo da imagem, `imageUrl`, `label`); a importação parcial junta às já gravadas (`keepArts`) | JSON |
+| Artes alternativas | `data.arts` (`CardArt[]`: `id` = nome do arquivo da imagem, `imageUrl`, `label`, `spoiler` = coleção do feed de spoilers de onde veio, se veio de um); a importação parcial junta às já gravadas (`keepArts`) | JSON |
 | Arte escolhida no deck | `decks.arts` (número da carta -> `CardArt.id`), fora de `decks.cards` (não muda o `deckHash`) | JSON |
 | Cartas provisórias (antes da primeira importação) | `data/cards/*.json` (750 cartas escritas de memória, `provisional: true`) | JSON `{set, title, provisional, note, cards: CardData[]}` |
 | Tipos conhecidos | `data/card-types.json` (172) | JSON |
@@ -678,8 +1075,14 @@ Fluxo do `npm run cards:import -- [coleções | --all | --file x.json] [--dry-ru
    imagem e artes da primeira fonte com imagem. Fonte que mistura spoilers (Cardkaizoku) só traz coleções confirmadas
    por outra fonte oficial ou pelo banco, e promos que outra fonte tem ou que estão à venda (`products` não vazio).
    Relatório (fonte por coleção, campos completados, divergências) no console e em `card-source-diff.json` ao lado do banco.
-6. `upsertCards(provisional: false, source: 'api:<fonte vencedora>', raw)` numa transação. Cartas oficiais **substituem**
-   provisórias e spoilers; o inverso nunca acontece.
+6. `upsertCards(provisional: false, source: 'api:<fonte vencedora>', raw, artOnly)` numa transação. Cartas oficiais
+   **substituem** provisórias e spoilers; o inverso nunca acontece.
+7. **Impressões de outra coleção** (`artOnly`): a resposta de uma coleção só traz as cartas antigas reimpressas nela com
+   arte nova (SP) sem a impressão original (grupo sem linha `primary` nem `ownSet`). `mapApiResponse` devolve esses
+   números em `artOnly`, com todas as artes em `arts`; `resolveChain` mantém a marca quando nenhuma fonte tem a carta
+   inteira. No `upsertCards`, a carta que já é oficial só ganha as artes novas (`addArts`: dados, imagem e `source` não
+   mudam); a que o banco não tem (ou só como provisória) entra inteira. Uma arte oficial nova tira as de spoiler
+   (`CardArt.spoiler`) da carta, tanto no `addArts` quanto no `keepArts`.
 
 Em produção a importação roda na VPS: manualmente (`node release/server/import-cards.mjs` com o `DB_PATH`
 compartilhado) ou pelo input `import_sets` do workflow (`remote-deploy.sh` chama o importador depois do deploy).
@@ -689,14 +1092,19 @@ compartilhado) ou pelo input `import_sets` do workflow (`remote-deploy.sh` chama
 **Provisórias** (`data/cards`): copiadas de memória antes de a coleção ser importada; entram a cada início
 (`seed`) com `provisional = 1` e são puladas quando a carta já veio da API.
 
-**Spoilers** (coleções ainda não lançadas; hoje EB05 e OP18, `data/spoilers/<set>.json`):
+**Spoilers** (coleções ainda não lançadas; hoje EB06 e OP19, `data/spoilers/<set>.json`):
 
 - Arquivo: `{set, title, release, feed: true, source, url, cards: []}` (`feed: "optcgleaks"` dos arquivos antigos também liga). `cards` aceita cartas escritas à mão
   (mesmo `CardData`), com prioridade sobre o feed; cartas sem id válido (`/^[A-Z]+\d*-\d+$/`), nome ou categoria são
   ignoradas e logadas.
-- Feed: `https://images.optcgleaks.com/<set>/<set>.json`. Só o array `cards` é usado (`sp_cards` e `unknown_id_cards`
-  ficam de fora). Mapeamento em `spoiler-feed.ts`: entidades HTML, `<br>`, `NOTE:` → `notes`, `<Blocker>` → `[Blocker]`,
-  imagem `https://images.optcgleaks.com/<set>/images/<image.id>.webp`, `spoiler: {source: 'optcgleaks.com', url}`.
+- Feed: `https://images.optcgleaks.com/<set>/<set>.json`. As cartas vêm do array `cards` (`unknown_id_cards` fica de
+  fora). Mapeamento em `spoiler-feed.ts`: entidades HTML, aspas tipográficas, `<br>`, `NOTE:` → `notes`, `<Blocker>` →
+  `[Blocker]`, imagem `https://images.optcgleaks.com/<set>/images/<image.id>.webp` (a "Base Art"),
+  `spoiler: {source: 'optcgleaks.com', url}`. As outras imagens de `images` viram `arts` com `spoiler: '<SET>'`
+  ("Alt-Art" → `label` "Alternate Art", "SP Alt-Art" → "SP"). `sp_cards` (cartas reimpressas na coleção com arte nova):
+  a da própria coleção soma a arte à carta; as de outras coleções saem em `extraArts` e `syncSpoilerArts` as põe na
+  carta já gravada (oficial ou não), sem mexer no resto. Uma rodada completa tira as artes de spoiler que o site não
+  traz mais; com uma fonte fora do ar, nada sai.
 - `refreshSpoilerFeeds`: busca a coleção em cada fonte de `SPOILER_SOURCES` (404 = a fonte não tem) e junta com
   `resolveChain`; pula a coleção se já há cartas oficiais dela (menos `P`, que sai carta a carta); resposta vazia ou
   qualquer fonte com erro não apaga nada; grava com `provisional = 1`, `source = 'spoiler:feed:<fonte vencedora>'` e
@@ -705,6 +1113,22 @@ compartilhado) ou pelo input `import_sets` do workflow (`remote-deploy.sh` chama
   `/sets/card/<primeiro id>/` e, achando, busca as demais uma a uma; promos pendentes buscam `/allPromos/`. 404 = "ainda
   não publicada". O que vier passa pela cadeia de `CARD_SOURCES` (as outras fontes só nas coleções que a API publicou)
   e é importado como oficial (`provisional = 0`); a etiqueta SPOILER some sem mexer nos decks (o número não muda).
+- **Lista oficial no lançamento** (`officialList`; `CARD_RELEASE_SOURCE`, padrão ligado): para a coleção que a API não
+  trouxe, com data de lançamento menor ou igual à data de hoje em Brasília (`brasiliaDate`) e ainda sem cartas
+  oficiais. A data vem de `officialReleaseDates` (`<lista>/products/?subcategory=boosters&page=1`, e `decks` para os
+  `ST`: o `datetime` do `<time class="newsDate">` de cada `<li class="linkListColBox">`, pelo código entre colchetes
+  do título), consultada só enquanto há coleção em spoiler esperando; sem a página ou sem a coleção nela, vale o
+  `release` do arquivo de spoilers (`SpoilerSyncResult.releases` traz as duas, e a rodada avisa no log quando
+  divergem). Com a data vencida, `bandaiSource` (`card-sources/bandai.ts`) lê `<lista>/cardlist/` e a página `?series=<id>` da coleção;
+  cada `<dl class="modalCol">` vira uma linha no formato da optcgapi (`parseListRows`: Vida do Líder, poder "-" de
+  Personagem = 0, `[Trigger]` no fim do texto, "−" → "-", "(Alternate Art)"/"(SP)"/"(TR)" no nome das impressões
+  `_p*`) e passa por `mapApiBodies`, como uma resposta da API. A camada da lista entra logo depois da optcgapi em
+  `resolveChain` e a coleção fica em `set_releases`. Sem a CDN própria a fonte não traz imagem nem artes (a lista
+  responde `Cross-Origin-Resource-Policy: same-site`) e `upsertCards(keepImage)` mantém as que a carta tinha. Coleções
+  em `set_releases` continuam sendo procuradas na API (pela primeira carta oficial delas) e relidas da lista a cada
+  rodada; quando a API publica, a importação dela vale e a linha sai. Tráfego por rodada: 1 ou 2 páginas de produtos
+  enquanto há coleção em spoiler com lançamento por vir, e 2 requisições à lista de cartas (com 1 s entre elas)
+  enquanto há coleção lançada esperando a API.
 - Agendamento: dentro do processo da API, 15 s após subir e depois a cada `SPOILER_SYNC` horas (padrão 6, `off`
   desliga). Tráfego: ~2 requisições ao optcgleaks + 2 à optcgapi por rodada (mais uma por carta pendente quando a
   coleção aparece). Também executável à mão: `npm run cards:import -- --spoilers`.
@@ -769,12 +1193,39 @@ pelo servidor ao refazer o replay (`stats/derive.ts`), nunca informado pelo nave
 `hash = sha256("LEADER|4xOP01-016|…")[0:16]`. Guarda a lista no momento da partida, porque o deck salvo pode mudar
 depois. `GET /api/stats/cards?deck=<hash>` usa essa chave.
 
+### `deck_versions` — versões do deck (`decks/versions.ts`)
+
+`upsertDeck` chama `recordDeckVersion`: se o hash da lista nova não é o da última versão do deck, grava a lista em
+`deck_lists` e a versão (ou, se a lista já foi do deck antes, sobe o `seq` e o `saved_at` dela). `GET
+/api/decks/:id/versions` junta essas versões com as listas que só aparecem em `match_seats` (`deck_id` do deck,
+`controller = 'human'`, partidas de antes das versões), ordena pela data (`saved_at`, ou a primeira partida) e devolve,
+da mais nova para a mais antiga (até 50, com `total`): `number`, `leader`, `cards`, `savedAt`, `firstPlayedAt`,
+`lastPlayedAt`, `games`, `wins`, `losses`, `draws` (`matches.winner IS NULL`), `winRate`, `current` (hash igual ao da
+lista salva agora) e `diff` (`deckListDiff` do motor contra a versão anterior: Líder trocado, cartas que entraram e
+que saíram, com as cópias de antes e de depois).
+
 ### `players` — perfil e recompensa
 
 Criado na primeira partida ou consulta. `bounty` só muda na ranqueada entre duas contas distintas:
 `esperado = 1 / (1 + 10^((deles − meu) / 20000))`, `delta = round(2000 × (resultado − esperado))`, nunca abaixo de 0.
 Tiers (`stats/catalog.ts`): East Blue 0–5.000, Paradise até 20.000, Novo Mundo até 50.000, Supernova até 100.000,
 Shichibukai até 250.000, Yonkou acima. `tier` gravado em `match_seats` é o da hora da partida.
+
+### `player_profiles` — perfil público (`profiles/`)
+
+`GET /api/profiles/:id` (pública) monta a página aberta por `/?perfil=<id>`: o cartaz (`players`: nome, `bounty`,
+tier, `ranked_games`, `created_at`), os Líderes mais jogados e o total (`match_seats` do jogador com `controller =
+'human'`), as 10 partidas mais recentes e os decks escolhidos (`decks` com `kind = 'user'` e o mesmo `owner_hash`,
+com as partidas de cada um). As seções desligadas vêm `null`; o dono recebe também `settings` e `mine: true`.
+
+- **Fora de tudo**: partidas de torneio que ainda não terminou (a mesma condição de `hideLiveTournaments` nas
+  estatísticas). Do oponente sai só `oppLeader` e `oppController`, nunca o nome nem o id.
+- **Perfil escondido** (`visible = 0`) e id malformado ou inexistente respondem o mesmo 404 `profileNotFound`; o dono
+  continua vendo a própria página.
+- **Replay** (`GET /api/profiles/:id/matches/:m/replay`, o mesmo arquivo de `matchReplay`): só com `matches` e
+  `replays` ligados no perfil do dono, numa partida dele que o perfil mostra, e contra um bot, contra o próprio dono ou
+  contra alguém com `visible` e `replays` ligados (o replay traz a mão e o deck do oponente). Fora disso, 403
+  `profileReplayHidden` (o campo `replay` da partida já diz se abre).
 
 ### `live_matches` — partidas online em andamento
 
@@ -795,22 +1246,24 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   desconhecido) e confere assinatura, `iss`, `aud = GOOGLE_CLIENT_ID`, `exp`/`iat` (tolerância 60 s), `sub`.
 - **Sessão**: cookie `gg_session` (`HttpOnly; SameSite=Lax; Path=/; Secure` em HTTPS), 60 dias; no banco só
   `sha256(token)`. Login apaga a sessão anterior e as expiradas.
-- **Perfis** (`users.role`): `player`, `streamer` (vê mãos ao assistir, com atraso, e usa o modo transmissão), `organizer` (cria/gerencia torneios), `admin`
+- **Perfis** (`users.role`): `player`, `streamer` (vê mãos ao assistir, com atraso, usa o modo transmissão e troca a logo do playmat), `organizer` (tudo do `streamer`, e cria/gerencia torneios), `admin`
   (gerencia tudo, muda perfis), `dev` (admin + telas de desenvolvimento). `ADMIN_EMAILS` promove a admin no login com
   e-mail verificado. **Judge** não é perfil da conta: é um papel por torneio (`tournament_judges`, seção 12).
 - **Migração do navegador para a conta** (`claimBrowserData`): no primeiro login, decks `user` do `owner_hash` do
   navegador passam para `user:<id>`; o perfil de estatísticas é fundido (partidas reapontadas, perfil do navegador
   apagado se a conta já tinha um).
 - **Privacidade**: o nome da conta Google nunca aparece para outros; o nome público é o de `players.name`.
+- **Time** (`users.team`): marca à parte do perfil e do plano (a sincronização da Apoia.se não a toca): joga contra o Bot do
+  Time, vê a tela "Bot do Time" e envia correções (`isTeam`; admins também, para testar).
 - **Plano de apoio** (`users.supporter_tier`, `supporter_until`, `supporter_source`, `supporter_public`): Grumete,
-  Tripulante, Capitão ou Almirante (`apps/server/src/support/tiers.ts`). Vem da Apoia.se (`support/apoiase.ts`): o
+  Capitão ou Almirante (`apps/server/src/support/tiers.ts`). Vem da Apoia.se (`support/apoiase.ts`): o
   servidor consulta `GET https://api.apoia.se/backers/charges/<e-mail>` no login, em `POST /api/support/apoiase/sync`
   e a cada 6 h para quem tem plano de lá; o plano sai do valor pago no mês e vale até o dia 10 do mês seguinte. Também
   pode vir do webhook do Ko-fi (opcional, `POST /api/support/kofi`) ou ser dado à mão pelo admin.
-  O que cada plano libera: Tripulante,
-  Estatísticas Pro (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e homologação
-  (`ACCESS=supporters`, `support/access.ts`); Capitão e Almirante, 5 torneios por mês de até 64 jogadores
-  (`tournament_quota`); Almirante, inscrição antecipada de 48 h nos torneios do time (`tournaments.priority_until`).
+  O que cada plano libera: Capitão e Almirante,
+  Estatísticas Pro (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e
+  5 torneios por mês de até 64 jogadores (`tournament_quota`); Almirante, inscrição antecipada de 48 h nos torneios
+  do time (`tournaments.priority_until`).
   Admins têm todos os benefícios. Sem nenhuma variável `SUPPORT_*`, nada disso é exigido (estatísticas abertas).
 - **Lojas parceiras** (`sponsors`, logo em BLOB validado pelos bytes, só PNG/JPEG/WebP): `GET /api/sponsors`,
   cadastro em `/api/admin/sponsors`. O torneio do time (`tournaments.official`, `prize`, `sponsor_id`) é marcado só
@@ -833,7 +1286,7 @@ aqui, o desenho:
   cookie; `last_used_at` é gravado no máximo 1×/min por token. O logger do Fastify tem `redact` em
   `req.headers.authorization`.
 - **Rotas liberadas** (`config: { scope }`): `profile` → `/api/auth/me` (resposta reduzida), `/api/players/me`;
-  `decks:read` → `GET /api/decks` (`mine=1` filtra por dono), `GET /api/decks/:id` (os próprios e os prontos);
+  `decks:read` → `GET /api/decks` (`mine=1` filtra por dono; os decks de quem pede trazem a lista `cards`), `GET /api/decks/:id` e `GET /api/decks/:id/versions` (os próprios e os prontos);
   `decks:write` → `POST/PUT/DELETE /api/decks` (o `PUT` aceita `expectedUpdatedAt`/`If-Unmodified-Since` e responde
   409 `deck_conflict` com a versão atual; o resumo dos decks ganhou `deckHash`); `matches:read` →
   `GET /api/players/me/matches` (`matches.ts`: `match_seats` por `player_id`, `since`, `cursor` = `match_id`, até 100),
@@ -861,13 +1314,13 @@ aqui, o desenho:
   `GET /api/matches/:id/replay` (`replayDenied` em `reports/routes.ts`) e devolve `/replay/<id>?t=<token>&embed=1`
   (+ `lang`, `layout`). Token `<exp base 36>.<HMAC-SHA256 base64url de "replay:<id>:<exp>">`, 1 h, segredo em
   `REPLAY_LINK_SECRET` ou `server_keys` (`replay_link`, gerado na primeira vez); conferido com `timingSafeEqual`.
-  `GET /api/replay/:id?t=` (sem `config.scope`: Bearer recebe 403; aberto no `ACCESS=supporters`) confere o token,
+  `GET /api/replay/:id?t=` (sem `config.scope`: Bearer recebe 403) confere o token,
   fecha torneio em andamento (403 `replayTournamentRunning` mesmo com link válido) e responde
   `{ replay, cards, origins }` com só as cartas usadas. `GET /replay/:id` entrega o `index.html` com
   `frame-ancestors 'self' <REPLAY_EMBED_ORIGINS>` e `Referrer-Policy: no-referrer`; um hook `onSend` em `app.ts` põe
   `frame-ancestors 'none'` + `X-Frame-Options: DENY` em toda resposta que não definiu a própria CSP. No web,
-  `embed.ts` lê o endereço e os comandos, `main.tsx` pula o service worker e aplica o `lang` do link, o `AccessGate`
-  não bloqueia o caminho, `ReplayEmbed.tsx` monta a partida (`setupFromReplay` com as cartas recebidas) e a
+  `embed.ts` lê o endereço e os comandos, `main.tsx` pula o service worker e aplica o `lang` do link,
+  `ReplayEmbed.tsx` monta a partida (`setupFromReplay` com as cartas recebidas) e a
   `GameScreen` recebe `embed` (`bare` esconde menu, sair e baixar; `layout` liga a visão do Streamer em pé ou lateral;
   `useEmbedBridge` faz o postMessage `seek/play/pause` ↔ `ready/pos/ended`, conferindo `e.source === parent` e a origem).
 - **Nginx**: `PARTNER_IPS` no `deploy.env` tira os IPs dos parceiros do limite por IP (`geo`/`map` nos scripts de
@@ -925,7 +1378,16 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
    traduz apelidos (`actionFromView`), aplica (`applyAction`), empilha em `data.actions`, regrava `live_matches`,
    **faz broadcast** (um `state` por conexão, cada um com a própria visão).
 4. **Relógio**: 17:30 por jogador, corre só para `actingPlayer`. Um `setTimeout` por sala agenda o próximo vencimento
-   (tempo ou abandono: 2 min sem conexão do jogador da vez). Vencimento aplica a ação `timeout`.
+   (tempo ou abandono: 2 min sem conexão do jogador da vez, `Room.abandonMs`). Vencimento aplica a ação `timeout`.
+   **Partidas de torneio não têm o limite de 2 min** (`abandonMs` = `RoomTournament.disconnectMs`, o tempo que o
+   organizador marcou, ou null: sem derrota automática); ver "Oponente desconectado" nos torneios. A sala guarda
+   desde quando cada jogador está sem conexão, seja a vez de quem for (`gone`, em memória).
+   **Espera da animação**: a cada jogada o servidor calcula quanto a mesa leva animando a passagem de um estado ao
+   outro (`motionHoldMs`, `packages/engine/src/motion.ts`: as mesmas contas do plano de `Motion.tsx`, só pelo estado)
+   e o tempo de quem fica na vez só volta a contar depois disso (`Room.since` no futuro; `clock.hold` diz quanto
+   falta). Vale igual para os dois, com ou sem animação, e sai do estado, não do navegador: ninguém ganha tempo
+   desligando a animação nem pedindo mais espera. A `timeline` guarda a espera de cada ação (4º valor) para a mesa
+   atrasada (`lateClock`).
 5. **Fim**: `phase === 'gameover'` → `finishMatch` refaz o replay (`deriveMatch`), grava em `matches`/`match_seats`/
    `match_cards`/`deck_lists`, atualiza bounty na ranqueada, avisa o torneio (`reportFromGame`). A sala fica 15 min para
    tela de resultado, replay (`GET /replay`, só depois do fim) e revanche; depois o varredor apaga sala e linha.
@@ -936,6 +1398,42 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
    humano, no máximo uma vez a cada 30 s por assento (`TURN_NOTICE_MS`). Só recebe quem está longe do app: sem
    conexão com a sala ou com o app fora da tela, informado pelo navegador em `POST /rooms/:id/focus {t, visible}` a cada
    `visibilitychange` e a cada conexão do SSE (o estado fica só em memória).
+
+### Amigos e convite direto (`friends/`)
+
+- Só entre contas Google. Cada conta tem um código de amigo (`friend_codes`) e o link `/?amigo=CÓDIGO`; a amizade
+  é uma linha de `friendships` por par (pedido pendente → aceito). Pedir de volta a quem já pediu aceita na hora.
+- **Status**: `Lobby.presenceOf(user:<id>)` responde `playing` (lugar numa sala em andamento, contra alguém ou o bot),
+  `online` (sinal do menu, que vem de `GET /api/online/stats` ou `GET /api/friends`, nos últimos 30 s; sala de espera;
+  fila) ou `offline`. As mesas do Yonko entram junto (`YonkoTables.presenceOf`): `playing` na partida em andamento
+  enquanto a pessoa não saiu dela, `online` na sala de espera com o canal aberto. Só amigos aceitos recebem o status,
+  e nunca a sala nem o código.
+- **Convite**: na folha, **Convidar** abre a escolha do formato por cima dela (`InvitePicker`, em `Friends.tsx`; as
+  opções são `InviteOption`, montadas no `Menu.tsx`): 1 contra 1 nas regras
+  da Sala privada e em cada `PLAY_FORMATS`, e a mesa do Yonko. No 1 contra 1, o navegador cria a sala privada com
+  `POST /api/online/rooms` (deck equipado e regras do formato escolhido) e
+  chama `POST /api/friends/:id/invite`. O servidor exige o token do lugar 0 **e** que a conta seja a de quem criou,
+  guarda o convite em memória (até 20 por pessoa, 30 min, só enquanto a sala espera e os dois são amigos) e manda o
+  push da categoria `friends` com `/?convite=CÓDIGO`. Tocar no aviso (ou em **Entrar** na faixa da tela inicial)
+  chama `POST /api/online/rooms/join` com o deck equipado, passando pela confirmação do deck se ela estiver ligada.
+- **Convite para o Yonko**: o mesmo `POST /api/friends/:id/invite`, com `{ tableId, token }` de uma mesa em espera em
+  que a conta tem lugar (qualquer lugar, não só o de quem criou: o código da mesa já está à vista de todos). Pela
+  folha, o navegador usa a mesa em que a pessoa já espera (`GET /api/yonko/active`) ou cria uma com o deck e as
+  regras guardados (`gumgum.yonko.deck` e `gumgum.yonko.rules`); pela sala de espera, o painel `TableFriends` chama
+  a rota para a mesa aberta. O convite (`kind: 'yonko'`) vale enquanto a mesa espera com lugar vago e some para quem
+  já sentou nela; chamar quem já está sentado responde 200 sem aviso. O push leva `/?yonko=CÓDIGO&convite=1`
+  (`friendLink.ts` lê como convite; sem o `convite`, `/?yonko=` continua sendo o link da mesa, que abre a entrada do
+  Yonko). Tocar no aviso ou em **Entrar** chama `POST /api/yonko/tables/join` com o deck do Yonko, sem a confirmação
+  do deck: a sala de espera mostra o deck e a partida só começa depois do "Estou pronto".
+- **Foto**: `GET /api/friends` traz `me` (apelido e foto, como os amigos me veem) e, em cada amigo aceito e em quem
+  mandou um convite, `picture`: o endereço da foto enviada no jogo (`customPictureOf`), ou null. A foto do Google
+  nunca sai daqui. `GET /api/users/:id/picture` abre para o dono, os amigos aceitos e os admins. No navegador,
+  `FriendAvatar` desenha o círculo (foto ou inicial numa cor de carta, aro do status).
+- **Busca**: com `FRIEND_SEARCH_MIN` amigos ou mais, a folha e o painel `TableFriends` mostram o campo de busca
+  (`friendSearch.ts`: todas as palavras da busca no apelido, sem acentos nem maiúsculas). É só no navegador: a lista
+  inteira já veio em `GET /api/friends`.
+- Pedido de amizade e aceite também geram push (`friends`, `/?amigos=1` abre a folha). Endereços lidos em
+  `apps/web/src/friendLink.ts`; a folha e a faixa em `components/Friends.tsx`.
 
 ### Eventos SSE (servidor → navegador)
 
@@ -950,8 +1448,11 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
 | `closed` | `{}` | sala cancelada/expirada (não reconectar) |
 | `ping` | `{}` | a cada 20 s (keep-alive) |
 
-`room` inclui: id, código, fila, formato, torneio (nome, fase, jogo, placar), `status`, `you`, jogadores (nome, bounty,
-tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, total, awaySince}`, `result`, `rematch`.
+`room` inclui: id, código, fila, formato, torneio (nome, fase, jogo, placar e, na sala de torneio, `awayNoticeMs` e
+`abandonMs`), `status`, `you`, jogadores (nome, bounty, tier, Líder, conectado, `awayMs` = há quanto tempo está sem
+conexão, bot), espectadores, `clock {remaining[2], running, total, awaySince, paused, hold}`, `result`, `rematch`. O
+evento `presence` leva `connected[2]`, `away[2]` (os mesmos `awayMs`) e `spectators`; o navegador converte `awayMs`
+para o próprio relógio (`useOnlineGame`: `awaySince`).
 
 ### Espectador ("transmissão")
 
@@ -960,10 +1461,18 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   cada 5 s.
 - `GET /api/online/rooms/:id/watch` abre o SSE do espectador com `viewFor(state, null)`: campo, lixo, Vida virada para
   cima, cartas reveladas e log público. Mãos, decks e Vida virada chegam como `?`.
+- **As mãos na mesa de quem assiste** (visão do Streamer, no desktop; `WatchHand` em `Board.tsx`): cada mão é um leque
+  de cartas **de verso** sempre na tela (dá para ver quantas cartas cada jogador tem, nunca quais), no lugar em que o
+  leque abre para quem transmite: nas bordas esquerda e direita na mesa lateral e, na mesa em pé, só a ponta em cima e
+  embaixo. Quem recebe as mãos (`?hands=1`, o Judge, o replay) vira as cartas para a frente pelo botão "Ver mão" ou
+  clicando no leque (`useOpenHands`); a virada é uma transição CSS que respeita a opção "Animações" (`still`). Na mesa
+  lateral as bordas ficam reservadas para os leques (`--fan-w`) e as zonas ficam mais juntas, perto do meio (espaços
+  de 0,8 a 1 carta entre as colunas, fileira de Vida mais curta); as três caixas de cada jogador no HUD (faixa,
+  contadores de DON!! e botão da mão) têm a mesma altura e a mesma curva.
 - `?judge=1` (**Judge do torneio**, organizador ou admin, via `actsAsJudge`): entra em qualquer sala do torneio (até em
   espera) vendo as duas mãos **ao vivo**, sem atraso (`Connection.judge`, `lateDelay` = 0), com o log inteiro desde o
   começo (toda conexão nova recebe o log do 0). Fora de sala de torneio, `judge` é ignorado. Cada entrada vai para o log do servidor.
-- `?hands=1` (**Streamer**, **Admin** e **Dev**, via `seesHands`, **só onde `Room.handsAllowed`**: partida de torneio
+- `?hands=1` (**Streamer**, **Organizador**, **Admin** e **Dev**, via `seesHands`, **só onde `Room.handsAllowed`**: partida de torneio
   ou sala privada com `RoomData.showHands`, marcado por quem criou em `POST /api/online/rooms {showHands}` e mantido na
   revanche): `extra` = as duas mãos + a carta da Vida sendo olhada. Recusado (403) fora disso (`handsTournamentOnly`) e
   para quem joga a própria partida. A `Room` também garante a regra: sem `handsAllowed`, `hands` é ignorado ao
@@ -999,6 +1508,14 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   ritmo da mesa atrasada sem voltar para a sala velha. O perfil do dono é conferido a cada pedido. A mesa em modo
   transmissão (`Table` com `broadcast`) esconde menus, botões e avisos de erro, esconde o chat se `chat` estiver
   desligado e mostra `PlayHighlight`: a carta de `playCard`, `counter` ou `activate`, grande, por 2,8 s.
+- **Logo de quem transmite no playmat** (mesa lateral da visão do Streamer): o centro do playmat mostra a logo do
+  Uai Uai no Mi (`.lat-center::before`). Os perfis Streamer, Organizador, Admin e Dev trocam por uma logo própria no menu da
+  partida (Playmat → Logo no playmat, `PlaymatLogoField` em `table/TableMenu.tsx`): o navegador reduz a imagem
+  (`playmatLogo` em `picture.ts`: até 512 px no maior lado, PNG ou WebP com a transparência) e
+  `PUT /api/auth/me/playmat-logo` guarda em `users.playmat_logo` (JPEG, PNG ou WebP, até 512 KB, tipo conferido
+  pelos primeiros bytes). A logo é da conta e **só aparece na tela dela**: `User.playmatLogo` vem em `/api/auth/me`
+  (null sem logo ou sem o perfil; a imagem fica guardada se o perfil voltar) e a `Table` põe a classe `custom-logo`
+  e a variável `--lat-logo` na mesa lateral. Os outros espectadores e o replay embutido seguem com a padrão.
 - **Espectador no app**: amplia cartas à vista, abre o descarte e o histórico; o botão **Chat** da faixa do espectador
   silencia o chat dos jogadores só para ele (`localStorage.gumgum.watchChatOff`).
 - Limite **100 espectadores por sala** (429 acima). Espectadores não se identificam: entram só como número.
@@ -1022,6 +1539,32 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
 
 ---
 
+### Mesas do Yonko (`yonko/`)
+
+A mesa de todos contra todos tem sala e rotas próprias, separadas do `Lobby`/`Room` de dois jogadores:
+`yonko/table.ts` (`YonkoTable`: sala de espera, partida, relógio, bots e visões) e `yonko/routes.ts` (`YonkoTables`,
+o mapa das mesas e dos códigos, e as rotas `/api/yonko/...`). O transporte é o mesmo (SSE `events?t=token` e POST com
+o token no corpo); o evento `state` traz `room` (lugares, regras, `problem`, relógio, `player` = o `PlayerId` de quem
+recebe), `view` (`viewFor` do lugar; null na espera), as definições e as linhas do registro que a conexão ainda não
+tem, e `lastAction`.
+
+- **Lugares:** `seats` (4, na sala de espera) e, na partida, `players` (os ocupados, na ordem dos lugares) com
+  `seatOf`. O token identifica o lugar; bots não têm token. `tokenOf(ownerHash, userId)` devolve o lugar de quem já
+  está na mesa (entrar de novo pelo código volta para ele).
+- **Deck:** `tableDeck` lê o deck salvo e chama `yonkoTableDeck` com todas as cartas (relidas no máximo a cada
+  minuto): o deck de 60 como está, ou o deck de teste (`test: true`).
+- **Partida:** `start` sorteia `seed128` e o sal dos apelidos, grava os textos para o motor (`engineTexts`) e
+  `rebuild` cria o jogo (`table` = as regras da mesa) e refaz as ações. O relógio (`remaining`, por jogador) só corre
+  para a pessoa da vez; `tick` aplica `timeout` sem tempo ou depois de `YONKO_ABANDON_MS` sem conexão
+  (`abandoned`). Bots jogam com `chooseSimpleBotAction` sobre a própria visão (`identityAliases`) e a jogada volta
+  por `actionFromView`; sem pessoas na partida, sem espera.
+- **Faxina:** `sweep` (a cada minuto) fecha espera e fim sem ninguém conectado há 30 minutos e partidas sem
+  conexão há 6 horas. `reopen` (quem criou) volta a mesa terminada para a espera com os mesmos lugares.
+- **No app:** `components/Yonko.tsx` (entrada: deck, regras, criar/entrar, mesa local), `components/YonkoOnline.tsx`
+  (sala de espera e mesa online), `components/YonkoRules.tsx` (painel de regras), `game/useYonkoOnline.ts` (o canal
+  e as jogadas) e `components/YonkoTable.tsx` (a mesa, comum à local e à online). A tela `yonko-online` fica em
+  `sessionStorage` (recarregar volta para ela) e `/?yonko=CÓDIGO` abre a entrada com o código preenchido.
+
 ## 12. Torneios
 
 ### Modelo
@@ -1033,7 +1576,8 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   (`registration → running → finished`), `round`, `round_at` (quando a rodada atual foi gerada), `round_wo` (a
   varredura de ausentes da rodada já foi feita), `round_started_at` (quando o organizador **iniciou** a rodada atual:
   as salas abrem e a tolerância conta daqui; null = pareamentos gerados, à espera do início), `auto_start` (com
-  `check_in`: começa sozinho na hora marcada; opção para quando o organizador não está), `max_warnings` (warnings por
+  `check_in`: começa sozinho na hora marcada e as rodadas seguintes saem sozinhas; opção para quando o organizador não
+  está), `auto_hold_round` (rodada completa cuja próxima o início automático deixou à espera e cujo aviso já saiu), `max_warnings` (warnings por
   jogador até o organizador ter de decidir a eliminação; null = sem regra), `checkin_notice` (`starts_at` cujo aviso de check-in já saiu por
   notificação), `late_entry` (inscrição atrasada liberada: `*` = qualquer um, ou o id da conta; null = fechada),
   `organizer_id`.
@@ -1045,8 +1589,11 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   relato do Judge ao organizador). **`tournament_warnings`**: `user_id`, `given_by`, `given_at`, `round`, `match_id`,
   `call_id` (o chamado de origem, se houver), `reason`, `revoked_at`/`revoked_by` (anulado pelo organizador).
   **`tournament_interventions`**: a auditoria do modo manual (`match_id`, `room_id`, `game`, `user_id`, `role` =
-  `admin | dev | organizer | judge` no momento, `kind` = `manual_on | manual_off | undo | judge_action`, `payload` JSON
-  (a ação `judge`/a resposta no lugar do jogador, ou `{ to }` no desfazer), `removed` JSON (as ações desfeitas), `note`, `at`).
+  `admin | dev | organizer | judge` no momento, `kind` = `manual_on | manual_off | judge_action | loss` (e `undo` nos
+  registros antigos: o desfazer do Judge não existe mais), `payload` JSON (a ação `judge`/a resposta no lugar do jogador,
+  ou `{ userId, name }` na derrota aplicada a um desconectado), `removed` JSON (as ações desfeitas, só nos antigos), `note`, `at`).
+  **`tournament_chat`**: o chat do lobby (`user_id`, `name` e `role` = `organizer | judge | player` na hora da
+  mensagem, `text` já censurado, `sent_at`, `removed_at`/`removed_by` da mensagem apagada, que fica na tabela).
 - **`tournament_matches`**: uma linha por série (`best_of`, `wins1`, `wins2`, `result` ∈ `p1 | p2 | bye | none | loss`
   (`none` = derrota dupla: W.O. duplo ou lançada pelo organizador, os dois perdem; `loss` = derrota sem oponente da
   inscrição atrasada, o espelho do bye), nunca empate), `next_first` (quem perdeu começa o próximo jogo), `room_id`
@@ -1062,21 +1609,23 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   nas rotas, `judged()` faz as vezes de `managed()` para o que o Judge pode fazer. O detalhe traz `isJudge` e `judges`.
 - **Chamar o Judge** (`POST …/matches/:m/call {reason?, details?, logIndex?}`, por um dos jogadores, pelo Judge ou pelo
   organizador, com a sala em jogo). O jogador conta o que aconteceu com um toque (`reason` ∈ `CALL_REASONS`: `effect`,
-  `choice`, `misclick`, `stuck`, `rules`, `conduct`, `other`), um texto opcional e a jogada do problema, tocando numa
+  `choice`, `stuck`, `rules`, `conduct`, `other`; `disconnect` vem do aviso de oponente desconectado; `misclick`,
+  "quero voltar a jogada", saiu da tela junto com o desfazer e fica só nos chamados antigos), um texto opcional e a jogada do problema, tocando numa
   linha do próprio histórico (`logIndex`: o log da visão tem as mesmas linhas, na mesma ordem); `Room.playAtLine` acha a
   jogada que gerou a linha e o chamado guarda `play`/`play_turn` e `play_text` (a jogada e as 3 seguintes em texto,
-  porque o Judge pode desfazê-las). Tudo opcional (cliente antigo chama sem nada).
+  como estavam ao chamar). Tudo opcional (cliente antigo chama sem nada).
   `Room.pause(by)` congela a sala (`RoomData.pause`, gravado em `live_matches`: sobrevive a reinício): o relógio de quem
   jogava para (`settle` não desconta, `schedule` não agenda), o abandono não conta, toda jogada é recusada (409
   `roomPaused`); **chat e emotes continuam**. `tournament_calls` ganha o chamado e os Judges + o organizador recebem a
   notificação (`judgeCallBody`, abre `?torneio=…&lobby=1`). `GET …/matches/:m/call` (Judge/organizador): o chamado
-  aberto (`byName`, `byPlayer`, `reason`, `details`, `play`, `playTurn`) e o que o Judge já fez desde então (`undone`,
-  `fixes`, das intervenções). `POST …/matches/:m/resume {outcome?, note?}` (só Judge/organizador): `Room.resume()` volta
-  o relógio de onde parou, dá 2 min novos de abandono e fecha o chamado com o desfecho (`outcome` ∈ `CALL_OUTCOMES`:
-  `no_issue`, `misclick`, `app_fixed`, `app_unfixed`, `rules`, `conduct`, `other`; `other` pede a `note`) e a nota.
+  aberto (`byName`, `byPlayer`, `reason`, `details`, `play`, `playTurn`) e quantas correções o Judge já fez na mesa desde
+  então (`fixes`, das intervenções). `POST …/matches/:m/resume {outcome?, note?}` (só Judge/organizador): `Room.resume()` volta
+  o relógio de onde parou, recomeça do zero a contagem do abandono (onde ela existe) e fecha o chamado com o desfecho
+  (`outcome` ∈ `CALL_OUTCOMES`: `no_issue`, `app_fixed`, `app_unfixed`, `rules`, `conduct`, `disconnect_back`, `other`;
+  `other` pede a `note`; `disconnect_loss` fecha sozinho quando o Judge aplica a derrota e `misclick` é dos chamados antigos) e a nota.
   **Chamado de ajuste da plataforma**: com erro do app (`APP_OUTCOMES`; também quando a correção do Judge termina a
   partida, como `app_fixed`), `fixTicket` (`tournaments/calls.ts`) monta o texto (desfecho, relato do jogador, a jogada
-  apontada com a pergunta, as opções e o histórico, as seguintes, o que o Judge voltou e corrigiu, a nota) e a carta
+  apontada com a pergunta, as opções e o histórico, as seguintes, o que o Judge corrigiu, a nota) e a carta
   suspeita, guardados em `tournament_calls.fix`. Como `match_reports` precisa da partida gravada (o replay),
   `fileFixReports` cria o relato (`source = 'judge'`, `play`, `reporter_id` = o Judge; um por Judge e partida, um segundo
   chamado soma o texto) assim que o jogo da sala do chamado está em `tournament_games` (ao fechar o chamado e em
@@ -1084,8 +1633,8 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   torneio, com "⚖ Chamado de ajuste (Judge)", "Jogada #N" e "📜 Jogadas" (aberta na jogada).
   Web: "Chamar o Judge" abre `CallJudgeSheet` (`Judge.tsx`); o painel do Judge mostra o chamado (`CallBox`, com
   "📜 Ver a jogada", que abre a lista de jogadas destacando a apontada) e o desfecho em botões, com o sugerido marcado
-  (`suggestedOutcome`: depois de voltar jogadas ou corrigir, `app_fixed`, ou `misclick` se o jogador disse que clicou
-  errado e só houve desfazer). O lobby mostra o motivo; as Ocorrências, o motivo, a jogada, o desfecho e o relato aberto. Resultado
+  (`suggestedOutcome`: depois de corrigir a mesa, `app_fixed`; num chamado por oponente desconectado,
+  `disconnect_back`). O lobby mostra o motivo; as Ocorrências, o motivo, a jogada, o desfecho e o relato aberto. Resultado
   lançado, derrota dupla ou desistência numa partida com sala pausada (`releaseRoom`) retoma a sala e fecha o chamado.
   A mesa atrasada desconta as pausas no relógio (`RoomData.pauses`, `lateClock`).
 - **Warnings** (`POST …/players/:userId/warnings {reason, matchId?}`, Judge ou organizador; motivo obrigatório; nunca a
@@ -1094,8 +1643,24 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   decisão **pendente** (`warningsPending` no detalhe) e **`next` recusa (409 `warningsPending`)** até o organizador
   **manter** (`POST …/players/:userId/warnings/keep` → `warnings_reviewed_at`; um warning novo pede decisão de novo),
   **anular** um warning (`DELETE …/warnings/:id`) ou **eliminar** (`drop`). Só o organizador elimina; o Judge relata.
-- **Modo manual** (enquanto nem toda carta faz exatamente o que deveria): quem responde pela partida desfaz jogadas e
-  corrige a mesa, para o jogador não perder por falta de automação. **Quem**: Admin e Dev em qualquer torneio, o
+- **Oponente desconectado** (só nas salas de torneio, `queue === 'tournament'`; a Sala do Tempo é contra o bot e segue
+  com os 2 min). A sala não aplica mais a derrota sozinha: com o oponente sem conexão há `AWAY_NOTICE_MS` (30 s,
+  `room.tournament.awayNoticeMs`), a mesa de quem ficou troca o aviso "desconectou" por um com o botão
+  **⚖ Chamar o Judge** (`OpponentAway` em `Online.tsx`), que abre o chamado na hora com `reason: 'disconnect'` (a partida
+  pausa; os Judges recebem `judgeCallAwayBody`, com o nome de quem saiu). O painel do Judge mostra quem está fora e há
+  quanto tempo (`AwayPlayers` em `Judge.tsx`, pelo `awaySince` de `useOnlineGame`) e ele decide: **esperar** (pausada,
+  o relógio do jogador não corre; retomada, corre) ou **aplicar a derrota** (`POST …/matches/:m/loss {userId, note?}`,
+  Judge ou organizador: `Room.judgeLoss(seat)` encerra o jogo com `timeout`/`abandoned` do jogador, solta a pausa, a
+  auditoria ganha a intervenção `loss`, o chamado aberto fecha com `disconnect_loss` e o jogador recebe
+  `judgeLossBody`). `judgeLoss` só aceita com o jogador ainda sem conexão (409 `playerBackOnline`) e só em sala de
+  torneio (`judgeLossTournamentOnly`). É a derrota **no jogo**: numa série, o resultado entra como o de qualquer jogo.
+  **Opção do organizador** (`tournaments.disconnect_min`, `disconnectMin` no formulário: vazio, o padrão, ou 1 a 30
+  minutos; 400 `invalidDisconnectMin`): com um tempo marcado, a sala leva `disconnectMs` e o jogador que ficar esse
+  tempo desconectado **na própria vez** perde o jogo sozinho (o mesmo mecanismo do abandono das outras filas); o aviso
+  e a decisão do Judge continuam valendo antes disso.
+- **Modo manual** (enquanto nem toda carta faz exatamente o que deveria): quem responde pela partida corrige a mesa e
+  responde no lugar do jogador, para ele não perder por falta de automação. **Não há desfazer**: a rota `…/undo` e
+  `Room.judgeUndo` saíram (pedido dos organizadores: jogada feita não volta). **Quem**: Admin e Dev em qualquer torneio, o
   organizador no dele e os Judges da lista só no torneio deles (`judged()`), sempre com o torneio em `running` e a
   partida da rodada atual em jogo (`liveMatch`): a permissão do Judge acaba sozinha quando o torneio termina ou quando ele
   sai da lista. Só em partidas de torneio (`Room.enterManual` recusa as outras filas, `manualTournamentOnly`), e **os
@@ -1104,7 +1669,7 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
     pelo Judge) e grava `RoomData.manual = {by, name, at}` (sobrevive a reinício; `room.manual` vai para todos, a faixa
     "X está corrigindo a mesa"). `on: false` (`leaveManual`) sai, e a partida continua pausada; `resume` também sai.
   - `GET …/matches/:m/plays` (**não** precisa do modo manual nem pausa a mesa; os jogadores recebem 403): `Room.plays()`
-    devolve **todas** as jogadas, para conferir o que cada jogador fez e escolheu e, no modo manual, até onde voltar:
+    devolve **todas** as jogadas, para conferir o que cada jogador fez e escolheu:
     `plays[]` = `{count, turn, player, action, pending, lines, by?}` (`action` com os uids reais; `pending` = a pergunta
     aberta antes dela, completa: as opções que havia, as cartas vistas, a carta da Vida; `lines` = as linhas do log que
     ela gerou, com as secretas; `by` = o Judge que respondeu no lugar do jogador, de `RoomData.answeredBy`), o `pending`
@@ -1112,30 +1677,25 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
     para prever o deck). As jogadas são registradas pela própria mesa, enquanto ela anda (`rebuild` e `commit`), e não
     refeitas depois: refazer a partida com as cartas como estão no banco naquele momento podia dar outra mesa (uma carta
     corrigida no meio do jogo) e o motor recusava uma jogada gravada ("Aguardando o outro jogador.").
-  - `POST …/matches/:m/undo {seq, to, note}`: `Room.judgeUndo` corta `actions`/`timeline` nas primeiras `to` e chama
-    `rebuild()` (mesmos apelidos, mesma seed: refazer a jogada dá o mesmo resultado, inclusive compras e embaralhamentos).
-    O relógio fica como está. Os clientes recebem o estado com `actionCount` menor e o log encolhe sozinho
-    (`log.from` = o tamanho novo); as mesas atrasadas que passaram do novo fim são refeitas.
   - `POST …/matches/:m/judge-action {seq, player, op | action, note}`: `Room.judgeAct` aplica `{type:'judge', player, op, by}`
     ou, no lugar do jogador, a resposta à pergunta aberta (`JUDGE_ANSWERS`): `choose {uids}` (alvos, bloqueador),
     `answer {yes}` (sim/não, carta da Vida), `option {index}`, `pass` (Counter), `manualDone` ou `endTurn`. As cartas vêm
     pelo apelido da visão do Judge, pela posição de uma carta virada (`~0:life:2`) ou pelo uid de `plays` (as opções de
-    uma escolha podem estar no deck). A resposta fica marcada em `RoomData.answeredBy` (posição → nome; o desfazer tira
-    as marcas que passaram do novo fim). Se a correção terminar a partida, a sala sai da pausa e o chamado fecha.
+    uma escolha podem estar no deck). A resposta fica marcada em `RoomData.answeredBy` (posição → nome). Se a correção
+    terminar a partida, a sala sai da pausa e o chamado fecha.
   - `seq` é a versão da mesa que o Judge viu (409 `boardChanged` se mudou); `note` é obrigatória (≥ 3 caracteres,
-    `manualNoteRequired`) no desfazer e nas correções. Tudo vai para `tournament_interventions`.
+    `manualNoteRequired`) nas correções. Tudo vai para `tournament_interventions`.
   - Web: painel do Judge (`Judge.tsx`) com "📜 Jogadas e escolhas" sempre à mão (`JudgePlays.tsx`, `PlaysSheet`: da mais
     recente para a mais antiga, por turno, com a pergunta, as opções com ✔ no que foi escolhido, as cartas vistas, as
     linhas do log e o aviso quando uma escolha não gerou linha nenhuma; filtro por carta/jogador e "só escolhas"; o texto
     de cada jogada é o `describeReplayAction` dos replays, sobre o pedaço do estado que veio em `plays`), o guia
-    "O que posso fazer como Judge?" e o "🛠 Modo manual" (`ManualTools`): um motivo só para tudo, "Escolher a jogada
-    para voltar" (a mesma lista, com "Voltar para antes desta" em cada jogada), "No lugar de" (`OnBehalf`, conforme o
-    `pending` de `plays`) e as ferramentas por lado (comprar, embaralhar, DON!!) e por carta (mover, K.O., virar,
+    "O que posso fazer como Judge?" e o "🛠 Modo manual" (`ManualTools`): um motivo só para tudo, "No lugar de"
+    (`OnBehalf`, conforme o `pending` de `plays`) e as ferramentas por lado (comprar, embaralhar, DON!!) e por carta (mover, K.O., virar,
     ±1000, dar DON!!). Quem é Judge/organizador e abriu a mesa como espectador comum (lista "Ao vivo") vê
     "⚖ Entrar como Judge" na faixa do espectador. Na página do torneio, cada jogo gravado tem "📜 Jogadas" para o Judge
     e o organizador (o replay gravado refeito no navegador, `playsFromSetup`).
-- **Ocorrências** (`GET …/incidents`, Judge/organizador): chamados (com nota), warnings e intervenções do modo manual
-  (`interventions`: quem, com que papel, o quê, `removedCount`, nota), com nomes.
+- **Ocorrências** (`GET …/incidents`, Judge/organizador): chamados (com nota), warnings e intervenções do Judge na mesa
+  (`interventions`: modo manual e derrotas aplicadas; quem, com que papel, o quê, `removedCount` nos desfazer antigos, nota), com nomes.
 
 ### Início das rodadas e lobby
 
@@ -1150,6 +1710,33 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   quem abriu o chamado (`call.byName`), `calls` (salas pedindo presença) e `warningsPending`. Jogadores recebem `null`
   nesses campos: nunca veem o relógio dos outros.
 
+### Chat do lobby (`tournaments/chat.ts`)
+
+Uma conversa por torneio, mostrada no lobby (`LobbyChat.tsx`; a resposta do lobby traz `chat: true`). A Sala do Tempo
+não tem (`hasLobbyChat`: `chat: false` e as rotas respondem 404 `lobbyChatOff`).
+
+- **Rotas**: `GET /api/tournaments/:id/chat` (pública) devolve `{ rev, post, moderate, max, messages }`, com as últimas
+  `LOBBY_CHAT_WINDOW` (100) mensagens não apagadas (`{ id, userId, name, role, text, at }`); `post` diz se quem pede pode
+  escrever (`ok`) ou por que não (`login`, `participants`, `closed`) e `moderate`, se pode apagar as mensagens dos
+  outros. `POST …/chat { text }` (201) e `DELETE …/chat/:messageId` devolvem a conversa já atualizada.
+- **Quem escreve** (`chatRole`): o organizador (`organizer`), um Judge da lista (`judge`), um inscrito, mesmo eliminado ou
+  desistente (`player`), e um Admin/Dev que não seja nenhum dos três (`judge`). Os outros recebem 403
+  `lobbyChatParticipantsOnly`. O nome é o do perfil público na hora da mensagem. **Quem apaga**: o autor, um Judge ou
+  quem gerencia o torneio (403 `lobbyChatCannotRemove`); a mensagem ganha `removed_at`/`removed_by` e some da conversa.
+- **Texto e ritmo**: os do chat da partida (`online/chat-rules.ts`), com até `LOBBY_CHAT_MAX_LENGTH` (240) caracteres;
+  o ritmo é por conta e por torneio, em memória.
+- **Aberto até quando** (`lobbyChatOpen`): durante as inscrições e o torneio, e por `LOBBY_CHAT_AFTER_MS` (2 h) depois de
+  `finished_at`; depois disso, 409 `lobbyChatClosed` (ler e apagar continuam valendo).
+- **Consulta**: o lobby não tem canal aberto com o servidor, então a tela consulta o chat a cada 2,5 s (`poll`). A
+  conversa de cada torneio fica pronta em memória (`LobbyChat.feed`) com uma versão `rev`, refeita só quando alguém
+  escreve ou apaga (o prefixo sorteado ao subir impede que um reinício repita uma versão antiga). O ETag é
+  `rev:post:moderate`: a consulta sem novidade sai como 304 e custa só a sessão, o torneio e o papel de quem pede. As
+  gravações do chat **não** mexem em `dataVersion` (não invalidam o cache das outras respostas).
+- **Tela**: a partir de 1100 px o chat é uma coluna ao lado das mesas; abaixo disso, uma barra presa embaixo com a
+  última mensagem e a contagem das que chegaram com ela fechada (o que já foi visto fica em
+  `sessionStorage.gumgum.lobbyChatSeen.<torneio>`). A resposta de um envio já traz a conversa, e uma consulta que
+  saiu antes do envio é descartada (`epoch`), para a mensagem não sumir e voltar. Sem animações.
+
 ### Check-in e relógio (`tournaments/clock.ts`)
 
 Torneio com `check_in = 1` (exige `starts_at`): `tournamentTick` roda a cada 5 s no servidor (`registerTournamentRoutes`;
@@ -1159,6 +1746,14 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
 - **Início automático** (só com `auto_start`; sem ele, **o organizador dá o start mesmo com a hora atingida**): em
   `starts_at` (até 1 h depois, se o servidor estava fora do ar; passado isso, o organizador começa à mão), com ≥ 2
   inscritos, `beginTournament` sorteia e grava a rodada 1 entre **todos** os inscritos e `startRound` já a inicia.
+- **Rodadas seguintes sozinhas** (também só com `auto_start`): com o torneio `running` e todas as partidas da rodada
+  atual com resultado (`roundComplete`), o relógio chama `advanceRound` (a mesma lógica de `POST /next`: suíço, top
+  cut, próxima fase ou `finishTournament`) e `startRound` na hora. Antes, `autoNextHold` confere o que segura: relatos
+  do torneio não resolvidos (`match_reports`), chamados de Judge abertos (`tournament_calls`) e warnings à espera da
+  decisão do organizador (`pendingWarnings`). Com algo pendente a rodada fica à espera, o organizador e os Judges
+  recebem um aviso uma vez por rodada (`auto_hold_round`) e o relógio volta a tentar a cada passo: resolvido tudo, a
+  rodada sai sozinha; ou o organizador gera à mão por `next` (que só trava por warnings). `GET /api/tournaments/:id`
+  devolve `autoNextHold` (para Judge e organizador) com os motivos. Sem `auto_start`, o relógio não gera rodadas.
 - **W.O. por ausência**: `round_started_at + tolerance_min` depois de cada rodada **iniciada**, cada partida pendente com placar 0 x 0 é
   conferida: presença = entrou na sala (`p1_in`/`p2_in`, gravado em `play`) ou, na rodada 1, fez check-in. O ausente
   perde (`reported_by = noshow`) e sai (`dropped`); os dois ausentes = `result = none` e os dois saem. A sala em espera
@@ -1166,8 +1761,9 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
   zerar/corrigir depois sem que o W.O. volte. Na chave, `singleNextRound` dá bye a quem avançaria contra uma mesa sem
   vencedor; sem ninguém para avançar, `next` encerra.
 - **Notificações** (para quem ligou os avisos de torneios): check-in aberto (uma vez por `starts_at`, só para quem não
-  confirmou), rodada nova em `start`, `next` e no início automático (oponente e prazo de tolerância, ou bye) e, em
-  `play`, "oponente esperando na sala" para o outro jogador quando a sala do jogo é criada.
+  confirmou), rodada nova em `start`, `next` e no início automático (oponente e prazo de tolerância, ou bye), rodada
+  completa à espera no início automático (para o organizador e os Judges, com os motivos) e, em `play`, "oponente
+  esperando na sala" para o outro jogador quando a sala do jogo é criada.
 - **Atalho da tela inicial**: `GET /api/tournaments/me` (a cada 10 s, só logado) devolve os torneios em que a conta está
   em jogo agora (check-in aberto ou `running`), com a partida da rodada, o oponente, a situação da sala e o prazo.
 
@@ -1288,9 +1884,34 @@ Líder primeiro, quantidade em selo e código; `drawMatchDeck` em `recap/draw.ts
 - O componente, o desenho e os carregadores de imagens, fontes e logo (`recap/assets.ts`, compartilhados com o kit)
   ficam no chunk do kit, carregado só ao abrir.
 
+### Sala do Tempo (`tournaments/chamber.ts`)
+
+Torneio simulado do Time ([`docs/plano-sala-do-tempo.md`](plano-sala-do-tempo.md)): um torneio suíço com
+`tournaments.chamber` (id do preset de `data/chamber/`) e `chamber_size`, cujas vagas que os humanos não ocupam são
+preenchidas no início por **jogadores virtuais** (`tournament_virtuals`: `id` = `v:17`, `leader`, `deck_id`, `skill`,
+`seed`), sorteados pela distribuição de Líderes do preset (`spawnVirtuals`; o deck de cada Líder por `chamberDecks`: o do
+preset, senão o do meta, senão um deck pronto com o Líder, só válidos no formato). Os ids dos virtuais entram em
+`tournament_matches.p1/p2`; `entrants` (inscritos + virtuais, com o deck pronto de cada um) é a lista do pareamento, da
+classificação, do lobby, dos nomes e do kit, enquanto `listPlayers` segue só com os humanos.
+
+- `beginChamber`/`advanceChamber` geram a rodada com todos e, em seguida, `resolveVirtualTables` lança o placar das mesas
+  com dois virtuais (`reported_by = 'sim'`): por jogo, chance = sigmoide(logit(`matchupRate` do preset, 50% sem o par)
+  + 0,6 × (`skill` A − `skill` B)); jogos até a maioria (`simulateSeries`). As mesas com humano ficam pendentes.
+- `POST …/matches/:m/play` com oponente virtual abre `lobby.createBotRoom(…, 'team', tournament)` com o deck do virtual
+  (`queue = 'bot'`; o jogo entra nas estatísticas como partida contra o bot) e `RoomTournament.virtualId`; `finishMatch`
+  reporta o virtual como vencedor/perdedor e `reportFromGame` soma na série. Voltar à mesa devolve o mesmo assento.
+- Rotas: `GET /api/tournaments/chamber/presets` (Time) e `POST /api/tournaments/chamber` (`{ preset, name?, players?,
+  rounds?, topCut?, bo3From?, bo5From? }`; Time, com `ONLINE_BOT_ROOMS` ligado). Quem abriu gerencia (`canManage`); só o
+  Time se inscreve (`chamberTeamOnly`); a sala não se edita (`chamberNoEdit`); basta um inscrito para começar.
+- Detalhe enxuto: só as mesas com humano em cada rodada (`tables`/`virtualTables` na rodada), classificação com os 32
+  primeiros + humanos + oponentes + vizinhos (`standingsTotal`), refs das mesas e da classificação com `virtual` e o
+  Líder, e o bloco `chamber` (preset, distribuição com deck e contagem por Líder, "outros", `botRooms`, `presetMissing`).
+  `listFinished`/`listOpen` ignoram a sala (fora do meta); a lista só a mostra ao Time (`canChamber`).
+
 ---
 
 ## 13. Infraestrutura: build, CI/CD, VPS
+
 
 ### Pacote de produção (`scripts/build-release.sh`)
 
@@ -1314,15 +1935,30 @@ Total 5,1 MB. Roda com `node release/server/index.mjs` em qualquer máquina com 
 push/PR em qualquer branch ──▶ job "test": npm ci → typecheck → npm test → build:release → smoke test
                                            (sobe o pacote, /api/health, /api/decks, index.html, import --dry-run)
                                            → artefato gumgumfight-<sha>.tgz (7 dias)
-push na main ────────────────▶ job "deploy" (environment production,  https://gumgumfight.app)
-push na hmg ─────────────────▶ job "deploy" (environment homologacao, https://gumgumfight.duckdns.org)
-"Run workflow" em outro branch ▶ deploy na homologação (input import_sets opcional)
+PR e "Run workflow" ──────────▶ job "e2e" (em paralelo): npm ci → playwright install chromium webkit → npm run e2e
+                                           → artefato e2e-report (relatório HTML e traces) só quando falha
+push na main ────────────────▶ job "deploy", depois de "test" (environment production,  https://gumgumfight.app)
+"Run workflow" na main ──────▶ o mesmo deploy (input import_sets opcional)
+"Run workflow" em outro branch ▶ só "test" e "e2e": nada é publicado
 ```
+
+O job "e2e" roda uma vez por mudança, no pull request: o push do branch e o push na `main` não o repetem, e o deploy
+não espera por ele (uma falha intermitente dos testes de ponta a ponta não segura a produção). O que isso custa: um
+push direto na `main`, sem PR, é publicado só com os testes de unidade e o smoke test do pacote.
+
+Testes de ponta a ponta (`e2e/`, Playwright, plano em [`plano-testes-e2e.md`](plano-testes-e2e.md)): o `webServer` do
+`e2e/playwright.config.ts` roda `e2e/serve.ts`, que sobe o mesmo `apps/server/src/index.ts` com um banco SQLite novo em
+`e2e/.tmp/<porta>/` (`NODE_ENV=test`, `CARD_IMAGES=off`, `PUSH=off`) servindo `apps/web/dist`. Projetos `desktop`
+(Chromium) e `iphone` (iPhone 13 no WebKit, só os testes `@iphone`; sem WebKit instalado, fora do CI, cai para o
+Chromium com a emulação do iPhone). Um worker, textos pela chave do dicionário pt-BR, erro não tratado na página reprova.
+Os fluxos com dois jogadores abrem outro contexto (`newPlayer()`); o login de teste é o `e2e/support/account-cli.ts`, que
+cria a conta e a sessão no banco temporário com `upsertGoogleUser`/`createSession` e devolve o token para o cookie
+`gg_session` (sem rota de teste no servidor).
 
 Deploy: `scp` do `.tgz` para `~/apps/gumgumfight/releases/<sha>`, `remote-deploy.sh`: grava `GOOGLE_CLIENT_ID`/
 `ADMIN_EMAILS` em `shared/deploy.env`, troca o symlink `current` (atomicamente, `mv -T`), `pm2 startOrReload`,
 espera `/api/health` até 30 s; **se falhar volta o symlink e recarrega a versão anterior**; mantém 5 releases;
-importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/health`. Secrets por environment:
+importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/health`. Secrets do environment `production`:
 `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Variables: `GOOGLE_CLIENT_ID`, `ADMIN_EMAILS`.
 
 ### Produção (VPS Hostinger)
@@ -1340,11 +1976,35 @@ importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/h
 | Banco | `~gumgum/apps/gumgumfight/shared/gumgum.db`; backup diário 04:15 (7 cópias) |
 | Logs | `pm2 logs gumgumfight` (Fastify com logger JSON em produção) |
 
-### Homologação
+### Monitoramento (`monitor/`, `apps/web/src/monitor.ts`, `.github/workflows/uptime.yml`)
 
-Servidor que já roda outros apps (`deploy/setup-vm.sh`): detecta Nginx no host ou Nginx Proxy Manager em Docker,
-instala Node 22 via nvm sem trocar o padrão, cria site separado, `proxy_read_timeout 60s`. Mesmo layout de pastas e
-`deploy.env`. Banco próprio (dados de homologação não vão para produção).
+- **Erros do servidor**: hook `onError` do Fastify (exceção numa rota que vira 5xx; a resposta não muda) e
+  `watchProcess` (exceções sem tratamento). **Do navegador**: `installMonitor()` no `main.tsx` escuta `error` e
+  `unhandledrejection`, e o `ErrorBoundary` relata as telas que caíram; no máximo 10 relatos por página, o mesmo erro
+  uma vez por minuto, sem o barulho de `ResizeObserver`, `Script error.` e extensões; `POST /api/monitor/errors` com
+  `fetch(keepalive)`. A versão do navegador é o nome do arquivo do build (`import.meta.url`); a do servidor, `RELEASE`
+  ou o `VERSION` do pacote.
+- **Agrupamento**: impressão digital = origem + tipo + mensagem e 3 primeiras linhas da pilha, sem números, ids,
+  linha/coluna nem o hash do build. **Limpeza** (`scrub`): sem query string (o `?t=` dos canais leva o token do lugar),
+  sem tokens `ggf_`, sequências longas de hex/base64url nem e-mails.
+- **Canais SSE** (`SseMetrics`): `stream` (`online/routes.ts`) e o canal da mesa (`yonko/routes.ts`) chamam `track`
+  ao abrir; `conn.end()` marca o encerramento como do servidor; o resto é queda. Reconexão = a mesma chave (sala +
+  token; espectador: sala + IP) em até 2 min. Totais desde que o processo subiu em memória; por hora em
+  `monitor_sse_hours`, somados a cada minuto e no `onClose`.
+- **Painel**: Administração → Monitoramento (`components/Monitor.tsx`), atualiza a cada 15 s.
+- **Site fora do ar**: o workflow **Site no ar** roda no GitHub a cada 5 min (de fora da VPS, então pega também a VPS
+  inteira fora). 3 falhas seguidas em `/api/health` (`UPTIME_URL` troca o endereço) → issue "Site fora do ar"
+  (rótulo `site-fora-do-ar`, atribuída ao dono; o run fica vermelho só nessa primeira vez) e, com o secret
+  `ALERT_WEBHOOK_URL`, um POST para Discord/Slack (`{content, text}`) ou ntfy.sh (texto). Na volta: comentário com o
+  tempo fora e a issue fechada. *Run workflow* com uma `url` que falha simula a queda. Complementa o
+  `gumgum-watchdog` da VPS (que reinicia o Nginx, mas não avisa ninguém).
+
+### Servidor que já roda outros apps (alternativa)
+
+Não há ambiente de homologação: o workflow só publica a `main` na produção. O `deploy/setup-vm.sh` continua no
+repositório para quem for instalar o app num servidor compartilhado: detecta Nginx no host ou Nginx Proxy Manager em
+Docker, instala Node 22 via nvm sem trocar o padrão, cria site separado, `proxy_read_timeout 60s`. Mesmo layout de
+pastas e `deploy.env`.
 
 ### Dependências externas em tempo de execução
 
@@ -1467,7 +2127,7 @@ salas contam dentro das 400 do teto geral. As medições não foram feitas na KV
 
 ## 15. Quando e como escalar a VPS
 
-### Sinais para agir (monitorar com `pm2 monit`, `pm2 logs`, `htop`, `GET /api/online/stats`)
+### Sinais para agir (monitorar com Administração → Monitoramento, `pm2 monit`, `pm2 logs`, `htop`, `GET /api/online/stats`)
 
 | Sinal | Limiar sugerido | Ação |
 |---|---|---|
@@ -1547,6 +2207,7 @@ salas contam dentro das 400 do teto geral. As medições não foram feitas na KV
 | `CARD_IMAGES` | `on` | `off` remove as URLs de imagem das respostas |
 | `CARD_API_BASE` | `https://optcgapi.com/api` | importador e sync |
 | `SPOILER_SYNC` | `6` (horas) | `off` desliga; nunca roda em testes |
+| `CARD_RELEASE_SOURCE` | `bandai` | `off`: a coleção só vira oficial quando a optcgapi a publica |
 | `GOOGLE_CLIENT_ID` | vazio (login desligado) | OAuth Web client |
 | `ADMIN_EMAILS` | vazio | contas que viram Admin ao entrar |
 | `ONLINE_BOT_ROOMS` | `on` | transmitir o treino contra o bot (servidor joga pelo bot; exige login) |
@@ -1554,6 +2215,7 @@ salas contam dentro das 400 do teto geral. As medições não foram feitas na KV
 | `PM2_MAX_MEMORY` | `1500M` | só em `shared/deploy.env` da VM: memória em que o pm2 reinicia o app |
 | `PARTNER_IPS` | vazio | só em `shared/deploy.env` da VM: IPs dos servidores de apps parceiros, fora do limite por IP do Nginx |
 | `NODE_ENV` | — | `production` desliga a leitura do `.env`; `test` desliga o sync |
+| `RELEASE` | `VERSION` do pacote (12 primeiros caracteres do commit) ou `dev` | versão mostrada no monitoramento e gravada nos erros do servidor |
 
 ### B. Rotas da API
 
@@ -1567,7 +2229,7 @@ Quem chama, na coluna da direita:
 - **Jogou**: uma das contas da partida (replay de torneio só depois que ele termina).
 - **Organizador**: organizador do torneio (perfil Organizador ou cota de apoiador) ou Admin.
 - **Judge**: Judge do torneio, o organizador ou Admin.
-- **Streamer**: perfil Streamer ou Admin.
+- **Streamer**: perfil Streamer, Organizador ou Admin (`seesHands`: o Organizador tem tudo o que o Streamer tem).
 - **Admin**: perfis Admin e Dev.
 - **Token (scope)**: também aceita um token de parceiro com o scope; as outras rotas respondem 403 `token_not_allowed` a tokens.
 - **Cliente OAuth**: `client_id` + `client_secret` de um app cadastrado.
@@ -1576,9 +2238,9 @@ Quem chama, na coluna da direita:
 | Método | Rota | Descrição | Quem chama |
 |--------|------|-----------|------------|
 | GET | `/api/health` | Verificação de saúde | Pública |
-| GET | `/api/config` | Configurações públicas (imagens, Client ID do Google, chave das notificações, apoio, acesso) | Pública |
-| GET | `/api/access` | Acesso ao site na homologação só para apoiadores (`{ allowed, reason }`) | Pública |
+| GET | `/api/config` | Configurações públicas (imagens, Client ID do Google, chave das notificações, apoio) | Pública |
 | GET | `/api/cards?set=` · `/api/cards/:id` | Cartas (por coleção) e uma carta | Pública |
+| GET | `/api/spoilers/recent` | Spoilers novos: `{ days: 7, cards }`, as cartas ainda não lançadas que entraram no banco nos últimos 7 dias (até 40, da mais nova para a mais antiga), cada uma com `addedAt` (ISO, UTC) | Pública |
 | GET | `/api/coverage` | Cobertura dos efeitos automatizados por coleção | Pública |
 | GET | `/api/translations/pending` | Cartas com tradução automática parcial | Pública |
 | GET | `/api/dev/card-gaps` | Lacunas do leitor: cartas ⚙ por coleção e por parte do leitor, ranking das frases que faltam (até 300) e o número de novas | Dev |
@@ -1590,21 +2252,40 @@ Quem chama, na coluna da direita:
 | POST | `/api/dev/engine-texts/preview` | `{ cardId, text, trigger }`: o que o leitor faria, sem gravar | Dev |
 | PUT · DELETE | `/api/dev/engine-texts/:id` | Grava (`{ text, trigger }`) / apaga o texto para o motor (recusa carta com script e texto igual ao oficial) | Dev |
 | GET | `/card-img/:origin/*` | Imagens das cartas pelo mesmo domínio (em produção o Nginx atende antes) | Pública |
-| PUT · DELETE | `/api/push/subscription` | Liga (`{ subscription, locale, matches, tournaments }`) / desliga (`{ endpoint }`) as notificações do navegador | Navegador |
+| PUT · DELETE | `/api/push/subscription` | Liga (`{ subscription, locale, matches, tournaments, friends }`) / desliga (`{ endpoint }`) as notificações do navegador | Navegador |
 | GET | `/api/auth/me` | Usuário logado (`{ user }` com `role`; `null` sem sessão). Com token: só `{ id, role: 'player' }` e o perfil público | Pública; Token (`profile`) |
 | POST | `/api/auth/google` | Login: `{ credential }` (ID token do Google); abre a sessão em cookie | Pública |
 | POST | `/api/auth/logout` | Sai (apaga a sessão) | Sessão |
 | PUT · DELETE | `/api/auth/me/picture` | Troca a foto da conta (`{ image }` data URL) / volta para a do Google | Sessão |
-| GET | `/api/users/:id/picture` | Foto enviada por um usuário | Dono ou Admin |
+| GET | `/api/users/:id/picture` | Foto enviada por um usuário | Dono, amigo aceito ou Admin |
+| PUT · DELETE | `/api/auth/me/playmat-logo` | Logo de quem transmite no playmat da mesa lateral (`{ image }` data URL) / volta para a padrão | Streamer |
+| GET | `/api/users/:id/playmat-logo` | Logo do playmat enviada por um usuário | Dono (com o perfil que transmite) ou Admin |
 | GET | `/api/admin/users?q=` | Contas e perfis | Admin |
 | PUT | `/api/admin/users/:id/role` | Muda o perfil (`{ role }`; a si mesmo, só para `dev`) | Admin |
 | PUT | `/api/admin/users/:id/supporter` | Plano de apoio dado à mão (`{ tier, until }`) | Admin |
+| PUT | `/api/admin/users/:id/team` | Entra no (ou sai do) Time do bot (`{ team }`) | Admin |
+| GET | `/api/bot/profiles` · `/api/bot/profiles/:id` | Decks do meta (estado do guia e do perfil); um deck com o perfil e o guia (`?leader=`: num deck de jogador, o do deck do meta de mesmo Líder) | Time |
+| PUT | `/api/bot/profiles/:id` | Salva o guia e/ou o perfil (conferido) no banco (`{ guide?, profile? }`; null volta ao arquivo) | Admin |
+| GET | `/api/bot/agent` | O agente fora da partida está ligado | Time |
+| GET | `/api/bot/hand-guess?leader=` | O deck provável do Líder (`{ guess: DeckGuess \| null }`: as cópias esperadas e o Counter, o Evento [Counter] e o [Rush] de cada carta), sem as partidas de quem pede; o bot do navegador deduz a mão do oponente por ele | Público |
+| POST | `/api/bot/profiles/:id/generate` · `/api/bot/matches/:id/review` | Agente: guia → rascunho do perfil; partida do bot x guia → discrepâncias | Admin |
+| POST | `/api/bot/feedback` | Marcações de jogadas (`marks[]`: posição, passo, esperado, comentário; a visão do bot é refeita do replay), a nota (1–5) e o relatório (`report`, markdown) de uma partida contra o bot; devolve `reportId` | Time |
+| GET | `/api/bot/reports?used=0\|1` | Relatórios das partidas | Time |
+| PUT | `/api/bot/reports/:id` | Marca como usado (`{ used }`) | Admin |
+| GET | `/api/bot/reports/package?ids=` | Pacote para o Claude (`{ filename, content }`): os relatórios, o guia e o perfil de cada deck do bot e os replays (até 20) | Time |
+| GET | `/api/bot/feedback?status=` · `/summary` · `/:id` | Caixa de correções; resumo por deck do bot; uma correção com a posição | Time |
+| PUT | `/api/bot/feedback/:id` | Estado e resposta (`{ status, note }`) | Admin |
 | GET | `/api/admin/tutorial?days=` | Funil anônimo das lições do tutorial | Admin |
+| POST | `/api/monitor/errors` | Relato de erro do navegador (`{kind: window\|promise\|render\|test, message, stack?, url?, release?}`, até 16 KB; 20 por IP a cada 10 min, 429 acima) → 204 | Pública |
+| GET | `/api/admin/monitor?resolved=1` | Painel do monitoramento: versão, tempo no ar, memória, erros (abertos; com `resolved=1`, todos) e os canais SSE (abertos agora, desde que subiu e as últimas 48 h) | Admin |
+| POST | `/api/admin/monitor/test-error` | Lança um erro (500) para conferir a captura | Admin |
+| POST · DELETE | `/api/admin/monitor/errors/:id/resolve` · `/api/admin/monitor/errors?all=1` | Marca um erro como resolvido; apaga os resolvidos (ou todos) | Admin |
 | GET · POST · PUT · DELETE | `/api/admin/sponsors`, `/api/admin/sponsors/:id`, `/api/admin/sponsors/:id/logo` | Lojas parceiras | Admin |
 | GET | `/api/admin/support/payments` | Pagamentos recebidos (Apoia.se, Ko-fi) | Admin |
-| GET | `/api/decks?mine=1` | Lista decks com validação; `mine=1`: só os de quem pede | Pública; Token (`decks:read`) |
+| GET | `/api/decks?mine=1` | Lista decks com validação (os de quem pede trazem `cards`); `mine=1`: só os de quem pede | Pública; Token (`decks:read`) |
 | GET | `/api/decks/:id` | Deck + definições das cartas usadas (com token: só os próprios e os prontos) | Pública; Token (`decks:read`) |
 | POST | `/api/decks` | Cria um deck (`{ name, leader, cards, arts? }`) | Navegador; Token (`decks:write`) |
+| GET | `/api/decks/:id/versions` | Versões do deck: o que entrou e saiu de cada lista e as partidas e a taxa de vitória de cada uma (com token: só os próprios e os prontos) | Pública; Token (`decks:read`) |
 | PUT | `/api/decks/:id` | Atualiza um deck (`expectedUpdatedAt` ou `If-Unmodified-Since`: 409 `deck_conflict` se mudou depois) | Dono; Token (`decks:write`) |
 | PUT | `/api/decks/:id/name` | Só o nome | Dono ou Admin |
 | DELETE | `/api/decks/:id` | Apaga um deck | Dono; Token (`decks:write`) |
@@ -1626,20 +2307,52 @@ Quem chama, na coluna da direita:
 | PUT | `/api/reports/:id` | Resolve ou reabre (`{ resolved, note? }`) | Admin; Organizador |
 | GET | `/api/players/me` | Perfil de jogador (nome, recompensa, tier, `apprentice`) | Navegador; Token (`profile`) |
 | PUT | `/api/players/me` | Troca o nome público (`{ name }`) | Navegador |
+| PUT | `/api/players/me/profile` | O que o perfil público mostra (`{ visible?, leaders?, matches?, replays?, decks? }`; `decks`: até 6 ids, só decks de quem pede) | Navegador |
+| GET | `/api/profiles/:id` | Perfil público (cartaz, Líderes, partidas recentes, decks escolhidos; `settings` para o dono). Escondido ou inexistente: 404 | Pública |
+| GET | `/api/profiles/:id/matches/:m/replay` | Replay de uma partida do perfil (dono e, contra pessoa, oponente com os replays liberados) | Pública |
 | GET | `/api/players/me/matches?since=&limit=&cursor=` | Partidas do jogador, mais novas primeiro, paginadas | Sessão; Token (`matches:read`) |
+| GET | `/api/sealed/sets` | Coleções disponíveis no Selado (cartas, Líderes, parte automatizada, vagas e chances do booster) | Pública |
+| GET | `/api/sealed/pools` · POST | Decks selados de quem pede; `{ set }` abre 6 boosters | Navegador |
+| GET | `/api/sealed/pools/:id` · DELETE | Os boosters e o deck de uma abertura | Dono |
+| PUT | `/api/sealed/pools/:id/deck` | Salva o deck (`{ leader, cards }`), conferido contra as cartas abertas | Dono |
+| POST | `/api/sealed/pools/:id/bot` | Deck do bot para o treino no navegador (boosters próprios da mesma coleção; num deck de Draft, o de um bot do pod) | Dono |
+| GET | `/api/draft/active` | O pod de Draft em que quem pede está (esperando ou draftando), ou `null` | Navegador |
+| GET | `/api/draft/cube` | O Cubo em uso: nome, fonte e a lista com o uso de cada carta (ou `null`) | Pública |
+| POST | `/api/draft/pods` | Abre um pod (`{ sets }`: uma coleção, ou várias no Pack Rush draft; `{ cube: true }`: Draft Cubo) | Navegador |
+| POST | `/api/draft/pods/join` | Entra num pod à espera pelo código (`{ code }`) | Navegador |
+| GET | `/api/draft/pods/:id` | O pod como quem pede o vê: lugares, o booster na mão, prazo e escolhas | Quem está no pod |
+| POST | `/api/draft/pods/:id/start` | Começa o draft; os lugares vazios viram bots | Quem criou |
+| POST | `/api/draft/pods/:id/pick` | Fica com uma carta do booster na mão (`{ card }`) | Quem está no pod |
+| POST | `/api/draft/pods/:id/leave` | Sai do pod (no meio do draft, o lugar passa a escolher sozinho) | Quem está no pod |
 | GET | `/api/tutorial/progress` · PUT | Progresso do tutorial (`{ done, dismissed, completed, reset? }`) | Navegador |
 | POST | `/api/tutorial/events` | Evento anônimo de lição (`{ lesson, step?, event }`) | Pública |
+| GET | `/api/daily[?brief=1]` | Desafio do dia: número, enunciado (objetivo, nível, roteiro de ataques, mão revelada, defesa do oponente e texto livre por idioma), a mesa como o jogador a vê (sem `brief`), quantos resolveram, e o resultado, a sequência e os últimos 7 dias de quem pede. Publica o dia na primeira consulta | Pública (com o código do navegador, o resultado de quem pede) |
+| POST | `/api/daily/play` | Tentativa (`{ day, actions }`, as jogadas sobre a visão): o servidor refaz o desafio, joga pelo oponente e devolve `status` (`playing/solved/failed`), a nova visão, o resultado e a sequência. Vale hoje e ontem; grava a tentativa quando ela termina | Navegador |
+| GET | `/api/admin/daily` | A fila: dias publicados (com quantos jogaram e resolveram) e os próximos do catálogo | Admin |
+| GET | `/api/admin/daily/challenges` | Todos os desafios (catálogo e Administração, sem as soluções), com a posição na fila, a data fixa, os Líderes e os dias em que saíram; a fila automática, as datas fixas por vir e os últimos 30 dias publicados com os números (abriram, tentaram, resolveram, média de tentativas) | Admin |
+| POST | `/api/admin/daily/challenges` | Salva um desafio do editor (`{ spec, solution, wrong?, note?, allowManual? }`) depois de conferir (`challengeInvalid`, `challengeDeck`, `challengeBoard`, `challengeManualCards`, `challengeNotSolved`, `challengeWrongSolves`) | Admin |
+| GET | `/api/admin/daily/challenges/:id` | Um desafio inteiro, para editar ou duplicar: o `spec` (sem as listas congeladas) e, nos da Administração, a solução e a linha errada gravadas | Admin |
+| PUT | `/api/admin/daily/challenges/:id` | Troca um desafio da Administração que ainda não saiu (mesmo corpo e mesma conferência do POST; 409 `challengePublished`) | Admin |
+| PUT | `/api/admin/daily/challenges/:id/pin` | Fixa (`{ day }`) ou solta (`{ day: null }`) o dia em que o desafio sai; recusa dia passado (`pinPast`), já publicado (`pinPublished`) ou com outro desafio (`pinTaken`) | Admin |
+| PUT | `/api/admin/daily/queue` | Ordem manual dos que ainda não saíram (`{ order: ids }`); devolve a fila | Admin |
+| DELETE | `/api/admin/daily/challenges/:id` | Apaga um desafio da Administração que ainda não saiu (409 `challengePublished`) | Admin |
 | GET | `/api/stats/meta` | Opções dos filtros: formatos, filas, tiers, Líderes e o perfil de quem pede | Pública; Token (`stats:read`) |
 | GET | `/api/stats` · `/api/stats/trend?weeks=` · `/api/stats/cards?leader=\|deck=` | Totais, Líderes e matchups; tendência semanal; cartas de um Líder. Ranqueada e torneios só com o plano (salvo `mine=1`) | Pública; Token (`stats:read`) |
 | GET | `/api/stats/teaser?format=` | Amostra das Estatísticas Pro para quem não tem o plano | Pública |
 | GET | `/api/stats/decks?leader=` | Decks de um Líder com os filtros de `/api/stats` (`stats/decks.ts`): cartas no deck (partidas com a carta e com 1..4 cópias), deck médio (até 50 cartas) e os 5 decks populares; cada lista pesa pelas partidas | Pública; Token (`stats:read`) |
+| GET | `/api/stats/suggestions?leader=` | Números de um Líder para as sugestões do construtor (roadmap C3), com os filtros de `/api/stats`: partidas e vitórias do Líder; de cada carta, partidas e vitórias com ela no deck e as cópias mais comuns; o Deck médio; `scope` (`casual` ou `all`) e `minGames`. O deck do construtor não é enviado: a comparação roda no navegador (`deckSuggestions` do motor) | Pública; Token (`stats:read`) |
 | GET | `/api/stats/global?queue=` · `/api/stats/global/trend?queue=&weeks=` · `/api/stats/global/compare?queue=&format=` | Meta global (TCG Matchmaking): Líderes e matchups da fila (no formato de `/api/stats`, com `secondGames`/`secondWins`), tendência semanal dos resumos diários e a comparação com as partidas daqui (o que quem pede vê). 404 `globalOff` sem a chave | Pública; Token (`stats:read`) |
 | POST | `/api/admin/stats/global/sync` | Força uma rodada do sync do meta global | Admin |
 | GET | `/api/online/config` · `/api/online/stats` · `/api/online/leaders?format=` | Configuração do online, contadores do menu e Líderes na fila casual | Pública |
 | GET | `/api/online/active` | Partidas em andamento de quem pede (com o token do assento) | Navegador |
+| GET | `/api/friends` | Meu código de amigo, amigos (nome público, recompensa e status `playing`/`online`/`offline`), pedidos recebidos e enviados e convites ainda válidos (`kind`: `room`, sala privada, ou `yonko`, mesa do Yonko). Também me conta como online | Sessão |
+| POST | `/api/friends/requests` | Pede amizade pelo código (`{ code }`); se a outra conta já tinha pedido, vira amizade. 30 pedidos por hora por conta, até 200 amigos | Sessão |
+| POST · DELETE | `/api/friends/:id/accept` · `/api/friends/:id` | Aceita o pedido recebido / recusa, cancela ou desfaz a amizade | Sessão |
+| POST | `/api/friends/:id/invite` | Convida o amigo para a sala privada que acabei de criar (`{ roomId, token }`: lugar de quem criou, sala à espera; push com `/?convite=CÓDIGO`) ou para a mesa do Yonko em que tenho lugar (`{ tableId, token }`: mesa à espera com lugar vago; push com `/?yonko=CÓDIGO&convite=1`). Um convite a cada 15 s por amigo | Sessão + Assento |
+| DELETE | `/api/friends/invites/:code` | Recusa o convite (some da tela inicial; a sala de quem convidou continua) | Sessão |
 | POST | `/api/online/rooms` · `/api/online/rooms/join` · `/api/online/queue` | Cria uma sala privada; entra numa; entra na fila (`{ deckId, format, queue }`; ranqueada exige login) | Navegador |
 | GET · DELETE | `/api/online/queue/:ticket` | Consulta a fila / sai dela | Quem tem o ticket |
-| POST | `/api/online/bot` | Treino contra o bot transmitido (`{ deckId, botDeckId \| random, format, first? }`) | Sessão |
+| POST | `/api/online/bot` | Treino contra o bot transmitido (`{ deckId, botDeckId \| random, format, first?, level?, personality? }`) | Sessão |
 | GET | `/api/online/rooms/:id/events?t=` | Canal SSE do jogador | Assento |
 | POST | `/api/online/rooms/:id/{action,dice,emote,chat,focus,rematch,leave}` | Ação, dado, emote, chat (censurado), presença, revanche, sair | Assento |
 | GET | `/api/online/rooms/:id/replay` | Replay completo da sala (depois do fim; nunca de torneio) | Pública |
@@ -1650,6 +2363,7 @@ Quem chama, na coluna da direita:
 | GET | `/api/broadcast/:key` | O que a tela de transmissão mostra (a chave faz as vezes do login) | Chave |
 | GET | `/api/tournaments` · `/api/tournaments/:id` · `/api/tournaments/:id/lobby` | Torneios, detalhe e lobby (o que quem pede pode fazer vem na resposta) | Pública |
 | GET | `/api/tournaments/me` | Torneios em que a conta está em jogo agora | Sessão |
+| GET · POST · DELETE | `/api/tournaments/:id/chat` · `/chat/:messageId` | Chat do lobby: lê (qualquer pessoa); escreve `{ text }` (inscrito, Judge ou organizador); apaga (o autor, um Judge ou o organizador) | Pública · Sessão |
 | POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou apoiador Capitão/Almirante (cota) |
 | PUT · DELETE | `/api/tournaments/:id` | Edita (só com inscrições abertas) / apaga | Organizador |
 | POST · DELETE | `/api/tournaments/:id/register` · POST `/checkin` | Inscreve ou troca o deck (`{ deckId }`); cancela ou desiste; check-in | Sessão |
@@ -1662,7 +2376,8 @@ Quem chama, na coluna da direita:
 | GET | `/api/tournaments/:id/matches/:m/call` | O chamado aberto (motivo, texto, jogada apontada, o que o Judge já fez) | Judge |
 | POST | `/api/tournaments/:id/matches/:m/manual` | Entra/sai do modo manual (`{ on, note? }`) | Judge (torneio em andamento) |
 | GET | `/api/tournaments/:id/matches/:m/plays` | Todas as jogadas da partida em andamento, com a pergunta aberta e o que foi escolhido (sem a seed) | Judge (torneio em andamento) |
-| POST | `/api/tournaments/:id/matches/:m/undo` · `/judge-action` | Desfaz jogadas (`{ seq, to, note }`); corrige a mesa ou responde no lugar do jogador (`{ seq, player, op \| action, note }`) | Judge (torneio em andamento) |
+| POST | `/api/tournaments/:id/matches/:m/judge-action` | Corrige a mesa ou responde no lugar do jogador (`{ seq, player, op \| action, note }`) | Judge (torneio em andamento) |
+| POST | `/api/tournaments/:id/matches/:m/loss` | Aplica a derrota no jogo ao jogador desconectado (`{ userId, note? }`) | Judge (torneio em andamento) |
 | DELETE | `/api/tournaments/:id/warnings/:w` · POST `/players/:userId/warnings/keep` | Anula um warning; mantém o jogador no limite | Organizador |
 | PUT | `/api/tournaments/:id/matches/:m/result` | Placar da série (`{ wins }` ou `{ result }`) | Organizador |
 | POST | `/api/tournaments/:id/players/:userId/{drop,reinstate}` · PUT `/late` | Tira / devolve um jogador; libera a inscrição atrasada | Organizador |
@@ -1672,7 +2387,6 @@ Quem chama, na coluna da direita:
 | PUT | `/api/support/me` | Aparecer na lista de apoiadores (`{ public }`) | Sessão |
 | POST | `/api/support/apoiase/sync` | Consulta agora o apoio na Apoia.se | Sessão |
 | POST | `/api/support/kofi` | Webhook do Ko-fi (token de verificação no corpo) | Ko-fi (`KOFI_WEBHOOK_TOKEN`) |
-| GET | `/api/internal/supporter?email=` | Plano de uma conta, consultado pela homologação | `INTERNAL_TOKEN` em `Authorization: Bearer` |
 
 Corpos, filtros, erros e o fluxo OAuth dos parceiros estão descritos no `README.md` (seções "API" e "API para parceiros").
 

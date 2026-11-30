@@ -1,5 +1,5 @@
-import { type BotLevel, cardLegality, FORMATS, type PlayerId, playMode, type PlayMode, spoilerRule } from '@gumgum/engine';
-import { type ReactNode, type Ref, useCallback, useEffect, useRef, useState } from 'react';
+import { type BotLevel, type BotPersonality, cardLegality, FORMATS, hasRanked, isFormat, PLAY_FORMATS, type PlayerId, playMode, type PlayMode, spoilerRule } from '@gumgum/engine';
+import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type ActiveRoom,
   api,
@@ -8,6 +8,7 @@ import {
   currentSpoilerSet,
   type DeckSummary,
   type FormatId,
+  isTeam,
   modeLabel,
   type OnlineSeat,
   type QueueKind,
@@ -15,6 +16,7 @@ import {
   type TournamentMine,
   type WatchTarget,
   whyNotPlayable,
+  type YonkoSeatRef,
 } from '../api';
 import jollyRoger from '../assets/jolly-roger.svg';
 import { useAuth } from '../auth';
@@ -27,11 +29,16 @@ import { LiveNow, MetaBlock, TournamentBanner, TournamentsBlock, usePoll } from 
 import { Icon, type IconName } from './Icons';
 import { InstallBanner } from './Install';
 import { LearnBanner } from './LearnBanner';
+import { DailyBanner } from './DailyChallenge';
 import { LeaderArt } from './LeaderArt';
 import { DeckConfirm } from './DeckConfirm';
 import { DeckPicker, RANDOM_DECK } from './DeckPicker';
 import { useFavoriteToggle } from './DeckTile';
-import { LeaderPicker, QueueWait, roomCodeFromUrl, useQueue } from './OnlineMenu';
+import { LeaderPicker, roomCodeFromUrl } from './OnlineMenu';
+import { useAppQueue } from './QueueDock';
+import { rememberRoomDeck } from '../roomDeck';
+import { type FriendLink, FriendInvites, friendsBadge, FriendsSheet, type InviteOption, useFriends } from './Friends';
+import { compactRules, savedDeckId, savedRules as savedYonkoRules, yonkoDeckOf } from './Yonko';
 import { ReplayLoader } from './ReplayLoader';
 import { SupportersList, SupportModal } from './Support';
 import { SponsorsStrip } from './Tournaments';
@@ -44,6 +51,7 @@ const randomSeed = () => Math.floor(Math.random() * 1_000_000);
 const LAST_DECKS = 'gumgum.lastDecks';
 const LAST_FORMAT = 'gumgum.format';
 const LAST_BOT_LEVEL = 'gumgum.botLevel';
+const LAST_BOT_PERSONALITY = 'gumgum.botPersonality';
 const LAST_PRIVATE_RULES = 'gumgum.privateRules';
 const LAST_BOT_RULES = 'gumgum.botRules';
 
@@ -79,15 +87,33 @@ function saveRules(key: string, rules: Rules) {
 function savedBotLevel(): BotLevel {
   try {
     const v = localStorage.getItem(LAST_BOT_LEVEL);
-    return v === 'easy' || v === 'normal' ? v : 'hard';
+    return v === 'easy' || v === 'normal' || v === 'team' ? v : 'hard';
   } catch {
     return 'hard';
   }
 }
 
+/** As opções do estilo do bot: o valor, o rótulo e a explicação (aparece junto, na folha de opções do bot). */
+const BOT_STYLE_OPTIONS = [
+  ['balanced', 'menu.botBalanced', 'menu.botBalancedTitle'],
+  ['aggressive', 'menu.botAggressive', 'menu.botAggressiveTitle'],
+  ['control', 'menu.botControl', 'menu.botControlTitle'],
+  ['cautious', 'menu.botCautious', 'menu.botCautiousTitle'],
+] as const satisfies ReadonlyArray<readonly [BotPersonality, MessageKey, MessageKey]>;
+
+function savedBotPersonality(): BotPersonality {
+  try {
+    const v = localStorage.getItem(LAST_BOT_PERSONALITY);
+    return v === 'aggressive' || v === 'control' || v === 'cautious' ? v : 'balanced';
+  } catch {
+    return 'balanced';
+  }
+}
+
 function savedFormat(): FormatId {
   try {
-    return localStorage.getItem(LAST_FORMAT) === 'egb' ? 'egb' : 'standard';
+    const saved = localStorage.getItem(LAST_FORMAT);
+    return isFormat(saved) ? saved : 'standard';
   } catch {
     return 'standard';
   }
@@ -107,6 +133,115 @@ function DeckArt({ deck, small }: { deck?: DeckSummary; small?: boolean }) {
       colors={deck?.colors}
       size={small ? 'small' : undefined}
     />
+  );
+}
+
+const FIRST_OPTIONS = [
+  ['random', 'menu.firstRandom'],
+  ['0', 'menu.you'],
+  ['1', 'menu.botName'],
+] as const satisfies ReadonlyArray<readonly ['random' | '0' | '1', MessageKey]>;
+
+const BOT_LEVEL_LABEL: Record<BotLevel, MessageKey> = { easy: 'menu.botEasy', normal: 'menu.botNormal', hard: 'menu.botHard', team: 'menu.botTeam' };
+
+/**
+ * Opções do treino contra o bot (quem começa, nível e estilo), numa folha: no card "Contra o bot" fica só o resumo,
+ * para ele não passar da altura dos outros modos.
+ */
+function BotOptions({
+  first,
+  onFirst,
+  level,
+  onLevel,
+  team,
+  personality,
+  onPersonality,
+  teamServer,
+  onClose,
+}: {
+  first: 'random' | '0' | '1';
+  onFirst: (first: 'random' | '0' | '1') => void;
+  level: BotLevel;
+  onLevel: (level: BotLevel) => void;
+  /** Quem é do Time vê o nível Time (o Bot do Time). */
+  team: boolean;
+  personality: BotPersonality;
+  onPersonality: (personality: BotPersonality) => void;
+  /** O Bot do Time vai jogar no servidor (aviso embaixo do nível). */
+  teamServer: boolean;
+  onClose: () => void;
+}) {
+  const t = useT();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const levels: BotLevel[] = team ? ['easy', 'normal', 'hard', 'team'] : ['easy', 'normal', 'hard'];
+  return (
+    <div className="modal-backdrop sheet-backdrop page-sheet centered" onClick={onClose}>
+      <div className="sheet bot-options" role="dialog" aria-modal="true" aria-labelledby="bot-options-title" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <h3 id="bot-options-title">{t('menu.botOptions')}</h3>
+          <button className="zoom-close static" onClick={onClose} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+        <div className="sheet-body">
+          <div className="mode-field">
+            <span className="mode-field-label" id="first-label">
+              {t('menu.whoStarts')}
+            </span>
+            <div className="seg" role="group" aria-labelledby="first-label">
+              {FIRST_OPTIONS.map(([v, label]) => (
+                <button key={v} type="button" className={first === v ? 'on' : ''} aria-pressed={first === v} onClick={() => onFirst(v)}>
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mode-field">
+            <span className="mode-field-label" id="bot-level-label">
+              {t('menu.botLevel')}
+            </span>
+            <div className="seg" role="group" aria-labelledby="bot-level-label">
+              {levels.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={[level === v ? 'on' : '', v === 'team' ? 'team' : ''].join(' ')}
+                  aria-pressed={level === v}
+                  title={v === 'team' ? t('menu.botTeamTitle') : undefined}
+                  onClick={() => onLevel(v)}
+                >
+                  {t(BOT_LEVEL_LABEL[v])}
+                </button>
+              ))}
+            </div>
+            {level === 'team' && teamServer && <p className="muted small mode-hint">{t('menu.botTeamServer')}</p>}
+          </div>
+          {/* O Bot do Time não tem estilo: o dele sai do perfil do deck. */}
+          {level !== 'team' && (
+            <div className="mode-field">
+              <span className="mode-field-label" id="bot-style-label">
+                {t('menu.botStyle')}
+              </span>
+              <div className="bot-styles" role="group" aria-labelledby="bot-style-label">
+                {BOT_STYLE_OPTIONS.map(([v, label, hint]) => (
+                  <button key={v} type="button" className={['bot-style', personality === v ? 'on' : ''].join(' ')} aria-pressed={personality === v} onClick={() => onPersonality(v)}>
+                    <span className="bot-style-name">{t(label)}</span>
+                    <span className="bot-style-hint">{t(hint)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <button type="button" className="btn primary" onClick={onClose}>
+            {t('common.ok')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -279,6 +414,8 @@ export function Menu({
   onStart,
   onBuildDecks,
   onLearn,
+  onSandbox,
+  onDaily,
   onCoverage,
   onStats,
   onOnline,
@@ -287,7 +424,13 @@ export function Menu({
   onTournaments,
   onTournamentMatch,
   onAdmin,
+  onTeamBot,
+  onSealed,
+  onDraft,
+  onYonko,
+  onYonkoOnline,
   dev = false,
+  friendLink,
 }: {
   onStart: (s: GameSetup) => void;
   onOnline: (s: OnlineSeat) => void;
@@ -295,6 +438,10 @@ export function Menu({
   onBuildDecks: (deckId?: string) => void;
   /** Tutorial "Aprender a jogar". */
   onLearn: () => void;
+  /** Sandbox de regras (mesa livre para testar cartas). */
+  onSandbox: () => void;
+  /** Desafio do dia. */
+  onDaily: () => void;
   /** Cobertura das cartas (só para Dev). */
   onCoverage?: () => void;
   onStats: () => void;
@@ -308,8 +455,20 @@ export function Menu({
   onTournamentMatch: (seat: OnlineSeat, tournamentId: string) => void;
   /** Perfis das contas (só para admin). */
   onAdmin?: () => void;
+  /** Tela "Bot do Time" (só para quem é do Time): decks do meta e caixa de correções. */
+  onTeamBot?: () => void;
+  /** Abre o Selado (boosters e deck de 40). */
+  onSealed: () => void;
+  /** Abre a entrada do Draft (pods de coleção, Pack Rush ou Cubo). */
+  onDraft: () => void;
+  /** Abre a sala do Yonko (mesa de todos contra todos); `code`: com o código de uma mesa já preenchido. */
+  onYonko: (code?: string) => void;
+  /** Vai para uma mesa online do Yonko (convite de amigo: a mesa que criei ou em que acabei de sentar). */
+  onYonkoOnline: (seat: YonkoSeatRef) => void;
   /** Funções de desenvolvimento (só para Dev): opções de teste. */
   dev?: boolean;
+  /** Endereço dos amigos (link para adicionar, aviso de pedido ou de convite): ver Friends.tsx. */
+  friendLink?: FriendLink;
 }) {
   const { user, config, notice: authNotice, error: authError } = useAuth();
   const supportOn = Boolean(config?.support);
@@ -323,12 +482,36 @@ export function Menu({
   const [showTests, setShowTests] = useState(false);
   const [showReplay, setShowReplay] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  /** Folha "Amigos": o código já preenchido (link de amigo) e se veio por um link. */
+  const [showFriends, setShowFriends] = useState<{ code?: string; linked?: boolean } | null>(null);
+  /** Convite de amigo à espera dos decks carregarem para entrar na sala. */
+  const [pendingInvite, setPendingInvite] = useState<string | null>(null);
+  /** O mesmo para o convite de uma mesa do Yonko. */
+  const [pendingYonko, setPendingYonko] = useState<string | null>(null);
+  const friends = useFriends(Boolean(user));
   const [deck0, setDeck0] = useState('');
   const [deck1, setDeck1] = useState('');
   const [seed, setSeed] = useState(randomSeed());
   const [first, setFirst] = useState<'random' | '0' | '1'>('random');
-  const [botLevel, setBotLevel] = useState<BotLevel>(savedBotLevel);
+  /** Folha com as opções do bot (quem começa, nível e estilo); no card fica só o resumo. */
+  const [showBotOptions, setShowBotOptions] = useState(false);
+  const closeBotOptions = useCallback(() => setShowBotOptions(false), []);
+  const [savedLevel, setBotLevel] = useState<BotLevel>(savedBotLevel);
+  /** O nível Time (o Bot do Time) só vale para quem é do Time; para os outros, o guardado vira "difícil". */
+  const team = isTeam(user);
+  const botLevel: BotLevel = savedLevel === 'team' && !team ? 'hard' : savedLevel;
+  /** Estilo do bot (D3). O Bot do Time não tem: o estilo dele sai do perfil do deck. */
+  const [botPersonality, setBotPersonality] = useState<BotPersonality>(savedBotPersonality);
+  const personality: BotPersonality | undefined = botLevel === 'team' || botPersonality === 'balanced' ? undefined : botPersonality;
   const [format, setFormat] = useState<FormatId>(savedFormat);
+  /** Coleções disponíveis no Selado (null: ainda não se sabe, ou o servidor é antigo). */
+  const [sealedSets, setSealedSets] = useState<number | null>(null);
+  useEffect(() => {
+    api.sealed
+      .sets()
+      .then((r) => setSealedSets(r.sets.length))
+      .catch(() => setSealedSets(null));
+  }, []);
   const [privateRules, setPrivateRules] = useState<Rules>(() => savedRules(LAST_PRIVATE_RULES));
   const [botRules, setBotRules] = useState<Rules>(() => savedRules(LAST_BOT_RULES));
   const [loading, setLoading] = useState(false);
@@ -342,7 +525,7 @@ export function Menu({
   const [pickingLeader, setPickingLeader] = useState(false);
   // Trocar de formato desfaz a escolha de um Líder que não vale no formato novo.
   useEffect(() => {
-    setCasualLeader((l) => (l && cardLegality(l.id, format) !== 'legal' ? null : l));
+    setCasualLeader((l) => (l && cardLegality(l.id, format, undefined, { category: 'leader' }) !== 'legal' ? null : l));
   }, [format]);
   const [code, setCode] = useState(URL_ROOM_CODE ?? '');
   const userId = user?.id;
@@ -435,7 +618,8 @@ export function Menu({
             /* sem armazenamento */
           }
           const valid = d.filter((x) => canPlay(x, format)).map((x) => x.id);
-          const builtin = d.filter((x) => canPlay(x, format) && x.kind === 'builtin').map((x) => x.id);
+          // Os decks prontos do All Blue só são sugeridos nesse formato.
+          const builtin = d.filter((x) => canPlay(x, format) && x.kind === 'builtin' && (format === 'allblue' || !x.allBlue)).map((x) => x.id);
           setDeck0(valid.includes(last[0]) ? last[0] : (builtin[0] ?? valid[0] ?? ''));
           setDeck1(last[1] === RANDOM || valid.includes(last[1]) ? last[1] : (builtin[1] ?? valid[1] ?? valid[0] ?? ''));
         })
@@ -476,7 +660,13 @@ export function Menu({
     },
     [refreshActive],
   );
-  const { queue, enqueue, cancel } = useQueue(onOnline, fail);
+  // A fila mora na raiz do app (acompanha o jogador pelas telas); a recusa do servidor aparece aqui, junto dos modos.
+  const { queue, enqueue, error: queueError, clearError: clearQueueError } = useAppQueue();
+  useEffect(() => {
+    if (queueError === null) return;
+    fail(queueError);
+    clearQueueError();
+  }, [queueError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -496,14 +686,18 @@ export function Menu({
     try {
       // Sem apelido: um nome que funcione nas frases do log, que são em terceira pessoa ("You kept their hand" não).
       const names: [string, string] = [nickname ?? t('menu.youName'), t('menu.botName')];
-      const pool = decks.filter((d) => playsIn(d, botMode) && d.kind === 'builtin');
+      const builtin = decks.filter((d) => playsIn(d, botMode) && d.kind === 'builtin' && (botMode.format === 'allblue' || !d.allBlue));
+      // O Bot do Time sorteia entre os decks do meta, quando há algum que vale nas regras.
+      const meta = botLevel === 'team' ? builtin.filter((d) => d.meta) : [];
+      const pool = meta.length ? meta : builtin;
       if (deck1 === RANDOM && !pool.length) throw new Error(t('menu.noBuiltinDeck', { format: modeLabel(botMode) }));
       const opp = deck1 === RANDOM ? pool[Math.floor(Math.random() * pool.length)].id : deck1;
       const firstPlayer = first === 'random' ? undefined : (Number(first) as PlayerId);
       let notice: string | undefined;
-      if (broadcasting) {
+      // O Bot do Time joga no servidor sempre que dá (o perfil do deck e o relógio maior ficam lá).
+      if (broadcasting || (botLevel === 'team' && botRooms && user)) {
         try {
-          onOnline(await api.online.botRoom(mine, opp, botMode, firstPlayer));
+          onOnline(await api.online.botRoom(mine, opp, botMode, firstPlayer, botLevel === 'easy' ? undefined : botLevel, personality));
           return;
         } catch (e) {
           // Servidor lotado: o treino roda no navegador, sem transmissão.
@@ -513,11 +707,28 @@ export function Menu({
       }
       try {
         localStorage.setItem(LAST_BOT_LEVEL, botLevel);
+        localStorage.setItem(LAST_BOT_PERSONALITY, botPersonality);
       } catch {
         /* sem armazenamento local */
       }
       const setup = await buildSetup('bot', [mine, opp], names, seed, botMode.format, firstPlayer);
-      onStart({ ...setup, spoilers: botMode.spoilers, botLevel, ...(notice ? { notice } : {}) });
+      // Bot do Time no navegador: o perfil do deck do bot (o do deck do meta, ou, num deck de jogador, o do deck do meta
+      // com o mesmo Líder).
+      const oppLeader = decks.find((d) => d.id === opp)?.leader;
+      const botProfile = botLevel === 'team' ? ((await api.bot.profile(opp, oppLeader).catch(() => null))?.profile ?? undefined) : undefined;
+      // O deck provável do Líder de quem joga (o que o meta joga com ele, sem as partidas da própria pessoa): o bot
+      // deduz a mão do oponente por aqui. Sem rede ou sem deck provável, o bot joga com o modelo fixo.
+      const myLeader = decks.find((d) => d.id === mine)?.leader;
+      const botHandGuess = botLevel !== 'easy' && myLeader ? ((await api.bot.handGuess(myLeader).catch(() => null))?.guess ?? undefined) : undefined;
+      onStart({
+        ...setup,
+        spoilers: botMode.spoilers,
+        botLevel,
+        ...(personality ? { botPersonality: personality } : {}),
+        ...(botProfile ? { botProfile } : {}),
+        ...(botHandGuess ? { botHandGuess } : {}),
+        ...(notice ? { notice } : {}),
+      });
     } catch (e) {
       fail(e);
       setLoading(false);
@@ -541,6 +752,9 @@ export function Menu({
   };
   const privateMode = modeOf(privateRules);
   const botMode = modeOf(botRules);
+  /** Resumo das opções do bot no card: "Difícil · Controle" (o Bot do Time não tem estilo) e quem começa. */
+  const botSummary = [t(BOT_LEVEL_LABEL[botLevel]), ...(botLevel === 'team' ? [] : [t(BOT_STYLE_OPTIONS.find(([v]) => v === botPersonality)![1])])].join(' · ');
+  const firstSummary = t(FIRST_OPTIONS.find(([v]) => v === first)![1]);
   /** O deck é completo e vale nas regras. */
   function playsIn(d: DeckSummary | undefined, mode: PlayMode): d is DeckSummary {
     return Boolean(d && canPlay(d, mode.format, spoilerRule(mode)));
@@ -555,17 +769,20 @@ export function Menu({
   const waiting = active.find((r) => r.status === 'waiting');
   const manualCards = d0?.unscripted ?? 0;
   const onlineBlocked = !onlineDeck || busy || Boolean(playing) || Boolean(queue);
-  const onlineNote = !d0 ? t('menu.pickDeck') : !onlineDeck ? t('menu.deckNotValidIn', { format: fmt }) : playing ? t('menu.finishCurrent') : null;
+  /** Na fila, os outros modos ficam desligados: a partida que chega tiraria o jogador do meio de outra. */
+  const queueNote = queue ? t('wait.inQueueNote') : null;
+  const onlineNote = !d0 ? t('menu.pickDeck') : !onlineDeck ? t('menu.deckNotValidIn', { format: fmt }) : playing ? t('menu.finishCurrent') : queueNote;
   const privateNote = !d0
     ? t('menu.pickDeck')
     : !privateDeck
       ? t('menu.deckNotValidIn', { format: modeLabel(privateMode) })
       : playing
         ? t('menu.finishCurrent')
-        : null;
+        : queueNote;
   /** Cartas de spoiler (ainda não lançadas) no deck: a ranqueada só aceita cartas lançadas. */
   const spoilerCards = d0?.spoilers?.length ?? 0;
   const rankedNote =
+    (!hasRanked(format) ? t('menu.rankedNotInFormat', { format: fmt }) : null) ??
     onlineNote ??
     (!user
       ? t('menu.rankedNeedsLogin')
@@ -602,6 +819,7 @@ export function Menu({
       case 'private':
         return run(async () => {
           const r = await api.online.createRoom(deckId, privateMode, shareHands);
+          rememberRoomDeck(r.roomId, deckId);
           onOnline({ roomId: r.roomId, token: r.token });
         });
       case 'join':
@@ -614,6 +832,89 @@ export function Menu({
   /** Confirma o deck antes (se ligado nas configurações) ou entra direto com o equipado. */
   const ask = (kind: StartKind) => (confirmDeck ? setConfirming(kind) : void start(kind, deck0));
 
+  /** Convite de amigo: entra direto na sala com o deck equipado (ou confirma o deck, se ligado nas configurações). */
+  const joinInvite = (room: string) => {
+    setCode(room);
+    setShowFriends(null);
+    if (confirmDeck || !d0?.valid) {
+      if (d0?.valid) setConfirming('join');
+      else privateCard.current?.scrollIntoView({ block: 'center' });
+      return;
+    }
+    void run(async () => onOnline(await api.online.joinRoom(room, deck0)));
+  };
+  /** O deck que vai para a mesa do Yonko num convite: o da última mesa, ou o primeiro que servir. */
+  const yonkoDeck = useMemo(() => yonkoDeckOf(decks, savedDeckId()), [decks]);
+  /**
+   * Convite para uma mesa do Yonko: senta direto com o deck do Yonko. Não passa pela confirmação do deck: a sala
+   * de espera mostra o deck, deixa trocar, e a partida só começa depois do "Estou pronto".
+   */
+  const joinYonko = (table: string) => {
+    setShowFriends(null);
+    if (!yonkoDeck) return onYonko(table);
+    void run(async () => onYonkoOnline(await api.yonko.join(table, yonkoDeck.id)));
+  };
+  /** Por que o botão Convidar está desligado (null: dá para convidar). */
+  const inviteBlocked = playing ? t('menu.playingOnline') : null;
+  /**
+   * 1 contra 1: as regras da Sala privada como estão escolhidas nela e, depois, cada formato puro e o Livre.
+   * O deck equipado precisa valer no formato.
+   */
+  const duelModes = [privateMode, ...PLAY_FORMATS.map((f) => playMode(f, false))].filter(
+    (m, i, all) => all.findIndex((x) => x.format === m.format && x.spoilers === m.spoilers) === i,
+  );
+  const inviteOptions: InviteOption[] = [
+    ...duelModes.map((m, i) => ({
+      key: `duel:${i}`,
+      group: 'duel' as const,
+      label: modeLabel(m),
+      deck: d0?.name,
+      blocked: playsIn(d0, m) ? null : !d0 ? t('menu.pickDeck') : (whyNotPlayable(d0, m.format, spoilerRule(m))?.split('\n')[0] ?? t('menu.deckNotValidIn', { format: modeLabel(m) })),
+    })),
+    { key: 'yonko', group: 'yonko' as const, label: t('friends.inviteYonko'), deck: yonkoDeck?.name, blocked: yonkoDeck ? null : t('yonko.noDeck') },
+  ];
+  /**
+   * Convidar um amigo no formato escolhido. 1 contra 1: sala privada com o deck equipado nas regras do formato.
+   * Yonko: a mesa em que já espero (ou uma nova, com o deck e as regras da última vez). Depois, o aviso para ele.
+   */
+  const inviteFriend = async (friend: { id: string }, option: string) => {
+    if (option === 'yonko') {
+      if (!yonkoDeck) return;
+      const open = (await api.yonko.active().catch(() => [])).find((a) => a.status === 'waiting');
+      const seat = open ?? (await api.yonko.create(yonkoDeck.id, compactRules(savedYonkoRules())));
+      // A mesa já existe: mesmo se o aviso falhar, a pessoa vai para ela (lá dá para chamar de novo).
+      await api.friends.inviteYonko(friend.id, seat).catch(() => undefined);
+      setShowFriends(null);
+      onYonkoOnline(seat);
+      return;
+    }
+    const mode = duelModes[Number(option.slice('duel:'.length))];
+    if (!mode || !playsIn(d0, mode)) return;
+    const r = await api.online.createRoom(d0.id, mode, false);
+    rememberRoomDeck(r.roomId, d0.id);
+    const seat = { roomId: r.roomId, token: r.token };
+    // A sala já existe: mesmo se o aviso falhar, a pessoa vai para ela (o código continua lá para mandar).
+    await api.friends.invite(friend.id, seat).catch(() => undefined);
+    setShowFriends(null);
+    onOnline(seat);
+  };
+  useEffect(() => {
+    if (!friendLink) return;
+    if (friendLink.open || friendLink.add) setShowFriends({ code: friendLink.add, linked: Boolean(friendLink.add) });
+    if (friendLink.invite) setPendingInvite(friendLink.invite);
+    if (friendLink.yonko) setPendingYonko(friendLink.yonko);
+  }, [friendLink?.at]);
+  useEffect(() => {
+    if (!pendingInvite || !decks.length || !deck0) return;
+    setPendingInvite(null);
+    joinInvite(pendingInvite);
+  }, [pendingInvite, decks.length, deck0]);
+  useEffect(() => {
+    if (!pendingYonko || !decks.length) return;
+    setPendingYonko(null);
+    joinYonko(pendingYonko);
+  }, [pendingYonko, decks.length]);
+
   const queueLive = (kind: QueueKind) =>
     stats ? <Live>{t('menu.queueLive', { n: stats.playing[kind], q: stats.queue[kind][format] })}</Live> : <Live off>{t('menu.counting')}</Live>;
   const openTournaments = (tournaments?.tournaments ?? []).filter((t) => t.status === 'registration').length;
@@ -624,16 +925,25 @@ export function Menu({
   const nav: NavItem[] = [
     { key: 'play', label: t('menu.navPlay'), icon: 'swords', current: true, onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
     { key: 'learn', label: t('menu.navLearn'), icon: 'learn', onClick: onLearn },
+    { key: 'daily', label: t('daily.nav'), icon: 'star', onClick: onDaily },
     { key: 'builder', label: t('menu.navDecks'), icon: 'deck', onClick: () => onBuildDecks() },
     { key: 'tournaments', label: t('menu.navTournaments'), icon: 'crown', onClick: () => onTournaments() },
+    {
+      key: 'friends',
+      label: friendsBadge(friends.data) ? t('friends.navCount', { n: friendsBadge(friends.data) }) : t('friends.nav'),
+      icon: 'user',
+      onClick: () => setShowFriends({}),
+    },
     { key: 'watch', label: t('menu.navWatch'), icon: 'eye', onClick: onWatch },
     { key: 'stats', label: t('menu.navStats'), icon: 'chart', onClick: onStats },
   ];
   const extra: NavItem[] = [
     { key: 'settings', label: t('menu.navSettings'), icon: 'sliders', onClick: () => setShowSettings(true) },
     { key: 'replay', label: t('menu.navReplay'), icon: 'play', onClick: () => setShowReplay(true) },
+    { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: onSandbox },
     ...(supportOn ? [{ key: 'support', label: t('support.nav'), icon: 'heart' as const, onClick: () => setShowSupport(true) }] : []),
     ...(onAdmin ? [{ key: 'admin', label: t('menu.navAdmin'), icon: 'shield' as const, onClick: onAdmin }] : []),
+    ...(onTeamBot ? [{ key: 'teambot', label: t('menu.navTeamBot'), icon: 'bot' as const, onClick: onTeamBot }] : []),
     ...(onCoverage
       ? [{ key: 'coverage', label: newGaps ? t('menu.navCoverageNew', { n: newGaps }) : t('menu.navCoverage'), icon: 'check' as const, onClick: onCoverage }]
       : []),
@@ -709,6 +1019,13 @@ export function Menu({
             }
           />
         )}
+        {!playing && friends.data && friends.data.invites.length > 0 && (
+          <FriendInvites
+            invites={friends.data.invites}
+            onJoin={(i) => (i.kind === 'yonko' ? joinYonko(i.code) : joinInvite(i.code))}
+            onDecline={(room) => void api.friends.declineInvite(room).then(friends.refresh, () => undefined)}
+          />
+        )}
         {playing ? (
           <div className="home-banner" role="status">
             <span className="play-ico">
@@ -744,6 +1061,7 @@ export function Menu({
         )}
 
         <LearnBanner onLearn={onLearn} />
+        <DailyBanner onOpen={onDaily} />
         <InstallBanner />
 
         <section className="deck-strip" aria-label={t('menu.equippedDeck')}>
@@ -766,6 +1084,7 @@ export function Menu({
                     {t('menu.notAllowedIn', { format: fmt })}
                   </li>
                 )}
+                {format === 'allblue' && <li className="home-chip">{t('menu.allBlueChip')}</li>}
                 {d0.unscripted > 0 && (
                   <li className="home-chip" title={t('menu.unscriptedTitle')}>
                     {t('menu.unscriptedChip', { n: d0.unscripted })}
@@ -876,7 +1195,7 @@ export function Menu({
                   <button
                     type="button"
                     className="btn-outline"
-                    disabled={!d0?.valid || busy || code.length !== 6 || Boolean(playing)}
+                    disabled={!d0?.valid || busy || code.length !== 6 || Boolean(playing) || Boolean(queue)}
                     onClick={() => ask('join')}
                   >
                     {t('menu.joinRoom')}
@@ -896,10 +1215,10 @@ export function Menu({
               title={t('menu.vsBot')}
               badge={modeLabel(botMode)}
               desc={t('menu.botDesc')}
-              live={broadcasting && stats ? <Live>{t('menu.botLive', { n: stats.playing.bot })}</Live> : <Live off>{t('menu.botLocal')}</Live>}
-              note={!d0 || botReady ? null : t('menu.bothDecksValid', { format: modeLabel(botMode) })}
+              live={(broadcasting || (botLevel === 'team' && botRooms && user)) && stats ? <Live>{t('menu.botLive', { n: stats.playing.bot })}</Live> : <Live off>{t('menu.botLocal')}</Live>}
+              note={!d0 || botReady ? queueNote : t('menu.bothDecksValid', { format: modeLabel(botMode) })}
               action={loading ? t('common.loading') : t('menu.battle')}
-              disabled={!botReady || loading}
+              disabled={!botReady || loading || Boolean(queue)}
               onAction={() => ask('bot')}
             >
               <button type="button" className="mode-learn" onClick={onLearn}>
@@ -919,42 +1238,21 @@ export function Menu({
                     saveRules(LAST_BOT_RULES, r);
                   }}
                 />
-                <div className="mode-field">
-                  <span className="mode-field-label" id="first-label">
-                    {t('menu.whoStarts')}
+                <button
+                  type="button"
+                  className="pick-btn bot-summary"
+                  onClick={() => setShowBotOptions(true)}
+                  aria-haspopup="dialog"
+                  // O nome diz o que o botão abre e o que está escolhido (sem ele, o leitor de tela só ouviria os valores).
+                  aria-label={`${t('menu.botOptions')}: ${botSummary}, ${t('menu.firstSummary', { who: firstSummary })}`}
+                  title={t('menu.botOptions')}
+                >
+                  <span className="bot-summary-lines">
+                    <span>{interp(t('menu.botSummary'), 'value', <strong>{botSummary}</strong>)}</span>
+                    <span className="bot-summary-sub">{interp(t('menu.firstSummary'), 'who', <strong>{firstSummary}</strong>)}</span>
                   </span>
-                  <div className="seg small" role="group" aria-labelledby="first-label">
-                    {(
-                      [
-                        ['random', 'menu.firstRandom'],
-                        ['0', 'menu.you'],
-                        ['1', 'menu.botName'],
-                      ] as const
-                    ).map(([v, label]) => (
-                      <button key={v} type="button" className={first === v ? 'on' : ''} aria-pressed={first === v} onClick={() => setFirst(v)}>
-                        {t(label)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mode-field">
-                  <span className="mode-field-label" id="bot-level-label">
-                    {t('menu.botLevel')}
-                  </span>
-                  <div className="seg small" role="group" aria-labelledby="bot-level-label">
-                    {(
-                      [
-                        ['easy', 'menu.botEasy'],
-                        ['normal', 'menu.botNormal'],
-                        ['hard', 'menu.botHard'],
-                      ] as const
-                    ).map(([v, label]) => (
-                      <button key={v} type="button" className={botLevel === v ? 'on' : ''} aria-pressed={botLevel === v} onClick={() => setBotLevel(v)}>
-                        {t(label)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                  <Icon name="chevron" size={14} />
+                </button>
                 {botRooms && (
                   <label className={['check', user ? '' : 'disabled'].join(' ')} title={user ? t('menu.broadcastTitle') : undefined}>
                     <input type="checkbox" checked={broadcasting} disabled={!user} onChange={(e) => setBroadcast(e.target.checked)} />
@@ -976,6 +1274,58 @@ export function Menu({
               live={tournaments ? <Live off={!openTournaments && !runningTournaments}>{t('menu.tourLive', { n: openTournaments, running: runningTournaments })}</Live> : <Live off>{t('menu.counting')}</Live>}
               action={t('menu.seeTournaments')}
               onAction={() => onTournaments()}
+            />
+          </div>
+        </section>
+
+        <section className="home-section" aria-labelledby="home-special">
+          <div className="section-head">
+            <h2 className="home-h2" id="home-special">
+              {t('sealed.special')}
+            </h2>
+            <span className="muted">{t('sealed.specialHint')}</span>
+          </div>
+          <div className="mode-grid special">
+            <ModeCard
+              mode="sealed"
+              color="teal"
+              icon="store"
+              kicker={t('sealed.homeKicker')}
+              title={t('sealed.title')}
+              badge={t('sealed.homeBadge')}
+              desc={t('sealed.homeDesc')}
+              chips={[t('sealed.homeChipPacks'), t('sealed.homeChipDeck'), t('sealed.homeChipPlay')]}
+              live={sealedSets === null ? null : <Live off={!sealedSets}>{t('sealed.homeLive', { n: sealedSets })}</Live>}
+              action={t('sealed.homeAction')}
+              onAction={onSealed}
+              disabled={sealedSets === 0}
+            />
+            <ModeCard
+              mode="draft"
+              color="purple"
+              icon="deck"
+              kicker={t('sealed.homeKicker')}
+              title={t('draft.titlePlain')}
+              badge={t('draft.homeBadge')}
+              desc={t('draft.homeDesc')}
+              chips={[t('draft.homeChipPacks'), t('sealed.homeChipDeck'), t('draft.homeChipSource')]}
+              live={sealedSets === null ? null : <Live off={!sealedSets}>{t('sealed.homeLive', { n: sealedSets })}</Live>}
+              action={t('draft.homeAction')}
+              onAction={onDraft}
+              disabled={sealedSets === 0}
+            />
+            <ModeCard
+              mode="yonko"
+              color="red"
+              icon="crown"
+              kicker={t('yonko.homeKicker')}
+              title={t('yonko.title')}
+              badge={t('yonko.homeBadge')}
+              desc={t('yonko.homeDesc')}
+              chips={[t('yonko.homeChipPlayers'), t('yonko.homeChipDeck'), t('yonko.homeChipBots')]}
+              live={null}
+              action={t('yonko.homeAction')}
+              onAction={() => onYonko()}
             />
           </div>
         </section>
@@ -1006,9 +1356,35 @@ export function Menu({
         </div>
       </footer>
 
-      {queue && <QueueWait queue={queue} onCancel={cancel} />}
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {showSupport && <SupportModal onClose={() => setShowSupport(false)} />}
+      {showFriends && (
+        <FriendsSheet
+          loggedIn={Boolean(user)}
+          data={friends.data}
+          failed={friends.failed}
+          refresh={friends.refresh}
+          initialCode={showFriends.code}
+          linked={showFriends.linked}
+          inviteOptions={inviteOptions}
+          onInvite={inviteFriend}
+          inviteBlocked={inviteBlocked}
+          onClose={() => setShowFriends(null)}
+        />
+      )}
+      {showBotOptions && (
+        <BotOptions
+          first={first}
+          onFirst={setFirst}
+          level={botLevel}
+          onLevel={setBotLevel}
+          team={team}
+          personality={botPersonality}
+          onPersonality={setBotPersonality}
+          teamServer={botRooms && Boolean(user)}
+          onClose={closeBotOptions}
+        />
+      )}
       {showTests && <TestOptions seed={seed} onSeed={setSeed} onClose={() => setShowTests(false)} />}
       {showReplay && <ReplayLoader load={loadReplay} onStart={onStart} onClose={() => setShowReplay(false)} />}
 
