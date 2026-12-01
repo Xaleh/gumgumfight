@@ -3,7 +3,6 @@
 
 import type { CardData, CardDef } from '@gumgum/engine';
 import type { CoachEntry, LiveRoom, RoomDecks } from '../../api';
-import type { EffectiveLayout } from '../../game/boardLayout';
 import type { CoachMark } from '../../game/botReport';
 import { useT } from '../../i18n';
 import { CoachPanel } from '../CoachPanel';
@@ -41,8 +40,6 @@ export function TableSidePanels({
   coachReport,
   toggleMark,
   updateMark,
-  wideBoard,
-  layout,
 }: {
   game: TableGame;
   kind: TableKind;
@@ -76,9 +73,6 @@ export function TableSidePanels({
   coachReport: string;
   toggleMark: (index: number, step: number) => void;
   updateMark: (index: number, step: number, patch: Partial<Pick<CoachMark, 'alt' | 'why'>>) => void;
-  /** Mesa larga (layout por blocos) e o layout em vigor. */
-  wideBoard: boolean;
-  layout: EffectiveLayout;
 }) {
   const { state, human } = game;
   const t = useT();
@@ -189,8 +183,8 @@ export function TableSidePanels({
             <CoachPanel state={state} entries={coachEntries} marks={marks} report={coachReport} onToggle={toggleMark} onUpdate={updateMark} />
           ) : (
             <>
-              {(!wideBoard || (layout.hover.show && layout.hover.position === 'panel')) && <CardDetail state={state} uid={detailUid} />}
-              {(!wideBoard || (layout.log.show && layout.log.position === 'panel')) && <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} />}
+              <CardDetail state={state} uid={detailUid} />
+              <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} />
             </>
           )}
         </aside>

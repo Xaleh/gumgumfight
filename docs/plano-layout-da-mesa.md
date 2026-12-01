@@ -1,8 +1,10 @@
 # Layout da mesa configurável (proposta)
 
-> Status: **implementado** (`WideBoard.tsx`, `BoardLayoutEditor.tsx`, `game/boardLayout.ts`; ver a seção "Layout da mesa (desktop)" em `documentacao-tecnica.md`). Este documento é a proposta que guiou a implementação; o protótipo da tela: https://claude.ai/artifact/JJvoLdEjZ7gNMZfAqB468j
+> Status: **substituído pelos quatro modelos prontos** (ver as notas abaixo). Foi implementado em `WideBoard.tsx`, `BoardLayoutEditor.tsx`, `game/boardLayout.ts`; ver a seção "Layout da mesa (desktop)" em `documentacao-tecnica.md`). Este documento é a proposta que guiou a implementação; o protótipo da tela: https://claude.ai/artifact/JJvoLdEjZ7gNMZfAqB468j
 >
-> Mudou depois: a mesa larga deixou de ser o padrão do desktop. O padrão voltou a ser a mesa clássica (a `Board.tsx` deitada, cada lado numa faixa só e a mão embaixo), e a mesa larga descrita aqui é a opção de quem quer personalizar (predefinições e blocos em Configurações › Layout da mesa).
+> Mudou depois: a mesa larga deixou de ser o padrão do desktop. O padrão voltou a ser a mesa clássica (a `Board.tsx` deitada, cada lado numa faixa só e a mão embaixo).
+>
+> Mudou de novo (dezembro de 2026): **os ajustes por bloco saíram**. Com tantas combinações não dava para garantir que nenhuma zona vazasse da própria área, e a tela de opções ficou carregada. No lugar ficaram quatro modelos prontos, de proporções fixas: a clássica e três variações da mesa em pé (`UprightBoard.tsx`, que substituiu a `WideBoard.tsx`): mão embaixo, Líder à frente e mão na lateral. O que vale hoje está na seção "Layout da mesa (desktop)" de `documentacao-tecnica.md`; o que segue abaixo é o registro da proposta original.
 
 Duas coisas, que andam juntas:
 

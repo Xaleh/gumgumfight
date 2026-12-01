@@ -7,7 +7,7 @@ import { ConnectedApps } from './components/ConnectedApps';
 import { Flag } from './components/Flags';
 import { InstallButton } from './components/Install';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
-import { type BoardLayout, type BoardStyle, DEFAULT_LAYOUT, DEFAULT_STYLE, parseLayout, parseStyle } from './game/boardLayout';
+import { type BoardStyle, DEFAULT_STYLE, parseStyle } from './game/boardLayout';
 import { DEFAULT_LOCALE, detectLocale, I18nProvider, isLocale, type Locale, LOCALES, type MessageKey, useT } from './i18n';
 import { notificationPermission, pushSupport, syncPush, useInstallMode, wakeLockSupported } from './pwa';
 
@@ -64,10 +64,8 @@ export interface Settings {
   streamerPlaymat: Playmat;
   /** Partida no desktop: o painel lateral (histórico e decklist) aberto; fechado, a mesa ocupa a tela toda. */
   sidePanel: boolean;
-  /** Partida no desktop: a mesa clássica (padrão) ou a mesa larga, personalizada pelo `boardLayout`. */
+  /** Partida no desktop: a mesa padrão ou um dos três modelos da mesa em pé; ver `game/boardLayout.ts`. */
   boardStyle: BoardStyle;
-  /** Partida no desktop, mesa larga: bloco a bloco (tamanho, posição, o que aparece); ver `game/boardLayout.ts`. */
-  boardLayout: BoardLayout;
   /** Volume dos efeitos sonoros (0 = mudo … 1). */
   sfxVolume: number;
   /** Volume da música de fundo (0 = mudo … 1). */
@@ -108,7 +106,6 @@ const EDITABLE: Editable[] = [
   'streamerPlaymat',
   'sidePanel',
   'boardStyle',
-  'boardLayout',
   'sfxVolume',
   'musicVolume',
   'keepAwake',
@@ -145,7 +142,6 @@ const DEFAULTS: Settings = {
   streamerPlaymat: 'navy',
   sidePanel: true,
   boardStyle: DEFAULT_STYLE,
-  boardLayout: DEFAULT_LAYOUT,
   sfxVolume: 0.2,
   musicVolume: 0.2,
   keepAwake: true,
@@ -232,8 +228,8 @@ function loadSaved(): Settings {
       sidePanel: saved.sidePanel !== false,
       confirmActions: saved.confirmActions !== false,
       shortcuts: saved.shortcuts === true,
-      boardStyle: parseStyle(saved.boardStyle, saved.boardLayout),
-      boardLayout: parseLayout(saved.boardLayout),
+      // `boardLayout`: os blocos da mesa montada peça a peça, de antes dos modelos prontos (só para converter).
+      boardStyle: parseStyle(saved.boardStyle, (saved as { boardLayout?: unknown }).boardLayout),
       serverImages: false,
       pushKey: null,
       sfxVolume: volume(saved.sfxVolume, DEFAULTS.sfxVolume),
