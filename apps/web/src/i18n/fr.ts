@@ -168,6 +168,7 @@ export default {
   'settings.boardLayout': 'Disposition de la table',
   'settings.boardLayoutHint': 'Sur ordinateur : choisissez parmi quatre modèles de table. Sur téléphone, la table reste la même.',
   'settings.boardLayoutBtn': 'Choisir',
+  'settings.boardLayoutMobile': 'Sur ordinateur uniquement : sur téléphone, la table reste la même.',
   'game.layoutBtn': 'Disposition de la table',
   'layout.title': 'Disposition de la table',
   'layout.models': 'Modèles de table',

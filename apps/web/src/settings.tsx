@@ -6,6 +6,7 @@ import { BoardLayoutEditor } from './components/BoardLayoutEditor';
 import { ConnectedApps } from './components/ConnectedApps';
 import { Flag } from './components/Flags';
 import { InstallButton } from './components/Install';
+import { useMediaQuery } from './components/table/shared';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
 import { type BoardStyle, DEFAULT_STYLE, parseStyle } from './game/boardLayout';
 import { DEFAULT_LOCALE, detectLocale, I18nProvider, isLocale, type Locale, LOCALES, type MessageKey, useT } from './i18n';
@@ -772,12 +773,22 @@ export function SettingsModal({ onClose, focus }: { onClose: () => void; focus?:
   }, [focus]);
   /** Layout da mesa: a tela de personalização por cima das configurações (Esc fecha só ela). */
   const [layoutOpen, setLayoutOpen] = useState(false);
+  /**
+   * O layout da mesa só vale no desktop (a mesma largura em que a partida o usa, ver `layoutChoice` em
+   * `Table`): no celular a opção fica desabilitada e a tela de personalização não abre.
+   */
+  const layoutAvailable = useMediaQuery('(min-width: 1000px)');
+  const layoutShown = layoutOpen && layoutAvailable;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !layoutOpen && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !layoutShown && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, layoutOpen]);
-  if (layoutOpen) return <BoardLayoutEditor onClose={() => setLayoutOpen(false)} />;
+  }, [onClose, layoutShown]);
+  // A tela estreitou com a personalização aberta: ela fecha (não volta sozinha se a tela alargar de novo).
+  useEffect(() => {
+    if (!layoutAvailable) setLayoutOpen(false);
+  }, [layoutAvailable]);
+  if (layoutShown) return <BoardLayoutEditor onClose={() => setLayoutOpen(false)} />;
   return (
     <div className="modal-backdrop sheet-backdrop page-sheet centered" onClick={onClose}>
       <div className="sheet settings-sheet" role="dialog" aria-label={t('settings.dialog')} onClick={(e) => e.stopPropagation()}>
@@ -831,8 +842,12 @@ export function SettingsModal({ onClose, focus }: { onClose: () => void; focus?:
             <OptionRow title={t('settings.coachTips')} hint={t('settings.coachTipsHint')}>
               <Switch on={s.coachTips} label={t('settings.coachTips')} onChange={(on) => s.update({ coachTips: on })} />
             </OptionRow>
-            <OptionRow title={t('settings.boardLayout')} hint={t('settings.boardLayoutHint')}>
-              <button type="button" className="btn small" onClick={() => setLayoutOpen(true)}>
+            <OptionRow
+              title={t('settings.boardLayout')}
+              hint={t(layoutAvailable ? 'settings.boardLayoutHint' : 'settings.boardLayoutMobile')}
+              disabled={!layoutAvailable}
+            >
+              <button type="button" className="btn small" disabled={!layoutAvailable} onClick={() => setLayoutOpen(true)}>
                 {t('settings.boardLayoutBtn')}
               </button>
             </OptionRow>

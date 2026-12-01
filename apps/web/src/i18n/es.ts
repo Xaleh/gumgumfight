@@ -168,6 +168,7 @@ export default {
   'settings.boardLayout': 'Diseño de la mesa',
   'settings.boardLayoutHint': 'En el ordenador: elige entre cuatro modelos de mesa. En el móvil la mesa sigue igual.',
   'settings.boardLayoutBtn': 'Elegir',
+  'settings.boardLayoutMobile': 'Solo en el ordenador: en el móvil la mesa sigue igual.',
   'game.layoutBtn': 'Diseño de la mesa',
   'layout.title': 'Diseño de la mesa',
   'layout.models': 'Modelos de mesa',
