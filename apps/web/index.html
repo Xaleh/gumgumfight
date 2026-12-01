@@ -11,6 +11,8 @@
         var theme = 'system';
         try {
           theme = JSON.parse(localStorage.getItem('gumgum.settings') || '{}').theme || 'system';
+          // Os padrões de dez/2026 (PLAYER_DEFAULTS em src/settings.tsx) voltam o tema para "Automático" uma vez.
+          if (localStorage.getItem('gumgum.playerDefaults') !== '2026-12') theme = 'system';
         } catch (e) {}
         if (theme !== 'light' && theme !== 'dark') {
           theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

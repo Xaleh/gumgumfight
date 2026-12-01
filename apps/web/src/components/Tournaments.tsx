@@ -50,7 +50,7 @@ import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
 import { SupportModal } from './Support';
 import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
-import { ChoiceCards, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
+import { ChoiceCards, clock, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
 import { PageMenu } from './AppShell';
 import { clearPendingTour, type PendingTour, pendingTour, setPendingTour } from '../tourPending';
@@ -103,12 +103,6 @@ const holdReasons = (tr: Translate, hold: NonNullable<TournamentDetail['autoNext
     ...(hold.calls ? [tr('tour.holdCalls', { n: hold.calls })] : []),
     ...(hold.warnings.length ? [tr('tour.holdWarnings', { names: hold.warnings.join(', ') })] : []),
   ].join('; ');
-
-/** 1050000 → "17min30s". */
-const clock = (tr: Translate, ms: number) => {
-  const s = Math.round(ms / 1000);
-  return s % 60 ? tr('tour.clockMinSec', { m: Math.floor(s / 60), s: String(s % 60).padStart(2, '0') }) : tr('tour.clockMin', { m: Math.floor(s / 60) });
-};
 
 /** Fases da eliminatória que o organizador pode escolher (vagas; 256 = toda a eliminatória). */
 const PHASES = [256, 32, 16, 8, 4, 2];

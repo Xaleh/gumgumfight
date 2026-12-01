@@ -1331,8 +1331,7 @@ export default {
   'tour.maxWarningsN': '{n|# warning|# warnings}',
   'tour.maxWarningsHint': 'El Judge da warnings a los jugadores. Al alcanzar el límite, el organizador recibe un aviso y decide si elimina al jugador; la siguiente ronda solo se genera después de la decisión.',
   'tour.clockLabel': 'Tiempo de cada jugador por juego',
-  'tour.clockOption': '{n|# minuto|# minutos}',
-  'tour.clockDefault': '{n|# minuto|# minutos} (predeterminado)',
+  'tour.clockDefault': '{clock} (predeterminado)',
   'tour.clockHint': 'El reloj solo corre en el turno del jugador; quien se queda sin tiempo pierde el juego. Cada juego de un mejor de 3 empieza con el tiempo completo.',
   'tour.disconnect': 'Jugador desconectado durante la partida',
   'tour.disconnectJudge': 'Solo decide el Judge o el organizador',
@@ -3098,7 +3097,7 @@ export default {
   'errors.invalidStartDate': 'Fecha de inicio no válida.',
   'errors.checkInNeedsStart': 'El check-in y el inicio automático necesitan una fecha y hora de inicio.',
   'errors.invalidTolerance': 'Tolerancia no válida (de {min} a {max} minutos).',
-  'errors.invalidClockMin': 'Tiempo por jugador no válido (de {min} a {max} minutos).',
+  'errors.invalidClockMin': 'Tiempo por jugador no válido (17min30s, 18, 19 o 20 minutos).',
   // ---- torneos: organizador ----
   'errors.tourNotFound': 'Torneo no encontrado.',
   'errors.tourManageForbidden': 'Solo el organizador del torneo (o un admin) puede hacer eso.',

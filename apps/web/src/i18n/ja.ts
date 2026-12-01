@@ -1331,8 +1331,7 @@ export default {
   'tour.maxWarningsN': '{n|#件の警告}',
   'tour.maxWarningsHint': 'ジャッジはプレイヤーに警告を与えます。上限に達すると主催者に通知され、主催者がそのプレイヤーを失格にするか判断します。次のラウンドは判断後にのみ作成されます。',
   'tour.clockLabel': '1ゲームごとの各プレイヤーの持ち時間',
-  'tour.clockOption': '{n|#分}',
-  'tour.clockDefault': '{n|#分}（標準）',
+  'tour.clockDefault': '{clock}（標準）',
   'tour.clockHint': '時計は自分の手番の間だけ進みます。持ち時間がなくなったプレイヤーはそのゲームに敗北します。3本勝負の各ゲームは持ち時間が満タンの状態で始まります。',
   'tour.disconnect': '対戦中に接続が切れたプレイヤー',
   'tour.disconnectJudge': 'ジャッジまたは主催者だけが判断する',
@@ -3096,7 +3095,7 @@ export default {
   'errors.invalidStartDate': '無効な開始日です。',
   'errors.checkInNeedsStart': 'チェックインと自動開始には開始日時が必要です。',
   'errors.invalidTolerance': '無効な猶予時間です（{min}〜{max}分）。',
-  'errors.invalidClockMin': '各プレイヤーの持ち時間が正しくありません（{min}〜{max}分）。',
+  'errors.invalidClockMin': '各プレイヤーの持ち時間が正しくありません（17分30秒・18分・19分・20分から選んでください）。',
   // ---- 大会：主催者 ----
   'errors.tourNotFound': '大会が見つかりません。',
   'errors.tourManageForbidden': 'これを行えるのは大会の主催者（または管理者）だけです。',

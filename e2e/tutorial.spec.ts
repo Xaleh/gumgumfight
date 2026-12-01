@@ -17,7 +17,11 @@ const step = (id: 'intro' | 'onPlay' | 'whenAttacking') => label(`tutorial.keywo
 
 /** Menu → Aprender → a lição das palavras-chave (sem mesa, 14 passos). `animations`: a opção do jogador. */
 async function openKeywords(page: Page, animations?: 'soft' | 'off') {
-  if (animations) await page.addInitScript((a) => localStorage.setItem('gumgum.settings', JSON.stringify({ animations: a })), animations);
+  if (animations) await page.addInitScript((a) => {
+        localStorage.setItem('gumgum.settings', JSON.stringify({ animations: a }));
+        // Os padrões de dez/2026 já aplicados: senão o primeiro carregamento volta as animações para `full`.
+        localStorage.setItem('gumgum.playerDefaults', '2026-12');
+      }, animations);
   await openHome(page);
   await page.getByRole('button', { name: label('menu.learnStart'), exact: true }).click();
   await page.getByRole('button', { name: new RegExp(label('tutorial.keywords.name')) }).click();

@@ -32,6 +32,13 @@ const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 /** Campos do formulário que o relógio preenche (o modelo não os guarda). */
 const FILLED = ['name', 'startsAt', 'checkIn', 'autoStart', 'official', 'prize', 'sponsorId', 'priority', 'ticketed', 'ticketUrl'] as const;
 
+/** O relógio gravado no modelo da liga (minutos), ou null sem modelo ou sem a escolha. */
+export const savedClockMin = (weekly: Pick<WeeklyTemplate, 'tournament'> | null | undefined): number | null => {
+  const v = weekly?.tournament.clockMin;
+  const n = v === null || v === undefined || v === '' ? NaN : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
 /**
  * O próximo dia e hora do modelo (ms), a partir de `from`, dentro do período da liga; null = não cabe mais nenhum.
  * O dia e a hora são os de Brasília (UTC−3, sem horário de verão), como o resto da liga.
@@ -53,7 +60,7 @@ export function nextOccurrence(weekly: Pick<WeeklyTemplate, 'weekday' | 'time'>,
  * Confere o modelo vindo do formulário. O torneio é validado como se fosse criado agora (mesmas regras de
  * `POST /api/tournaments`), com um nome e uma data de exemplo.
  */
-export function parseWeekly(raw: unknown, savedBy: string): WeeklyTemplate | PlayerError {
+export function parseWeekly(raw: unknown, savedBy: string, keepClockMin?: number | null): WeeklyTemplate | PlayerError {
   if (!raw || typeof raw !== 'object') return fail('invalidBody', 'Corpo inválido.');
   const b = raw as { enabled?: unknown; weekday?: unknown; time?: unknown; name?: unknown; tournament?: unknown };
   const weekday = Number(b.weekday);
@@ -64,7 +71,10 @@ export function parseWeekly(raw: unknown, savedBy: string): WeeklyTemplate | Pla
   if (name.length < 3) return fail('weeklyNameInvalid', 'Dê um nome aos torneios da semana (pelo menos 3 letras).');
   const tournament: Record<string, unknown> = { ...((b.tournament && typeof b.tournament === 'object' ? b.tournament : {}) as Record<string, unknown>) };
   for (const k of FILLED) delete tournament[k];
-  const parsed = parseInput({ ...(tournament as TournamentBody), name: `${name} #1`, startsAt: new Date(Date.now() + 86_400_000).toISOString(), checkIn: true, autoStart: true });
+  const parsed = parseInput(
+    { ...(tournament as TournamentBody), name: `${name} #1`, startsAt: new Date(Date.now() + 86_400_000).toISOString(), checkIn: true, autoStart: true },
+    keepClockMin,
+  );
   if (isPlayerError(parsed)) return parsed;
   return { enabled: b.enabled !== false, weekday, time, name, tournament, savedBy };
 }
@@ -93,13 +103,17 @@ export function weeklyTick(db: DB, now: number): WeeklyResult {
     // Quem organiza: o Organizador da liga (se ainda tiver o perfil) ou quem salvou o modelo.
     const owner = [shop.organizerId, weekly.savedBy].find((id) => id && createsTournaments(getUser(db, id)?.role));
     if (!owner) continue;
-    const input = parseInput({
-      ...(weekly.tournament as TournamentBody),
-      name: `${weekly.name} #${auto.length + 1}`,
-      startsAt: new Date(at).toISOString(),
-      checkIn: true,
-      autoStart: true,
-    });
+    // O relógio do modelo já foi validado ao salvar (e continua valendo se foi salvo antes das opções de hoje).
+    const input = parseInput(
+      {
+        ...(weekly.tournament as TournamentBody),
+        name: `${weekly.name} #${auto.length + 1}`,
+        startsAt: new Date(at).toISOString(),
+        checkIn: true,
+        autoStart: true,
+      },
+      savedClockMin(weekly),
+    );
     if (isPlayerError(input)) continue;
     // A loja parceira da liga aparece também na página do torneio.
     ensurePlayer(db, accountOwnerKey(owner));
