@@ -12,6 +12,7 @@ import { type Keyed, type KeyedOptions, orderText, promptText, type TryT, useMed
 import { battleClash } from './CenterBand';
 import { OFF_TABLE } from './decisions';
 import { ArrangeCards, type useArrange } from './ArrangeCards';
+import { Movable } from './Movable';
 
 // ------------------------------------------------------------------ prompts
 
@@ -71,8 +72,10 @@ export function Prompt(props: {
   quick?: boolean;
   onCard: (uid: string) => void;
   highlight: (uid: string) => Highlight;
+  /** O balão fica no lugar de sempre, sem arrastar (nas lições, o treinador aponta para ele). */
+  fixed?: boolean;
 }) {
-  const { state, human, picked, arrange, onDispatch, onCancel, cancelHint } = props;
+  const { state, human, picked, arrange, onDispatch, onCancel, cancelHint, fixed } = props;
   const { locale } = useSettings();
   const t = useT();
   const tryT = useTryT();
@@ -96,7 +99,7 @@ export function Prompt(props: {
   if (peek && (pending.kind === 'confirm' || pending.kind === 'option' || pending.kind === 'selectTargets' || pending.kind === 'lifeCard')) {
     const title = pending.kind === 'lifeCard' ? t('game.lifeCardTitle', { name: cardDef(state, pending.card).name }) : prompt;
     return (
-      <PromptPill title={title} subtitle={t('game.peekSub')}>
+      <PromptPill title={title} subtitle={t('game.peekSub')} fixed={fixed}>
         <div className="btn-row center">
           <button className="btn primary" data-hotkey="confirm peek" onClick={() => setPeek(false)}>
             {t('game.backToQuestion')}
@@ -266,7 +269,7 @@ export function Prompt(props: {
       if (offBoard.length === 0) return null;
       // Mistura de alvos na mesa e fora dela: o balão mostra as cartas de fora.
       return (
-        <PromptPill title={prompt} subtitle={t('game.tapHighlightedCount', { n: picked.length, max: pending.max })}>
+        <PromptPill title={prompt} subtitle={t('game.tapHighlightedCount', { n: picked.length, max: pending.max })} fixed={fixed}>
           {options}
           {order}
           {confirm}
@@ -284,7 +287,7 @@ export function Prompt(props: {
       const text = locale === 'pt-BR' ? translateToPt(pending.text).text : pending.text;
       const name = cardDef(state, pending.source).name;
       return (
-        <PromptPill title={t('game.manualTitle', { name })} subtitle={t('game.manualSub', { text })} clamp>
+        <PromptPill title={t('game.manualTitle', { name })} subtitle={t('game.manualSub', { text })} clamp fixed={fixed}>
           <div className="btn-row">
             {cancel}
             <button className="btn primary" data-hotkey="confirm" onClick={() => onDispatch({ type: 'manualDone', player: human })}>
@@ -578,16 +581,18 @@ function PromptPill({
   title,
   subtitle,
   clamp,
+  fixed,
   children,
 }: {
   title: string;
   subtitle?: string;
   clamp?: boolean;
+  fixed?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  return (
-    <div className="prompt-pill">
+  const content = (
+    <>
       <div className="prompt-title">{title}</div>
       {subtitle && (
         <p className={['prompt-sub', clamp && !open ? 'clamp' : ''].join(' ')} onClick={() => setOpen((o) => !o)}>
@@ -595,6 +600,13 @@ function PromptPill({
         </p>
       )}
       {children}
-    </div>
+    </>
+  );
+  if (fixed) return <div className="prompt-pill">{content}</div>;
+  // O balão fica por cima da mesa: o jogador o arrasta (pela alça) para ver o que está embaixo.
+  return (
+    <Movable spot="pill" bounds=".board-col" className="prompt-pill">
+      {content}
+    </Movable>
   );
 }

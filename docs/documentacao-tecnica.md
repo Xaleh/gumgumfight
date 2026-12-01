@@ -699,6 +699,7 @@ sendo o primeiro jogador do arquivo. A Vida exata fica no editor como `lifeCards
 | `sessionStorage.gumgum.openMatch` | partida/transmissão aberta |
 | `sessionStorage.gumgum.lobbyChatSeen.<torneio>` | a última mensagem do chat do lobby que a pessoa já viu (a contagem de não lidas da barra do celular) |
 | `localStorage.gumgum.sandbox` | última mesa montada no Sandbox de regras (`SandboxSpec`) |
+| `localStorage.gumgum.balloonSpots` | onde o jogador deixou os balões de decisão da mesa: `{band?, pill?}` (o grupo da faixa central e o balão das perguntas), cada um `{x, y}` em fração da área onde o balão pode ficar; sem a chave, no lugar de origem (`game/movable.ts`, `components/table/Movable.tsx`) |
 
 Nada de cache de cartas: o construtor baixa `GET /api/cards` inteiro toda vez que abre.
 

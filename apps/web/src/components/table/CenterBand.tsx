@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { coachTip } from '../../game/tutorial/coachTips';
 import { type Translate, useT, useTryT } from '../../i18n';
 import { Icon } from '../Icons';
+import { Movable } from './Movable';
 import type { Drag, Mode } from './shared';
 
 // ------------------------------------------------------------------ dicas do treinador
@@ -59,6 +60,11 @@ export function CenterBand(props: {
   wide?: boolean;
   /** É o seu turno e a jogada está com você: o círculo do turno e "Encerrar turno" pulsam. */
   pulse?: boolean;
+  /**
+   * O confronto da batalha e a decisão do jogador viram um balão que ele arrasta para onde atrapalha menos
+   * (`Movable`): no celular eles passam por cima dos Personagens.
+   */
+  movable?: boolean;
 }) {
   const { state, human, mode, acting, watching } = props;
   const t = useT();
@@ -102,6 +108,14 @@ export function CenterBand(props: {
     middle = <span className="hint-pill soft">{state.turn <= 2 ? t('game.firstTurnHint') : t('game.tapToAct')}</span>;
 
   const [endTurn1, endTurn2 = ''] = t('game.endTurn').split('\n');
+  const bandMiddle = (
+    <div className={['band-middle', centerDecision ? 'with-decision' : ''].join(' ')}>
+      {middle}
+      {centerDecision && props.decision}
+    </div>
+  );
+  /** O botão de decisão fora do meio da faixa (tela estreita) anda junto com o balão. */
+  const groupDecision = Boolean(props.movable && props.decision && !centerDecision);
 
   return (
     <>
@@ -112,13 +126,18 @@ export function CenterBand(props: {
           <small>{t('game.turn')}</small>
           <b>{state.phase === 'mulligan' ? '—' : state.turn}</b>
         </div>
-        <div className={['band-middle', centerDecision ? 'with-decision' : ''].join(' ')}>
-          {middle}
-          {centerDecision && props.decision}
-        </div>
+        {props.movable ? (
+          // Tela estreita: o botão de decisão vai junto (`spans`: o grupo toma também o lugar de "Encerrar turno").
+          <Movable spot="band" bounds='[data-anchor="arena"]' className={['decision-group', groupDecision ? 'spans' : ''].join(' ')} body skirt={26}>
+            {bandMiddle}
+            {groupDecision && props.decision}
+          </Movable>
+        ) : (
+          bandMiddle
+        )}
         {centerDecision ? (
           <span className="end-turn placeholder" aria-hidden="true" />
-        ) : props.decision ? (
+        ) : groupDecision ? null : props.decision ? (
           props.decision
         ) : human !== null ? (
           <button className={['end-turn', props.pulse && props.canEnd ? 'pulse' : ''].join(' ')} disabled={!props.canEnd} onClick={props.onEnd}>

@@ -1620,6 +1620,12 @@ a linha errada contra o servidor), mas só com cartas que existem no repositóri
   cartas da mão que servem de Counter ganham a cor do valor (**+1000 azul**, **+2000 ou mais vermelho**) e uma
   etiqueta com o número. O Evento [Counter] vai em **roxo**, com o poder que o efeito dele dá agora (ou tira do
   oponente, com o sinal de menos); o Evento cujo efeito não é de poder fica com o destaque comum.
+- **Balão de decisão arrastável:** o confronto da batalha com o botão de decisão ("Não usar Counter", "Confirmar"…)
+  e o balão do "Ver a mesa" saem do lugar quando cobrem o que você quer ver: arraste pelo corpo ou pela alça de
+  pontinhos (com o foco nela, as setas do teclado também movem). Fora do lugar o balão mostra **Fixado** e o botão
+  **Voltar ao lugar**; durante o arrasto, um contorno tracejado marca o lugar original. A posição fica guardada no
+  aparelho e vale nas próximas decisões, o balão nunca sai da mesa (nem quando a janela encolhe) e nas lições do
+  tutorial ele não se move. A volta ao lugar desliza só com as **Animações** ligadas.
 - **Quem ainda pode agir:** no seu turno, quem pode atacar brilha em laranja; o Líder e os Personagens em pé que não
   podem atacar nem ativar nada (acabaram de entrar em campo, é o primeiro turno, um efeito proíbe) ficam apagados.
   No turno do oponente, ficam apagados os Personagens dele que entraram em campo neste turno e não atacam nele; os
