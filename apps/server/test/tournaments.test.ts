@@ -1930,29 +1930,36 @@ describe('torneios: Judge, chamados, warnings e início das rodadas', () => {
     await app.close();
   });
 
-  it('relógio de cada jogador: 20 min por padrão, o organizador escolhe de 5 a 60 e a sala do jogo começa com esse tempo', async () => {
+  it('relógio de cada jogador: 17min30s por padrão, o organizador escolhe 18, 19 ou 20 e a sala do jogo começa com esse tempo', async () => {
     const { db, app } = setup();
     const maker = login(db, 'organizer');
     const body = { name: 'Copa', format: 'egb', structure: 'swiss', rounds: 2 };
     const plain = (await req(app, 'POST', '/api/tournaments', maker, body)).json();
-    expect(plain).toMatchObject({ clockMin: 20, clockMs: 20 * 60_000 });
-    expect((await req(app, 'POST', '/api/tournaments', maker, { ...body, clockMin: 4 })).json()).toMatchObject({ errorCode: 'invalidClockMin' });
-    expect((await req(app, 'POST', '/api/tournaments', maker, { ...body, clockMin: 61 })).json()).toMatchObject({ errorCode: 'invalidClockMin' });
-    expect((await req(app, 'PUT', `/api/tournaments/${plain.id}`, maker, { ...body, clockMin: 30 })).json()).toMatchObject({ clockMin: 30, clockMs: 30 * 60_000 });
+    expect(plain).toMatchObject({ clockMin: 17.5, clockMs: 17 * 60_000 + 30_000 });
+    for (const clockMin of [17, 21, 30, 5]) {
+      expect((await req(app, 'POST', '/api/tournaments', maker, { ...body, clockMin })).json()).toMatchObject({ errorCode: 'invalidClockMin' });
+    }
+    expect((await req(app, 'PUT', `/api/tournaments/${plain.id}`, maker, { ...body, clockMin: 19 })).json()).toMatchObject({ clockMin: 19, clockMs: 19 * 60_000 });
+    // Um torneio salvo quando a escolha era mais livre continua editável com o tempo que já tinha (mas não muda para outro fora da lista).
+    db.prepare('UPDATE tournaments SET clock_min = 30 WHERE id = ?').run(plain.id);
+    expect((await req(app, 'PUT', `/api/tournaments/${plain.id}`, maker, { ...body, clockMin: 30, description: 'x' })).json()).toMatchObject({ clockMin: 30 });
+    expect((await req(app, 'PUT', `/api/tournaments/${plain.id}`, maker, { ...body, clockMin: 25 })).json()).toMatchObject({ errorCode: 'invalidClockMin' });
 
-    const { org, t, who, lobby } = await arena(app, db, { clockMin: 12 });
-    expect(t.clockMs).toBe(12 * 60_000);
+    // A sala do jogo recebe o tempo do torneio (aqui, o padrão de 17min30s, gravado com fração).
+    const total = 17 * 60_000 + 30_000;
+    const { org, t, who, lobby } = await arena(app, db, {});
+    expect(t.clockMs).toBe(total);
     const view = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
-    expect((await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, org)).json().clockMs).toBe(12 * 60_000);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, org)).json().clockMs).toBe(total);
     const m = view.rounds[0].matches[0];
     const seat = (await play(app, t.id, who(m.p1.userId), m)).json();
     await play(app, t.id, who(m.p2.userId), m);
     const room = lobby.get(seat.roomId)!;
     // O relógio de verdade já pode ter andado alguns ms na vez de quem começa.
     const clock = room.clock();
-    expect(clock.total).toBe(12 * 60_000);
-    expect(Math.max(...clock.remaining)).toBe(12 * 60_000);
-    expect(Math.min(...clock.remaining)).toBeGreaterThan(12 * 60_000 - 5_000);
+    expect(clock.total).toBe(total);
+    expect(Math.max(...clock.remaining)).toBe(total);
+    expect(Math.min(...clock.remaining)).toBeGreaterThan(total - 5_000);
   });
 
   it('oponente desconectado: o jogador chama o Judge, que espera ou aplica a derrota no jogo; o organizador pode marcar a derrota automática', async () => {

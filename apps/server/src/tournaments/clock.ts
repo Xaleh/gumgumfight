@@ -56,14 +56,12 @@ export const MIN_TOLERANCE_MIN = 1;
 export const MAX_TOLERANCE_MIN = 60;
 export const toleranceMs = (t: Pick<Tournament, 'toleranceMin'>) => t.toleranceMin * 60_000;
 /**
- * Relógio de cada jogador em cada jogo das partidas do torneio: minutos escolhidos pelo organizador
- * (padrão e limites). O padrão é mais folgado que o das filas (`TIME_BANK_MS`) para quem ainda está
- * se acostumando com a plataforma.
+ * Relógio de cada jogador em cada jogo das partidas do torneio, em minutos (17.5 = 17min30s). O padrão é o
+ * mesmo das filas (`TIME_BANK_MS`); o organizador pode dar um pouco mais, só entre estas opções.
  */
-export const DEFAULT_CLOCK_MIN = 20;
-export const MIN_CLOCK_MIN = 5;
-export const MAX_CLOCK_MIN = 60;
-export const clockMs = (t: Pick<Tournament, 'clockMin'>) => t.clockMin * 60_000;
+export const DEFAULT_CLOCK_MIN = 17.5;
+export const CLOCK_OPTIONS_MIN: readonly number[] = [DEFAULT_CLOCK_MIN, 18, 19, 20];
+export const clockMs = (t: Pick<Tournament, 'clockMin'>) => Math.round(t.clockMin * 60_000);
 /** Passado isto da hora marcada sem começar (servidor fora do ar, por exemplo), o organizador começa à mão. */
 export const AUTO_START_GRACE_MS = 60 * 60_000;
 

@@ -66,13 +66,12 @@ import {
   CHECK_IN_MS,
   checkInOpen,
   checkInOpensAt,
+  CLOCK_OPTIONS_MIN,
   clockMs,
   DEFAULT_CLOCK_MIN,
   DEFAULT_TOLERANCE_MIN,
   deckIssue,
-  MAX_CLOCK_MIN,
   MAX_TOLERANCE_MIN,
-  MIN_CLOCK_MIN,
   MIN_TOLERANCE_MIN,
   nextStep,
   noShowWinner,
@@ -251,7 +250,7 @@ export type TournamentBody = TicketBody & {
   /** Minutos desconectado, na própria vez, até a derrota automática no jogo (vazio = só o Judge ou o organizador decide). */
   disconnectMin?: unknown;
   toleranceMin?: unknown;
-  /** Relógio de cada jogador em cada jogo, em minutos (vazio = o padrão). */
+  /** Relógio de cada jogador em cada jogo, em minutos (17.5 = 17min30s; vazio = o padrão). */
   clockMin?: unknown;
   /** Só admin: torneio do time, prêmio, loja patrocinadora e inscrição antecipada para Almirantes. */
   official?: unknown;
@@ -263,8 +262,11 @@ export type TournamentBody = TicketBody & {
 /** Formulário validado; `priority` vira `priorityUntil` na rota (depende do relógio). */
 type ParsedInput = TournamentInput & { priority: boolean };
 
-/** Valida o formulário de criação/edição (também o modelo do torneio da semana da liga). */
-export function parseInput(b: TournamentBody | undefined): ParsedInput | PlayerError {
+/**
+ * Valida o formulário de criação/edição (também o modelo do torneio da semana da liga). `keepClockMin`: o relógio já
+ * gravado, que continua valendo mesmo fora das opções de hoje (torneio ou modelo salvo quando a escolha era mais livre).
+ */
+export function parseInput(b: TournamentBody | undefined, keepClockMin?: number | null): ParsedInput | PlayerError {
   if (!b || typeof b !== 'object') return fail('invalidBody', 'Corpo inválido.');
   const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
   if (name.length < 3) return fail('tourNameTooShort', 'Dê um nome ao torneio (pelo menos 3 letras).');
@@ -315,8 +317,8 @@ export function parseInput(b: TournamentBody | undefined): ParsedInput | PlayerE
     return fail('invalidTolerance', `Tolerância inválida (${MIN_TOLERANCE_MIN} a ${MAX_TOLERANCE_MIN} minutos).`, { min: MIN_TOLERANCE_MIN, max: MAX_TOLERANCE_MIN });
   }
   const clockMin = int(b.clockMin) ?? DEFAULT_CLOCK_MIN;
-  if (!Number.isInteger(clockMin) || clockMin < MIN_CLOCK_MIN || clockMin > MAX_CLOCK_MIN) {
-    return fail('invalidClockMin', `Tempo de cada jogador inválido (${MIN_CLOCK_MIN} a ${MAX_CLOCK_MIN} minutos).`, { min: MIN_CLOCK_MIN, max: MAX_CLOCK_MIN });
+  if (!CLOCK_OPTIONS_MIN.includes(clockMin) && clockMin !== keepClockMin) {
+    return fail('invalidClockMin', 'Tempo de cada jogador inválido (17min30s, 18, 19 ou 20 minutos).');
   }
   return {
     name,
@@ -1820,7 +1822,7 @@ export function registerTournamentRoutes(
     if (!found) return reply;
     if (found.t.status !== 'registration') return reply.code(409).send(fail('tourStartedNoEdit', 'O torneio já começou: não dá para mudar as regras.'));
     if (found.t.chamber) return reply.code(409).send(fail('chamberNoEdit', 'A Sala do Tempo segue o evento escolhido: apague-a e abra outra para mudar as regras.'));
-    const parsed = parseInput(req.body);
+    const parsed = parseInput(req.body, found.t.clockMin);
     if (isPlayerError(parsed)) return reply.code(400).send(parsed);
     const input = officialFields(parsed, found.me, found.t);
     if (isPlayerError(input)) return reply.code(400).send(input);
