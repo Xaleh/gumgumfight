@@ -267,10 +267,18 @@ a {
   font-size: 11px;
   opacity: 0.85;
 }
+/* Armado ("toque de novo"): vermelho sólido, como o Cancelar, para a mesa não aparecer por trás; a linha de baixo
+   pode quebrar em vez de vazar do botão. */
 .end-turn.defense.skip.armed {
-  background: var(--danger-bg);
-  border-color: var(--danger-line);
-  color: var(--danger-text);
+  color: #fff;
+  background: linear-gradient(180deg, #ff8a8a, #e03b3b);
+  border-color: #a52020;
+  box-shadow: 0 4px 0 #a52020, 0 6px 16px rgba(224, 59, 59, 0.4);
+}
+.end-turn.defense.skip.armed small {
+  white-space: normal;
+  text-align: center;
+  opacity: 0.95;
 }
 .btn.attack {
   background: linear-gradient(180deg, #ff8a5c 0%, #f0532a 100%);

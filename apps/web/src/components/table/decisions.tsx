@@ -217,7 +217,7 @@ function defenseDecision(
       // Counter na mão.
       return {
         label: t('game.useCounters', { amount }),
-        sub: t('game.useCountersShortSub', { atk, def: total, need: atk - total + 1000 }),
+        sub: t('game.useCountersShortSub', { need: atk - total + 1000 }),
         title: t('game.useCountersKeepTitle', { n: marked.length, atk, def: total }),
         pulse: false,
         action: (player) => marked.map((uid): Action => ({ type: 'counter', player, uid })),

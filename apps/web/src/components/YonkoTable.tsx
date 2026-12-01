@@ -1271,7 +1271,7 @@ export function YonkoTable({
                 atk >= total
                   ? {
                       label: t('game.useCounters', { amount }),
-                      small: t('game.useCountersShortSub', { atk, def: total, need: atk - total + 1000 }),
+                      small: t('game.useCountersShortSub', { need: atk - total + 1000 }),
                       kind: 'primary',
                       onClick: () => sendAll(counters),
                     }
