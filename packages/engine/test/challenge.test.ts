@@ -215,3 +215,28 @@ describe('desafio: defensor configurável', () => {
     expect(ids(run.state, run.state.players[0].characters.map((c) => c.uid))).toEqual(['ST01-008']);
   });
 });
+
+describe('desafio: Vida aberta no enunciado', () => {
+  it('no letal, a Vida do oponente começa virada para cima; no "sobreviva", a de quem resolve', () => {
+    const lethal = buildChallenge(config, { ...bait, revealLife: true });
+    expect(lethal.players[1].lifeFaceUp).toEqual(lethal.players[1].life);
+    expect(lethal.players[0].lifeFaceUp).toBeUndefined();
+    const survive = buildChallenge(config, { ...wall, revealLife: true, scenario: { ...wall.scenario, sides: [{ ...wall.scenario.sides[0], life: 2 }, wall.scenario.sides[1]] } });
+    expect(survive.players[0].lifeFaceUp).toEqual(survive.players[0].life);
+    expect(survive.players[1].lifeFaceUp).toBeUndefined();
+    // Sem Vida, não há o que virar; sem a opção, tudo fica de verso.
+    expect(buildChallenge(config, { ...wall, revealLife: true }).players[0].lifeFaceUp).toBeUndefined();
+    expect(buildChallenge(config, bait).players[1].lifeFaceUp).toBeUndefined();
+  });
+
+  it('a mesa aberta joga igual à fechada: a mesma solução resolve', () => {
+    const spec = { ...bait, revealLife: true };
+    const run = playMoves(buildChallenge(config, spec), spec, [
+      { don: 'ST01-003', n: 2 },
+      { attack: 'ST01-003', target: 'leader' },
+      { attack: 'leader', target: 'leader' },
+      { attack: 'ST01-013', target: 'leader' },
+    ]);
+    expect(run.status).toBe('solved');
+  });
+});

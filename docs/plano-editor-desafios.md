@@ -57,3 +57,26 @@ navegador de quem joga; a mesa de quem joga continua sendo só a visão dele (`v
 - Ficaram de fora: Eventos de Counter que não dão poder (devolver, K.O., impedir bloqueio), que o defensor ignora, e
   "respostas fixas" escritas à mão por desafio; com os dois interruptores e as regras de escolha, os desafios com decks
   atuais já ficam conferíveis.
+
+### Fase 4 — Nível dos desafios ✅
+
+Os desafios do catálogo eram curtos (4 a 7 decisões) e todos com os mesmos dois decks. Esta fase gradua a fila.
+
+- **Analisador** (`packages/engine/src/challenge-solver.ts`): joga todas as linhas de um desafio e mede decisões,
+  armadilhas, chance ao acaso e soluções diferentes; a régua Fácil / Médio / Difícil sai desses números. Roda na linha
+  de comando (`npm run daily:analyze -w @gumgum/server`) e no editor (**Medir dificuldade**, em fatias, sem parar o
+  servidor).
+- **Catálogo novo**: 28 desafios novos e 3 antigos mantidos (4 aposentados, que ficam só no histórico), com 8 pares de
+  decks e nos três níveis. Cada um foi escolhido entre mesas medidas pelo analisador e tem a solução, uma linha errada,
+  a explicação nos seis idiomas e, nos médios e difíceis, a dica. `daily-catalog.test.ts` mede todos de novo a cada
+  rodada de testes: se o motor ou uma carta mudar um desafio, o teste aponta.
+- **Vida aberta** (`revealLife`): no letal, a Vida do oponente fica virada para cima. A carta que sai dela vai para a
+  mão e conta como Counter, então uma conta exata dependia de uma carta que o jogador não via.
+- **Ritmo da semana**: o dia escolhe o nível (segunda e terça Fácil, quarta a sexta Médio, fim de semana Difícil).
+- **Dica e explicação**: a dica aparece se o jogador pedir, depois de errar, e marca o resultado compartilhado; a
+  explicação aparece depois de resolver. Nenhuma das duas sai do servidor antes da hora.
+- **Recalibrar**: a Administração vê a taxa de acerto por desafio (somando os dias em que saiu), o nível que os números
+  indicam e os que ninguém erra ou ninguém resolve; corrige o nível e tira da fila sem mexer na mesa.
+- Ficaram de fora: escolhas de mais de uma carta num efeito (a busca tenta uma carta por vez) e mesas grandes demais
+  para a busca terminar, que saem como medida incompleta.
+

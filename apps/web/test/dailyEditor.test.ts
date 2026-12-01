@@ -83,14 +83,39 @@ describe('editor de desafios: editar, duplicar e prever a fila', () => {
     const { DAILY_CATALOG } = await import('../../server/src/daily/catalog');
     const { draftFromSpec, specOf } = await import('../src/game/dailyEditor');
     for (const c of DAILY_CATALOG) {
-      const { id: _id, solution: _s, wrong: _w, ...spec } = c;
+      const { id: _id, solution: _s, wrong: _w, retired: _r, ...spec } = c;
       expect(specOf(draftFromSpec(spec, 'nota')), c.id).toEqual({ ...spec, level: spec.level ?? 1 });
     }
   });
 
-  it('previsão dos dias da fila pula as datas fixas', async () => {
-    const { forecastDays } = await import('../src/game/dailyEditor');
-    expect(forecastDays('2026-12-30', 4, ['2026-12-31', '2027-01-02'])).toEqual(['2026-12-30', '2027-01-01', '2027-01-03', '2027-01-04']);
+  it('↑↓ trocam a vez só com o vizinho do mesmo nível', async () => {
+    const { swapInLevel } = await import('../src/game/dailyEditor');
+    const fresh = [
+      { id: 'a', level: 1 },
+      { id: 'b', level: 2 },
+      { id: 'c', level: 1 },
+      { id: 'd', level: 3 },
+    ];
+    // "c" sobe para o lugar de "a" (o Médio do meio não entra na troca).
+    expect(swapInLevel(fresh, 'c', -1)).toEqual(['c', 'b', 'a', 'd']);
+    expect(swapInLevel(fresh, 'a', 1)).toEqual(['c', 'b', 'a', 'd']);
+    // Sem vizinho do mesmo nível naquele sentido, não há troca.
+    expect(swapInLevel(fresh, 'a', -1)).toBeNull();
+    expect(swapInLevel(fresh, 'd', 1)).toBeNull();
+    expect(swapInLevel(fresh, 'b', 1)).toBeNull();
+    expect(swapInLevel(fresh, 'x', 1)).toBeNull();
+  });
+
+  it('a dica e a explicação vão para o desafio por idioma, sem os idiomas em branco', async () => {
+    const { draftFromSpec, emptyDraft, specOf } = await import('../src/game/dailyEditor');
+    const d = { ...emptyDraft(1), hint: { 'pt-BR': '  Olhe o bloqueador.  ', en: ' ' }, explain: { 'pt-BR': 'Porque sim.', en: 'Because.' } };
+    d.sides[0].deckId = 'st01-luffy';
+    d.sides[1].deckId = 'st03-crocodile';
+    const spec = specOf(d)!;
+    expect(spec.hint).toEqual({ 'pt-BR': 'Olhe o bloqueador.' });
+    expect(spec.explain).toEqual({ 'pt-BR': 'Porque sim.', en: 'Because.' });
+    expect(draftFromSpec(spec).explain).toEqual({ 'pt-BR': 'Porque sim.', en: 'Because.' });
+    expect(specOf({ ...d, hint: {}, explain: { en: '' } })).not.toHaveProperty('hint');
   });
 });
 

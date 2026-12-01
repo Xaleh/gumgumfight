@@ -4,12 +4,15 @@
 //
 //   GET  /api/daily[?brief=1]    desafio de hoje: enunciado, mesa (sem `brief`), resultado e sequência de quem pede
 //   POST /api/daily/play         { day, actions }: refaz a tentativa e devolve a mesa e a situação
+//   POST /api/daily/hint         { day }: a dica do desafio, para quem já errou uma tentativa (fica marcado no resultado)
 //   GET  /api/admin/daily        fila publicada e próximos da fila (admin e dev)
 //   GET  /api/admin/daily/challenges          todos os desafios (catálogo e Administração), com os dias em que saíram
 //   POST /api/admin/daily/challenges          salva um desafio do editor, depois de conferido (vai para a fila)
 //   GET  /api/admin/daily/challenges/:id      um desafio inteiro (com a solução), para editar ou duplicar
 //   PUT  /api/admin/daily/challenges/:id      troca um desafio da Administração que ainda não saiu (conferido de novo)
 //   PUT  /api/admin/daily/challenges/:id/pin  { day | null }: fixa (ou solta) a data em que o desafio sai
+//   PUT  /api/admin/daily/challenges/:id/meta { level?, retired? }: corrige o nível e tira (ou devolve) da fila
+//   POST /api/admin/daily/measure             { spec }: mede a dificuldade com o analisador do motor
 //   PUT  /api/admin/daily/queue               { order }: a ordem manual dos que ainda não saíram
 //   DELETE /api/admin/daily/challenges/:id    apaga um desafio da Administração que ainda não saiu
 
@@ -18,12 +21,14 @@ import {
   type Action,
   actionFromView,
   type Aliases,
+  analyzeChallengeAsync,
   buildChallenge,
   type CardData,
   type ChallengeRun,
   createAliases,
   type DeckList,
   type GameState,
+  revealedLifeOf,
   runChallenge,
   SOLVER,
   viewFor,
@@ -38,17 +43,22 @@ import {
   challengeDetail,
   type DailyChallenge,
   deleteChallenge,
+  prepareChallenge,
   publishedDays,
   saveChallenge,
+  stillSolves,
   updateChallenge,
   verifyChallenge,
   type VerifyError,
 } from './challenges';
 import {
+  challengeStats,
   DAY,
   dayOf,
   dayStats,
+  forecast,
   historyOf,
+  nextChallenge,
   pinChallenge,
   pinnedQueue,
   previousDay,
@@ -58,10 +68,16 @@ import {
   queueOrder,
   recentSchedule,
   recordAttempt,
+  recordHint,
   recordOpen,
   resultOf,
+  type Rhythm,
+  setChallengeMeta,
   setQueueOrder,
+  STATS_MIN_PLAYERS,
   streakOf,
+  WEEK_LEVELS,
+  weekRhythm,
 } from './store';
 
 interface Deps {
@@ -70,6 +86,8 @@ interface Deps {
   user: (req: FastifyRequest) => User | null;
   present: (cards: ApiCard[]) => ApiCard[];
   now?: () => number;
+  /** O nível de cada dia (padrão: o ritmo da semana). Os testes da fila desligam, para ver só a ordem. */
+  rhythm?: Rhythm;
 }
 
 /** Jogadas por tentativa (um desafio de um turno não chega perto disso). */
@@ -78,6 +96,11 @@ const MAX_ACTIONS = 300;
 const PLAYS_PER_MINUTE = 240;
 /** A mesa montada de cada desafio fica guardada por um tempo (o motor monta igual toda vez). */
 const BUILD_TTL_MS = 10 * 60_000;
+/** Dias da fila que a Administração vê pela frente. */
+const FORECAST_DAYS = 60;
+/** Limites da medida de dificuldade pedida pela Administração (uma por vez). */
+const MEASURE_STATES = 60_000;
+const MEASURE_MS = 20_000;
 
 function dailySecret(db: DB): Buffer {
   const row = db.prepare("SELECT value FROM server_keys WHERE name = 'daily'").get() as { value: string } | undefined;
@@ -90,12 +113,15 @@ function dailySecret(db: DB): Buffer {
 interface Built {
   start: GameState;
   aliases: Aliases;
-  /** Cartas do enunciado: a mão do oponente no começo, quando o desafio a mostra. */
+  /**
+   * Cartas do enunciado: a mão do oponente no começo, quando o desafio a mostra, e a Vida aberta do oponente (ela
+   * continua à vista depois de ir para a mão dele).
+   */
   extra: string[];
   at: number;
 }
 
-export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user, present, now = Date.now }: Deps) {
+export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user, present, now = Date.now, rhythm = weekRhythm }: Deps) {
   const secret = dailySecret(db);
   const built = new Map<string, Built>();
 
@@ -120,7 +146,7 @@ export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user
     const start = buildChallenge({ seed: c.seed, cards, players: [{ name: name(decks[0]), deck: decks[0] }, { name: name(decks[1]), deck: decks[1] }] }, c);
     let i = 0;
     const aliases = createAliases(start, () => `d${createHmac('sha256', secret).update(`${day}:${c.id}:${i++}`).digest('base64url').slice(0, 10)}`);
-    const extra = c.revealHand ? [...start.players[1].hand] : [];
+    const extra = [...(c.revealHand ? start.players[1].hand : []), ...(c.revealLife && revealedLifeOf(c) === 1 ? start.players[1].life : [])];
     const out = { start, aliases, extra, at: now() };
     if (built.size > 64) built.clear();
     built.set(key, out);
@@ -135,33 +161,67 @@ export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user
     goal: c.goal,
     level: c.level ?? 1,
     revealHand: Boolean(c.revealHand),
+    /** A Vida de quem apanha neste turno está virada para cima (a do oponente no letal, a sua no "sobreviva"). */
+    revealLife: Boolean(c.revealLife),
     attacks: c.goal === 'survive' ? (c.attacks ?? []) : [],
     /** O que o oponente faz na defesa além do padrão (bloqueio e Counter dos Personagens). */
     defense: { eventCounters: Boolean(c.defense?.eventCounters), triggers: Boolean(c.defense?.triggers) },
     /** Enunciado livre por idioma (o navegador usa o do idioma escolhido, senão o pt-BR). */
     intro: c.intro ?? null,
+    /** Tem dica para pedir (o texto só sai em `/api/daily/hint`). */
+    hasHint: Boolean(c.hint),
+  });
+
+  /**
+   * O que só aparece na hora certa: a dica para quem já a pediu (ou já resolveu) e a explicação para quem resolveu.
+   * Antes disso nenhuma das duas sai do servidor.
+   */
+  const unlocked = (c: DailyChallenge, result: { solved: boolean; hinted: boolean }) => ({
+    hint: result.hinted || result.solved ? (c.hint ?? null) : null,
+    explain: result.solved ? (c.explain ?? null) : null,
   });
 
   const ownerSummary = (owner: string | null, day: string, today: string) =>
     owner
       ? { result: resultOf(db, owner, day), streak: streakOf(db, owner, today), history: historyOf(db, owner, today, 7) }
-      : { result: { attempts: 0, solved: false }, streak: { current: 0, best: 0, solved: 0 }, history: historyOf(db, null, today, 7) };
+      : { result: { attempts: 0, solved: false, hinted: false }, streak: { current: 0, best: 0, solved: 0 }, history: historyOf(db, null, today, 7) };
+
+  /**
+   * Publica o dia conferindo antes: o desafio da vez só sai se a solução guardada ainda resolver com as cartas deste
+   * servidor. O que não resolve é pulado (e fica no log), e sai o seguinte da fila.
+   */
+  const publishToday = (day: string) => {
+    const all = allChallenges(db);
+    const existing = publishedOn(db, day, all);
+    if (existing) return existing;
+    const deps = { deck: (id: string) => getDeck(db, id), cards: (ids: string[]) => present(getCards(db, ids)) as CardData[] };
+    let pool = all;
+    for (let guard = 0; guard < all.length; guard++) {
+      const next = nextChallenge(db, day, pool, rhythm);
+      if (!next || stillSolves(db, next, deps)) break;
+      app.log.warn({ challenge: next.id, day }, 'desafio do dia: a solução não resolve com as cartas deste servidor; pulado');
+      pool = pool.filter((c) => c.id !== next.id);
+    }
+    return publish(db, day, pool.length ? pool : all, rhythm);
+  };
 
   app.get<{ Querystring: { brief?: string } }>('/api/daily', async (req) => {
     const today = dayOf(now());
-    const pub = publish(db, today, allChallenges(db));
+    const pub = publishToday(today);
     const brief = req.query.brief === '1';
     const b = brief ? null : build(today, pub.challenge);
     const owner = viewerHash(req);
     // Abriu a mesa (o cartão da home, com `brief`, não conta): entra nos números do dia.
     if (b && owner) recordOpen(db, owner, today);
+    const summary = ownerSummary(owner, today, today);
     return {
       day: today,
       number: pub.number,
       challenge: statement(pub.challenge),
       ...(b ? { view: viewOf(b, runChallenge(b.start, pub.challenge, []).state) } : {}),
       stats: dayStats(db, today),
-      ...ownerSummary(owner, today, today),
+      ...summary,
+      ...(brief ? {} : unlocked(pub.challenge, summary.result)),
     };
   });
 
@@ -204,7 +264,23 @@ export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user
       view: viewOf(b, run.state),
       result,
       streak: streakOf(db, owner, today),
+      ...unlocked(pub.challenge, result),
     };
+  });
+
+  // A dica: só para quem já terminou uma tentativa sem resolver (primeiro se tenta sozinho). Fica marcada no resultado.
+  app.post<{ Body: { day?: unknown } }>('/api/daily/hint', async (req, reply) => {
+    const owner = viewerHash(req);
+    if (!owner) return reply.code(400).send(fail('noOwner', 'Navegador sem código de dono (header x-deck-owner).'));
+    const today = dayOf(now());
+    const day = typeof req.body?.day === 'string' && DAY.test(req.body.day) ? req.body.day : '';
+    if (day !== today && day !== previousDay(today)) return reply.code(409).send(fail('dayOver', 'Este desafio já terminou. Abra o de hoje.'));
+    const pub = publishedOn(db, day, allChallenges(db));
+    if (!pub) return reply.code(404).send(fail('noChallenge', 'Nenhum desafio publicado neste dia.'));
+    if (!pub.challenge.hint) return reply.code(404).send(fail('noHint', 'Este desafio não tem dica.'));
+    const before = resultOf(db, owner, day);
+    if (!before.solved && before.attempts < 1) return reply.code(409).send(fail('hintTooEarly', 'A dica aparece depois da primeira tentativa.'));
+    return { day, hint: pub.challenge.hint, result: recordHint(db, owner, day) };
   });
 
   app.get('/api/admin/daily', async (req, reply) => {
@@ -217,9 +293,7 @@ export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user
       catalog: allChallenges(db).length,
       published: recentSchedule(db, 30).map((r) => ({ ...r, ...dayStats(db, r.day) })),
       pinned: pinnedQueue(db, today),
-      queue: queueOrder(db, allChallenges(db), today)
-        .slice(0, 10)
-        .map((c) => ({ id: c.id, goal: c.goal, level: c.level ?? 1 })),
+      queue: forecast(db, allChallenges(db), today, 10, rhythm).map(({ day, challenge: c }) => ({ id: c.id, goal: c.goal, level: c.level ?? 1, day })),
     };
   });
 
@@ -250,10 +324,16 @@ export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user
     const today = dayOf(now());
     const queue = queueOrder(db, all, today).map((c) => c.id);
     const meta = queueMeta(db);
+    const stats = challengeStats(db);
     return {
       today,
-      /** A fila automática (ids), do próximo a sair em diante; os de data fixa ficam em `pinned`. */
+      /** A fila automática (ids), na ordem de base: os que ainda não saíram e depois os que saíram há mais tempo. */
       queue,
+      /** Os próximos dias: o desafio previsto para cada um, pelo ritmo da semana (com as datas fixas no lugar). */
+      upcoming: forecast(db, all, today, FORECAST_DAYS, rhythm).map((f) => ({ day: f.day, id: f.challenge.id, pinned: f.pinned })),
+      /** Nível de cada dia da semana (0 = domingo) e a partir de quantos jogadores os números de um desafio valem. */
+      weekLevels: WEEK_LEVELS,
+      statsMinPlayers: STATS_MIN_PLAYERS,
       pinned: pinnedQueue(db, today),
       /** Últimos dias publicados com os números. */
       published: recentSchedule(db, 30).map((r) => ({ ...r, ...dayStats(db, r.day) })),
@@ -264,6 +344,12 @@ export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user
           source: c.source,
           goal: c.goal,
           level: c.level ?? 1,
+          /** Nível com que foi escrito (difere de `level` quando a Administração corrigiu). */
+          baseLevel: c.baseLevel,
+          retired: c.retired,
+          hasHint: Boolean(c.hint),
+          hasExplain: Boolean(c.explain),
+          stats: stats.get(c.id) ?? null,
           decks: c.lists?.map((l) => l.name) ?? c.decks,
           leaders: ls.map((id) => ({ id, name: leaders.get(id) ?? id })),
           note: c.note ?? null,
@@ -348,6 +434,37 @@ export function registerDailyRoutes(app: FastifyInstance, { db, viewerHash, user
     if (r === 'published') return reply.code(409).send(fail('pinPublished', 'Este dia já tem desafio publicado.'));
     if (r === 'taken') return reply.code(409).send(fail('pinTaken', 'Outro desafio já está fixado neste dia.'));
     return { id, day };
+  });
+
+  // Recalibrar: o nível corrigido e a fila. Vale para qualquer desafio, do catálogo e já publicado inclusive (a mesa não muda).
+  app.put<{ Params: { id: string }; Body: { level?: unknown; retired?: unknown } }>('/api/admin/daily/challenges/:id/meta', async (req, reply) => {
+    if (!adminOnly(req, reply)) return reply;
+    const { id } = req.params;
+    if (!allChallenges(db).some((c) => c.id === id)) return reply.code(404).send(fail('challengeNotFound', 'Desafio não encontrado.'));
+    const { level, retired } = req.body ?? {};
+    const okLevel = level === undefined || level === null || level === 1 || level === 2 || level === 3;
+    const okRetired = retired === undefined || retired === null || typeof retired === 'boolean';
+    if (!okLevel || !okRetired || (level === undefined && retired === undefined)) return reply.code(400).send(fail('badMeta', 'Nível ou fila inválidos.'));
+    setChallengeMeta(db, id, { ...(level !== undefined ? { level: level as 1 | 2 | 3 | null } : {}), ...(retired !== undefined ? { retired: retired as boolean | null } : {}) });
+    const c = allChallenges(db).find((x) => x.id === id)!;
+    return { id, level: c.level ?? 1, baseLevel: c.baseLevel, retired: c.retired };
+  });
+
+  // Medir a dificuldade: o analisador joga todas as linhas do desafio. Trabalha em fatias (o servidor segue
+  // atendendo) e uma medida por vez; desafio grande demais volta com `complete: false`.
+  let measuring = false;
+  app.post<{ Body: { spec?: unknown } }>('/api/admin/daily/measure', async (req, reply) => {
+    if (!adminOnly(req, reply)) return reply;
+    if (measuring) return reply.code(429).send(fail('measureBusy', 'Já há uma medida em andamento. Espere terminar.'));
+    const p = prepareChallenge(req.body?.spec, { deck: (id) => getDeck(db, id), cards: (ids) => present(getCards(db, ids)) as CardData[] });
+    if ('code' in p) return reply.code(400).send(verifyFail(p));
+    measuring = true;
+    try {
+      const { solution: _line, ...a } = await analyzeChallengeAsync(p.start, p.spec, { maxStates: MEASURE_STATES, maxMs: MEASURE_MS });
+      return a;
+    } finally {
+      measuring = false;
+    }
   });
 
   app.put<{ Body: { order?: unknown } }>('/api/admin/daily/queue', async (req, reply) => {

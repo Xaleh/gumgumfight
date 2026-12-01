@@ -17,7 +17,7 @@ const data = {
 
 describe('desafio do dia: compartilhar', () => {
   it('leva o número, as tentativas, a sequência e os dias, sem a mesa', () => {
-    const text = dailyShareText(t, data, { attempts: 2, solved: true }, { current: 2, best: 4, solved: 9 }, 'https://gumgumfight.app');
+    const text = dailyShareText(t, data, { attempts: 2, solved: true, hinted: false }, { current: 2, best: 4, solved: 9 }, 'https://gumgumfight.app');
     expect(text.split('\n')).toEqual([
       'GumGum Fight · Desafio do dia #12',
       '✅ Resolvido em 2 tentativas',
@@ -27,8 +27,13 @@ describe('desafio do dia: compartilhar', () => {
     ]);
   });
 
+  it('quem pediu a dica leva a marca no texto', () => {
+    const text = dailyShareText(t, data, { attempts: 3, solved: true, hinted: true }, { current: 0, best: 4, solved: 9 }, 'https://x');
+    expect(text.split('\n').slice(0, 3)).toEqual(['GumGum Fight · Desafio do dia #12', '✅ Resolvido em 3 tentativas', '💡 Com dica']);
+  });
+
   it('sem resolver e sem sequência', () => {
-    const text = dailyShareText(t, { ...data, history: [] }, { attempts: 1, solved: false }, { current: 0, best: 0, solved: 0 }, 'https://x');
+    const text = dailyShareText(t, { ...data, history: [] }, { attempts: 1, solved: false, hinted: false }, { current: 0, best: 0, solved: 0 }, 'https://x');
     expect(text).toContain('❌ Ainda não (1 tentativa)');
     expect(text).not.toContain('🔥');
   });
@@ -54,9 +59,15 @@ describe('desafio do dia: compartilhar', () => {
 describe('desafio do dia: defesa e enunciado', () => {
   it('linhas da defesa conforme o desafio', async () => {
     const { defenseLines } = await import('../src/game/daily');
-    expect(defenseLines({ eventCounters: false, triggers: false })).toEqual(['daily.defense.block', 'daily.defense.characters', 'daily.defense.noEvents', 'daily.defense.noTriggers']);
-    expect(defenseLines({ eventCounters: true, triggers: true }).slice(2)).toEqual(['daily.defense.events', 'daily.defense.triggers']);
-    expect(defenseLines(undefined)).toHaveLength(4);
+    expect(defenseLines({ eventCounters: false, triggers: false })).toEqual([
+      'daily.defense.block',
+      'daily.defense.characters',
+      'daily.defense.highest',
+      'daily.defense.noEvents',
+      'daily.defense.noTriggers',
+    ]);
+    expect(defenseLines({ eventCounters: true, triggers: true }).slice(3)).toEqual(['daily.defense.events', 'daily.defense.triggers']);
+    expect(defenseLines(undefined)).toHaveLength(5);
   });
 
   it('o enunciado vem no idioma da interface, senão em português', async () => {

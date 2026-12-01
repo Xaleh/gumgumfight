@@ -1093,6 +1093,14 @@ function migrateDaily(db: DB) {
       pinned_day   TEXT UNIQUE                  -- AAAA-MM-DD: sai neste dia (NULL = sem data)
     );
   `);
+  // Recalibrar sem mexer no desafio: o nível corrigido pela Administração (NULL = o do desafio) e fora da fila
+  // automática (NULL = o padrão do desafio; 1 = tirado; 0 = de volta, para um do catálogo que nasceu aposentado).
+  const queueCols = (db.prepare('PRAGMA table_info(daily_queue)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!queueCols.includes('level')) db.exec('ALTER TABLE daily_queue ADD COLUMN level INTEGER');
+  if (!queueCols.includes('retired')) db.exec('ALTER TABLE daily_queue ADD COLUMN retired INTEGER');
+  // Quem pediu a dica do dia antes de resolver.
+  const resultCols = (db.prepare('PRAGMA table_info(daily_results)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!resultCols.includes('hinted')) db.exec('ALTER TABLE daily_results ADD COLUMN hinted INTEGER NOT NULL DEFAULT 0');
 }
 
 /** Contas (login com Google) e sessões abertas. Do token de sessão só o hash é guardado. */

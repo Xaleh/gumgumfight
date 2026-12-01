@@ -321,7 +321,22 @@ que o motor recusar vira a resposta passiva. Assim a mesma lista de jogadas semp
 enunciado livre por idioma) o motor não lê.
 `runChallenge(início, spec, ações, traduzir)` aplica as jogadas do jogador (só as de jogo: nada de ferramentas manuais
 ou desistência), com as do oponente entre elas, e para no fim do desafio ou na primeira jogada recusada.
-`resolveMove`/`playMoves` jogam uma solução escrita por número de carta (usadas nos testes do catálogo).
+`resolveMove`/`playMoves` jogam uma solução escrita por número de carta (usadas nos testes do catálogo); com duas
+cópias da mesma carta na mesa, vale a que pode fazer a jogada, e `'ST04-011#2'` numa escolha é a segunda cópia.
+`revealLife` abre a Vida de quem apanha no turno do desafio (a do oponente no letal, a de quem resolve no
+"sobreviva"): `buildChallenge` a põe em `lifeFaceUp`, porque a carta que sai vai para a mão e conta como Counter.
+`hint` e `explain` (dica e explicação por idioma) o motor não lê.
+
+O analisador (`challenge-solver.ts`, `analyzeChallenge`) joga todas as linhas de quem resolve, com o oponente
+respondendo pelas regras do desafio, e guarda cada mesa visitada (a chave é a mesa sem o histórico, em dois números de
+32 bits). Devolve as decisões da linha mais curta (`steps`), as armadilhas no caminho (`traps`), a chance de resolver
+ao acaso (`luck`), as soluções de fato diferentes (`plans`: conjuntos de jogadas sem contar DON!! nem a ordem, até
+`PLAN_CAP`), a linha mais curta e o nível pela régua (`measuredLevel`). Duas podas tiram o que ninguém faria: DON!!
+numa carta virada, e DON!! numa carta seguido de outra coisa que não seja mais DON!! nela ou a jogada dela (pôr o DON!!
+antes da hora não ganha nada, e assim a ordem de espalhar os DON!! não multiplica as linhas). A busca é um gerador:
+`analyzeChallenge` roda de uma vez, e `analyzeChallengeAsync` roda em fatias de 12 ms cedendo a vez, com tempo máximo,
+para o servidor medir um desafio sem parar de atender as partidas. Passou do limite de mesas ou de tempo, a medida
+sai com `complete: false` e sem nível.
 
 No servidor (`apps/server/src/daily/`), a fila (`challenges.ts`, `allChallenges`) é o catálogo em código
 (`catalog.ts`, com a solução e uma linha errada escritas por número de carta) seguido dos desafios montados na
@@ -329,12 +344,27 @@ Administração (tabela `daily_challenges`). O editor (`DailyEditor.tsx`) monta 
 (`game/dailyEditor.ts`), joga na mesa com `runChallenge` (o oponente responde como no servidor) e manda a solução e a
 linha errada como ações com os uids reais; `verifyChallenge` congela as listas dos dois decks, recusa cartas ⚙ na mesa
 sem `allowManual`, monta a mesa com as cartas do servidor e exige que a solução resolva e a linha errada falhe. As
-soluções nunca saem do servidor.
+soluções nunca saem do servidor. Os textos do catálogo (enunciado, dica e explicação nos seis idiomas) ficam em
+`catalog-texts.ts` e entram em `allChallenges`, que também aplica o nível corrigido e a aposentadoria marcados na
+Administração (`daily_queue.level` e `retired`; `baseLevel` guarda o nível com que o desafio foi escrito).
+
+A dica e a explicação só saem do servidor na hora certa (`unlocked`, em `routes.ts`): a dica para quem a pediu em
+`POST /api/daily/hint` (só depois de uma tentativa terminada sem resolver; marca `daily_results.hinted`) ou já
+resolveu, e a explicação para quem resolveu. O cartão da home (`brief`) nunca leva nenhuma das duas.
 
 A ordem da fila (`store.ts`, `queueOrder`): primeiro os que ainda não saíram, na ordem manual (`daily_queue.position`)
 e, sem ela, na da lista; depois os que já saíram, do mais antigo para o mais recente. Os que têm data fixa por vir ficam
-fora: `publish` usa o desafio fixado no dia, se houver, e senão o primeiro da fila. A visão vai com apelidos de carta (HMAC com o segredo `daily` e o dia), e as jogadas voltam
-traduzidas por `actionFromView`; com `revealHand`, a mão inicial do oponente entra como cartas visíveis (`extra`). A
+fora, e os aposentados também (a não ser que só sobrem eles). `publish` usa o desafio fixado no dia, se houver, e
+senão `pickForLevel`: o primeiro da fila no nível que o ritmo da semana pede (`WEEK_LEVELS`, `weekRhythm`: segunda e
+terça Fácil, quarta a sexta Médio, sábado e domingo Difícil) ou, sem nenhum desse nível, o primeiro da fila.
+Antes de publicar, a rota confere o desafio da vez (`stillSolves`, em `challenges.ts`): monta a mesa com as cartas do
+servidor e joga a solução guardada; o que não resolve é pulado, com um aviso no log, e sai o seguinte.
+`forecast` repete a mesma conta dia a dia para a Administração ver os próximos 60 dias. `challengeStats` soma os
+números de cada desafio em todos os dias em que saiu, e `calibrate` diz o nível que eles indicam (a parte dos
+jogadores que resolve de primeira: 60% ou mais é Fácil, menos de 25% é Difícil) a partir de `STATS_MIN_PLAYERS`.
+A visão vai com apelidos de carta (HMAC com o segredo `daily` e o dia), e as jogadas voltam
+traduzidas por `actionFromView`; com `revealHand`, a mão inicial do oponente entra como cartas visíveis (`extra`), e
+com `revealLife` no letal a Vida inicial dele também (continua à vista depois de ir para a mão). A
 cada pedido o servidor refaz a tentativa inteira a partir da mesa montada (guardada na memória por 10 minutos).
 
 ### Formatos (`formats.ts`)
@@ -1009,9 +1039,9 @@ baixadas quando tocam) + `public/`.
 | `league_ranks` | `(league_id, kind, id)` `WITHOUT ROWID` | A última posição vista de cada jogador (`player`) e bando (`crew`), para o aviso de ultrapassagem | relógio da liga |
 | `server_keys` | `name` | `value`: par de chaves VAPID gerado na primeira vez (`vapid`), segredo do link do replay (`replay_link`) e dos apelidos de carta do Desafio do dia (`daily`) | servidor |
 | `daily_schedule` | `day` (AAAA-MM-DD, horário de Brasília) | Desafio do dia publicado: `challenge_id` (id em `daily/catalog.ts`), `number` (único: o "#N"), `published_at`. Fixo depois de publicado | `GET /api/daily` (publica o próximo da fila na primeira consulta do dia) |
-| `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `updated_at`. Índice por dia. A sequência de dias seguidos sai daqui | `POST /api/daily/play` |
+| `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `hinted` (pediu a dica antes de resolver), `updated_at`. Índice por dia. A sequência de dias seguidos e a taxa de acerto por desafio saem daqui | `POST /api/daily/play`, `POST /api/daily/hint` |
 | `daily_challenges` | `id` (`a-` + 10 hex) | Desafio montado na Administração: `spec` (JSON `ChallengeSpec` com as listas dos dois decks congeladas), `solution` e `wrong` (JSON: ações com os uids reais da mesa montada), `note`, `created_by`, `created_at`. Entra na fila depois do catálogo, na ordem de criação | `POST /api/admin/daily/challenges` (depois de conferido); `DELETE` enquanto não saiu |
-| `daily_queue` | `challenge_id` | Fila arrumada na Administração (catálogo e banco): `position` (ordem manual dos que ainda não saíram; NULL = depois deles, na ordem padrão) e `pinned_day` (único: o dia em que o desafio sai; uma data que passou sem publicação deixa de valer) | `PUT /api/admin/daily/queue`, `PUT /api/admin/daily/challenges/:id/pin` |
+| `daily_queue` | `challenge_id` | Fila arrumada na Administração (catálogo e banco): `position` (ordem manual dos que ainda não saíram; NULL = depois deles, na ordem padrão) e `pinned_day` (único: o dia em que o desafio sai; uma data que passou sem publicação deixa de valer); `level` (nível corrigido pela Administração; NULL = o do desafio) e `retired` (1 = fora da fila automática, 0 = de volta, NULL = o padrão do desafio) | `PUT /api/admin/daily/queue`, `PUT /api/admin/daily/challenges/:id/pin`, `PUT /api/admin/daily/challenges/:id/meta` |
 | `tournaments` | `id` (`t-` + 10 hex) | configuração, `status`, `round`, `organizer_id` | organizador |
 | `tournament_players` | `(tournament_id, user_id)` | `name`, `deck_id`, **`deck` (JSON `DeckList` congelado)**, `seed`, `dropped` | inscrição, início, drop |
 | `tournament_virtuals` | `(tournament_id, id)` | Sala do Tempo: `name`, `leader`, `deck_id`, `skill`, `seed` dos jogadores virtuais (`id` = `v:17`, usado em `tournament_matches`) | início da Sala do Tempo |
@@ -2565,14 +2595,17 @@ Quem chama, na coluna da direita:
 | POST | `/api/draft/pods/:id/leave` | Sai do pod (no meio do draft, o lugar passa a escolher sozinho) | Quem está no pod |
 | GET | `/api/tutorial/progress` · PUT | Progresso do tutorial (`{ done, dismissed, completed, reset? }`) | Navegador |
 | POST | `/api/tutorial/events` | Evento anônimo de lição (`{ lesson, step?, event }`) | Pública |
-| GET | `/api/daily[?brief=1]` | Desafio do dia: número, enunciado (objetivo, nível, roteiro de ataques, mão revelada, defesa do oponente e texto livre por idioma), a mesa como o jogador a vê (sem `brief`), quantos resolveram, e o resultado, a sequência e os últimos 7 dias de quem pede. Publica o dia na primeira consulta | Pública (com o código do navegador, o resultado de quem pede) |
-| POST | `/api/daily/play` | Tentativa (`{ day, actions }`, as jogadas sobre a visão): o servidor refaz o desafio, joga pelo oponente e devolve `status` (`playing/solved/failed`), a nova visão, o resultado e a sequência. Vale hoje e ontem; grava a tentativa quando ela termina | Navegador |
+| GET | `/api/daily[?brief=1]` | Desafio do dia: número, enunciado (objetivo, nível, roteiro de ataques, mão e Vida reveladas, defesa do oponente, texto livre por idioma e se há dica), a mesa como o jogador a vê (sem `brief`), quantos resolveram, e o resultado (com `hinted`), a sequência e os últimos 7 dias de quem pede; sem `brief`, também a dica (para quem já a pediu ou resolveu) e a explicação (para quem resolveu). Publica o dia na primeira consulta, no nível do dia da semana | Pública (com o código do navegador, o resultado de quem pede) |
+| POST | `/api/daily/play` | Tentativa (`{ day, actions }`, as jogadas sobre a visão): o servidor refaz o desafio, joga pelo oponente e devolve `status` (`playing/solved/failed`), a nova visão, o resultado e a sequência. Vale hoje e ontem; grava a tentativa quando ela termina. Ao resolver, a resposta leva a explicação | Navegador |
+| POST | `/api/daily/hint` | A dica do desafio (`{ day }`), por idioma: só depois de uma tentativa terminada sem resolver (409 `hintTooEarly`; 404 `noHint` se o desafio não tem). Marca `hinted` no resultado de quem ainda não resolveu | Navegador |
 | GET | `/api/admin/daily` | A fila: dias publicados (com quantos jogaram e resolveram) e os próximos do catálogo | Admin |
-| GET | `/api/admin/daily/challenges` | Todos os desafios (catálogo e Administração, sem as soluções), com a posição na fila, a data fixa, os Líderes e os dias em que saíram; a fila automática, as datas fixas por vir e os últimos 30 dias publicados com os números (abriram, tentaram, resolveram, média de tentativas) | Admin |
+| GET | `/api/admin/daily/challenges` | Todos os desafios (catálogo e Administração, sem as soluções), com a posição na fila, a data fixa, os Líderes e os dias em que saíram; a fila automática, as datas fixas por vir e os últimos 30 dias publicados com os números (abriram, tentaram, resolveram, média de tentativas). De cada desafio, também o nível (`level`) e o nível com que foi escrito (`baseLevel`), se está fora da fila (`retired`) e os números somados (`stats`: jogaram, resolveram, de primeira, dica, média, o nível que os números indicam e `tooEasy`/`tooHard`); mais `upcoming` (o desafio previsto para cada um dos próximos 60 dias) e `weekLevels` | Admin |
 | POST | `/api/admin/daily/challenges` | Salva um desafio do editor (`{ spec, solution, wrong?, note?, allowManual? }`) depois de conferir (`challengeInvalid`, `challengeDeck`, `challengeBoard`, `challengeManualCards`, `challengeNotSolved`, `challengeWrongSolves`) | Admin |
 | GET | `/api/admin/daily/challenges/:id` | Um desafio inteiro, para editar ou duplicar: o `spec` (sem as listas congeladas) e, nos da Administração, a solução e a linha errada gravadas | Admin |
 | PUT | `/api/admin/daily/challenges/:id` | Troca um desafio da Administração que ainda não saiu (mesmo corpo e mesma conferência do POST; 409 `challengePublished`) | Admin |
 | PUT | `/api/admin/daily/challenges/:id/pin` | Fixa (`{ day }`) ou solta (`{ day: null }`) o dia em que o desafio sai; recusa dia passado (`pinPast`), já publicado (`pinPublished`) ou com outro desafio (`pinTaken`) | Admin |
+| PUT | `/api/admin/daily/challenges/:id/meta` | Recalibra sem mexer na mesa (`{ level?: 1\|2\|3\|null, retired?: boolean\|null }`): corrige o nível e tira ou devolve da fila automática; `null` volta ao padrão do desafio. Vale para o catálogo e para o que já saiu | Admin |
+| POST | `/api/admin/daily/measure` | Mede a mesa do editor (`{ spec }`) com o analisador do motor, em fatias (até 60 000 mesas ou 20 s; uma medida por vez, 429 `measureBusy`): decisões, armadilhas, acaso, soluções diferentes e o nível medido, sem a linha que resolve | Admin |
 | PUT | `/api/admin/daily/queue` | Ordem manual dos que ainda não saíram (`{ order: ids }`); devolve a fila | Admin |
 | DELETE | `/api/admin/daily/challenges/:id` | Apaga um desafio da Administração que ainda não saiu (409 `challengePublished`) | Admin |
 | GET | `/api/stats/meta` | Opções dos filtros: formatos, filas, tiers, Líderes e o perfil de quem pede | Pública; Token (`stats:read`) |
