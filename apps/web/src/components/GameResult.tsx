@@ -28,10 +28,12 @@ interface Props {
   onDeck?: (player: PlayerId) => void;
   /** Bot do Time: a nota e o envio das jogadas marcadas (só para o Time, numa partida contra o bot gravada). */
   feedback?: ReactNode;
+  /** Ver como a mesa terminou: as mãos, a Vida e a próxima carta de cada deck (quando a visão as traz). */
+  onFinal?: () => void;
 }
 
 /** Resumo do fim da partida: resultado, carta do jogo e números. */
-export function GameResult({ state, human, actions, onExit, exitLabel, onRematch, rematchLabel, onReplay, onLog, onClose, extra, onReport, onDeck, feedback }: Props) {
+export function GameResult({ state, human, actions, onExit, exitLabel, onRematch, rematchLabel, onReplay, onLog, onClose, extra, onReport, onDeck, feedback, onFinal }: Props) {
   const t = useT();
   const tryT = useTryT();
   const me: PlayerId = human ?? state.winner ?? 0;
@@ -158,6 +160,11 @@ export function GameResult({ state, human, actions, onExit, exitLabel, onRematch
           {onClose && (
             <button className="btn big" onClick={onClose}>
               {t('result.review')}
+            </button>
+          )}
+          {onFinal && (
+            <button className="btn small pill" onClick={onFinal}>
+              {t('final.button')}
             </button>
           )}
           {onDeck &&

@@ -9,6 +9,7 @@ import { type GameSetup, useGame } from '../game/useGame';
 import { useT } from '../i18n';
 import { useOnlineGame } from '../game/useOnlineGame';
 import { useSettings } from '../settings';
+import { JudgeWaiting } from './DecideMatch';
 import { DeckConfirm } from './DeckConfirm';
 import { ErrorBoundary } from './ErrorBoundary';
 import { type ReplayControls } from './ReplayBar';
@@ -301,7 +302,17 @@ export function WatchGameScreen({
   if ((!state || !room) && broadcast) {
     return online.conn === 'gone' ? <BroadcastIdle title={t('broadcast.matchOver')} text={t('broadcast.waitingHint')} /> : <BroadcastIdle title={t('common.loading')} />;
   }
-  if (!state || !room) return <OnlineWaiting online={online} onCancel={onExit} />;
+  if (!state || !room) {
+    // O Judge (ou o organizador) entrou numa sala que ainda espera um dos jogadores: dá o W.O. ou define o vencedor daqui.
+    const waiting = target.judge && room?.status === 'waiting' && room.tournament && online.conn !== 'gone' ? room : null;
+    return (
+      <OnlineWaiting
+        online={online}
+        onCancel={onExit}
+        extra={waiting ? <JudgeWaiting tournamentId={waiting.tournament!.id} matchId={waiting.tournament!.matchId} inRoom={waiting.players.map((p) => p.name)} /> : undefined}
+      />
+    );
+  }
   const game: TableGame = {
     ...onlineTable,
     state,

@@ -44,6 +44,7 @@ import { StaticCardZoom } from '../CardInfo';
 import { QueueChip } from '../QueueDock';
 import { CardView, type Highlight, PickOrderContext } from '../CardView';
 import { DiceRoll } from '../DiceRoll';
+import { FinalTableSheet, hasFinalTable } from '../FinalTable';
 import { GameResult } from '../GameResult';
 import { Icon } from '../Icons';
 import { useBoardMotion } from '../Motion';
@@ -289,6 +290,8 @@ export function Table({
   const [reporting, setReporting] = useState(false);
   /** Decklist aberta no resumo do fim (o jogador cujo deck aparece). */
   const [deckOf, setDeckOf] = useState<PlayerId | null>(null);
+  /** "Como a mesa terminou" aberto (as mãos, a Vida e a próxima carta de cada deck, no fim da partida). */
+  const [finalOpen, setFinalOpen] = useState(false);
   const recorded = isOnline ? (online?.room?.result?.matchId ?? null) : (matchId ?? null);
   const reportMatch = human !== null && !watching && !tutorial && !broadcast && kind !== 'replay' && !sandbox ? recorded : null;
   // Bot do Time: a nota e as marcações, para quem é do Time, numa partida contra o bot (no navegador ou na sala do servidor).
@@ -443,6 +446,7 @@ export function Table({
   useEffect(() => {
     if (!over) {
       setShowResult(false);
+      setFinalOpen(false);
       return;
     }
     const t = setTimeout(() => setShowResult(true), 1200);
@@ -733,6 +737,7 @@ export function Table({
     reporting ||
     calling ||
     deckOf !== null ||
+    finalOpen ||
     logCard !== null ||
     deckCard !== null ||
     reveals.length > 0 ||
@@ -1271,6 +1276,7 @@ export function Table({
             extra={online ? <OnlineResultInfo online={online} /> : undefined}
             onReport={reportMatch !== null ? () => setReporting(true) : undefined}
             onDeck={setDeckOf}
+            onFinal={!bare && hasFinalTable(state) ? () => setFinalOpen(true) : undefined}
             feedback={
               coachOn ? (
                 <BotReport
@@ -1281,6 +1287,17 @@ export function Table({
                 />
               ) : undefined
             }
+          />
+        )}
+        {finalOpen && state.phase === 'gameover' && (
+          <FinalTableSheet
+            state={state}
+            human={sandbox ? null : human}
+            sealed={online?.room?.queue === 'tournament'}
+            // A carta ampliada abre por cima desta janela (como as do histórico).
+            onCard={(uid) => setLogCard(cardDef(state, uid))}
+            onHover={setHovered}
+            onClose={() => setFinalOpen(false)}
           />
         )}
         {deckOf !== null && state.phase === 'gameover' && (

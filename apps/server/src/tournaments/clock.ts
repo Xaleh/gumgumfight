@@ -7,10 +7,12 @@
 // decisão do organizador (aí a rodada fica à espera, o organizador e os Judges são avisados
 // uma vez e o torneio segue sozinho quando tudo for resolvido, ou à mão por `next`); e em
 // cada rodada iniciada pelo organizador (`round_started_at`)
-// cada jogador tem alguns minutos para entrar na sala. Quem não entra perde por W.O. e sai
-// do torneio; se nenhum dos dois entra, os dois perdem (W.O. duplo). Na rodada 1, o
-// check-in feito antes também vale como presença. Os 5 minutos são o padrão: o
-// organizador escolhe a tolerância (`tolerance_min`).
+// cada jogador tem alguns minutos para entrar na sala. Quem não entra perde a partida por W.O.;
+// na segunda derrota por ausência no torneio, sai dele (`NO_SHOW_LIMIT`). Se nenhum dos dois
+// entra, os dois perdem (W.O. duplo). Na rodada 1, o check-in feito antes também vale como
+// presença para o relógio (o Judge e o organizador podem dar o W.O. à mão a quem fez check-in
+// e não entrou na sala: ver `absentSides`). Os 5 minutos são o padrão: o organizador escolhe a
+// tolerância (`tolerance_min`).
 //
 // `tournamentTick` roda a cada poucos segundos no servidor (ver routes.ts) e é
 // idempotente: cada rodada é varrida uma vez (`round_wo`), o aviso de check-in sai uma
@@ -203,15 +205,23 @@ export function autoNextHold(db: DB, t: Tournament, players: TournamentPlayer[])
   return hold.reports || hold.calls || hold.warnings.length ? hold : null;
 }
 
-/** Lados ausentes de uma partida pendente da rodada atual (vazio = ninguém falta ou a série já começou). */
-export function absentSides(t: Tournament, m: TournamentMatch, players: TournamentPlayer[]): Array<'p1' | 'p2'> {
+/**
+ * Lados ausentes de uma partida pendente da rodada atual (vazio = ninguém falta ou a série já começou).
+ * `strict`: só conta quem entrou na sala; o check-in da rodada 1 não vale como presença (é a conta do
+ * W.O. dado à mão pelo Judge ou pelo organizador, e do filtro "falta jogador" do lobby).
+ */
+export function absentSides(t: Tournament, m: TournamentMatch, players: TournamentPlayer[], strict = false): Array<'p1' | 'p2'> {
   if (!m.p2 || m.result || m.wins[0] + m.wins[1] > 0) return [];
-  const checked = (userId: string) => t.round === 1 && Boolean(players.find((p) => p.userId === userId)?.checkedInAt);
+  const checked = (userId: string) => !strict && t.round === 1 && Boolean(players.find((p) => p.userId === userId)?.checkedInAt);
   const out: Array<'p1' | 'p2'> = [];
   if (!m.entered[0] && !checked(m.p1)) out.push('p1');
   if (!m.entered[1] && !checked(m.p2)) out.push('p2');
   return out;
 }
+
+/** Quem vence a partida por W.O. dos lados `absent` (null = W.O. duplo). */
+export const noShowWinner = (m: Pick<TournamentMatch, 'p1' | 'p2'>, absent: Array<'p1' | 'p2'>): string | null =>
+  absent.length === 1 ? (absent[0] === 'p1' ? m.p2 : m.p1) : null;
 
 export interface TickResult {
   started: string[];
@@ -219,8 +229,8 @@ export interface TickResult {
   removed: Array<{ tournamentId: string; userIds: string[] }>;
   /** Torneios cujo check-in acabou de abrir (o aviso por notificação sai uma vez por hora de início). */
   checkIns: string[];
-  /** Partidas decididas por W.O., por torneio. */
-  noShows: Array<{ tournamentId: string; matchId: number; absent: Array<'p1' | 'p2'> }>;
+  /** Partidas decididas por W.O., por torneio (`removed`: quem saiu do torneio pela segunda ausência). */
+  noShows: Array<{ tournamentId: string; matchId: number; absent: Array<'p1' | 'p2'>; removed: string[] }>;
   /** Rodadas geradas e iniciadas sozinhas (`finished`: em vez de rodada nova, o torneio encerrou). */
   advanced: Array<{ tournamentId: string; round: number; step: 'swiss' | 'cut' | 'elim' | 'finish'; finished: boolean }>;
   /** Rodadas completas cuja próxima rodada ficou à espera (o aviso sai uma vez por rodada). */
@@ -232,9 +242,9 @@ export interface TickResult {
  * já sai iniciada: `round_started_at`), gera e inicia a rodada seguinte dos torneios com início
  * automático cuja rodada terminou (salvo relatos, chamados ou warnings pendentes) e dá W.O. a
  * quem não entrou na sala dentro da tolerância da rodada iniciada. `closeRoom`: fecha a sala em
- * espera de uma partida decidida.
+ * espera de uma partida decidida (`winner`: quem venceu por W.O.; null no W.O. duplo).
  */
-export function tournamentTick(db: DB, now: number, closeRoom?: (roomId: string) => void): TickResult {
+export function tournamentTick(db: DB, now: number, closeRoom?: (roomId: string, winner: string | null) => void): TickResult {
   const result: TickResult = { started: [], removed: [], checkIns: [], noShows: [], advanced: [], held: [] };
   for (const t of listAutomatic(db)) {
     if (t.status === 'registration') {
@@ -285,9 +295,9 @@ export function tournamentTick(db: DB, now: number, closeRoom?: (roomId: string)
     for (const m of listMatches(db, t.id).filter((x) => x.round === t.round)) {
       const absent = absentSides(t, m, players);
       if (!absent.length) continue;
-      if (m.roomId) closeRoom?.(m.roomId);
-      noShow(db, t.id, m, absent);
-      result.noShows.push({ tournamentId: t.id, matchId: m.id, absent });
+      if (m.roomId) closeRoom?.(m.roomId, noShowWinner(m, absent));
+      const removed = noShow(db, t.id, m, absent);
+      result.noShows.push({ tournamentId: t.id, matchId: m.id, absent, removed });
     }
     markRoundSwept(db, t.id);
   }

@@ -1,5 +1,5 @@
 import type { PlayerId } from '@gumgum/engine';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { audio } from '../audio';
 import { api, ApiError, errorMessage, modeLabel, type OnlineRoomInfo, type RoomQueue } from '../api';
 import { formatClock, type OnlineGame, remainingNow } from '../game/useOnlineGame';
@@ -388,8 +388,39 @@ export function OnlineResultInfo({ online }: { online: OnlineGame }) {
   );
 }
 
-/** Antes da partida: conectando ou esperando o segundo jogador na sala privada. */
-export function OnlineWaiting({ online, onCancel }: { online: OnlineGame; onCancel: () => void }) {
+/**
+ * A sala de torneio em espera fechou porque a partida foi decidida sem jogo (W.O., resultado lançado pelo
+ * Judge ou pelo organizador, o oponente saiu do torneio): quem esperava nela vê o fim da partida, e se venceu.
+ */
+function MatchEnded({ online }: { online: OnlineGame }) {
+  const t = useT();
+  const { room, ended } = online;
+  if (!ended) return null;
+  const me = room && room.you !== null ? (room.players[room.you]?.userId ?? null) : null;
+  const outcome = me === null ? 'watch' : ended.winner === null ? 'none' : ended.winner === me ? 'won' : 'lost';
+  const title = outcome === 'won' ? t('ended.wonTitle') : outcome === 'lost' ? t('ended.lostTitle') : outcome === 'none' ? t('ended.noneTitle') : t('ended.overTitle');
+  const text = outcome === 'won' ? t(`ended.won.${ended.reason}`) : outcome === 'lost' ? t('ended.lost') : outcome === 'none' ? t('ended.none') : t('ended.watch');
+  return (
+    <div className={['match-ended', outcome].join(' ')} role="status">
+      <h2>
+        {outcome === 'won' ? '🏆 ' : ''}
+        {title}
+      </h2>
+      {room?.tournament && (
+        <p className="muted small">
+          {room.tournament.name} · {room.tournament.label}
+        </p>
+      )}
+      <p>{text}</p>
+    </div>
+  );
+}
+
+/**
+ * Antes da partida: conectando ou esperando o segundo jogador na sala privada. `extra`: o que entra abaixo do
+ * aviso de espera da sala de torneio (o painel do Judge que entrou na sala com um só jogador).
+ */
+export function OnlineWaiting({ online, onCancel, extra }: { online: OnlineGame; onCancel: () => void; extra?: ReactNode }) {
   const t = useT();
   const { room, conn } = online;
   const [copied, setCopied] = useState(false);
@@ -415,7 +446,9 @@ export function OnlineWaiting({ online, onCancel }: { online: OnlineGame; onCanc
     <div className="menu">
       <div className="menu-box">
         <section className="menu-card online-wait">
-          {conn === 'gone' ? (
+          {conn === 'gone' && online.ended ? (
+            <MatchEnded online={online} />
+          ) : conn === 'gone' ? (
             <>
               <h2>{online.watching && online.error ? t('online.cannotWatch') : t('online.notFound')}</h2>
               <p className="muted">{online.error ?? t('online.roomExpired')}</p>
@@ -438,6 +471,7 @@ export function OnlineWaiting({ online, onCancel }: { online: OnlineGame; onCanc
                 {t('online.waitingOpponent')}
                 <span className="dots" />
               </p>
+              {extra}
               {seated && <WaitTips leader={myLeader} />}
             </>
           ) : room?.status === 'waiting' ? (
@@ -480,7 +514,11 @@ export function OnlineWaiting({ online, onCancel }: { online: OnlineGame; onCanc
           )}
           <div className="btn-row center">
             <button className="btn" onClick={onCancel}>
-              {room?.status === 'waiting' ? t('online.cancelRoom') : t('online.backToMenu')}
+              {conn === 'gone' && online.ended && room?.tournament
+                ? t('game.backToTournament')
+                : room?.status === 'waiting' && conn !== 'gone' && !online.watching
+                  ? t('online.cancelRoom')
+                  : t('online.backToMenu')}
             </button>
           </div>
         </section>

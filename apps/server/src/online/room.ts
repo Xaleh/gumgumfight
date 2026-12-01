@@ -150,6 +150,17 @@ export interface RoomTournament {
 
 export type RoomStatus = 'waiting' | 'playing' | 'finished';
 
+/**
+ * Por que uma sala de torneio ainda em espera fechou: a partida foi decidida sem jogo. `winner`: a conta
+ * que venceu (null = derrota dos dois); `reason`: `noshow` = W.O. por ausência (do relógio, do Judge ou do
+ * organizador); `judge` = resultado lançado pelo Judge ou pelo organizador; `drop` = o oponente saiu do
+ * torneio. Vai no aviso `closed`, para quem esperava na sala ver o fim da partida.
+ */
+export interface RoomEnded {
+  winner: string | null;
+  reason: 'noshow' | 'judge' | 'drop';
+}
+
 export interface SeatInfo {
   ownerHash: string;
   /** Conta Google (obrigatória na ranqueada). */
@@ -475,6 +486,15 @@ function handsOf(state: GameState): string[] {
   return [...state.players.flatMap((ps) => ps.hand), ...(p?.kind === 'lifeCard' ? [p.card] : [])];
 }
 
+/**
+ * Como a mesa terminou: as mãos, as cartas da Vida e a próxima carta que cada um compraria (o topo do
+ * deck, índice 0). É o que os dois jogadores (e o Judge) veem de uma partida de torneio encerrada: o
+ * resto do deck continua fechado, como as listas, até o torneio terminar.
+ */
+function finalCardsOf(state: GameState): string[] {
+  return state.players.flatMap((ps) => [...ps.hand, ...ps.life, ...ps.deck.slice(0, 1)]);
+}
+
 /** Relógio inicial de cada jogador na sala: o do torneio, ou o padrão das filas. */
 const bankMs = (d: Pick<RoomData, 'tournament'>) => d.tournament?.clockMs ?? TIME_BANK_MS;
 
@@ -606,6 +626,22 @@ export class Room {
    */
   get sealed(): boolean {
     return this.data.queue === 'tournament';
+  }
+
+  /**
+   * Partida (série) de torneio decidida com este jogo: o vencedor chegou à maioria da melhor de N, ou o
+   * Judge aplicou a derrota na partida inteira. Só então a mesa final se abre para os dois jogadores e
+   * para o Judge (`finalCardsOf`): no meio da série, a mão de um jogo diria o que vem nos próximos.
+   */
+  get seriesOver(): boolean {
+    const t = this.data.tournament;
+    if (!t || !this.state || this.state.phase !== 'gameover') return false;
+    if (t.matchLoss !== undefined) return true;
+    const winner = this.state.winner;
+    if (winner === null) return false;
+    const seat = this.data.seats[winner];
+    const id = seat?.bot ? t.virtualId : seat?.userId;
+    return (id ? (t.wins[id] ?? 0) : 0) + 1 >= Math.floor(t.bestOf / 2) + 1;
   }
 
   seatOf(token: unknown): PlayerId | null {
@@ -1477,7 +1513,9 @@ export class Room {
     // As mãos dos dois só saem da mesa atrasada (ou ao vivo para o Judge e, no torneio com mãos ao vivo,
     // para quem as vê sem atraso), onde são permitidas: fora disso, nada a mais.
     const hands = this.handsAllowed && Boolean((late && conn.hands) || (!late && (conn.judge || (conn.hands && this.handsLive))));
-    return { late, pov, hands, key: `${late?.delay ?? 0}:${conn.seat}:${pov}:${hands ? 1 : 0}` };
+    // Partida de torneio decidida: os dois jogadores e o Judge veem como a mesa terminou (ver `finalCardsOf`).
+    const final = this.sealed && !late && (conn.seat !== null || Boolean(conn.judge)) && this.seriesOver;
+    return { late, pov, hands, final, key: `${late?.delay ?? 0}:${conn.seat}:${pov}:${hands ? 1 : 0}:${final ? 1 : 0}` };
   }
 
   /**
@@ -1491,7 +1529,7 @@ export class Room {
     const lastAction = v.late ? v.late.lastAction : this.lastAction;
     const room = JSON.stringify(this.info(conn.seat, v.late, v.pov));
     if (!state || !this.aliases) return { room, view: 'null', defs: {}, log: [], lastAction: 'null' };
-    const extra = v.hands ? handsOf(state) : [];
+    const extra = [...(v.hands ? handsOf(state) : []), ...(v.final ? finalCardsOf(state) : [])];
     const opts = { revealEnd: !this.sealed };
     const { defs, log, ...view } = viewFor(state, v.pov, this.aliases, extra, opts);
     return {
@@ -1565,9 +1603,10 @@ export class Room {
   /**
    * Para o relógio e fecha as conexões. `closed`: a sala acabou (cancelada ou
    * expirada) e o navegador não deve reconectar; sem isso (servidor desligando),
-   * o navegador reconecta e encontra a sala refeita a partir do banco.
+   * o navegador reconecta e encontra a sala refeita a partir do banco. `ended`: a sala de torneio
+   * em espera fechou porque a partida foi decidida sem jogo (vai no aviso, para quem esperava nela).
    */
-  dispose(closed = true) {
+  dispose(closed = true, ended?: RoomEnded) {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (this.botTimer) clearTimeout(this.botTimer);
@@ -1575,7 +1614,7 @@ export class Room {
     for (const late of this.lates.values()) if (late.timer) clearTimeout(late.timer);
     this.lates.clear();
     for (const c of this.conns) {
-      if (closed) c.send('closed', {});
+      if (closed) c.send('closed', ended ? { ended } : {});
       c.end?.();
     }
     this.conns.clear();

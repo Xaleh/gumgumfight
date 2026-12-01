@@ -9,6 +9,7 @@ import team from './team/ja';
 import chamber from './chamber/ja';
 import tickets from './tickets/ja';
 import tourform from './tourform/ja';
+import tourops from './tourops/ja';
 import profile from './profile/ja';
 import sealed from './sealed/ja';
 import yonko from './yonko/ja';
@@ -1130,7 +1131,7 @@ export default {
   'tour.startsAtLabel': '開始予定日時',
   'tour.checkInOption': 'チェックイン、自動開始、不参加による敗北',
   'tour.checkInHint':
-    'チェックインは開始30分前から登録済みプレイヤー向けに受け付けます。予定時刻になると大会は自動で始まり、登録済みプレイヤー全員でラウンド1の組み合わせが抽選され、各テーブルのルームが両プレイヤー用に用意されます。各ラウンドで、プレイヤーは下記の猶予時間内にルームに入る必要があります。入らなかったプレイヤーは不参加で敗北となり大会から外れます。両者とも入らなかった場合は両者敗北です。ラウンド1では、チェックインした時点で出席扱いになります。',
+    'チェックインは開始30分前から登録済みプレイヤー向けに受け付けます。予定時刻になると大会は自動で始まり、登録済みプレイヤー全員でラウンド1の組み合わせが抽選され、各テーブルのルームが両プレイヤー用に用意されます。各ラウンドで、プレイヤーは下記の猶予時間内にルームに入る必要があります。入らなかったプレイヤーは不参加でそのマッチが敗北となり、不参加が2回になると大会から外れます。両者とも入らなかった場合は両者敗北です。ラウンド1では、チェックインした時点で出席扱いになります。',
   'tour.tolerance': 'ルームに入るまでの猶予（分）',
   'tour.noStartHint': '開始日時を設定すると、チェックインを行い、予定時刻に自動で大会を始められます。',
   'tour.roundsAutoHint': 'ラウンド数が空欄の場合、開始時に登録人数から自動で計算されます。',
@@ -1146,7 +1147,7 @@ export default {
   'tour.autoStart': '大会は{date}に自動で始まります',
   'tour.checkedInCount': '{n}/{total}人がチェックイン済み',
   'tour.toleranceInfo':
-    '⏳ 各ラウンドで、プレイヤーは{tolerance}以内にルームに入る必要があります。入らなかったプレイヤーは不参加で敗北となり大会から外れます。両者とも入らなかった場合は両者敗北です。',
+    '⏳ 各ラウンドで、プレイヤーは{tolerance}以内にルームに入る必要があります。入らなかったプレイヤーは不参加でそのマッチが敗北となり、不参加が2回になると大会から外れます。両者とも入らなかった場合は両者敗北です。',
   'tour.elimLine': '決勝トーナメント：{rules}。',
   'tour.elimBo3': '{phase}から2本先取（BO3）',
   'tour.elimBo5': '{phase}から3本先取（BO5）',
@@ -3278,6 +3279,7 @@ export default {
   ...chamber,
   ...tickets,
   ...tourform,
+  ...tourops,
   ...profile,
   ...sealed,
   ...yonko,

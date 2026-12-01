@@ -9,6 +9,7 @@ import team from './team/de';
 import chamber from './chamber/de';
 import tickets from './tickets/de';
 import tourform from './tourform/de';
+import tourops from './tourops/de';
 import profile from './profile/de';
 import sealed from './sealed/de';
 import yonko from './yonko/de';
@@ -1130,7 +1131,7 @@ export default {
   'tour.startsAtLabel': 'Geplanter Beginn',
   'tour.checkInOption': 'Check-in, automatischer Start und Niederlage bei Nichterscheinen',
   'tour.checkInHint':
-    'Der Check-in öffnet 30 Minuten vor Beginn für angemeldete Spieler. Zur geplanten Zeit startet das Turnier von selbst: Runde 1 wird unter allen Angemeldeten ausgelost und der Raum jedes Tisches steht für beide Spieler bereit. In jeder Runde hat jeder Spieler die unten angegebene Frist, um den Raum zu betreten: Wer nicht erscheint, verliert kampflos und scheidet aus dem Turnier aus; erscheint keiner, verlieren beide. In Runde 1 zählt der Check-in bereits als Anwesenheit.',
+    'Der Check-in öffnet 30 Minuten vor Beginn für angemeldete Spieler. Zur geplanten Zeit startet das Turnier von selbst: Runde 1 wird unter allen Angemeldeten ausgelost und der Raum jedes Tisches steht für beide Spieler bereit. In jeder Runde hat jeder Spieler die unten angegebene Frist, um den Raum zu betreten: Wer nicht erscheint, verliert das Match kampflos und scheidet beim zweiten Nichtantreten aus dem Turnier aus; erscheint keiner, verlieren beide. In Runde 1 zählt der Check-in bereits als Anwesenheit.',
   'tour.tolerance': 'Zeit zum Betreten des Raums (Minuten)',
   'tour.noStartHint': 'Mit einem Startdatum kann das Turnier einen Check-in haben und zur geplanten Zeit von selbst starten.',
   'tour.roundsAutoHint': 'Runden leer gelassen: Die Anzahl wird beim Start aus der Gesamtzahl der Angemeldeten berechnet.',
@@ -1146,7 +1147,7 @@ export default {
   'tour.autoStart': 'das Turnier startet am {date} von selbst',
   'tour.checkedInCount': '{n}/{total} eingecheckt',
   'tour.toleranceInfo':
-    '⏳ In jeder Runde hat jeder Spieler {tolerance}, um den Raum zu betreten: Wer nicht erscheint, verliert kampflos und scheidet aus dem Turnier aus; erscheint keiner, verlieren beide.',
+    '⏳ In jeder Runde hat jeder Spieler {tolerance}, um den Raum zu betreten: Wer nicht erscheint, verliert das Match kampflos und scheidet beim zweiten Nichtantreten aus dem Turnier aus; erscheint keiner, verlieren beide.',
   'tour.elimLine': 'K.-o.-Phase: {rules}.',
   'tour.elimBo3': 'Best-of-3 ab {phase}',
   'tour.elimBo5': 'Best-of-5 ab {phase}',
@@ -3280,6 +3281,7 @@ export default {
   ...chamber,
   ...tickets,
   ...tourform,
+  ...tourops,
   ...profile,
   ...sealed,
   ...yonko,

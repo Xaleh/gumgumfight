@@ -8,7 +8,7 @@ import { type BotLevel, type BotPersonality, type CardData, cardImage, type Deck
 import { DataVersion } from '../cache';
 import { type ErrorParams, fail } from '../errors';
 import { FORMATS, type FormatId, type PlayFormat } from '../stats/catalog';
-import { newRoomData, randomToken, Room, type RoomData, type RoomEvent, type RoomQueue, type RoomResult, type RoomStatus, type RematchDeck, type RoomTournament, type SeatInfo } from './room';
+import { newRoomData, randomToken, Room, type RoomData, type RoomEnded, type RoomEvent, type RoomQueue, type RoomResult, type RoomStatus, type RematchDeck, type RoomTournament, type SeatInfo } from './room';
 
 /** Quem quer jogar (perfil do jogador e deck escolhido). */
 export type SeatRequest = Omit<SeatInfo, 'token'>;
@@ -133,6 +133,8 @@ const PRESENCE_MAX = 20_000;
 const WAITING_TTL_MS = 30 * 60_000;
 /** Sala terminada (tela de resultado e revanche). */
 const FINISHED_TTL_MS = 15 * 60_000;
+/** Sala terminada de uma partida de torneio: fica mais tempo, para os jogadores voltarem e verem como a mesa terminou. */
+export const TOURNAMENT_FINISHED_TTL_MS = 60 * 60_000;
 /**
  * Quem para de consultar a fila sai dela. No celular, o navegador pausa a página quando o
  * jogador troca de app ou apaga a tela; a espera continua (a notificação "a partida começou"
@@ -718,10 +720,28 @@ export class Lobby {
     return null;
   }
 
-  /** Fecha uma sala que ainda espera o segundo jogador (partida de torneio decidida por W.O.). */
-  closeIfWaiting(id: string) {
+  /**
+   * Fecha uma sala que ainda espera o segundo jogador (partida de torneio decidida sem jogo: W.O. ou
+   * vencedor definido pelo Judge). `ended`: o desfecho, para quem esperava na sala ver o fim da partida.
+   */
+  closeIfWaiting(id: string, ended?: RoomEnded) {
     const room = this.rooms.get(id);
-    if (room?.status === 'waiting') this.close(id);
+    if (room?.status === 'waiting') this.close(id, ended);
+  }
+
+  /**
+   * As salas terminadas que ainda existem de um torneio, por partida (a do jogo mais recente da série):
+   * é por elas que os jogadores voltam para ver como a mesa terminou.
+   */
+  finishedTournamentRooms(tournamentId: string): Map<number, Room> {
+    const out = new Map<number, Room>();
+    for (const room of this.rooms.values()) {
+      const t = room.data.tournament;
+      if (!t || t.id !== tournamentId || room.data.queue !== 'tournament' || room.status !== 'finished') continue;
+      const have = out.get(t.matchId);
+      if (!have || have.data.tournament!.game < t.game) out.set(t.matchId, room);
+    }
+    return out;
   }
 
   /**
@@ -759,10 +779,10 @@ export class Lobby {
     return null;
   }
 
-  private close(id: string) {
+  private close(id: string, ended?: RoomEnded) {
     const room = this.rooms.get(id);
     if (!room) return;
-    room.dispose();
+    room.dispose(true, ended);
     this.rooms.delete(id);
     if (room.data.code) this.codes.delete(room.data.code);
     if (room.data.tournament) {
@@ -783,7 +803,7 @@ export class Lobby {
       else if (room.status === 'finished') {
         const at = this.finishedAt.get(room.id);
         if (at === undefined) this.finishedAt.set(room.id, now);
-        else if (now - at > FINISHED_TTL_MS) this.close(room.id);
+        else if (now - at > (room.data.queue === 'tournament' ? TOURNAMENT_FINISHED_TTL_MS : FINISHED_TTL_MS)) this.close(room.id);
       }
     }
     for (const [ip, times] of this.creates) {

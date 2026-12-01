@@ -9,6 +9,7 @@ import teamPtBR from './team/pt-BR';
 import chamberPtBR from './chamber/pt-BR';
 import ticketsPtBR from './tickets/pt-BR';
 import tourformPtBR from './tourform/pt-BR';
+import touropsPtBR from './tourops/pt-BR';
 import profilePtBR from './profile/pt-BR';
 import sealedPtBR from './sealed/pt-BR';
 import yonkoPtBR from './yonko/pt-BR';
@@ -1131,7 +1132,7 @@ const ptBR = {
   'tour.startsAtLabel': 'Início previsto',
   'tour.checkInOption': 'Check-in, início automático e W.O. por ausência',
   'tour.checkInHint':
-    'O check-in abre 30 minutos antes do início para os inscritos. Na hora marcada o torneio começa sozinho: a rodada 1 é sorteada entre todos os inscritos e a sala de cada mesa fica pronta para os dois jogadores. Em cada rodada, cada jogador tem a tolerância abaixo para entrar na sala: quem não entra perde por W.O. e sai do torneio; se nenhum dos dois entra, os dois perdem. Na rodada 1, o check-in já vale como presença.',
+    'O check-in abre 30 minutos antes do início para os inscritos. Na hora marcada o torneio começa sozinho: a rodada 1 é sorteada entre todos os inscritos e a sala de cada mesa fica pronta para os dois jogadores. Em cada rodada, cada jogador tem a tolerância abaixo para entrar na sala: quem não entra perde a partida por W.O. e, na segunda ausência, sai do torneio; se nenhum dos dois entra, os dois perdem. Na rodada 1, o check-in já vale como presença.',
   'tour.tolerance': 'Tolerância para entrar na sala (minutos)',
   'tour.noStartHint': 'Com uma data de início, o torneio pode ter check-in e começar sozinho na hora marcada.',
   'tour.roundsAutoHint': 'Rodadas em branco: o número é calculado no início pelo total de inscritos.',
@@ -1147,7 +1148,7 @@ const ptBR = {
   'tour.autoStart': 'o torneio começa sozinho em {date}',
   'tour.checkedInCount': '{n}/{total} com check-in',
   'tour.toleranceInfo':
-    '⏳ Em cada rodada, cada jogador tem {tolerance} para entrar na sala: quem não entra perde por W.O. e sai do torneio; se nenhum dos dois entra, os dois perdem.',
+    '⏳ Em cada rodada, cada jogador tem {tolerance} para entrar na sala: quem não entra perde a partida por W.O. e, na segunda ausência, sai do torneio; se nenhum dos dois entra, os dois perdem.',
   'tour.elimLine': 'Eliminatória: {rules}.',
   'tour.elimBo3': 'melhor de 3 a partir {phase}',
   'tour.elimBo5': 'melhor de 5 a partir {phase}',
@@ -3290,6 +3291,8 @@ const ptBR = {
   ...ticketsPtBR,
   // ==== Formulário de criação e edição de torneio: seções (i18n/tourform) ====
   ...tourformPtBR,
+  // ==== Operação do torneio (filtro do lobby, W.O., vencedor sem jogo) e a mesa final (i18n/tourops) ====
+  ...touropsPtBR,
   // ==== Perfil público do jogador (i18n/profile) ====
   ...profilePtBR,
   // ==== Selado: boosters, deck de 40 e as partidas com ele (i18n/sealed) ====
