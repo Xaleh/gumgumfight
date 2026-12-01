@@ -828,9 +828,11 @@ export default {
   'admin.roleHelp.organizer': 'Tout ce que fait le Streamer, et crée des tournois et gère ceux qu’il a créés (inscriptions, rondes et résultats).',
   'admin.roleHelp.admin': 'Tout ce que font Streamer et Organisateur, gère n’importe quel tournoi et modifie les rôles des comptes.',
   'admin.roleHelp.dev': 'Tout ce que fait Admin, plus les fonctions de développement : outils manuels en partie, couverture des cartes et options de test.',
-  'admin.searchPlaceholder': 'Chercher par nom ou e-mail',
+  'admin.searchPlaceholder': 'Chercher par nom, e-mail ou pseudo',
   'admin.noAccounts': 'Aucun compte trouvé.',
   'admin.googleAccount': 'Compte Google',
+  'admin.nickname': 'Pseudo :',
+  'admin.noNickname': 'pas encore de pseudo',
   'admin.role': 'Rôle',
   'admin.selfRoleTitle': 'Vous ne pouvez changer votre propre rôle qu’en Dev',
   // ---- card coverage ----

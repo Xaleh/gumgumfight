@@ -293,21 +293,31 @@ export function claimSupporterPayments(db: DB, userId: string, email: string): b
 export interface UserListItem extends User {
   createdAt: string;
   lastLoginAt: string;
+  /** Apelido no jogo (o perfil de jogador da conta); null enquanto a conta não tem um (nasce na primeira partida). */
+  nickname: string | null;
 }
 
-/** Contas para a tela de perfis: busca por nome ou e-mail; quem tem perfil especial vem primeiro. */
+/**
+ * Contas para a tela de perfis: busca por nome, e-mail ou apelido; quem tem perfil especial vem primeiro.
+ * No apelido os espaços não contam, para "pirata77ca" achar o padrão "Pirata 77CA".
+ */
 export function listUsers(db: DB, query = '', limit = 50): UserListItem[] {
-  const q = `%${query.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const term = query.trim();
+  const escape = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const q = escape(term);
+  const compact = escape(term.replace(/\s+/g, ''));
   const rows = db
     .prepare(
-      `SELECT ${USER_COLS}, created_at, last_login_at FROM users
-       WHERE COALESCE(name, '') LIKE ? ESCAPE '\\' OR COALESCE(email, '') LIKE ? ESCAPE '\\'
-       ORDER BY CASE role WHEN 'dev' THEN 0 WHEN 'admin' THEN 0 WHEN 'organizer' THEN 1 WHEN 'streamer' THEN 2 ELSE 3 END,
-         team = 0, supporter_tier IS NULL, last_login_at DESC
+      `SELECT ${USER_COLS.split(', ').map((c) => `u.${c}`).join(', ')}, u.created_at, u.last_login_at, p.name AS nickname
+       FROM users u LEFT JOIN players p ON p.owner_hash = 'user:' || u.id
+       WHERE COALESCE(u.name, '') LIKE ? ESCAPE '\\' OR COALESCE(u.email, '') LIKE ? ESCAPE '\\'
+         OR COALESCE(p.name, '') LIKE ? ESCAPE '\\' OR REPLACE(COALESCE(p.name, ''), ' ', '') LIKE ? ESCAPE '\\'
+       ORDER BY CASE u.role WHEN 'dev' THEN 0 WHEN 'admin' THEN 0 WHEN 'organizer' THEN 1 WHEN 'streamer' THEN 2 ELSE 3 END,
+         u.team = 0, u.supporter_tier IS NULL, u.last_login_at DESC
        LIMIT ?`,
     )
-    .all(q, q, limit) as Array<UserRow & { created_at: string; last_login_at: string }>;
-  return rows.map((r) => ({ ...toUser(r), createdAt: r.created_at, lastLoginAt: r.last_login_at }));
+    .all(q, q, q, compact, limit) as Array<UserRow & { created_at: string; last_login_at: string; nickname: string | null }>;
+  return rows.map((r) => ({ ...toUser(r), createdAt: r.created_at, lastLoginAt: r.last_login_at, nickname: r.nickname }));
 }
 
 /** Abre uma sessão e devolve o token (que só o cookie do navegador guarda). */

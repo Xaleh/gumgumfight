@@ -828,9 +828,11 @@ export default {
   'admin.roleHelp.organizer': 'Alles, was der Streamer kann, und erstellt Turniere und verwaltet die eigenen (Anmeldung, Runden und Ergebnisse).',
   'admin.roleHelp.admin': 'Alles, was Streamer und Veranstalter können, verwaltet jedes Turnier und ändert Kontorollen.',
   'admin.roleHelp.dev': 'Alles, was Admin kann, plus Entwicklungsfunktionen: manuelle Werkzeuge in der Partie, Kartenabdeckung und Testoptionen.',
-  'admin.searchPlaceholder': 'Nach Name oder E-Mail suchen',
+  'admin.searchPlaceholder': 'Nach Name, E-Mail oder Spitzname suchen',
   'admin.noAccounts': 'Keine Konten gefunden.',
   'admin.googleAccount': 'Google-Konto',
+  'admin.nickname': 'Spitzname:',
+  'admin.noNickname': 'noch kein Spitzname',
   'admin.role': 'Rolle',
   'admin.selfRoleTitle': 'Deine eigene Rolle kannst du nur auf Dev ändern',
   // ---- Kartenabdeckung ----

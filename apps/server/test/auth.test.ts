@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { googleKeyStore, verifyGoogleIdToken } from '../src/auth/google';
 import { safeNext } from '../src/auth/routes';
+import { accountOwnerKey } from '../src/auth/store';
 import { getCards, openDb } from '../src/db';
 import { seed } from '../src/seed';
+import { ensurePlayer } from '../src/stats/store';
 
 const luffy = JSON.parse(readFileSync(join(__dirname, '../../../data/decks/st01-luffy.json'), 'utf8'));
 
@@ -291,6 +293,27 @@ describe('perfis (player, streamer, admin)', () => {
     // Admins e streamers aparecem primeiro na lista.
     const all = (await a.inject({ url: '/api/admin/users', headers: admin.cookie })).json();
     expect(all.map((u: { role: string }) => u.role)).toEqual(['admin', 'streamer']);
+  });
+
+  it('a tela de perfis mostra o apelido e busca por ele (o padrão "Pirata XXXX" também, com ou sem espaço)', async () => {
+    const { app: a, db } = setup(CLIENT_ID, ['nami@example.com']);
+    const admin = await login(a, {});
+    const zoro = await login(a, { sub: '2002', email: 'zoro@example.com', name: 'Zoro' });
+    const usopp = await login(a, { sub: '2003', email: 'usopp@example.com', name: 'Usopp' });
+    const rename = (who: { cookie: Record<string, string> }, name: string) =>
+      a.inject({ method: 'PUT', url: '/api/players/me', headers: who.cookie, payload: { name } });
+    expect((await rename(zoro, 'Caçador de Piratas')).statusCode).toBe(200);
+    // O apelido padrão nasce com o perfil de jogador (na primeira partida).
+    const pirate = ensurePlayer(db, accountOwnerKey(usopp.res.json().user.id)).name;
+    expect(pirate).toMatch(/^Pirata [0-9A-F]{4}$/);
+
+    const search = async (q: string) =>
+      (await a.inject({ url: `/api/admin/users?q=${encodeURIComponent(q)}`, headers: admin.cookie })).json() as Array<{ email: string; nickname: string | null }>;
+    expect((await search('caçador')).map((u) => [u.email, u.nickname])).toEqual([['zoro@example.com', 'Caçador de Piratas']]);
+    expect((await search(pirate)).map((u) => u.email)).toEqual(['usopp@example.com']);
+    expect((await search(pirate.replace(' ', '').toLowerCase())).map((u) => u.email)).toEqual(['usopp@example.com']);
+    // Sem perfil de jogador ainda: sem apelido.
+    expect((await search('nami')).map((u) => u.nickname)).toEqual([null]);
   });
 
   it('Time do bot: marca à parte do perfil e do plano, só o admin muda', async () => {

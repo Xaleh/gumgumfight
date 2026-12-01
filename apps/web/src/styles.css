@@ -9738,6 +9738,7 @@ html.queue-pill-open .push-intro {
   gap: 8px;
   padding: 10px 12px 12px;
 }
+.admin-user-nick,
 .admin-user-email {
   overflow: hidden;
   white-space: nowrap;
