@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { googleKeyStore, verifyGoogleIdToken } from '../src/auth/google';
+import { safeNext } from '../src/auth/routes';
 import { getCards, openDb } from '../src/db';
 import { seed } from '../src/seed';
 
@@ -182,6 +183,85 @@ describe('login e sessão', () => {
     expect((await a.inject({ url: '/api/players/me', headers: cookie })).json()).toMatchObject({ id: before.id, name: 'Nami' });
     expect((await a.inject({ url: '/api/stats?mine=1', headers: cookie })).json().summary.games).toBe(1);
     expect((db.prepare('SELECT COUNT(*) AS n FROM players').get() as { n: number }).n).toBe(1);
+  });
+});
+
+describe('login por redirecionamento (sem popup)', () => {
+  const NONCE = 'nonce-0123456789abcdef';
+  const loginCookie = (o: Record<string, unknown>) => `gg_login=${Buffer.from(JSON.stringify(o)).toString('base64url')}`;
+  const post = (a: App, form: Record<string, string>, cookie = '', proto = 'http') =>
+    a.inject({
+      method: 'POST',
+      url: '/api/auth/google/redirect',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', cookie, 'x-forwarded-proto': proto },
+      payload: new URLSearchParams(form).toString(),
+    });
+  const cookies = (res: { headers: Record<string, unknown> }) => ([] as string[]).concat((res.headers['set-cookie'] as string | string[]) ?? []);
+  const result = (res: { headers: Record<string, unknown> }) => {
+    const c = cookies(res).find((x) => x.startsWith('gg_login_result='))!;
+    return JSON.parse(decodeURIComponent(c.split(';')[0].slice('gg_login_result='.length)));
+  };
+  const session = (res: { headers: Record<string, unknown> }) => /gg_session=([^;]+)/.exec(cookies(res).join('\n'))?.[1];
+
+  it('abre a sessão, traz os decks do navegador e volta para a página de onde saiu', async () => {
+    const a = app();
+    await a.inject({ method: 'POST', url: '/api/decks', headers: BROWSER, payload: { name: 'Anônimo', leader: 'ST01-001', cards: luffy.cards } });
+    const res = await post(
+      a,
+      { credential: idToken({ nonce: NONCE }), g_csrf_token: 'x' },
+      loginCookie({ n: NONCE, next: '/torneios/t-1?aba=lista', o: BROWSER['x-deck-owner'] }),
+      'https',
+    );
+    expect(res.statusCode).toBe(303);
+    expect(res.headers.location).toBe('/torneios/t-1?aba=lista');
+    expect(result(res)).toEqual({ decks: 1 });
+    expect(cookies(res).find((c) => c.startsWith('gg_session='))).toMatch(/HttpOnly; SameSite=Lax; Secure/);
+    expect(cookies(res).find((c) => c.startsWith('gg_login='))).toMatch(/Max-Age=0/);
+    const me = await a.inject({ url: '/api/auth/me', headers: { cookie: `gg_session=${session(res)}` } });
+    expect(me.json().user).toMatchObject({ name: 'Nami', email: 'nami@example.com' });
+    const decks = (await a.inject({ url: '/api/decks', headers: { cookie: `gg_session=${session(res)}` } })).json();
+    expect(decks.some((d: { name: string; mine: boolean }) => d.name === 'Anônimo' && d.mine)).toBe(true);
+  });
+
+  it('aceita também o g_csrf_token do Google quando o cookie da página não chegou', async () => {
+    const a = app();
+    const res = await post(a, { credential: idToken(), g_csrf_token: 'csrf-1' }, 'g_csrf_token=csrf-1');
+    expect(result(res)).toEqual({ decks: 0 });
+    expect(res.headers.location).toBe('/');
+    expect(session(res)).toBeTruthy();
+  });
+
+  it('recusa login forjado: sem nonce nem g_csrf_token que batam', async () => {
+    const a = app();
+    for (const [form, cookie] of [
+      [{ credential: idToken({ nonce: 'outro-nonce-0123456789' }) }, loginCookie({ n: NONCE, next: '/amigos' })],
+      [{ credential: idToken(), g_csrf_token: 'a' }, 'g_csrf_token=b'],
+      [{ credential: idToken(), g_csrf_token: 'a' }, ''],
+    ] as const) {
+      const res = await post(a, form, cookie);
+      expect(res.statusCode).toBe(303);
+      expect(result(res)).toMatchObject({ errorCode: 'loginCsrf' });
+      expect(session(res)).toBeUndefined();
+    }
+  });
+
+  it('token inválido ou ausente volta com o erro, sem sessão', async () => {
+    const a = app();
+    const bad = await post(a, { credential: idToken({ aud: 'outro-site', nonce: NONCE }) }, loginCookie({ n: NONCE, next: '/decks' }));
+    expect(bad.headers.location).toBe('/decks');
+    expect(result(bad)).toMatchObject({ errorCode: 'googleTokenBadAudience' });
+    expect(session(bad)).toBeUndefined();
+    expect(result(await post(a, {}, loginCookie({ n: NONCE })))).toMatchObject({ errorCode: 'googleCredentialMissing' });
+    expect(result(await post(app(null), { credential: idToken({ nonce: NONCE }) }, loginCookie({ n: NONCE })))).toMatchObject({ errorCode: 'googleLoginOff' });
+  });
+
+  it('só volta para páginas do próprio site', async () => {
+    for (const next of ['https://evil.example/', '//evil.example', '/\\evil.example', '/api/auth/me', 'amigos', '/a\nb']) {
+      expect(safeNext(next)).toBe('/');
+    }
+    expect(safeNext('/liga?x=1#topo')).toBe('/liga?x=1#topo');
+    const res = await post(app(), { credential: idToken({ nonce: NONCE }) }, loginCookie({ n: NONCE, next: '//evil.example' }));
+    expect(res.headers.location).toBe('/');
   });
 });
 

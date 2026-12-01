@@ -1,8 +1,11 @@
-// Login com conta Google (Google Identity Services). O botão entrega um ID token,
-// que o servidor confere e troca por uma sessão em cookie httpOnly.
+// Login com conta Google (Google Identity Services), por redirecionamento: o botão leva a página
+// ao Google, que volta com um formulário para o servidor (POST /api/auth/google/redirect). O
+// servidor confere o ID token, abre a sessão em cookie httpOnly e redireciona de volta à página.
+// Sem popup: o popup ficava em branco em navegadores de dentro de apps (WhatsApp, Instagram) e em
+// alguns celulares.
 
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { api, type AppConfig, setCurrentSpoilerSet, type User } from './api';
+import { api, type AppConfig, errorMessage, ownerToken, setCurrentSpoilerSet, type User } from './api';
 import { useLocale } from './i18n';
 
 interface GsiButtonOptions {
@@ -17,7 +20,11 @@ interface GsiButtonOptions {
 interface Gsi {
   accounts: {
     id: {
-      initialize(o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: 'popup'; auto_select?: boolean }): void;
+      initialize(
+        o:
+          | { client_id: string; ux_mode: 'redirect'; login_uri: string; nonce: string; auto_select?: boolean }
+          | { client_id: string; ux_mode: 'popup'; callback: (r: { credential: string }) => void; auto_select?: boolean },
+      ): void;
       renderButton(el: HTMLElement, o: GsiButtonOptions): void;
       disableAutoSelect(): void;
     };
@@ -49,6 +56,48 @@ function loadGsi(): Promise<Gsi> {
   }));
 }
 
+/** Rota do servidor que recebe o formulário do Google (cadastrada no Google Cloud como URI de redirecionamento). */
+const LOGIN_PATH = '/api/auth/google/redirect';
+const LOGIN_COOKIE = 'gg_login';
+const LOGIN_RESULT_COOKIE = 'gg_login_result';
+
+/** `nonce` deste carregamento da página: vai no ID token e no cookie, e o servidor confere que batem. */
+const loginNonce = (() => {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+})();
+
+const base64url = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/**
+ * Grava o cookie que o servidor lê quando o Google volta: o `nonce`, a página atual (para voltar a
+ * ela) e o código do navegador (os decks feitos aqui passam para a conta). SameSite=None porque
+ * o formulário chega vindo do domínio do Google; o caminho limita o cookie às rotas do login.
+ */
+function armLogin() {
+  const value = base64url(JSON.stringify({ n: loginNonce, next: location.pathname + location.search + location.hash, o: ownerToken() }));
+  // SameSite=None exige Secure, que vale em HTTPS e em http://localhost (contexto seguro).
+  document.cookie = `${LOGIN_COOKIE}=${value}; Path=/api/auth/google; Max-Age=3600; ${window.isSecureContext ? 'SameSite=None; Secure' : 'SameSite=Lax'}`;
+}
+
+/** Resultado do login por redirecionamento que o servidor deixou num cookie (lido uma vez e apagado). */
+function takeLoginResult(): { decks: number } | { errorCode?: string; error?: string } | null {
+  const raw = document.cookie
+    .split(';')
+    .map((p) => p.trim())
+    .find((p) => p.startsWith(`${LOGIN_RESULT_COOKIE}=`));
+  if (!raw) return null;
+  document.cookie = `${LOGIN_RESULT_COOKIE}=; Path=/; Max-Age=0`;
+  try {
+    return JSON.parse(decodeURIComponent(raw.slice(LOGIN_RESULT_COOKIE.length + 1)));
+  } catch {
+    return null;
+  }
+}
+
+const decksNotice = (decks: number) =>
+  decks ? `${decks === 1 ? '1 deck deste navegador foi' : `${decks} decks deste navegador foram`} para a sua conta.` : null;
+
 interface AuthCtx {
   /** Já sabemos se há sessão? */
   ready: boolean;
@@ -60,6 +109,7 @@ interface AuthCtx {
   /** Aviso depois do login (ex.: decks trazidos do navegador). */
   notice: string | null;
   error: string | null;
+  /** Login pelo popup do Google (só na mesa, para não sair da partida): troca o ID token pela sessão. */
   signIn: (credential: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Relê a sessão no servidor (ex.: depois de mudar o próprio perfil). */
@@ -79,6 +129,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Volta do Google: o servidor já abriu a sessão (ou recusou) e deixou o resultado num cookie.
+  useEffect(() => {
+    const result = takeLoginResult();
+    if (!result) return;
+    if ('decks' in result) setNotice(decksNotice(result.decks));
+    else setError(errorMessage(result, 'Login inválido.'));
+  }, []);
 
   // O servidor pode ainda estar subindo: tenta algumas vezes.
   useEffect(() => {
@@ -109,11 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const r = await api.googleLogin(credential);
       setUser(r.user);
       setError(null);
-      setNotice(
-        r.claimedDecks
-          ? `${r.claimedDecks === 1 ? '1 deck deste navegador foi' : `${r.claimedDecks} decks deste navegador foram`} para a sua conta.`
-          : null,
-      );
+      setNotice(decksNotice(r.claimedDecks));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -152,20 +206,52 @@ export function useAuth(): AuthCtx {
   return ctx;
 }
 
-/** Botão oficial "Fazer login com o Google". */
-export function GoogleButton({ clientId, onCredential }: { clientId: string; onCredential: (c: string) => void }) {
+/**
+ * Botão oficial "Fazer login com o Google": leva a página ao Google e volta já com a sessão.
+ * `popup`: abre o Google numa janela e a página fica onde está (na mesa, para não perder a
+ * partida); em navegadores de dentro de apps essa janela pode ficar em branco.
+ */
+export function GoogleButton({ clientId, popup = false }: { clientId: string; popup?: boolean }) {
   const locale = useLocale();
   const box = useRef<HTMLDivElement>(null);
-  const handler = useRef(onCredential);
-  handler.current = onCredential;
   const [failed, setFailed] = useState<string | null>(null);
+  const { signIn } = useAuth();
+  const handler = useRef(signIn);
+  handler.current = signIn;
+
+  // O clique cai dentro do iframe do Google, então o cookie do login é regravado antes: ao mostrar
+  // o botão, ao passar o mouse ou tocar nele (a janela perde o foco para o iframe) e ao trocar de tela.
+  useEffect(() => {
+    if (popup) return;
+    armLogin();
+    const el = box.current;
+    const onBlur = () => {
+      if (el && document.activeElement && el.contains(document.activeElement)) armLogin();
+    };
+    el?.addEventListener('mouseenter', armLogin);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('popstate', armLogin);
+    const timer = setInterval(armLogin, 15_000);
+    return () => {
+      el?.removeEventListener('mouseenter', armLogin);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('popstate', armLogin);
+      clearInterval(timer);
+    };
+  }, [popup]);
 
   useEffect(() => {
     let cancelled = false;
     loadGsi()
       .then((gsi) => {
         if (cancelled || !box.current) return;
-        gsi.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', callback: (r) => handler.current(r.credential) });
+        // A configuração do Google vale para a página toda: cada botão refaz a sua ao aparecer.
+        if (popup) {
+          gsi.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', callback: (r) => void handler.current(r.credential) });
+        } else {
+          armLogin();
+          gsi.accounts.id.initialize({ client_id: clientId, ux_mode: 'redirect', login_uri: location.origin + LOGIN_PATH, nonce: loginNonce });
+        }
         gsi.accounts.id.renderButton(box.current, {
           theme: 'outline',
           size: 'large',
@@ -179,7 +265,7 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
     return () => {
       cancelled = true;
     };
-  }, [clientId, locale]);
+  }, [clientId, locale, popup]);
 
   return failed ? <div className="muted small">{failed}</div> : <div ref={box} className="google-btn" />;
 }

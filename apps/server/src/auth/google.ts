@@ -18,6 +18,8 @@ export interface GoogleIdentity {
   emailVerified: boolean;
   name: string | null;
   picture: string | null;
+  /** `nonce` pedido pela página no login por redirecionamento (amarra o token ao navegador que o pediu). */
+  nonce?: string;
 }
 
 /** Devolve a chave pública do Google com esse `kid` (ou null se não existir). */
@@ -107,5 +109,6 @@ export async function verifyGoogleIdToken(
     emailVerified: payload.email_verified === true || payload.email_verified === 'true',
     name: str(payload.name),
     picture: str(payload.picture),
+    ...(str(payload.nonce) ? { nonce: str(payload.nonce)! } : {}),
   };
 }

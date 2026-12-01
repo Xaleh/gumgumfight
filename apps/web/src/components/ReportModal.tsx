@@ -29,7 +29,7 @@ export function ReportModal({
   onClose: () => void;
 }) {
   const t = useT();
-  const { user, clientId, signIn } = useAuth();
+  const { user, clientId } = useAuth();
   const settings = useSettings();
   const ids = useId();
   const [card, setCard] = useState('');
@@ -101,7 +101,7 @@ export function ReportModal({
           ) : !user ? (
             <>
               <p className="muted small">{t('reports.loginFirst')}</p>
-              {clientId && <GoogleButton clientId={clientId} onCredential={(c) => void signIn(c)} />}
+              {clientId && <GoogleButton clientId={clientId} popup />}
               <div className="btn-row">
                 <button className="btn" onClick={onClose}>
                   {t('common.cancel')}

@@ -2957,6 +2957,7 @@ export default {
   'errors.loginExpired': 'Sign-in expired; try again.',
   'errors.googleLoginOff': 'Google sign-in is not set up on this server.',
   'errors.googleCredentialMissing': 'Missing Google credential.',
+  'errors.loginCsrf': "Couldn't confirm the sign-in in this browser. Please try again.",
   'errors.googleKeysUnavailable': 'Google keys unavailable ({status})',
   'errors.googleTokenMalformed': 'Malformed Google token.',
   'errors.googleTokenBadAlg': 'Google token has an unexpected signature.',
