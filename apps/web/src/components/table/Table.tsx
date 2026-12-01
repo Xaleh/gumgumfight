@@ -71,6 +71,7 @@ import { Prompt } from './Prompt';
 import { useArrange } from './ArrangeCards';
 import { CardDetail, CardZoom, RevealedCards, SheetFrame } from './CardZoom';
 import { LogPanel } from './LogPanel';
+import { SpectatorChat, useSpectatorChatUnread } from './SpectatorChat';
 import { TableMenu } from './TableMenu';
 import { TableSidePanels } from './TableSidePanels';
 import { useBotCoach } from './useBotCoach';
@@ -316,6 +317,17 @@ export function Table({
     if (sheet === 'log' || shownPanel === 'log' || logSeen > state.log.length) setLogSeen(state.log.length); // desfazer / replay encolhem o log
   }, [sheet, shownPanel, state.log.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const logNew = sheet === 'log' || shownPanel === 'log' ? 0 : Math.max(0, state.log.length - logSeen);
+  /**
+   * Chat de quem assiste (fora da tela de transmissão): uma aba do painel lateral no desktop e uma folha no celular,
+   * com a conta das mensagens que chegaram com ele fechado.
+   */
+  const spectatorChat = watching && !broadcast ? online : undefined;
+  const chatNew = useSpectatorChatUnread(spectatorChat, sheet === 'chat' || shownPanel === 'chat');
+  const chatBadge = chatNew > 0 && (
+    <span className="corner-badge" aria-label={t('spectatorChat.unread', { n: chatNew })}>
+      {chatNew > 99 ? '99+' : chatNew}
+    </span>
+  );
   /** Carta da mão erguida sob o dedo. */
   const [liftedUid, setLifted] = useState<string | null>(null);
 
@@ -739,6 +751,7 @@ export function Table({
     sheet === 'menu' ||
     sheet === 'layout' ||
     sheet === 'log' ||
+    sheet === 'chat' ||
     sheet === 'coach';
   const shortcutsActive = shortcutsOn && !covered;
   shortcutsLive.current = shortcutsActive;
@@ -815,6 +828,19 @@ export function Table({
             {logNew > 0 && <span className="corner-badge">{logNew > 99 ? '99+' : logNew}</span>}
           </button>
         )}
+        {/* Quem assiste no desktop: o chat dos espectadores é uma aba do mesmo painel. */}
+        {streamer && spectatorChat && (
+          <button
+            className={['round-btn', 'watch-chat-btn', shownPanel === 'chat' ? 'on' : ''].join(' ')}
+            onClick={() => setPanel(panel === 'chat' ? null : 'chat')}
+            aria-label={t('spectatorChat.title')}
+            aria-pressed={panel === 'chat'}
+            title={t('spectatorChat.title')}
+          >
+            <Icon name="chat" size={20} />
+            {chatBadge}
+          </button>
+        )}
       </div>
       {spectator && online && <SpectatorBar online={online} canHands={spectator.canHands} onToggleHands={spectator.onToggleHands} onJudge={spectator.onJudge} />}
       {/* Replay aberto por quem espera na fila: a busca minimizada (ao assistir, ela fica na barra do espectador). */}
@@ -842,6 +868,13 @@ export function Table({
           <button className="round-btn log-btn" onClick={() => setSheet('log')} aria-label={t('game.logLabel')} title={t('game.log')}>
             <Icon name="history" size={20} />
             {logNew > 0 && <span className="corner-badge">{logNew > 99 ? '99+' : logNew}</span>}
+          </button>
+        )}
+        {/* Quem assiste no celular: o chat dos espectadores abre numa folha. */}
+        {!wide && spectatorChat && (
+          <button className="round-btn watch-chat-btn" onClick={() => setSheet('chat')} aria-label={t('spectatorChat.title')} title={t('spectatorChat.title')}>
+            <Icon name="chat" size={20} />
+            {chatBadge}
           </button>
         )}
         {/*
@@ -1144,6 +1177,7 @@ export function Table({
             panelLogOn={panelLogOn}
             layoutChoice={layoutChoice}
             hasOwnDeck={Boolean(loadOwnDeck)}
+            spectatorChat={Boolean(spectatorChat)}
             canBroadcast={canBroadcast}
             sendToBroadcast={sendToBroadcast}
             callJudge={callJudge}
@@ -1208,6 +1242,11 @@ export function Table({
         {sheet === 'log' && (
           <SheetFrame title={t('game.log')} onClose={() => setSheet(null)}>
             <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} />
+          </SheetFrame>
+        )}
+        {sheet === 'chat' && spectatorChat && (
+          <SheetFrame title={t('spectatorChat.title')} onClose={() => setSheet(null)}>
+            <SpectatorChat online={spectatorChat} />
           </SheetFrame>
         )}
         {sheet === 'coach' && coachOn && (
@@ -1307,6 +1346,8 @@ export function Table({
         shownPanel={shownPanel}
         setPanel={setPanel}
         spectator={spectator}
+        spectatorChat={spectatorChat}
+        chatNew={chatNew}
         onExit={onExit}
         exitTo={exitTo}
         bare={bare}

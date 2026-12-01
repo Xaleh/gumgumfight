@@ -27,6 +27,7 @@ export function TableMenu({
   panelLogOn,
   layoutChoice,
   hasOwnDeck,
+  spectatorChat,
   canBroadcast,
   sendToBroadcast,
   callJudge,
@@ -54,6 +55,8 @@ export function TableMenu({
   layoutChoice: boolean;
   /** Há a decklist de quem joga para o painel. */
   hasOwnDeck: boolean;
+  /** Quem assiste tem o chat dos espectadores (aba do painel no desktop, folha no celular). */
+  spectatorChat: boolean;
   canBroadcast: boolean;
   sendToBroadcast: () => void;
   callJudge?: () => void;
@@ -86,6 +89,11 @@ export function TableMenu({
         <button className="btn" onClick={() => (streamer || (playerPanel && panelLogOn) ? openPanel('log') : setSheet('log'))}>
           {t('game.logBtn')}
         </button>
+        {spectatorChat && (
+          <button className="btn" onClick={() => (streamer ? openPanel('chat') : setSheet('chat'))}>
+            {t('spectatorChat.btn')}
+          </button>
+        )}
         {layoutChoice && (
           <button className="btn" onClick={() => setSheet('layout')}>
             {t('game.layoutBtn')}

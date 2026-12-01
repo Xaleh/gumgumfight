@@ -28,9 +28,12 @@ export interface Drag {
   /** Posições na fileira dos DON!! arrastados (ficam apagados enquanto o arrasto dura). */
   dons?: number[];
 }
-export type Sheet = null | 'menu' | 'log' | 'hand' | 'coach' | 'layout' | { trash: PlayerId };
-/** Painel lateral no desktop: do Streamer (histórico, partidas, decklists) ou de quem joga (histórico, a própria decklist). */
-export type Panel = null | 'log' | 'matches' | 'deck' | 'coach';
+export type Sheet = null | 'menu' | 'log' | 'hand' | 'coach' | 'layout' | 'chat' | { trash: PlayerId };
+/**
+ * Painel lateral no desktop: do Streamer (histórico, chat de quem assiste, partidas, decklists) ou de quem joga
+ * (histórico, a própria decklist).
+ */
+export type Panel = null | 'log' | 'chat' | 'matches' | 'deck' | 'coach';
 
 export type TryT = ReturnType<typeof useTryT>;
 /** Campos que o motor passa a mandar junto das perguntas e das habilidades: a chave do texto no dicionário e os parâmetros. */

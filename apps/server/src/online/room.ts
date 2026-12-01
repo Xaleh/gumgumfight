@@ -27,6 +27,10 @@
 // O modo transmissão também pode mostrar a mesa do ponto de vista do streamer que joga a
 // partida (`Connection.as`: a mão dele, nunca a do oponente).
 //
+// Chat de quem assiste (`spectatorSay`): uma conversa só entre os espectadores, com o nome da conta de
+// quem escreve. Os jogadores não a recebem: quem assiste vendo as mãos comentaria a mão de um para o outro.
+// As últimas mensagens ficam na memória da sala, para quem chega no meio; nada vai para o banco.
+//
 // Salas de treino contra o bot (queue 'bot'): o assento do bot é jogado pelo próprio
 // servidor, que decide olhando só a visão do bot (como um jogador de verdade).
 
@@ -107,6 +111,28 @@ export type EmoteId = (typeof EMOTES)[number];
 
 /** Tamanho máximo de uma mensagem do chat da partida (o ritmo, por assento, está em chat-rules.ts). */
 export const CHAT_MAX_LENGTH = 120;
+
+/** Chat de quem assiste: o tamanho de uma mensagem (o ritmo, por conta, é o de chat-rules.ts) e quantas a sala guarda para quem chega. */
+export const SPECTATOR_CHAT_MAX_LENGTH = 200;
+export const SPECTATOR_CHAT_HISTORY = 50;
+
+/** Mensagem do chat de quem assiste (ver `Room.spectatorSay`). */
+export interface SpectatorMessage {
+  /**
+   * Único e crescente na sala, mesmo depois de um reinício do servidor (parte do instante da mensagem):
+   * o navegador junta por ele o que chega duas vezes (ao reconectar, a conversa vem de novo).
+   */
+  id: number;
+  userId: string;
+  name: string;
+  /** A mini logo do bando de quem escreveu, na hora da mensagem. */
+  crew: CrewBadge | null;
+  text: string;
+  /** Quando foi escrita (ms). */
+  at: number;
+}
+
+export type SpectatorSayResult = { ok: true; message: SpectatorMessage } | Extract<ActResult, { ok: false }>;
 
 /**
  * private = sala com código; casual e ranked = filas; bot = treino contra o bot do
@@ -287,6 +313,11 @@ export interface Connection {
   judge?: boolean;
   /** Bot do Time: o jogador (do Time) recebe a explicação de cada jogada do bot (`coach`). */
   coach?: boolean;
+  /**
+   * Espectador que não recebe o chat de quem assiste: a conta que joga esta partida (aberta em outra aba)
+   * e a tela de transmissão, que não o mostra.
+   */
+  noSpectatorChat?: boolean;
   send: (event: string, data: unknown) => void;
   /**
    * Entrega um evento já serializado (o `state`, igual para todos os espectadores com a mesma
@@ -360,7 +391,7 @@ interface LateTable {
   state: GameState;
   count: number;
   lastAction: Action | null;
-  /** Emotes, chat, dados e revanche que ainda não passaram do atraso desta mesa. */
+  /** Emotes, chat (o da partida e o de quem assiste), dados e revanche que ainda não passaram do atraso desta mesa. */
   events: LateEvent[];
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -525,6 +556,9 @@ export class Room {
   private lastEmote: [number, number] = [0, 0];
   /** Instantes das mensagens de chat recentes de cada assento (rate limit). */
   private chatTimes: [number[], number[]] = [[], []];
+  /** Chat de quem assiste: as últimas mensagens (para quem chega) e os instantes das recentes de cada conta (ritmo). Só em memória. */
+  private spectatorLog: SpectatorMessage[] = [];
+  private spectatorTimes = new Map<string, number[]>();
   /**
    * Lançamento do dado do sorteio de cada assento (velocidade em larguras/alturas da
    * mesa por segundo). Só para a animação: o vencedor já saiu da seed. Fica em memória.
@@ -1163,6 +1197,33 @@ export class Room {
     return { ok: true, actionCount: this.state?.actionCount ?? 0 };
   }
 
+  /**
+   * Mensagem do chat de quem assiste, de uma conta (quem pode escrever é conferido pela rota). O texto segue as
+   * regras do chat da partida (limpo, com tamanho máximo, palavrões censurados e um ritmo por conta) e vai só
+   * para os espectadores: na hora para quem assiste ao vivo e, na mesa atrasada, depois do atraso dela, como
+   * tudo o que ela mostra (quem está atrás não lê o comentário de uma jogada que ainda não viu).
+   */
+  spectatorSay(author: Pick<SpectatorMessage, 'userId' | 'name' | 'crew'>, text: unknown): SpectatorSayResult {
+    const clean = chatText(text, SPECTATOR_CHAT_MAX_LENGTH);
+    if (!clean.ok) return clean;
+    const now = this.deps.now();
+    const pace = chatPace(this.spectatorTimes.get(author.userId) ?? [], now);
+    this.spectatorTimes.set(author.userId, pace.recent);
+    if (!pace.allowed) return chatTooFast();
+    pace.recent.push(now);
+    const last = this.spectatorLog[this.spectatorLog.length - 1];
+    const message: SpectatorMessage = { id: Math.max(now, (last?.id ?? 0) + 1), userId: author.userId, name: author.name, crew: author.crew, text: clean.text, at: now };
+    this.spectatorLog.push(message);
+    if (this.spectatorLog.length > SPECTATOR_CHAT_HISTORY) this.spectatorLog.splice(0, this.spectatorLog.length - SPECTATOR_CHAT_HISTORY);
+    this.emit('spectatorChat', message);
+    return { ok: true, message };
+  }
+
+  /** A conexão recebe este evento? O chat de quem assiste é só dos espectadores (ver `spectatorSay`). */
+  private hears(conn: Connection, event: string) {
+    return event !== 'spectatorChat' || (conn.seat === null && !conn.noSpectatorChat);
+  }
+
   // ------------------------------------------------------------------ conexões
 
   connected(seat: PlayerId) {
@@ -1201,6 +1262,12 @@ export class Room {
     this.updatePresence();
     this.sendState([conn]);
     if (conn.coach) for (const entry of this.coachLog) conn.send('coach', entry);
+    // Quem chega para assistir recebe a conversa dos espectadores até ali (na mesa atrasada, até o instante que ela mostra).
+    if (this.spectatorLog.length && this.hears(conn, 'spectatorChat')) {
+      const cutoff = this.deps.now() - (late?.delay ?? 0);
+      const log = this.spectatorLog.filter((m) => m.at <= cutoff);
+      if (log.length) conn.send('spectatorChatLog', log);
+    }
     // Quem chega durante o sorteio vê os dados já jogados (na mesa atrasada, os que já passaram do atraso).
     if ((late ? late.state : this.state)?.phase === 'mulligan') {
       const cutoff = this.deps.now() - (late?.delay ?? 0);
@@ -1248,7 +1315,7 @@ export class Room {
   /** Manda um evento agora para quem assiste ao vivo e, depois do atraso, para quem assiste atrasado. */
   private emit(event: string, data: unknown) {
     const json = JSON.stringify(data);
-    for (const c of this.conns) if (!this.isLate(c)) this.deliver(c, event, json);
+    for (const c of this.conns) if (!this.isLate(c) && this.hears(c, event)) this.deliver(c, event, json);
     this.queueLate(event, data);
   }
 
@@ -1296,7 +1363,7 @@ export class Room {
         const event = late.events[0];
         if (event && event.at <= cutoff && event.after <= late.count) {
           late.events.shift();
-          for (const c of viewers) c.send(event.event, event.data);
+          for (const c of viewers) if (this.hears(c, event.event)) c.send(event.event, event.data);
           continue;
         }
         const nextAt = late.count < this.data.actions.length ? timeline[late.count][0] : Infinity;

@@ -747,7 +747,7 @@ export default {
   'online.delayTitle': '手札を表示しているときは盤面が遅れて届きます。配信しても相手に手札が伝わりません。',
   'online.handsSharedHint': 'ルームの作成者が配信での手札表示を許可しました。観戦中の配信者は両プレイヤーの手札を遅延付きで配信に表示できます。',
   'online.handsShared': '📡 手札公開可',
-  'online.watchChat': 'チャット',
+  'online.watchChat': '吹き出し',
   'online.watchChatTitle': 'プレイヤーのメッセージとエモートを表示/非表示(自分だけ)',
   // ==== /online ====
 
@@ -1568,6 +1568,14 @@ export default {
   'lobbyChat.newMessages': '新しいメッセージ ↓',
   'lobbyChat.open': '大会チャットを開く',
   'lobbyChat.unread': '{n|新着メッセージ #件}',
+  'spectatorChat.tab': 'チャット',
+  'spectatorChat.title': '観戦者チャット',
+  'spectatorChat.btn': '💬 観戦者チャット',
+  'spectatorChat.note': 'この会話は観戦者だけに表示されます。プレイヤーには見えません。',
+  'spectatorChat.empty': 'まだ誰も書いていません。対戦についてコメントしてみましょう！',
+  'spectatorChat.placeholder': '観戦者へのメッセージ…',
+  'spectatorChat.messageLabel': '観戦者チャットへのメッセージ',
+  'spectatorChat.unread': '{n|新着メッセージ #件}',
   // ---- 大会: メタダッシュボード ----
   'tmeta.tabList': '大会',
   'tmeta.tabMeta': 'メタ',
@@ -2998,6 +3006,7 @@ export default {
   'errors.emptyChatMessage': 'メッセージが空です。',
   'errors.chatMessageTooLong': 'メッセージは最大{max}文字です。',
   'errors.chatTooFast': '次のメッセージを送るまで少しお待ちください。',
+  'errors.spectatorChatOwnMatch': 'あなたはこの対戦に参加中です。観戦者チャットは観戦者専用です。',
   'errors.lobbyChatOff': 'この大会にはチャットがありません。',
   'errors.lobbyChatClosed': 'この大会のチャットはすでに終了しています。',
   'errors.lobbyChatParticipantsOnly': '大会チャットに書けるのは参加者、ジャッジ、主催者だけです。',
