@@ -168,6 +168,7 @@ export default {
   'settings.boardLayout': 'Tisch-Layout',
   'settings.boardLayoutHint': 'Am Computer: Wähle eines von vier Tischlayouts. Am Handy bleibt der Tisch wie bisher.',
   'settings.boardLayoutBtn': 'Auswählen',
+  'settings.boardLayoutMobile': 'Nur am Computer: Am Handy bleibt der Tisch wie bisher.',
   'game.layoutBtn': 'Tisch-Layout',
   'layout.title': 'Tisch-Layout',
   'layout.models': 'Tischlayouts',

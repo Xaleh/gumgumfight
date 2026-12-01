@@ -168,6 +168,7 @@ const ptBR = {
   'settings.boardLayout': 'Layout da mesa',
   'settings.boardLayoutHint': 'No computador: escolha entre quatro modelos de mesa. No celular a mesa continua a de sempre.',
   'settings.boardLayoutBtn': 'Escolher',
+  'settings.boardLayoutMobile': 'Só no computador: no celular a mesa continua a de sempre.',
   'game.layoutBtn': 'Layout da mesa',
   'layout.title': 'Layout da mesa',
   'layout.models': 'Modelos de mesa',

@@ -168,6 +168,7 @@ export default {
   'settings.boardLayout': 'Table layout',
   'settings.boardLayoutHint': 'On a computer: pick one of four table layouts. On phones the table stays as it is.',
   'settings.boardLayoutBtn': 'Choose',
+  'settings.boardLayoutMobile': 'Computer only: on phones the table stays as it is.',
   'game.layoutBtn': 'Table layout',
   'layout.title': 'Table layout',
   'layout.models': 'Table layouts',
