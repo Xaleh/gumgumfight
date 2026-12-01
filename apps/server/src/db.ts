@@ -796,8 +796,9 @@ function migrateTournaments(db: DB) {
   if (!tCols.includes('round_wo')) db.exec('ALTER TABLE tournaments ADD COLUMN round_wo INTEGER NOT NULL DEFAULT 0');
   // tolerance_min: minutos para entrar na sala em cada rodada (escolha do organizador).
   if (!tCols.includes('tolerance_min')) db.exec('ALTER TABLE tournaments ADD COLUMN tolerance_min INTEGER NOT NULL DEFAULT 5');
-  // clock_min: relógio de cada jogador em cada jogo, em minutos (escolha do organizador; antes era fixo).
-  if (!tCols.includes('clock_min')) db.exec('ALTER TABLE tournaments ADD COLUMN clock_min INTEGER NOT NULL DEFAULT 20');
+  // clock_min: relógio de cada jogador em cada jogo, em minutos (escolha do organizador; antes era fixo). Pode ter
+  // fração (17.5 = 17min30s): o SQLite guarda o valor como REAL mesmo com a coluna declarada INTEGER.
+  if (!tCols.includes('clock_min')) db.exec('ALTER TABLE tournaments ADD COLUMN clock_min INTEGER NOT NULL DEFAULT 17.5');
   // checkin_notice: hora de início (starts_at) cujo aviso de check-in já foi enviado por notificação.
   if (!tCols.includes('checkin_notice')) db.exec('ALTER TABLE tournaments ADD COLUMN checkin_notice TEXT');
   // spoilers: o torneio aceita cartas de spoiler (ainda não lançadas); só com o formato EGB ("todas as cartas").

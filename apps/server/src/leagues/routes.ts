@@ -23,7 +23,7 @@ import { hiddenProfiles, playerById } from '../profiles/store';
 import { ensurePlayer } from '../stats/store';
 import { getTournament, listTournaments } from '../tournaments/store';
 import { ensureFinal, leagueTick } from './clock';
-import { MIN_LEAD_MS, nextOccurrence, parseWeekly } from './weekly';
+import { MIN_LEAD_MS, nextOccurrence, parseWeekly, savedClockMin } from './weekly';
 import { getSponsor, publicSponsor } from '../support/sponsors';
 import { isPlayerError } from '../errors';
 import { computeLeague, FINAL_MIN_PLAYERS, type LeagueCrewRow, type LeaguePlayerRow, type LeagueTable, TOP4_MIN_PLAYERS } from './points';
@@ -452,7 +452,8 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
   app.put<{ Params: { id: string }; Body: unknown }>('/api/leagues/:id/weekly', async (req, reply) => {
     const m = organizing(req, reply);
     if (!m) return reply;
-    const weekly = parseWeekly(req.body, m.me.id);
+    // O relógio já gravado no modelo continua valendo (mesmo de antes das opções de hoje).
+    const weekly = parseWeekly(req.body, m.me.id, savedClockMin(leagueShop(db, m.league.id).weekly));
     if (isPlayerError(weekly)) return reply.code(400).send(weekly);
     setWeekly(db, m.league.id, weekly);
     // Sem esperar a próxima volta do relógio: o primeiro torneio já sai, se couber.
