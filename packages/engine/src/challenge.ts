@@ -48,12 +48,22 @@ export interface ChallengeSpec {
   attacks?: ScriptedAttack[];
   /** A mão do oponente faz parte do enunciado (aparece para quem joga). Padrão: escondida. */
   revealHand?: boolean;
+  /**
+   * A Vida que apanha neste turno faz parte do enunciado e começa virada para cima: a do oponente no `lethal`, a de
+   * quem resolve no `survive`. A carta que sai da Vida vai para a mão e pode virar Counter (ou ter [Trigger]): sem
+   * isso, uma conta exata dependeria de uma carta que ninguém vê. Padrão: virada para baixo.
+   */
+  revealLife?: boolean;
   /** Dificuldade, de 1 a 3 (só para mostrar). */
   level?: 1 | 2 | 3;
   /** `lethal`: o que o oponente faz além do padrão (sem isso, só bloqueio e Counter dos Personagens). */
   defense?: ChallengeDefense;
   /** Enunciado livre, por idioma (`pt-BR` é a base; os outros caem nele). O motor não lê. */
   intro?: Partial<Record<string, string>>;
+  /** Dica opcional, por idioma: só aparece se quem joga pedir, depois de errar. O motor não lê. */
+  hint?: Partial<Record<string, string>>;
+  /** Por que a linha certa funciona e as mais comuns falham, por idioma: só aparece depois de resolver. O motor não lê. */
+  explain?: Partial<Record<string, string>>;
 }
 
 export type ChallengeStatus = 'playing' | 'solved' | 'failed';
@@ -63,8 +73,16 @@ export function buildChallenge(config: GameConfig, spec: ChallengeSpec): GameSta
   const wanted: PlayerId = spec.goal === 'lethal' ? SOLVER : RIVAL;
   if (spec.scenario.active !== wanted) throw new Error(`${spec.id}: em "${spec.goal}" o turno é do jogador ${wanted}`);
   if (spec.goal === 'survive' && !spec.attacks?.length) throw new Error(`${spec.id}: "survive" precisa do roteiro de ataques`);
-  return createScenario({ ...config, seed: spec.seed }, spec.scenario);
+  const s = createScenario({ ...config, seed: spec.seed }, spec.scenario);
+  if (spec.revealLife) {
+    const ps = s.players[revealedLifeOf(spec)];
+    if (ps.life.length) ps.lifeFaceUp = [...ps.life];
+  }
+  return s;
 }
+
+/** De quem é a Vida que `revealLife` abre: a de quem apanha no turno do desafio. */
+export const revealedLifeOf = (spec: Pick<ChallengeSpec, 'goal'>): PlayerId => (spec.goal === 'lethal' ? RIVAL : SOLVER);
 
 /** Situação do desafio (`turn` = o turno em que ele começou). */
 export function challengeStatus(state: GameState, spec: ChallengeSpec, turn: number): ChallengeStatus {
@@ -259,13 +277,20 @@ export type ChallengeMove =
   | { counter: string }
   | { choose: string[] }
   | { answer: boolean }
+  /** Escolha entre as opções de um efeito ("Choose one", de onde devolver os DON!!): a posição, a partir de 0. */
+  | { option: number }
   | 'pass'
   | 'end';
 
-/** Traduz uma jogada escrita para as ações do jogador na mesa `s` (lança erro se a carta não estiver lá). */
+/**
+ * Traduz uma jogada escrita para as ações do jogador na mesa `s` (lança erro se a carta não estiver lá). Com duas
+ * cópias da mesma carta na mesa, vale a que pode fazer a jogada: ataca e ativa a que ainda pode, e o DON!! vai na que
+ * está de pé (a virada só recebe se não houver outra).
+ */
 export function resolveMove(s: GameState, move: ChallengeMove): Action[] {
   const me = s.players[SOLVER];
-  const mine = [me.leader.uid, ...me.characters.map((c) => c.uid), ...(me.stage ? [me.stage.uid] : [])];
+  const field = [me.leader, ...me.characters, ...(me.stage ? [me.stage] : [])];
+  const mine = field.map((c) => c.uid);
   const find = (ref: string, pool: string[], owner: PlayerId = SOLVER) => {
     const uid = pool.find((u) => matches(s, owner, u, ref));
     if (!uid) throw new Error(`${ref}: carta não encontrada`);
@@ -275,20 +300,33 @@ export function resolveMove(s: GameState, move: ChallengeMove): Action[] {
   if (move === 'pass') return [{ type: 'pass', player }];
   if (move === 'end') return [{ type: 'endTurn', player }];
   if ('play' in move) return [{ type: 'playCard', player, uid: find(move.play, me.hand) }];
-  if ('don' in move) return Array.from({ length: move.n ?? 1 }, () => ({ type: 'attachDon', player, target: find(move.don, mine) }));
+  if ('don' in move) {
+    const standing = field.filter((c) => !c.rested).map((c) => c.uid);
+    const target = standing.find((u) => matches(s, SOLVER, u, move.don)) ?? find(move.don, mine);
+    return Array.from({ length: move.n ?? 1 }, () => ({ type: 'attachDon', player, target }));
+  }
   if ('attack' in move) {
+    const legal = legalActions(s, SOLVER).find((a) => a.type === 'attack' && matches(s, SOLVER, a.attacker, move.attack) && matches(s, RIVAL, a.target, move.target));
+    if (legal) return [legal];
     const theirs = [s.players[RIVAL].leader.uid, ...s.players[RIVAL].characters.map((c) => c.uid)];
     return [{ type: 'attack', player, attacker: find(move.attack, mine), target: find(move.target, theirs, RIVAL) }];
   }
-  if ('activate' in move) return [{ type: 'activate', player, uid: find(move.activate, mine), ability: move.ability ?? 0 }];
+  if ('activate' in move) {
+    const ability = move.ability ?? 0;
+    const legal = legalActions(s, SOLVER).find((a) => a.type === 'activate' && a.ability === ability && matches(s, SOLVER, a.uid, move.activate));
+    return [legal ?? { type: 'activate', player, uid: find(move.activate, mine), ability }];
+  }
   if ('block' in move) return [{ type: 'choose', player, uids: move.block ? [find(move.block, mine)] : [] }];
   if ('counter' in move) return [{ type: 'counter', player, uid: find(move.counter, me.hand) }];
+  if ('option' in move) return [{ type: 'option', player, index: move.option }];
   if ('choose' in move) {
     const p = s.pending;
-    const left = p && 'options' in p && Array.isArray(p.options) ? [...p.options] : Object.keys(s.cards);
-    const uids = move.choose.map((ref) => {
-      const uid = left.find((u) => cardIdOf(s, u) === ref || (ref === 'leader' && u === me.leader.uid));
-      if (!uid) throw new Error(`${ref}: opção não encontrada`);
+    const left = p && 'options' in p && Array.isArray(p.options) ? [...(p.options as string[])] : Object.keys(s.cards);
+    const uids = move.choose.map((full) => {
+      // "ST04-011#2" = a segunda cópia entre as opções (com duas iguais na mesa, quando importa qual).
+      const [ref, nth = '1'] = full.split('#');
+      const uid = left.filter((u) => cardIdOf(s, u) === ref || (ref === 'leader' && u === me.leader.uid))[Number(nth) - 1];
+      if (!uid) throw new Error(`${full}: opção não encontrada`);
       left.splice(left.indexOf(uid), 1);
       return uid;
     });

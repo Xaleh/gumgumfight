@@ -1,8 +1,10 @@
 // Desafio do dia: a fila publicada por data e os resultados de cada dono (conta ou navegador).
 
 import type { DB } from '../db';
+
+export type Level = 1 | 2 | 3;
 /** O que a fila precisa de um desafio. */
-type Queued = { id: string };
+type Queued = { id: string; level?: Level; retired?: boolean };
 
 /** O dia vira à meia-noite de Brasília (UTC−3, sem horário de verão). */
 const DAY_OFFSET_MS = -3 * 3_600_000;
@@ -21,14 +23,45 @@ type ScheduleRow = { day: string; challenge_id: string; number: number };
 
 export const nextDay = (day: string) => shiftDay(day, 1);
 
-/** Data fixa e posição manual de cada desafio (`daily_queue`). */
-export function queueMeta(db: DB): Map<string, { position: number | null; pinnedDay: string | null }> {
-  const rows = db.prepare('SELECT challenge_id, position, pinned_day FROM daily_queue').all() as Array<{
+/**
+ * Ritmo da semana: o nível do desafio de cada dia (0 = domingo). Segunda e terça abrem a semana com os fáceis, de
+ * quarta a sexta vêm os médios e o fim de semana fica com os difíceis.
+ */
+export const WEEK_LEVELS: readonly Level[] = [3, 1, 1, 2, 2, 2, 3];
+export type Rhythm = (day: string) => Level | null;
+export const weekRhythm: Rhythm = (day) => WEEK_LEVELS[new Date(`${day}T00:00:00Z`).getUTCDay()];
+
+export interface QueueMeta {
+  position: number | null;
+  pinnedDay: string | null;
+  /** Nível corrigido pela Administração (null = o do desafio). */
+  level: Level | null;
+  /** Fora da fila automática (null = o padrão do desafio). */
+  retired: boolean | null;
+}
+
+/** Data fixa, posição manual, nível corrigido e aposentadoria de cada desafio (`daily_queue`). */
+export function queueMeta(db: DB): Map<string, QueueMeta> {
+  const rows = db.prepare('SELECT challenge_id, position, pinned_day, level, retired FROM daily_queue').all() as Array<{
     challenge_id: string;
     position: number | null;
     pinned_day: string | null;
+    level: number | null;
+    retired: number | null;
   }>;
-  return new Map(rows.map((r) => [r.challenge_id, { position: r.position, pinnedDay: r.pinned_day }]));
+  return new Map(
+    rows.map((r) => [
+      r.challenge_id,
+      { position: r.position, pinnedDay: r.pinned_day, level: r.level === 1 || r.level === 2 || r.level === 3 ? r.level : null, retired: r.retired === null ? null : r.retired === 1 },
+    ]),
+  );
+}
+
+/** Corrige o nível de um desafio e/ou tira (ou devolve) da fila automática. `null` volta ao padrão do desafio. */
+export function setChallengeMeta(db: DB, id: string, patch: { level?: Level | null; retired?: boolean | null }) {
+  db.prepare('INSERT OR IGNORE INTO daily_queue (challenge_id) VALUES (?)').run(id);
+  if (patch.level !== undefined) db.prepare('UPDATE daily_queue SET level = ? WHERE challenge_id = ?').run(patch.level, id);
+  if (patch.retired !== undefined) db.prepare('UPDATE daily_queue SET retired = ? WHERE challenge_id = ?').run(patch.retired === null ? null : patch.retired ? 1 : 0, id);
 }
 
 /** Datas fixas ainda por vir (a partir de `fromDay`, sem o dia já publicado): dia → desafio. */
@@ -46,9 +79,12 @@ function activePins(db: DB, fromDay: string): Map<string, string> {
 /**
  * Ordem da fila a partir de `fromDay`: primeiro os desafios ainda não publicados (na ordem manual da Administração;
  * sem ela, na ordem da lista: o catálogo e depois os da Administração), depois os já publicados, do que saiu há mais
- * tempo para o mais recente. Desafio com data fixa por vir fica fora: ele sai no dia dele.
+ * tempo para o mais recente. Desafio com data fixa por vir fica fora (ele sai no dia dele), e os aposentados também
+ * (a não ser que só sobrem eles: a fila nunca fica vazia).
  */
-export function queueOrder<T extends Queued>(db: DB, catalog: T[], fromDay = '0000-00-00'): T[] {
+export function queueOrder<T extends Queued>(db: DB, all: T[], fromDay = '0000-00-00'): T[] {
+  const active = all.filter((c) => !c.retired);
+  const catalog = active.length ? active : all;
   const last = new Map(
     (db.prepare('SELECT challenge_id, MAX(day) AS day FROM daily_schedule GROUP BY challenge_id').all() as Array<{ challenge_id: string; day: string }>).map(
       (r) => [r.challenge_id, r.day],
@@ -73,6 +109,37 @@ export function queueOrder<T extends Queued>(db: DB, catalog: T[], fromDay = '00
   return [...fresh, ...used];
 }
 
+/**
+ * O desafio do dia dentro da fila: o primeiro do nível que o ritmo pede. Sem nenhum desse nível (ou sem ritmo), o
+ * primeiro da fila. Assim um desafio novo espera o dia do nível dele, e os dias da semana mantêm a graduação.
+ */
+export function pickForLevel<T extends Queued>(order: T[], level: Level | null): T | undefined {
+  return (level && order.find((c) => (c.level ?? 1) === level)) || order[0];
+}
+
+/**
+ * Os próximos dias da fila, a partir de `fromDay`: o desafio previsto para cada dia ainda não publicado, com as datas
+ * fixas no lugar delas. É a mesma conta de `publish`, repetida dia a dia (cada desafio que sai vai para o fim).
+ */
+export function forecast<T extends Queued>(db: DB, catalog: T[], fromDay: string, days: number, rhythm: Rhythm = weekRhythm): Array<{ day: string; challenge: T; pinned: boolean }> {
+  const pins = activePins(db, fromDay);
+  const order = queueOrder(db, catalog, fromDay);
+  const out: Array<{ day: string; challenge: T; pinned: boolean }> = [];
+  let day = fromDay;
+  for (let guard = 0; out.length < days && guard < days + 400; guard++, day = shiftDay(day, 1)) {
+    if (db.prepare('SELECT 1 FROM daily_schedule WHERE day = ?').get(day)) continue;
+    const pinnedId = pins.get(day);
+    const pinned = pinnedId ? catalog.find((c) => c.id === pinnedId) : undefined;
+    const next = pinned ?? pickForLevel(order, rhythm(day));
+    if (!next) break;
+    const at = order.indexOf(next);
+    if (at >= 0) order.splice(at, 1);
+    order.push(next);
+    out.push({ day, challenge: next, pinned: Boolean(pinned) });
+  }
+  return out;
+}
+
 /** Desafios com data fixa por vir, na ordem das datas. */
 export function pinnedQueue(db: DB, fromDay: string): Array<{ day: string; challengeId: string }> {
   return [...activePins(db, fromDay).entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, challengeId]) => ({ day, challengeId }));
@@ -85,15 +152,20 @@ export function publishedOn<T extends Queued>(db: DB, day: string, catalog: T[])
   return r && challenge ? { day: r.day, number: r.number, challenge } : null;
 }
 
+/** O desafio que sairia em `day` (ainda não publicado): o da data fixa ou o da fila no nível do dia. */
+export function nextChallenge<T extends Queued>(db: DB, day: string, catalog: T[], rhythm: Rhythm = weekRhythm): T | undefined {
+  const pinnedId = activePins(db, day).get(day);
+  return (pinnedId && catalog.find((c) => c.id === pinnedId)) || pickForLevel(queueOrder(db, catalog, day), rhythm(day));
+}
+
 /**
  * Publica o desafio do dia, se ainda não foi publicado: o que tem a data fixa deste dia ou, sem ele, o próximo da
- * fila. Depois de publicado, o dia não muda.
+ * fila no nível que o ritmo da semana pede. Depois de publicado, o dia não muda.
  */
-export function publish<T extends Queued>(db: DB, day: string, catalog: T[]): Published<T> {
+export function publish<T extends Queued>(db: DB, day: string, catalog: T[], rhythm: Rhythm = weekRhythm): Published<T> {
   const existing = publishedOn(db, day, catalog);
   if (existing) return existing;
-  const pinnedId = activePins(db, day).get(day);
-  const next = (pinnedId && catalog.find((c) => c.id === pinnedId)) || queueOrder(db, catalog, day)[0];
+  const next = nextChallenge(db, day, catalog, rhythm);
   if (!next) throw new Error('catálogo do desafio do dia vazio');
   const number = ((db.prepare('SELECT MAX(number) AS n FROM daily_schedule').get() as { n: number | null }).n ?? 0) + 1;
   db.prepare('INSERT OR IGNORE INTO daily_schedule (day, challenge_id, number) VALUES (?, ?, ?)').run(day, next.id, number);
@@ -142,13 +214,21 @@ export function recentSchedule(db: DB, limit: number): ScheduleRow[] {
 export interface DailyResult {
   attempts: number;
   solved: boolean;
+  /** Pediu a dica antes de resolver. */
+  hinted: boolean;
 }
 
 export function resultOf(db: DB, owner: string, day: string): DailyResult {
-  const r = db.prepare('SELECT attempts, solved_at FROM daily_results WHERE owner_hash = ? AND day = ?').get(owner, day) as
-    | { attempts: number; solved_at: string | null }
+  const r = db.prepare('SELECT attempts, solved_at, hinted FROM daily_results WHERE owner_hash = ? AND day = ?').get(owner, day) as
+    | { attempts: number; solved_at: string | null; hinted: number }
     | undefined;
-  return { attempts: r?.attempts ?? 0, solved: Boolean(r?.solved_at) };
+  return { attempts: r?.attempts ?? 0, solved: Boolean(r?.solved_at), hinted: Boolean(r?.hinted) };
+}
+
+/** Marca que o dono viu a dica do dia (depois de resolver não muda mais nada). */
+export function recordHint(db: DB, owner: string, day: string): DailyResult {
+  db.prepare('UPDATE daily_results SET hinted = 1 WHERE owner_hash = ? AND day = ? AND solved_at IS NULL').run(owner, day);
+  return resultOf(db, owner, day);
 }
 
 /** Quem abriu a mesa do desafio do dia (sem tentativa ainda): entra nos números do dia como "abriu". */
@@ -227,4 +307,57 @@ export function dayStats(db: DB, day: string): DayStats {
     )
     .get(day) as { opened: number; players: number | null; solvers: number | null; avg: number | null };
   return { opened: r.opened, players: r.players ?? 0, solvers: r.solvers ?? 0, avgAttempts: r.avg === null ? null : Math.round(r.avg * 10) / 10 };
+}
+
+export interface ChallengeStats {
+  /** Dias em que o desafio saiu. */
+  days: number;
+  opened: number;
+  players: number;
+  solvers: number;
+  /** Resolveram na primeira tentativa. */
+  firstTry: number;
+  /** Pediram a dica. */
+  hinted: number;
+  avgAttempts: number | null;
+  /** Nível que os números indicam (null = gente de menos para dizer). */
+  measured: Level | null;
+  /** 'tooEasy' = quase ninguém erra; 'tooHard' = quase ninguém resolve. */
+  verdict: 'tooEasy' | 'tooHard' | null;
+}
+
+/** Jogadores (com tentativa terminada) a partir dos quais os números de um desafio dizem alguma coisa. */
+export const STATS_MIN_PLAYERS = 10;
+
+/**
+ * O que os números de quem jogou dizem do nível. A régua é a parte dos jogadores que resolve na primeira tentativa:
+ * 60% ou mais é Fácil, menos de 25% é Difícil, o meio é Médio. Nas pontas: 90% de primeira = ninguém erra; 15% ou
+ * menos resolvendo (em qualquer tentativa) = ninguém resolve.
+ */
+export function calibrate(s: Pick<ChallengeStats, 'players' | 'solvers' | 'firstTry'>): Pick<ChallengeStats, 'measured' | 'verdict'> {
+  if (s.players < STATS_MIN_PLAYERS) return { measured: null, verdict: null };
+  const first = s.firstTry / s.players;
+  const solved = s.solvers / s.players;
+  return {
+    measured: first >= 0.6 ? 1 : first < 0.25 ? 3 : 2,
+    verdict: first >= 0.9 ? 'tooEasy' : solved <= 0.15 ? 'tooHard' : null,
+  };
+}
+
+/** Números de cada desafio, somando todos os dias em que ele saiu. */
+export function challengeStats(db: DB): Map<string, ChallengeStats> {
+  const rows = db
+    .prepare(
+      `SELECT s.challenge_id AS id, COUNT(DISTINCT s.day) AS days, COUNT(r.owner_hash) AS opened, SUM(r.attempts > 0) AS players,
+              SUM(r.solved_at IS NOT NULL) AS solvers, SUM(r.solved_at IS NOT NULL AND r.attempts = 1) AS firstTry,
+              SUM(r.hinted) AS hinted, AVG(CASE WHEN r.solved_at IS NOT NULL THEN r.attempts END) AS avg
+       FROM daily_schedule s LEFT JOIN daily_results r ON r.day = s.day GROUP BY s.challenge_id`,
+    )
+    .all() as Array<{ id: string; days: number; opened: number; players: number | null; solvers: number | null; firstTry: number | null; hinted: number | null; avg: number | null }>;
+  return new Map(
+    rows.map((r) => {
+      const base = { days: r.days, opened: r.opened, players: r.players ?? 0, solvers: r.solvers ?? 0, firstTry: r.firstTry ?? 0, hinted: r.hinted ?? 0 };
+      return [r.id, { ...base, avgAttempts: r.avg === null ? null : Math.round(r.avg * 10) / 10, ...calibrate(base) }];
+    }),
+  );
 }

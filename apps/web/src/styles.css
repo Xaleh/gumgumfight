@@ -25619,6 +25619,173 @@ div.dk-tile-main {
   color: var(--muted);
 }
 
+/* ---- desafio do dia: nível à vista, dica e explicação */
+/* O número do desafio e o nível: o nível nunca é cortado (no painel estreito ele desce para a linha de baixo). */
+.daily-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.daily-kicker-row .coach-kicker {
+  min-width: 0;
+}
+.coach-float .daily-panel.collapsed .daily-kicker-row {
+  flex-wrap: nowrap;
+}
+.daily-level {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+/* No cartão da home o fundo é escuro: o nível vai na cor do cartão, e as bolinhas dizem qual é. */
+.daily-card .daily-level.l1,
+.daily-card .daily-level.l2,
+.daily-card .daily-level.l3 {
+  color: #e6d6b4;
+}
+.daily-admin .daily-level {
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.coach-float .daily-panel.collapsed .daily-level {
+  font-size: 10px;
+  letter-spacing: 0.8px;
+}
+.daily-level-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+.daily-level-pips i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  opacity: 0.45;
+}
+.daily-level-pips i.on {
+  background: currentColor;
+  opacity: 1;
+}
+.daily-level.l1 {
+  color: var(--ok);
+}
+.daily-level.l2 {
+  color: var(--amber-text);
+}
+.daily-level.l3 {
+  color: var(--danger);
+}
+.daily-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border-left: 4px solid var(--brand-yellow);
+  background: var(--panel2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.daily-hint-ask {
+  align-self: flex-start;
+}
+.daily-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.daily-explain strong {
+  font-weight: 900;
+  color: var(--heading);
+}
+.daily-explain p {
+  margin: 0;
+}
+/* No celular, com o painel recolhido numa barra, a dica e a explicação ficam para quando ele abrir. */
+.coach-float .daily-panel.collapsed .daily-hint,
+.coach-float .daily-panel.collapsed .daily-hint-ask,
+.coach-float .daily-panel.collapsed .daily-explain {
+  display: none;
+}
+
+/* ---- Administração do desafio do dia: ritmo da semana, taxa de acerto e medida do analisador */
+.daily-admin-title::first-letter {
+  text-transform: uppercase;
+}
+.daily-admin-week {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.daily-admin-week li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 78px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 800;
+}
+.daily-admin-week strong {
+  text-transform: capitalize;
+}
+.daily-admin-row.stats {
+  grid-template-columns: minmax(170px, 2.2fr) minmax(96px, 1fr) minmax(56px, 0.6fr) repeat(2, minmax(84px, 1fr)) minmax(70px, 0.8fr) minmax(48px, 0.5fr) minmax(120px, 1.3fr) minmax(120px, 1.2fr);
+  align-items: center;
+  min-width: 980px;
+}
+.daily-admin-level {
+  min-height: 30px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.daily-admin-flag {
+  font-weight: 900;
+  font-size: 12px;
+  color: var(--muted);
+}
+.daily-admin-flag.warn {
+  color: var(--danger);
+}
+.daily-editor-measure {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  font-weight: 700;
+  font-size: 14px;
+}
+
 /* ---- desafio do dia: enunciado livre e defesa do oponente (fase 3) */
 .daily-intro {
   font-weight: 700;
