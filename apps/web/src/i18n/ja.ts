@@ -3247,6 +3247,8 @@ export default {
   'status.effectUsed': '効果使用済み: {name}の[On Play]効果は無効',
   'status.activateMainUsed': '[Activate: Main]はこのターン使用済み',
   'status.activateMainUsedSome': '[Activate: Main] {total}個中{n}個がこのターン使用済み',
+  'status.oncePerTurnUsed': '[Once Per Turn]の効果はこのターン使用済み',
+  'status.oncePerTurnUsedSome': '[Once Per Turn]の効果 {total}個中{n}個がこのターン使用済み',
   'status.gainedKeyword': '[{keyword}]を得ている',
   'status.gainedAttribute': '属性「{attribute}」を得ている',
   'status.cannotBeKO': 'KOされない',

@@ -320,26 +320,40 @@ export function cardStatuses(state: GameState, uid: string): CardStatus[] {
       onCard: true,
     });
   }
-  // [Activate: Main] [Once Per Turn] já usado neste turno (Líder, Personagem ou Palco): marca "EFEITO USADO"
-  // para os dois jogadores saberem, olhando a mesa, que a habilidade não pode ser ativada de novo até o fim
-  // do turno. Fica atrás da tag do Teach (mais informativa e mais longa), que usa a mesma chave.
+  // [Once Per Turn] já usado neste turno (Líder, Personagem ou Palco): marca "EFEITO USADO" para os dois
+  // jogadores saberem, olhando a mesa, que a habilidade não pode ser usada de novo até o fim do turno.
+  // Vale para [Activate: Main] e para as automáticas ("When your Leader attacks or is attacked…", OP17-040
+  // Newgate): com duas cópias em campo, a tag diz qual delas já usou (para o oponente escolher qual remover).
+  // O uso é anotado quando o efeito dispara e devolvido se o custo opcional for recusado: enquanto o efeito
+  // da carta espera na fila ou resolve na pilha, a tag não aparece. Fica atrás da tag do Teach (mais
+  // informativa e mais longa), que usa a mesma chave.
   const prefix = `${uid}:`;
-  const activateMain = def.abilities.map((a, i) => ({ a, i })).filter(({ a }) => a.timing === 'activateMain' && a.oncePerTurn);
-  const usedOnce = activateMain.filter(({ i }) => state.usedThisTurn.includes(`${prefix}${i}`));
+  const resolving =
+    (state.triggered ?? []).some((e) => e.source === uid) || state.stack.some((f) => f.kind === 'effect' && f.source === uid);
+  const oncePerTurn = def.abilities.map((a, i) => ({ a, i })).filter(({ a }) => a.oncePerTurn);
+  const usedOnce = resolving ? [] : oncePerTurn.filter(({ i }) => state.usedThisTurn.includes(`${prefix}${i}`));
   if (usedOnce.length) {
-    const total = activateMain.length;
+    // Só [Activate: Main] usados: o texto de antes, contando só as [Activate: Main] da carta.
+    const onlyMain = usedOnce.every(({ a }) => a.timing === 'activateMain');
+    const total = onlyMain ? oncePerTurn.filter(({ a }) => a.timing === 'activateMain').length : oncePerTurn.length;
     const all = usedOnce.length === total;
+    const n = usedOnce.length;
+    const [text, textKey] = onlyMain
+      ? all
+        ? ['[Ativar: Principal] já usado neste turno', 'status.activateMainUsed']
+        : [`${n} de ${total} [Ativar: Principal] já usados neste turno`, 'status.activateMainUsedSome']
+      : all
+        ? ['Efeito [Uma Vez por Turno] já usado neste turno', 'status.oncePerTurnUsed']
+        : [`${n} de ${total} efeitos [Uma Vez por Turno] já usados neste turno`, 'status.oncePerTurnUsedSome'];
     add('effectUsed', 0, {
       kind: 'effectUsed',
       icon: '✅',
       label: 'Efeito usado',
       tag: 'EFEITO USADO',
       tagKey: 'status.effectUsedTag',
-      text: all
-        ? '[Ativar: Principal] já usado neste turno'
-        : `${usedOnce.length} de ${total} [Ativar: Principal] já usados neste turno`,
-      textKey: all ? 'status.activateMainUsed' : 'status.activateMainUsedSome',
-      ...(all ? {} : { textParams: { n: usedOnce.length, total } }),
+      text,
+      textKey,
+      ...(all ? {} : { textParams: { n, total } }),
       ...END_OF_TURN,
       tone: 'good',
       onCard: true,
