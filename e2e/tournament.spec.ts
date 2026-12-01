@@ -269,3 +269,27 @@ test('chat do lobby no celular: a barra de baixo conta as mensagens que chegam c
   await expect(bar).toBeVisible();
   await expect(ana.locator('.lobby-chat-badge')).toHaveCount(0);
 });
+
+test('premiação: tocar na foto do prêmio abre a foto ampliada no app, e dá para fechar e voltar ao torneio @iphone', async ({ page: organizer }) => {
+  await login(organizer, 'Org Premiação', 'organizer');
+  await openHome(organizer);
+  const id = await createTournament(organizer, `Torneio Premiação ${Date.now()}`);
+
+  // O organizador cadastra um prêmio com foto (um PNG de 1 × 1).
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+  await organizer.getByRole('button', { name: label('tour.prizeAdd'), exact: true }).click();
+  await organizer.getByLabel(label('tour.prizeTitle'), { exact: true }).fill('Booster box OP-10');
+  await organizer.locator('.tour-prize-form input[type="file"]').setInputFiles({ name: 'premio.png', mimeType: 'image/png', buffer: png });
+  await expect(organizer.locator('.tour-prize-form .tour-prize-photo img')).toBeVisible();
+  await organizer.locator('.tour-prize-form').getByRole('button', { name: label('common.save'), exact: true }).click();
+
+  // A foto abre ampliada na própria página (antes ela abria a imagem sozinha numa aba, e no app instalado não
+  // havia como voltar); o ✕ fecha e o jogador continua no torneio.
+  await organizer.getByRole('button', { name: `${label('tour.prizePhoto')}: Booster box OP-10`, exact: true }).click();
+  const view = organizer.getByRole('dialog', { name: 'Booster box OP-10', exact: true });
+  await expect(view.locator('img')).toBeVisible();
+  await expect(organizer).toHaveURL(new RegExp(`\\?torneio=${id}$`));
+  await view.getByRole('button', { name: label('common.close'), exact: true }).click();
+  await expect(view).toHaveCount(0);
+  await expect(organizer.getByRole('button', { name: label('tour.start'), exact: true })).toBeVisible();
+});
