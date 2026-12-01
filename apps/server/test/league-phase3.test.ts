@@ -7,7 +7,7 @@ import { createSession, type Role, setUserRole, upsertGoogleUser } from '../src/
 import { crewBadgeOf } from '../src/crews/store';
 import { type DB, openDb } from '../src/db';
 import type { LeagueTickResult } from '../src/leagues/clock';
-import { dayOf, dayStart, shiftDay } from '../src/leagues/store';
+import { dayOf, dayStart, leagueShop, setWeekly, shiftDay } from '../src/leagues/store';
 import { MIN_LEAD_MS, nextOccurrence } from '../src/leagues/weekly';
 import { seed } from '../src/seed';
 import { createSponsor } from '../src/support/sponsors';
@@ -146,6 +146,25 @@ describe('fase 3: o torneio da semana', () => {
     await call(app, 'PUT', `/api/admin/leagues/${other}/shop`, admin, { organizerId: org2.id });
     setUserRole(db, org2.id, 'player');
     expect((await call(app, 'PUT', `/api/leagues/${other}/weekly`, org2, WEEKLY)).statusCode).toBe(403);
+  });
+  it('relógio do modelo: 17min30s por padrão, só as opções de hoje, e um modelo salvo antes delas continua valendo', async () => {
+    const { app, db, tick } = setup();
+    const { org, id } = await shopLeague(app, db);
+    const put = (clockMin?: number) => call(app, 'PUT', `/api/leagues/${id}/weekly`, org, { ...WEEKLY, tournament: { ...WEEKLY.tournament, clockMin } });
+    expect((await put(25)).json().errorCode).toBe('invalidClockMin');
+    expect((await put()).statusCode).toBe(200);
+    const first = (await call(app, 'GET', `/api/leagues/${id}`, org)).json().tournaments[0].id;
+    expect(getTournament(db, first)!.clockMin).toBe(17.5);
+    expect((await call(app, 'DELETE', `/api/tournaments/${first}`, org)).statusCode).toBe(204);
+
+    // Modelo salvo quando a escolha ia de 5 a 60 minutos: o relógio cria com o tempo dele, e salvar de novo o mantém.
+    setWeekly(db, id, { ...leagueShop(db, id).weekly!, tournament: { ...WEEKLY.tournament, clockMin: 30 } });
+    const created = tick()!.created;
+    expect(created).toHaveLength(1);
+    expect(getTournament(db, created[0].tournament)!.clockMin).toBe(30);
+    expect((await put(30)).statusCode).toBe(200);
+    expect((await put(25)).json().errorCode).toBe('invalidClockMin');
+    expect((await put(19)).statusCode).toBe(200);
   });
 });
 
