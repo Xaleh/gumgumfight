@@ -2514,8 +2514,11 @@ export interface RecapRound {
   /** Placar do ponto de vista do campeão. */
   score: [number, number];
   how: 'game' | 'bye' | 'drop' | 'noshow' | 'late' | 'organizer' | null;
-  /** Jogos que contaram: venceu? começou (na play) ou foi o segundo (na draw)? null = sem o dado. */
-  games: Array<{ game: number; won: boolean | null; first: boolean | null }>;
+  /**
+   * Jogos que contaram: venceu? começou (curva ímpar de DON!!) ou foi o segundo (curva par)? venceu o
+   * dado (null = jogo sem dado, como os 2+ da série, ou sem gravação)?
+   */
+  games: Array<{ game: number; won: boolean | null; first: boolean | null; wonRoll?: boolean | null }>;
 }
 
 export interface LeaderCount {
