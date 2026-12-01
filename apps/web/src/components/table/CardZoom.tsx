@@ -12,12 +12,11 @@ import {
   getPower,
   locate,
 } from '@gumgum/engine';
-import { type ReactNode, useLayoutEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 import { abilityCostLabel, abilityText, abilityTitle } from '../../game/abilityText';
 import { useT, useTryT } from '../../i18n';
 import { cardText, useSettings } from '../../settings';
-import { CardHoverPreview, CardTextInfo } from '../CardInfo';
+import { CardTextInfo } from '../CardInfo';
 import { CardView, StaticCard } from '../CardView';
 import type { KeyedLabel } from './shared';
 
@@ -197,16 +196,6 @@ export function CardZoom(props: {
       </div>
     </div>
   );
-}
-
-/** Mesa larga, hover "junto da carta": a carta ampliada ao lado da carta sob o mouse (a mesma caixa dos nomes no histórico). */
-export function HoverTip({ state, uid }: { state: GameState; uid: string }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    setAnchor(document.querySelector<HTMLElement>(`.mat .card[data-uid="${CSS.escape(uid)}"]`));
-  }, [uid]);
-  if (!anchor) return null;
-  return createPortal(<CardHoverPreview card={cardDef(state, uid)} anchor={anchor} />, document.body);
 }
 
 export function CardDetail({ state, uid }: { state: GameState; uid: string | null }) {

@@ -1618,7 +1618,7 @@ a linha errada contra o servidor), mas só com cartas que existem no repositóri
   No turno do oponente, ficam apagados os Personagens dele que entraram em campo neste turno e não atacam nele; os
   com [Rush] (ou [Rush: Character]) seguem normais, porque ainda podem atacar.
 - **Mão cheia (mouse):** a carta erguida é a da faixa sob o ponteiro, então andar com o mouse pela mão passa por todas
-  as cartas, uma a uma. Na mesa larga, com a mão no canto, o leque abre por cima da mesa enquanto o mouse está nele.
+  as cartas, uma a uma. Na mesa em pé com a mão na lateral, o leque abre por cima da mesa enquanto o mouse está nele.
   "Ver mão" continua abrindo a mão inteira em tamanho grande.
 - **Animações** (Configurações ou menu da partida): **Completas**, **Suaves** (as cartas só vão de um lugar ao outro,
   sem as paradas no centro da mesa nem a faixa animada de troca de turno) ou **Desligadas**. Fora da mesa, só as
@@ -2067,7 +2067,9 @@ partida é jogada na sala do torneio, o resultado entra sozinho e o torneio term
 com ingresso** (`e2e/tickets.spec.ts`: a loja cadastrada pelo organizador, o aviso de pedido pago mandado pelo teste
 com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso repassado por código). A mesa também
 é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa
-carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. O gibi das
+carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. Os três
+modelos da mesa em pé do desktop também (`e2e/board-layout.spec.ts`): em cada um, nenhuma zona sai da tela nem da
+própria metade, e o modelo se troca pelo menu da partida. O gibi das
 lições sem mesa do tutorial também (`e2e/tutorial.spec.ts`): virar a página pelo botão e puxando a ponta. E a tela
 virando como página ao entrar e sair das seções do menu (`e2e/screen-turn.spec.ts`). E o painel do desafio do dia no
 celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). E os bandos com a liga
