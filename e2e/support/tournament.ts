@@ -22,12 +22,13 @@ export async function openLobbyChat(page: Page, id: string) {
 
 /**
  * Menu → Torneios → Criar torneio (suíço, Standard, sem data: o organizador começa à mão). `bestOf3`: as partidas
- * do suíço em melhor de 3. Devolve o id.
+ * do suíço em melhor de 3. `isPrivate`: liga "Torneio privado" (só entra quem abre o link de convite). Devolve o id.
  */
-export async function createTournament(page: Page, name: string, { bestOf3 = false } = {}): Promise<string> {
+export async function createTournament(page: Page, name: string, { bestOf3 = false, isPrivate = false } = {}): Promise<string> {
   await page.getByRole('button', { name: label('menu.navTournaments'), exact: true }).first().click();
   await page.getByRole('button', { name: label('tour.create'), exact: true }).click();
   await page.getByLabel(label('tour.name'), { exact: true }).fill(name);
+  if (isPrivate) await page.getByRole('switch', { name: label('tour.privateOption'), exact: true }).check();
   if (bestOf3) {
     await page
       .getByRole('group', { name: label('tour.swissMatches'), exact: true })

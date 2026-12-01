@@ -55,7 +55,7 @@ export type Screen =
    */
   | { name: 'watch'; target: WatchTarget; tournament?: string; lobby?: boolean; home?: boolean }
   /** `lobby`: abre direto o lobby do torneio (chamado de Judge na notificação). */
-  | { name: 'tournaments'; id?: string; lobby?: boolean }
+  | { name: 'tournaments'; id?: string; lobby?: boolean; /** Código do convite de um torneio privado (`&acesso=`). */ invite?: string }
   /** `back`: tela para onde "Voltar" leva (replay aberto da página de um torneio ou da administração). */
   | { name: 'game'; setup: GameSetup; key: number; back?: Screen }
   /** `sealed`: sala de Selado aberta pela tela do Selado (e volta para o deck dele). */
@@ -75,6 +75,11 @@ export type Screen =
 /** Partida online (o toque na notificação): só a sala; o assento vem de `api.online.active()`. */
 export const ROOM_PARAM = 'partida';
 export const TOURNAMENT_PARAM = 'torneio';
+/**
+ * O código do link de convite de um torneio privado (`/?torneio=<id>&acesso=<código>`). Não é `convite`: esse já é
+ * o convite de um amigo para a sala privada (friendLink.ts), que o App lê e tira do endereço.
+ */
+export const TOURNAMENT_INVITE_PARAM = 'acesso';
 export const SCREEN_PARAM = 'tela';
 
 /** As seções sem parâmetro próprio: `/?tela=<nome>`. */
@@ -102,6 +107,7 @@ export function screenSearch(s: Screen): string {
     case 'tournaments':
       p.set(TOURNAMENT_PARAM, s.id ?? '');
       if (s.id && s.lobby) p.set('lobby', '1');
+      if (s.id && s.invite) p.set(TOURNAMENT_INVITE_PARAM, s.invite);
       break;
     case 'profile':
       p.set(PROFILE_PARAM, s.id);
@@ -167,7 +173,8 @@ export function screenFromUrl(url: URL): Screen | null {
   const q = url.searchParams;
   if (q.has(TOURNAMENT_PARAM)) {
     const id = q.get(TOURNAMENT_PARAM)!.trim();
-    return id ? { name: 'tournaments', id, ...(q.get('lobby') === '1' ? { lobby: true } : {}) } : { name: 'tournaments' };
+    const invite = q.get(TOURNAMENT_INVITE_PARAM)?.trim().slice(0, 64);
+    return id ? { name: 'tournaments', id, ...(q.get('lobby') === '1' ? { lobby: true } : {}), ...(invite ? { invite } : {}) } : { name: 'tournaments' };
   }
   const yonko = q.get('yonko')?.trim();
   if (yonko) return { name: 'yonko', code: yonko.slice(0, 6).toUpperCase() };

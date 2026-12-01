@@ -662,7 +662,8 @@ partida, torneio ou nome de jogador) não muda, com TTL de segurança (30 s e 5 
 (liga por pontos, `League.tsx`) e `crews` (bandos, `Crews.tsx`). As telas `online` e `watch` ficam em
 `sessionStorage.gumgum.openMatch` para sobreviver a recarga. Parâmetros de URL, lidos uma vez e removidos com
 `history.replaceState`: `?sala=CÓDIGO` (convite de sala privada), `?partida=<sala>` e `?torneio=<id>` (abertos ao tocar
-numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio), `?perfil=<id>`
+numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio; com
+`&acesso=<código>`, o link de convite de um torneio privado, que fica no endereço enquanto a página está aberta), `?perfil=<id>`
 (perfil público de um jogador; `profileLink.ts` só aceita um id `p-` + 12 hex), `?liga=<id>` (a liga; sem id, a que
 está em andamento) e `?bando=<id ou código>` (a página de um bando, o convite de 8 letras ou, sem valor, a lista;
 `crewLink.ts`) e `?sandbox=<mesa em base64url>` (abre o Sandbox de regras com a mesa do link; `game/sandboxLink.ts`).
@@ -965,7 +966,7 @@ baixadas quando tocam) + `public/`.
 - **Transações**: `transaction(db, fn)` (BEGIN/COMMIT/ROLLBACK) nas gravações compostas (importar cartas, gravar
   partida, iniciar torneio, migrar dados do navegador para a conta).
 
-### Tabelas (52)
+### Tabelas (53)
 
 | Tabela | Chave | Conteúdo | Quem escreve |
 |---|---|---|---|
@@ -1013,6 +1014,7 @@ baixadas quando tocam) + `public/`.
 
 | `supporter_payments` | `id` (`apoiase:<conta>:<mês>` ou transação do Ko-fi) | `email`, `kind`, `tier`, `amount`, `currency`, `paid_at`, `user_id` | consulta à Apoia.se, webhook do Ko-fi |
 | `tournament_quota` | `tournament_id` | `organizer_id`, `created_at`: torneios criados pela cota de apoiador | criação de torneio |
+| `tournament_invites` | `(tournament_id, user_id)` | `accepted_at`: quem aceitou o convite de um torneio privado (vê o torneio e pode se inscrever) | aceitar o convite; o organizador remove |
 | `sponsors` | `id` (`sp-` + 8 hex) | `name`, `url`, `offer`, `placements`, `starts_at`, `ends_at`, `sort`, `logo` (BLOB), `logo_type` | admin |
 | `tournament_matches` | `id` autoincrement | `round`, `stage` (`swiss`/`elim`), `table_no`, `p1`, `p2` (null = bye), `best_of`, `wins1`, `wins2`, `result`, `next_first`, `room_id`, `match_id`, `reported_by` | avanço de rodada, fim de jogo online, organizador |
 | `api_tokens` | `id` (`tk-` + 12 hex) | `token_hash` (sha256, único), `user_id`, `client_id` (null = pessoal), `kind` (`personal/access/refresh`), `name`, `scopes`, `parent_id` (access → refresh), `expires_at`, `last_used_at`, `revoked_at`. Índice por conta. | `/api/tokens`, `/api/oauth/token`, revogações |
@@ -1302,12 +1304,15 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   pode vir do webhook do Ko-fi (opcional, `POST /api/support/kofi`) ou ser dado à mão pelo admin.
   O que cada plano libera: Capitão e Almirante,
   Estatísticas Pro (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e
-  5 torneios por mês de até 64 jogadores (`tournament_quota`); Almirante, inscrição antecipada de 48 h nos torneios
-  do time (`tournaments.priority_until`).
+  5 torneios por mês de até 64 jogadores, públicos ou privados (`tournament_quota`); Almirante, tudo do Capitão e o
+  destaque na lista de Apoiadores. (A inscrição antecipada de 48 h dos Almirantes saiu junto com o torneio do time; a
+  coluna `tournaments.priority_until` é apagada na migração.)
   Admins têm todos os benefícios. Sem nenhuma variável `SUPPORT_*`, nada disso é exigido (estatísticas abertas).
 - **Lojas parceiras** (`sponsors`, logo em BLOB validado pelos bytes, só PNG/JPEG/WebP): `GET /api/sponsors`,
-  cadastro em `/api/admin/sponsors`. O torneio do time (`tournaments.official`, `prize`, `sponsor_id`) é marcado só
-  por admin. Partidas de torneio só entram nas estatísticas de todos depois que o torneio termina.
+  cadastro em `/api/admin/sponsors`. O prêmio anunciado e a loja patrocinadora de um torneio (`tournaments.prize`,
+  `sponsor_id`) são campos só do admin (seção "Prêmio e loja" do formulário). `tournaments.official` é o selo do antigo
+  torneio do time (Torneio da Tripulação): ninguém mais o marca, e só os torneios de antes o mostram. Partidas de torneio
+  só entram nas estatísticas de todos depois que o torneio termina (as de torneio privado, nunca).
 
 ### API para parceiros (`partners/`)
 
@@ -1559,7 +1564,8 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
 ### Espectador ("transmissão")
 
 - `GET /api/online/live` lista as salas `playing` das filas casual, ranqueada, torneio e bot (privadas só pelo código,
-  `GET /api/online/watch/:code`), com Líderes, Vida, cartas na mão, turno, espectadores. A tela "Assistir" consulta a
+  `GET /api/online/watch/:code`; as mesas de um torneio privado ficam fora, e só as assiste quem vê o torneio), com
+  Líderes, Vida, cartas na mão, turno, espectadores. A tela "Assistir" consulta a
   cada 5 s.
 - `GET /api/online/rooms/:id/watch` abre o SSE do espectador com `viewFor(state, null)`: campo, lixo, Vida virada para
   cima, cartas reveladas e log público. Mãos, decks e Vida virada chegam como `?`.
@@ -1697,7 +1703,7 @@ tem, e `lastAction`.
   está), `auto_hold_round` (rodada completa cuja próxima o início automático deixou à espera e cujo aviso já saiu), `max_warnings` (warnings por
   jogador até o organizador ter de decidir a eliminação; null = sem regra), `checkin_notice` (`starts_at` cujo aviso de check-in já saiu por
   notificação), `late_entry` (inscrição atrasada liberada: `*` = qualquer um, ou o id da conta; null = fechada),
-  `organizer_id`.
+  `organizer_id`, `private` (torneio privado) e `invite_code` (o código do link de convite; ver "Torneio privado").
 - **`tournament_players`**: `deck` é o `DeckList` **congelado** na inscrição (validado com `playableDeck` no formato),
   `seed` = ordem sorteada no início, `dropped`, `checked_in_at`, `warnings_reviewed_at` (o organizador decidiu manter o
   jogador depois do limite de warnings).
@@ -1717,6 +1723,35 @@ tem, e `lastAction`.
   (sala do jogo atual), `match_id` (última partida em `matches`), `reported_by` (`game`, `bye`, `drop`, `noshow`,
   `late` ou id do organizador), `p1_in`/`p2_in` (quando cada jogador entrou na sala da série), `p1_ready`/`p2_ready`
   ("Estou pronto" de cada um, sinal para o organizador iniciar a rodada).
+
+### Torneio privado
+
+Qualquer um que cria torneios (Organizador, Admin ou apoiador pela cota) pode marcar **Torneio privado** no formulário
+(`tournaments.private`; só muda com as inscrições abertas). O privado some para quem não foi convidado:
+
+- **Quem vê** (`seesTournament`, em `tournaments/store.ts`): quem aceitou o convite (`tournament_invites`), quem está
+  inscrito, os Judges, o organizador e quem administra o site. Para os outros, com ou sem login, o torneio não existe.
+- **Convite**: o torneio ganha um código de 12 caracteres (`invite_code`, 72 bits) e o organizador copia o link
+  `/?torneio=<id>&acesso=<código>` no painel "Convite" da página. Quem abre o link logado chama
+  `POST /api/tournaments/:id/invite/accept { code }` (a página faz isso sozinha quando o `GET` responde 404) e entra em
+  `tournament_invites`; sem login, a página pede a conta primeiro (o login por redirecionamento volta para o mesmo
+  endereço). O parâmetro é `acesso` porque `convite` já é o convite de amigo para a sala privada (`friendLink.ts`).
+  `POST …/invite/regenerate` troca o código (o link antigo para de valer; quem já aceitou continua) e
+  `DELETE …/invites/:userId` tira a pessoa: ela deixa de ver o torneio e, com as inscrições abertas, a inscrição sai
+  junto (com o torneio em andamento, quem está jogando sai pela lista de inscritos, e a rota responde 409).
+- **A porta**: um gancho `onRequest` em `tournaments/routes.ts` responde `404 tourNotFound` em **toda** rota
+  `/api/tournaments/:id…` (as dos ingressos também) para quem não vê o torneio; só a de aceitar o convite passa, e ela
+  confere o código (comparação em tempo constante). Rota nova de torneio já nasce fechada.
+- **Onde ele não aparece**: `GET /api/tournaments` (só para quem o vê), o painel do meta (`listFinished`/`listOpen`),
+  a lista "Assistir" (`RoomTournament.private` tira a sala de `lobby.live`), as rotas de espectador pelo id da sala
+  (`mayWatch`, em `online/routes.ts`: resumo, SSE, decks, chat de quem assiste e a tela de transmissão, que vale pela
+  conta de quem transmite), as estatísticas (as partidas são gravadas com `match_seats.listed = 0`, como as do Livre)
+  e o perfil público dos jogadores (`NOT_LIVE_TOURNAMENT`, em `profiles/store.ts`). Quem tem o convite assiste às mesas
+  pela página do torneio.
+- **Ligas**: são públicas, então um torneio privado não entra em liga (`leaguePrivateTournament`), um torneio de liga
+  não fica privado (`tourPrivateInLeague`) e o torneio da semana é sempre público.
+- Editar um torneio público com inscritos para privado põe os inscritos em `tournament_invites`. Voltar a público
+  guarda o código e a lista para a próxima vez.
 
 ### Judge, chamados e warnings
 
@@ -2588,7 +2623,9 @@ Quem chama, na coluna da direita:
 | POST | `/api/tournaments/:id/ticket/redeem` | Resgata um ingresso por código (`{ code }`) | Sessão |
 | GET | `/api/tournaments/:id/tickets` | Ingressos vendidos e lista de convidados | Organizador |
 | PUT · DELETE | `/api/tournaments/:id/guests` | Inclui (`{ emails }`) ou tira (`?email=`) convidados | Organizador |
-| POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou apoiador Capitão/Almirante (cota) |
+| POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, private, … }`; `prize` e `sponsorId` só valem vindos do admin) | Organizador ou apoiador Capitão/Almirante (cota) |
+| POST | `/api/tournaments/:id/invite/accept` | Torneio privado: aceita o convite (`{ code }`, o do link); devolve o torneio | Sessão |
+| POST · DELETE | `/api/tournaments/:id/invite/regenerate` · `/invites/:userId` | Torneio privado: gera um link de convite novo; tira uma pessoa (o acesso e, antes do início, a inscrição) | Organizador |
 | PUT · DELETE | `/api/tournaments/:id` | Edita (só com inscrições abertas) / apaga | Organizador |
 | POST · DELETE | `/api/tournaments/:id/register` · POST `/checkin` | Inscreve ou troca o deck (`{ deckId }`); cancela ou desiste; check-in | Sessão |
 | PUT | `/api/tournaments/:id/matches/:m/ready` · POST `/play` | "Estou pronto"; abre ou entra na sala do jogo atual | Sessão (jogador da mesa) |

@@ -1,8 +1,7 @@
 // Planos de apoio (assinatura mensal) e o que cada um destrava.
 //
 // Nenhum plano dá vantagem dentro da partida: os benefícios são reconhecimento,
-// estatísticas competitivas, organização de torneios e prioridade de inscrição
-// nos torneios premiados do time.
+// estatísticas competitivas e organização de torneios (públicos ou privados).
 
 export const SUPPORTER_TIERS = ['grumete', 'capitao', 'almirante'] as const;
 export type SupporterTier = (typeof SUPPORTER_TIERS)[number];
@@ -19,8 +18,6 @@ export const SUPPORTER_MAX_PLAYERS = 64;
 export const APOIASE_GRACE_DAY = 10;
 /** Ko-fi: dias que um pagamento mensal mantém o plano ativo (30 dias + folga para a próxima cobrança). */
 export const PAYMENT_GRACE_DAYS = 35;
-/** Janela de inscrição antecipada dos Almirantes nos torneios do time (horas). */
-export const DEFAULT_PRIORITY_HOURS = 48;
 
 export interface TierInfo {
   id: SupporterTier;
@@ -53,7 +50,7 @@ export const TIER_INFO: Record<SupporterTier, TierInfo> = {
     id: 'almirante',
     label: 'Almirante',
     price: 50,
-    perks: ['Tudo do Capitão', 'Prioridade de inscrição nos torneios premiados do time', 'Destaque na lista de Apoiadores'],
+    perks: ['Tudo do Capitão', 'Destaque na lista de Apoiadores'],
   },
 };
 
