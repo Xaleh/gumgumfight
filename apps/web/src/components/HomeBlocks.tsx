@@ -94,12 +94,13 @@ function LiveRow({ room, onWatch }: { room: LiveRoom; onWatch: (t: WatchTarget) 
 
 /**
  * "Ao vivo agora" (sugestão da comunidade: quem chega já vê alguém jogando): quadro da coluna
- * da direita do topo da Home, entre os números ao vivo e o desafio do dia. Até 3 partidas públicas.
+ * da direita do topo da Home, entre os números ao vivo e o desafio do dia. Até 2 partidas públicas
+ * (com 3, a coluna passava da altura do card "Escolha seu modo").
  */
 export function LiveNow({ onWatch, onAll }: { onWatch: (t: WatchTarget) => void; onAll: () => void }) {
   const t = useT();
   const live = usePoll(() => api.online.live(), 15_000);
-  const rooms = (live?.rooms ?? []).filter((r) => !r.mine && r.players.length === 2).slice(0, 3);
+  const rooms = (live?.rooms ?? []).filter((r) => !r.mine && r.players.length === 2).slice(0, 2);
   return (
     <section id="home-live-block" className="hero-live" aria-labelledby="home-live">
       <div className="hero-live-head">
