@@ -36,13 +36,13 @@ export interface RecapTexts {
   /** Curva de DON!! de quem começa (1-3-5…) e de quem joga em segundo (2-4-6…). */
   odd: string;
   even: string;
-  /** Resultado do dado no selo (W/L) e a legenda. */
-  rollW: string;
-  rollL: string;
-  rollLegend: string;
-  /** Legenda das cores do selo (resultado do jogo). */
-  gameWon: string;
-  gameLost: string;
+  /** Legenda do dado (aceso: venceu o sorteio; translúcido: perdeu). */
+  rollWon: string;
+  rollLost: string;
+  /** Resultado do jogo no selinho (W/L) e a legenda. */
+  gameW: string;
+  gameL: string;
+  resultLegend: string;
   curveLegend: string;
   bye: string;
   noShow: string;
@@ -511,42 +511,58 @@ function drawCampaign(ctx: CanvasRenderingContext2D, format: RecapFormat, recap:
   const area = frame(ctx, format, recap, tx, assets);
   const ch = recap.champion!;
   let y = title(ctx, W, area.top, tx.campaignTitle, `${ch.name}  ·  ${leaderLabel(ch.leader)}`, 64);
-  const rolls = recap.campaign.some((r) => r.games.some((g) => (g.wonRoll ?? null) !== null));
-  const legendH = 76;
   const rows = recap.campaign;
+  const rolls = rows.some((r) => r.games.some((g) => (g.wonRoll ?? null) !== null));
+  const legendH = rows.some((r) => r.games.length) ? (rolls ? 76 : 40) : 0;
   const gap = 10;
   const avail = area.bottom - legendH - y;
-  const rowH = Math.max(52, Math.min(format === 'story' ? 150 : 124, (avail - gap * (rows.length - 1)) / Math.max(1, rows.length)));
-  const used = rows.length * rowH + (rows.length - 1) * gap;
+  // Um jogo por linha dentro da rodada: a série melhor de 3 ganha altura para os jogos empilhados.
+  const weight = (r: RecapRound) => 1 + 0.45 * (Math.max(1, r.games.length) - 1);
+  const totalWeight = rows.reduce((n, r) => n + weight(r), 0);
+  const unit = Math.max(52, Math.min(format === 'story' ? 150 : 124, (avail - gap * (rows.length - 1)) / Math.max(1, totalWeight)));
+  const used = totalWeight * unit + (rows.length - 1) * gap;
   y += Math.max(0, (avail - used) / 2);
-  const s = Math.max(0.55, Math.min(1.1, rowH / 108));
+  const s = Math.max(0.55, Math.min(1.1, unit / 108));
 
-  // Colunas: rodada | rosto | oponente | jogos | placar. Os jogos ocupam o que a série mais longa pedir.
+  // Colunas: rodada | rosto | oponente | jogos | placar. Cada jogo: dado | curva | W/L.
   const x0 = SIDE;
   const x1 = W - SIDE;
   const labelW = 168 * Math.max(0.8, s);
-  const faceD = Math.min(rowH - 18, 92);
+  const faceD = Math.min(unit - 18, 92);
   const scoreW = 112 * Math.max(0.8, s);
-  const chipW = 78 * s;
-  const chipGap = 8 * s;
-  const maxGames = Math.max(1, ...rows.map((r) => Math.max(r.games.length, r.how === 'game' ? 1 : 0)));
+  const ph = Math.min(40 * s, unit - 24);
+  const lineH = ph + 8 * s;
+  const sq = ph * 1.2;
+  const curveW = 76 * s;
+  const pg = 6 * s;
+  const groupW = sq + pg + curveW + pg + sq;
   const tagW = 230 * s;
-  const gamesW = Math.max(tagW, maxGames * chipW + (maxGames - 1) * chipGap);
+  const gamesW = Math.max(tagW, groupW);
 
   for (const r of rows) {
+    const rowH = unit * weight(r);
     const color = OUTCOME_COLOR[r.outcome];
     roundRect(ctx, x0, y, x1 - x0, rowH, 18 * s);
     ctx.fillStyle = C.panel;
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = C.panelLine;
-    ctx.stroke();
     ctx.save();
     roundRect(ctx, x0, y, x1 - x0, rowH, 18 * s);
     ctx.clip();
+    // Fundo puxando para a cor do resultado da série, à direita.
+    if (r.outcome === 'win' || r.outcome === 'loss') {
+      const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+      grad.addColorStop(0.35, `${color}00`);
+      grad.addColorStop(1, `${color}40`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, y, x1 - x0, rowH);
+    }
     ctx.fillStyle = color;
     ctx.fillRect(x0, y, 10, rowH);
     ctx.restore();
+    roundRect(ctx, x0, y, x1 - x0, rowH, 18 * s);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = C.panelLine;
+    ctx.stroke();
 
     const mid = y + rowH / 2;
     roundLabel(ctx, tx.round(r), x0 + 28, mid, labelW - 34, 28 * s);
@@ -564,35 +580,48 @@ function drawCampaign(ctx: CanvasRenderingContext2D, format: RecapFormat, recap:
       text(ctx, r.how === 'late' ? tx.late : tx.bye, nameX - faceD - 18, mid, { size: 30 * s, weight: 900, color: C.muted, baseline: 'middle', maxW: nameW + faceD });
     }
 
-    // Jogos: um selo por jogo, verde se o campeão venceu o jogo, vermelho se perdeu. Em cima, o dado
-    // com W/L (venceu ou perdeu o sorteio; só nos jogos com sorteio, não nos 2+ da série); embaixo, a
-    // curva de DON!! em que jogou: ímpar começando (1-3-5…), par jogando em segundo (2-4-6…).
-    const chipH = Math.min(rowH - 22, 70 * s);
+    // Jogos, um por linha: o dado (translúcido se o campeão perdeu o sorteio; vazio nos jogos 2+ da
+    // série, sem sorteio), a curva de DON!! em que jogou (ímpar começando, 1-3-5…; par em segundo,
+    // 2-4-6…) e o resultado do jogo (W verde, L vermelho).
     if (r.games.length) {
-      let cx = gamesX + gamesW - (r.games.length * chipW + (r.games.length - 1) * chipGap);
+      const gx = gamesX + gamesW - groupW;
+      let gy = mid - (r.games.length * lineH - (lineH - ph)) / 2;
       for (const g of r.games) {
-        roundRect(ctx, cx, mid - chipH / 2, chipW, chipH, 12 * s);
+        const cy = gy + ph / 2;
+        const roll = g.wonRoll ?? null;
+        if (roll !== null) {
+          slot(ctx, gx, gy, sq, ph, s);
+          ctx.save();
+          if (!roll) ctx.globalAlpha = 0.3;
+          drawDie(ctx, gx + sq / 2, cy, ph * 0.6);
+          ctx.restore();
+        }
+        if (g.first !== null) {
+          slot(ctx, gx + sq + pg, gy, curveW, ph, s);
+          text(ctx, g.first ? tx.odd : tx.even, gx + sq + pg + curveW / 2, cy + 1, {
+            size: 19 * s,
+            weight: 900,
+            color: C.cream,
+            align: 'center',
+            baseline: 'middle',
+            maxW: curveW - 10,
+            min: 9,
+          });
+        }
+        const wx = gx + sq + pg + curveW + pg;
+        roundRect(ctx, wx, gy, sq, ph, 9 * s);
         ctx.fillStyle = g.won === null ? C.neutral : g.won ? C.win : C.loss;
         ctx.fill();
-        const roll = g.wonRoll ?? null;
-        const curve = g.first === null ? '—' : g.first ? tx.odd : tx.even;
-        const curveOpts = { size: 17 * s, weight: 900, color: C.cream, align: 'center' as const, maxW: chipW - 8, min: 9 };
-        if (roll === null) {
-          text(ctx, curve, cx + chipW / 2, mid, { ...curveOpts, size: 19 * s, baseline: 'middle' });
-        } else {
-          const topY = mid - chipH * 0.17;
-          const mark = roll ? tx.rollW : tx.rollL;
-          const markOpts = { size: 30 * s, family: DISPLAY, color: C.cream, baseline: 'middle' as const, min: 12 };
-          const d = Math.min(chipH * 0.36, chipW * 0.36);
-          const gap = 6 * s;
-          setFont(ctx, markOpts, markOpts.size);
-          const mw = Math.min(chipW - 10 - d - gap, ctx.measureText(mark).width);
-          const left = cx + (chipW - (d + gap + mw)) / 2;
-          drawDie(ctx, left + d / 2, topY, d);
-          text(ctx, mark, left + d + gap, topY, { ...markOpts, maxW: mw });
-          text(ctx, curve, cx + chipW / 2, mid + chipH * 0.33, curveOpts);
-        }
-        cx += chipW + chipGap;
+        text(ctx, g.won === null ? '—' : g.won ? tx.gameW : tx.gameL, wx + sq / 2, cy + 2, {
+          size: 26 * s,
+          family: DISPLAY,
+          color: C.cream,
+          align: 'center',
+          baseline: 'middle',
+          maxW: sq - 6,
+          min: 10,
+        });
+        gy += lineH;
       }
     } else {
       const tag =
@@ -612,7 +641,7 @@ function drawCampaign(ctx: CanvasRenderingContext2D, format: RecapFormat, recap:
       if (tag) text(ctx, tag, gamesX + gamesW, mid, { size: 22 * s, weight: 800, color: C.muted, align: 'right', baseline: 'middle', maxW: gamesW });
     }
 
-    const pillH = Math.min(rowH - 22, 66 * s);
+    const pillH = Math.min(unit - 22, 66 * s);
     roundRect(ctx, scoreX, mid - pillH / 2, scoreW, pillH, pillH / 2);
     ctx.fillStyle = color;
     ctx.fill();
@@ -621,9 +650,17 @@ function drawCampaign(ctx: CanvasRenderingContext2D, format: RecapFormat, recap:
     text(ctx, score, scoreX + scoreW / 2, mid + 2, { size: 40 * s, family: DISPLAY, color: C.cream, align: 'center', baseline: 'middle', maxW: scoreW - 16 });
     y += rowH + gap;
   }
-  if (rows.some((r) => r.games.length)) {
-    campaignLegend(ctx, tx, rolls, W / 2, area.bottom - 14, W - SIDE * 2);
-  }
+  if (legendH) campaignLegend(ctx, tx, rolls, W / 2, area.bottom - 14, W - SIDE * 2);
+}
+
+/** Casa escura de um selinho do jogo (dado e curva). */
+function slot(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, s: number) {
+  roundRect(ctx, x, y, w, h, 9 * s);
+  ctx.fillStyle = 'rgba(5, 14, 24, 0.45)';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(253, 245, 224, 0.2)';
+  ctx.stroke();
 }
 
 /** Dado cheio visto de frente (face 5). */
@@ -642,24 +679,21 @@ function drawDie(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: nu
 }
 
 /**
- * Legenda da campanha: as cores do resultado do jogo numa linha; na outra, o W/L do dado (se algum
- * jogo teve sorteio) e a curva ímpar/par.
+ * Legenda da campanha: o dado aceso e o translúcido (se algum jogo teve sorteio) numa linha; na
+ * outra, a curva ímpar/par e o W/L do jogo.
  */
 function campaignLegend(ctx: CanvasRenderingContext2D, tx: RecapTexts, rolls: boolean, cx: number, bottom: number, maxW: number) {
-  type Item = { icon?: 'win' | 'loss' | 'die'; label: string };
+  type Item = { die?: boolean; label: string };
   const lines: Item[][] = [
-    [
-      { icon: 'win', label: tx.gameWon },
-      { icon: 'loss', label: tx.gameLost },
-    ],
-    [...(rolls ? [{ icon: 'die' as const, label: tx.rollLegend }] : []), { label: tx.curveLegend }],
+    ...(rolls ? [[{ die: true, label: tx.rollWon }, { die: false, label: tx.rollLost }]] : []),
+    [{ label: tx.curveLegend }, { label: tx.resultLegend }],
   ];
   const sep = '  ·  ';
   const o = { size: 24, weight: 700, color: C.faint };
-  const iconW = (size: number) => size * 1.15;
+  const iconW = (size: number) => size * 1.0;
   const widthAt = (line: Item[], size: number) => {
     setFont(ctx, o, size);
-    return line.reduce((w, it) => w + (it.icon ? iconW(size) + size * 0.4 : 0) + ctx.measureText(it.label).width, 0) + (line.length - 1) * ctx.measureText(sep).width;
+    return line.reduce((w, it) => w + (it.die === undefined ? 0 : iconW(size) + size * 0.4) + ctx.measureText(it.label).width, 0) + (line.length - 1) * ctx.measureText(sep).width;
   };
   let size = o.size;
   while (size > 14 && lines.some((l) => widthAt(l, size) > maxW)) size--;
@@ -669,14 +703,12 @@ function campaignLegend(ctx: CanvasRenderingContext2D, tx: RecapTexts, rolls: bo
     let x = cx - Math.min(maxW, widthAt(line, size)) / 2;
     line.forEach((it, i) => {
       if (i) x += text(ctx, sep, x, cy, { ...o, size, baseline: 'middle' });
-      if (it.icon) {
+      if (it.die !== undefined) {
         const w = iconW(size);
-        if (it.icon === 'die') drawDie(ctx, x + w / 2, cy, w * 0.85);
-        else {
-          roundRect(ctx, x, cy - w / 2, w, w, w * 0.24);
-          ctx.fillStyle = it.icon === 'win' ? C.win : C.loss;
-          ctx.fill();
-        }
+        ctx.save();
+        if (!it.die) ctx.globalAlpha = 0.3;
+        drawDie(ctx, x + w / 2, cy, w);
+        ctx.restore();
         x += w + size * 0.4;
       }
       x += text(ctx, it.label, x, cy, { ...o, size, baseline: 'middle' });
