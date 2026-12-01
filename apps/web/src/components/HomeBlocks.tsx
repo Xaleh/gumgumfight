@@ -66,51 +66,53 @@ function LiveRow({ room, onWatch }: { room: LiveRoom; onWatch: (t: WatchTarget) 
   const [a, b] = room.players;
   const name = (p: LiveRoom['players'][number]) => p.leaderName ?? p.name;
   const where = room.tournament ? `${room.tournament.name} · ${room.tournament.label}` : t(QUEUE_KEY[room.queue]);
+  const versus = t('home.versus', { a: name(a), b: name(b) });
+  // A linha inteira é o botão de assistir (alvo grande, cabe na coluna estreita do topo).
   return (
-    <div className="live-row">
-      <div className="live-leaders">
+    <button type="button" className="live-row" onClick={() => onWatch({ roomId: room.id, hands: false })} aria-label={`${t('home.watch')}: ${versus}`}>
+      <span className="live-leaders" aria-hidden="true">
         {room.players.map((p, i) => (
           <LeaderArt key={i} name={name(p)} image={p.leaderImage} colors={p.colors} size="tiny" />
         ))}
-      </div>
-      <div className="live-info">
-        <strong>{t('home.versus', { a: name(a), b: name(b) })}</strong>
+      </span>
+      <span className="live-info">
+        <strong>{versus}</strong>
         <span>{t('home.whereTurn', { where, turn: room.turn })}</span>
-      </div>
+      </span>
       {room.spectators > 0 && (
         <span className="eyes" title={t('home.watching', { n: room.spectators })}>
           <Icon name="eye" size={14} />
           {room.spectators}
         </span>
       )}
-      <button type="button" className="small-btn" onClick={() => onWatch({ roomId: room.id, hands: false })}>
-        {t('home.watch')}
-      </button>
-    </div>
+      <span className="live-go" aria-hidden="true">
+        <Icon name="chevron" size={16} />
+      </span>
+    </button>
   );
 }
 
 /**
- * "Ao vivo agora": até 3 partidas públicas para assistir. `top`: no alto da Home, largura
- * inteira, com as partidas lado a lado em tela larga.
+ * "Ao vivo agora" (sugestão da comunidade: quem chega já vê alguém jogando): quadro da coluna
+ * da direita do topo da Home, entre os números ao vivo e o desafio do dia. Até 3 partidas públicas.
  */
-export function LiveNow({ onWatch, onAll, top }: { onWatch: (t: WatchTarget) => void; onAll: () => void; top?: boolean }) {
+export function LiveNow({ onWatch, onAll }: { onWatch: (t: WatchTarget) => void; onAll: () => void }) {
   const t = useT();
   const live = usePoll(() => api.online.live(), 15_000);
   const rooms = (live?.rooms ?? []).filter((r) => !r.mine && r.players.length === 2).slice(0, 3);
   return (
-    <section id="home-live-block" className={top ? 'home-block live-top' : 'home-block'} aria-labelledby="home-live">
-      <div className="block-head">
+    <section id="home-live-block" className="hero-live" aria-labelledby="home-live">
+      <div className="hero-live-head">
         <h2 id="home-live">
-          <span className="rec-dot" />
+          <span className="rec-dot" aria-hidden="true" />
           {t('home.liveNow')}
         </h2>
-        <button type="button" className="text-link" onClick={onAll}>
+        <button type="button" className="hero-live-all" onClick={onAll}>
           {t('home.seeAllMatches')}
         </button>
       </div>
       {live === null ? (
-        <p className="block-empty">{t('common.loading')}</p>
+        <p className="hero-live-empty">{t('common.loading')}</p>
       ) : rooms.length ? (
         <div className="live-list">
           {rooms.map((r) => (
@@ -118,7 +120,7 @@ export function LiveNow({ onWatch, onAll, top }: { onWatch: (t: WatchTarget) => 
           ))}
         </div>
       ) : (
-        <p className="block-empty">{t('home.noLive')}</p>
+        <p className="hero-live-empty">{t('home.noLive')}</p>
       )}
     </section>
   );

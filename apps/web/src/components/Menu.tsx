@@ -1060,6 +1060,7 @@ export function Menu({
                 <span>{t('menu.inQueueNow')}</span>
               </button>
             </div>
+            <LiveNow onWatch={onWatchRoom} onAll={onWatch} />
             <DailyCard onOpen={onDaily} />
           </aside>
         </div>
@@ -1131,9 +1132,6 @@ export function Menu({
             </div>
           )
         )}
-
-        {/* Sugestão da comunidade: quem chega já vê alguém jogando, antes de tudo o mais. */}
-        <LiveNow onWatch={onWatchRoom} onAll={onWatch} top />
 
         <LearnBanner onLearn={onLearn} />
         <InstallBanner />
