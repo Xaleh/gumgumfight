@@ -400,8 +400,8 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
     const linked = new Set(leagueTournamentIds(db, m.league.id));
     return {
       tournaments: listTournaments(db, 200)
-        // O Organizador da liga só marca os torneios que ele mesmo organiza.
-        .filter((t) => !t.chamber && !linked.has(t.id) && (m.admin || t.organizerId === m.me.id))
+        // O Organizador da liga só marca os torneios que ele mesmo organiza. Os privados não entram em liga.
+        .filter((t) => !t.chamber && !t.private && !linked.has(t.id) && (m.admin || t.organizerId === m.me.id))
         .slice(0, 60)
         .map((t) => ({ id: t.id, name: t.name, status: t.status, startsAt: t.startsAt, finishedAt: t.finishedAt, players: t.players, official: t.official })),
     };
@@ -414,6 +414,8 @@ export function registerLeagueRoutes(app: FastifyInstance, { db, user, now = () 
     if (!t) return reply.code(404).send(fail('notFound', 'Torneio não encontrado'));
     if (!m.admin && t.organizerId !== m.me.id) return reply.code(403).send(fail('leagueOwnTournamentsOnly', 'O Organizador da liga só marca os torneios que ele organiza.'));
     if (t.chamber) return reply.code(400).send(fail('leagueChamberTournament', 'A Sala do Tempo é um evento simulado: não conta para a liga.'));
+    // A liga é pública (página, classificação e a lista dos torneios): um torneio privado vazaria por ela.
+    if (t.private) return reply.code(400).send(fail('leaguePrivateTournament', 'Um torneio privado não entra em liga: deixe-o público antes.'));
     if (leagueTournamentIds(db, m.league.id).length >= LEAGUE_MAX_TOURNAMENTS) {
       return reply.code(409).send(fail('leagueTournamentsFull', `A liga já tem ${LEAGUE_MAX_TOURNAMENTS} torneios.`, { max: LEAGUE_MAX_TOURNAMENTS }));
     }

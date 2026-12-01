@@ -20,7 +20,7 @@ import {
   type PlayerId,
   zoneOf,
 } from '@gumgum/engine';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, isAdmin, isTeam, type LiveRoom, type RoomDecks, seesHands } from '../../api';
 import { BotReport } from '../BotFeedback';
 import { CoachPanel } from '../CoachPanel';
@@ -44,7 +44,6 @@ import { StaticCardZoom } from '../CardInfo';
 import { QueueChip } from '../QueueDock';
 import { CardView, type Highlight, PickOrderContext } from '../CardView';
 import { DiceRoll } from '../DiceRoll';
-import { FinalTableSheet, hasFinalTable } from '../FinalTable';
 import { GameResult } from '../GameResult';
 import { Icon } from '../Icons';
 import { useBoardMotion } from '../Motion';
@@ -290,8 +289,6 @@ export function Table({
   const [reporting, setReporting] = useState(false);
   /** Decklist aberta no resumo do fim (o jogador cujo deck aparece). */
   const [deckOf, setDeckOf] = useState<PlayerId | null>(null);
-  /** "Como a mesa terminou" aberto (as mãos, a Vida e a próxima carta de cada deck, no fim da partida). */
-  const [finalOpen, setFinalOpen] = useState(false);
   const recorded = isOnline ? (online?.room?.result?.matchId ?? null) : (matchId ?? null);
   const reportMatch = human !== null && !watching && !tutorial && !broadcast && kind !== 'replay' && !sandbox ? recorded : null;
   // Bot do Time: a nota e as marcações, para quem é do Time, numa partida contra o bot (no navegador ou na sala do servidor).
@@ -454,10 +451,14 @@ export function Table({
 
   // Mostra o resumo logo após o último golpe.
   const over = state.phase === 'gameover';
+  /**
+   * De volta à mesa depois do fim: a mão do oponente fica de frente quando a visão a traz (nas partidas comuns o
+   * fim revela tudo; nas de torneio, só com a série decidida), junto com a Vida e o topo do deck (`shownAtEnd`).
+   */
+  const endHand = over && handIsKnown(state, bottom === 0 ? 1 : 0);
   useEffect(() => {
     if (!over) {
       setShowResult(false);
-      setFinalOpen(false);
       return;
     }
     const t = setTimeout(() => setShowResult(true), 1200);
@@ -656,7 +657,7 @@ export function Table({
     // Carta escondida (mão do oponente) não abre.
     if (state.cards[uid]?.cardId === HIDDEN_CARD) return;
     const owner = state.cards[uid]?.owner;
-    if (owner !== undefined && owner !== human && zoneOf(state, uid) === 'hand' && !showBotHand) return;
+    if (owner !== undefined && owner !== human && zoneOf(state, uid) === 'hand' && !showBotHand && !endHand) return;
     setSelected(uid);
     setZoom(uid);
   };
@@ -748,7 +749,6 @@ export function Table({
     reporting ||
     calling ||
     deckOf !== null ||
-    finalOpen ||
     logCard !== null ||
     deckCard !== null ||
     reveals.length > 0 ||
@@ -937,6 +937,18 @@ export function Table({
               />
             ) : mode && human !== null ? (
               <CancelButton sub={mode.kind === 'attack' ? t('game.cancelAttackSub') : t('game.cancelDonSub')} onClick={() => setMode(null)} />
+            ) : over && !showResult && !tutorial ? (
+              // De volta à mesa depois do fim: o botão de sempre (o de "Encerrar turno") reabre o resumo.
+              <button className="end-turn" onClick={() => setShowResult(true)}>
+                {t('game.showResult')
+                  .split('\n')
+                  .map((line, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && <br />}
+                      {line}
+                    </Fragment>
+                  ))}
+              </button>
             ) : null
           }
         />
@@ -987,7 +999,7 @@ export function Table({
             state={state}
             bottom={bottom}
             revealBottom={!handsSecret}
-            revealTop={(showBotHand || Boolean(game.openOpponentHand)) && !handsSecret}
+            revealTop={(showBotHand || endHand || Boolean(game.openOpponentHand)) && !handsSecret}
             model={upright}
             corner={corner}
             tools={sideTools}
@@ -1011,7 +1023,7 @@ export function Table({
           state={state}
           bottom={bottom}
           revealBottom={!handsSecret}
-          revealTop={(showBotHand || Boolean(game.openOpponentHand)) && !handsSecret}
+          revealTop={(showBotHand || endHand || Boolean(game.openOpponentHand)) && !handsSecret}
           corner={corner}
           sideTools={sideTools}
           bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
@@ -1311,11 +1323,12 @@ export function Table({
             }
             onReplay={online?.room?.tournament || bare || sandbox ? undefined : game.downloadReplay}
             onLog={() => setSheet('log')}
-            onClose={replay ? () => setShowResult(false) : undefined}
+            // Volta à mesa como ela terminou (no replay, para rever a partida voltando as ações).
+            onClose={() => setShowResult(false)}
+            closeLabel={replay ? t('result.review') : t('result.backToTable')}
             extra={online ? <OnlineResultInfo online={online} /> : undefined}
             onReport={reportMatch !== null ? () => setReporting(true) : undefined}
             onDeck={setDeckOf}
-            onFinal={!bare && hasFinalTable(state) ? () => setFinalOpen(true) : undefined}
             feedback={
               coachOn ? (
                 <BotReport
@@ -1326,17 +1339,6 @@ export function Table({
                 />
               ) : undefined
             }
-          />
-        )}
-        {finalOpen && state.phase === 'gameover' && (
-          <FinalTableSheet
-            state={state}
-            human={sandbox ? null : human}
-            sealed={online?.room?.queue === 'tournament'}
-            // A carta ampliada abre por cima desta janela (como as do histórico).
-            onCard={(uid) => setLogCard(cardDef(state, uid))}
-            onHover={setHovered}
-            onClose={() => setFinalOpen(false)}
           />
         )}
         {deckOf !== null && state.phase === 'gameover' && (

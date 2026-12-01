@@ -9,7 +9,8 @@
  *   uma pequena variação de tom, para não soar repetitivo. São baixados e decodificados
  *   assim que o áudio destrava.
  * - A música é um `AudioBufferSourceNode` em loop (emenda sem corte, ao contrário do
- *   `<audio loop>`) e troca de faixa com crossfade. É baixada só quando pedida.
+ *   `<audio loop>`) e troca de faixa com crossfade. É baixada só quando pedida. A partida tem três
+ *   faixas (`BATTLE_TRACKS`), escolhidas em Configurações; quem escolhe ouve uma prévia (`preview`).
  * - Aba escondida: o contexto é suspenso (a música para e não gasta bateria).
  * - No iPhone a Web Audio respeita a chave de silencioso, como o card pede.
  *
@@ -37,7 +38,10 @@ export type SfxName =
   | 'win'
   | 'lose'
   | 'tie';
-export type MusicName = 'menu' | 'battle';
+/** Faixas da partida, na ordem em que aparecem em Configurações (arquivos `battle-<faixa>.mp3`). */
+export const BATTLE_TRACKS = ['adventure', 'storm', 'lofi'] as const;
+export type BattleTrack = (typeof BATTLE_TRACKS)[number];
+export type MusicName = 'menu' | `battle-${BattleTrack}`;
 
 // Vite empacota os arquivos com hash no nome e devolve só a URL (o download fica para a hora de usar).
 const SFX_URLS = import.meta.glob('./assets/audio/sfx/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -93,6 +97,8 @@ class GameAudio {
   private playing: { name: MusicName; source: AudioBufferSourceNode; gain: GainNode } | null = null;
   /** Música pedida (toca quando o áudio destravar ou quando o arquivo chegar). */
   private wanted: MusicName | null = null;
+  /** Prévia de uma faixa (Configurações): enquanto durar, toca no lugar da música pedida. */
+  private previewing: MusicName | null = null;
   private musicRequest = 0;
   private installed = false;
   /** O navegador não tem Web Audio (ou não deixou criar o contexto): não adianta tentar de novo. */
@@ -145,7 +151,7 @@ class GameAudio {
     }
     // Pré-carrega os efeitos (pequenos: uns 330 KB ao todo) e começa a música pedida.
     for (const urls of this.variants.values()) for (const u of urls) void this.load(u);
-    if (this.wanted) void this.start(this.wanted);
+    this.sync();
   }
 
   /**
@@ -216,7 +222,23 @@ class GameAudio {
   /** Troca a música de fundo (com crossfade) ou a desliga (`null`). */
   music(name: MusicName | null) {
     this.wanted = name;
+    this.sync();
+  }
+
+  /** Toca uma faixa como prévia, no lugar da música pedida; `null` encerra e volta para ela. */
+  preview(name: MusicName | null) {
+    this.previewing = name;
+    this.sync();
+  }
+
+  /** A faixa que deve estar tocando agora: a prévia, se houver, ou a música pedida. */
+  private get target(): MusicName | null {
+    return this.previewing ?? this.wanted;
+  }
+
+  private sync() {
     if (!this.ctx) return;
+    const name = this.target;
     if (name === null) this.stop();
     else if (this.playing?.name !== name) void this.start(name);
   }
@@ -228,7 +250,7 @@ class GameAudio {
     const request = ++this.musicRequest;
     const buffer = await this.load(url);
     // Enquanto o arquivo baixava, outra faixa foi pedida (ou a mesma já está tocando).
-    if (!buffer || request !== this.musicRequest || this.wanted !== name || this.playing?.name === name) return;
+    if (!buffer || request !== this.musicRequest || this.target !== name || this.playing?.name === name) return;
     this.stop();
     const source = ctx.createBufferSource();
     source.buffer = buffer;

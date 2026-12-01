@@ -607,16 +607,30 @@ function migrateSupport(db: DB) {
   db.exec("UPDATE users SET supporter_tier = 'grumete' WHERE supporter_tier = 'tripulante'");
   db.exec("UPDATE supporter_payments SET tier = 'grumete' WHERE tier = 'tripulante'");
   const tCols = (db.prepare('PRAGMA table_info(tournaments)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
-  // official: torneio do time (Torneio da Tripulação), marcado só por admin.
+  // official: o antigo torneio do time (Torneio da Tripulação). Ninguém marca mais: só os torneios antigos guardam o selo.
   if (!tCols.includes('official')) db.exec('ALTER TABLE tournaments ADD COLUMN official INTEGER NOT NULL DEFAULT 0');
-  // prize: prêmio anunciado (texto livre, ex.: "1 booster box, cortesia da Loja X").
+  // prize: prêmio anunciado (texto livre, ex.: "1 booster box, cortesia da Loja X"), só o admin preenche.
   if (!tCols.includes('prize')) db.exec('ALTER TABLE tournaments ADD COLUMN prize TEXT');
-  // sponsor_id: loja patrocinadora (sponsors.id).
+  // sponsor_id: loja patrocinadora (sponsors.id), só o admin escolhe.
   if (!tCols.includes('sponsor_id')) db.exec('ALTER TABLE tournaments ADD COLUMN sponsor_id TEXT');
-  // priority_until: até quando só Almirantes se inscrevem (inscrição antecipada).
-  if (!tCols.includes('priority_until')) db.exec('ALTER TABLE tournaments ADD COLUMN priority_until TEXT');
+  // priority_until (inscrição antecipada dos Almirantes) saiu junto com o torneio do time.
+  if (tCols.includes('priority_until')) db.exec('ALTER TABLE tournaments DROP COLUMN priority_until');
   // quota: criado pela cota de apoiador (o criador gerencia mesmo sem o perfil Organizador).
   if (!tCols.includes('quota')) db.exec('ALTER TABLE tournaments ADD COLUMN quota INTEGER NOT NULL DEFAULT 0');
+  // private: torneio privado (fora das listas; só vê e entra quem aceitou o convite). Os torneios de antes são públicos.
+  if (!tCols.includes('private')) db.exec('ALTER TABLE tournaments ADD COLUMN private INTEGER NOT NULL DEFAULT 0');
+  // invite_code: o código do link de convite do torneio privado (trocado quando o organizador gera um link novo).
+  if (!tCols.includes('invite_code')) db.exec('ALTER TABLE tournaments ADD COLUMN invite_code TEXT');
+  db.exec(`
+    -- Quem aceitou o convite de um torneio privado (abriu o link logado): vê o torneio e pode se inscrever.
+    CREATE TABLE IF NOT EXISTS tournament_invites (
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      user_id       TEXT NOT NULL REFERENCES users(id),
+      accepted_at   TEXT NOT NULL,
+      PRIMARY KEY (tournament_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS tournament_invites_user ON tournament_invites(user_id);
+  `);
 }
 
 /** Deck com os números de carta sem sufixo de versão ("P-029_r1" -> "P-029"), juntando as cópias. */

@@ -29,8 +29,8 @@ import {
 /** O próximo torneio só é marcado com pelo menos isto de antecedência (o check-in abre 30 min antes do início). */
 export const MIN_LEAD_MS = 60 * 60_000;
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
-/** Campos do formulário que o relógio preenche (o modelo não os guarda). */
-const FILLED = ['name', 'startsAt', 'checkIn', 'autoStart', 'official', 'prize', 'sponsorId', 'priority', 'ticketed', 'ticketUrl'] as const;
+/** Campos do formulário que o relógio preenche (o modelo não os guarda). O torneio da semana é sempre público: `private` também sai. */
+const FILLED = ['name', 'startsAt', 'checkIn', 'autoStart', 'private', 'prize', 'sponsorId', 'ticketed', 'ticketUrl'] as const;
 
 /** O relógio gravado no modelo da liga (minutos), ou null sem modelo ou sem a escolha. */
 export const savedClockMin = (weekly: Pick<WeeklyTemplate, 'tournament'> | null | undefined): number | null => {

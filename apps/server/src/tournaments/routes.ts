@@ -33,15 +33,15 @@
 // decidiu a partida da rodada atual, ela pode voltar a ficar pendente) e inscrição
 // atrasada (só no suíço, durante a rodada 1: quem entra começa a rodada 2 com uma derrota).
 
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { artImage, type CardData, type DeckList, type FormatIssue, formatIssues, playMode, playModeLabel, spoilerRule } from '@gumgum/engine';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { accountOwnerKey, createsTournaments, isAdmin, isTeam, supporterTiers, type User } from '../auth/store';
-import { atLeast, DEFAULT_PRIORITY_HOURS, SUPPORTER_MAX_PLAYERS, SUPPORTER_TOURNAMENTS_PER_MONTH } from '../support/tiers';
+import { atLeast, SUPPORTER_MAX_PLAYERS, SUPPORTER_TOURNAMENTS_PER_MONTH } from '../support/tiers';
 import { dataVersion, ResponseCache } from '../cache';
 import { type DB, getCards, getDeck } from '../db';
 import { crewBadgeOf } from '../crews/store';
-import { leaguesOfTournament } from '../leagues/store';
+import { leaguesOfTournament, tournamentInLeague } from '../leagues/store';
 import { fail, isPlayerError, type PlayerError } from '../errors';
 import type { Lobby } from '../online/lobby';
 import { playableDeck } from '../online/routes';
@@ -93,6 +93,7 @@ import {
   winsNeeded,
 } from './pairing';
 import {
+  acceptInvite,
   accountsByName,
   actsAsJudge,
   addIntervention,
@@ -117,6 +118,13 @@ import {
   finishTournament,
   getMatch,
   getTournament,
+  invitedTournaments,
+  isInvited,
+  isPrivateTournament,
+  listInvites,
+  regenerateInvite,
+  removeInvite,
+  seesTournament,
   type InterventionRole,
   lateRegister,
   listCalls,
@@ -252,21 +260,18 @@ export type TournamentBody = TicketBody & {
   toleranceMin?: unknown;
   /** Relógio de cada jogador em cada jogo, em minutos (17.5 = 17min30s; vazio = o padrão). */
   clockMin?: unknown;
-  /** Só admin: torneio do time, prêmio, loja patrocinadora e inscrição antecipada para Almirantes. */
-  official?: unknown;
+  /** Torneio privado: fora das listas, só vê e entra quem aceitou o convite (o link que o organizador copia). */
+  private?: unknown;
+  /** Só admin: prêmio anunciado e loja patrocinadora. */
   prize?: unknown;
   sponsorId?: unknown;
-  priority?: unknown;
 };
-
-/** Formulário validado; `priority` vira `priorityUntil` na rota (depende do relógio). */
-type ParsedInput = TournamentInput & { priority: boolean };
 
 /**
  * Valida o formulário de criação/edição (também o modelo do torneio da semana da liga). `keepClockMin`: o relógio já
  * gravado, que continua valendo mesmo fora das opções de hoje (torneio ou modelo salvo quando a escolha era mais livre).
  */
-export function parseInput(b: TournamentBody | undefined, keepClockMin?: number | null): ParsedInput | PlayerError {
+export function parseInput(b: TournamentBody | undefined, keepClockMin?: number | null): TournamentInput | PlayerError {
   if (!b || typeof b !== 'object') return fail('invalidBody', 'Corpo inválido.');
   const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
   if (name.length < 3) return fail('tourNameTooShort', 'Dê um nome ao torneio (pelo menos 3 letras).');
@@ -340,11 +345,9 @@ export function parseInput(b: TournamentBody | undefined, keepClockMin?: number 
     disconnectMin,
     toleranceMin,
     clockMin,
-    official: Boolean(b.official),
     prize: typeof b.prize === 'string' && b.prize.trim() ? b.prize.trim().replace(/\s+/g, ' ').slice(0, 200) : null,
     sponsorId: typeof b.sponsorId === 'string' && b.sponsorId.trim() ? b.sponsorId.trim().slice(0, 40) : null,
-    priorityUntil: null,
-    priority: Boolean(b.official) && Boolean(b.priority),
+    private: b.private === true,
   };
 }
 
@@ -488,6 +491,9 @@ const searchText = (v: string) =>
  */
 const missingSides = (t: Tournament, m: TournamentMatch, players: TournamentPlayer[]): Array<'p1' | 'p2'> =>
   t.status === 'running' && t.roundStartedAt && !t.chamber && m.round === t.round ? absentSides(t, m, players, true) : [];
+
+/** A rota de aceitar o convite: a única de um torneio privado aberta a quem ainda não o vê. */
+const INVITE_ACCEPT_ROUTE = '/api/tournaments/:id/invite/accept';
 
 /** Validade do torneio completo em cache (só por garantia: cada gravação já o invalida). */
 const DETAIL_TTL_MS = 5_000;
@@ -697,6 +703,20 @@ export function registerTournamentRoutes(
 
   const isRegistered = (tournamentId: string, userId: string) =>
     Boolean(db.prepare('SELECT 1 FROM tournament_players WHERE tournament_id = ? AND user_id = ?').get(tournamentId, userId));
+
+  /**
+   * Porta do torneio privado: toda rota de um torneio (`/api/tournaments/:id…`, as daqui e as dos ingressos)
+   * responde 404 a quem não o vê, como se ele não existisse (ver `seesTournament`). Fica num gancho, e não em
+   * cada rota, para uma rota nova já nascer fechada. Só a de aceitar o convite passa: ela confere o código.
+   */
+  app.addHook('onRequest', async (req, reply) => {
+    const url = req.routeOptions.url;
+    if (!url?.startsWith('/api/tournaments/:id') || url === INVITE_ACCEPT_ROUTE) return;
+    const id = (req.params as { id?: unknown }).id;
+    if (typeof id !== 'string' || !isPrivateTournament(db, id)) return;
+    const t = getTournament(db, id);
+    if (t && !seesTournament(db, t, user(req))) return reply.code(404).send(fail('tourNotFound', 'Torneio não encontrado.'));
+  });
   /**
    * Torneio com ingresso: o lobby (as mesas e o chat) é só de quem tem ingresso ou está na lista de convidados,
    * de quem já está inscrito, dos Judges e do organizador. Nos outros torneios, de qualquer pessoa.
@@ -722,26 +742,11 @@ export function registerTournamentRoutes(
     return null;
   };
 
-  /**
-   * Campos do torneio do time (oficial, prêmio, loja, inscrição antecipada): só o admin
-   * muda; para os outros, ficam como estavam.
-   */
-  const officialFields = ({ priority, ...input }: ParsedInput, me: User, existing: Tournament | null): TournamentInput | PlayerError => {
-    if (!isAdmin(me.role)) {
-      return {
-        ...input,
-        official: existing?.official ?? false,
-        prize: existing?.prize ?? null,
-        sponsorId: existing?.sponsorId ?? null,
-        priorityUntil: existing?.priorityUntil ?? null,
-      };
-    }
+  /** Prêmio anunciado e loja patrocinadora: só o admin muda; para os outros, ficam como estavam. */
+  const sponsorFields = (input: TournamentInput, me: User, existing: Tournament | null): TournamentInput | PlayerError => {
+    if (!isAdmin(me.role)) return { ...input, prize: existing?.prize ?? null, sponsorId: existing?.sponsorId ?? null };
     if (input.sponsorId && !getSponsor(db, input.sponsorId)) return fail('sponsorNotFound', 'Loja patrocinadora não encontrada.');
-    const keep = existing?.priorityUntil && existing.official ? existing.priorityUntil : null;
-    return {
-      ...input,
-      priorityUntil: priority ? (keep ?? new Date(now() + DEFAULT_PRIORITY_HOURS * 3_600_000).toISOString()) : null,
-    };
+    return input;
   };
 
   /** Torneios da cota de apoiador: no máximo `max` jogadores (sem limite informado = o máximo). */
@@ -756,11 +761,6 @@ export function registerTournamentRoutes(
     const sp = id ? getSponsor(db, id) : null;
     return sp && sp.active ? publicSponsor(sp) : null;
   };
-
-  /** Inscrição antecipada aberta agora (só Almirantes e admins se inscrevem). */
-  const priorityOpen = (t: Tournament) => Boolean(t.priorityUntil && Date.parse(t.priorityUntil) > now());
-  const canRegisterNow = (t: Tournament, u: User | null) =>
-    Boolean(u) && t.status === 'registration' && (!priorityOpen(t) || atLeast(u!.supporterTier, 'almirante') || isAdmin(u!.role));
 
   /** Torneio que a conta logada gerencia, ou responde 401/403/404. */
   const managed = (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): { t: Tournament; me: User } | null => {
@@ -824,10 +824,12 @@ export function registerTournamentRoutes(
       registered: mine.has(t.id),
       /** A inscrição e o lobby são só para quem tem ingresso. */
       ticketed: t.ticketed,
+      /** Selo do antigo torneio do time (só os torneios de antes o têm). */
       official: t.official,
       prize: t.prize,
       sponsor: sponsorOf(t.sponsorId),
-      priorityUntil: t.priorityUntil,
+      /** Torneio privado: só aparece na lista de quem pode vê-lo. */
+      private: t.private,
       /** Sala do Tempo (torneio simulado do Time): o tamanho do evento simulado. */
       chamber: t.chamber !== null,
       chamberSize: t.chamberSize,
@@ -840,9 +842,12 @@ export function registerTournamentRoutes(
     const limits = organizeLimits(u);
     // A Sala do Tempo só aparece para quem é do Time (a página de cada uma continua pública pelo link).
     const team = isTeam(u);
+    // Os privados, só para quem os vê: inscritos, quem aceitou o convite, os Judges e o organizador.
+    const invited = u ? invitedTournaments(db, u.id) : new Set<string>();
+    const visible = (t: Tournament) => !t.private || mine.has(t.id) || invited.has(t.id) || seesTournament(db, t, u);
     return {
       tournaments: listTournaments(db)
-        .filter((t) => team || t.chamber === null)
+        .filter((t) => (team || t.chamber === null) && visible(t))
         .map((t) => summary(t, mine)),
       canCreate: Boolean(limits && (limits.perMonth === null || limits.used < limits.perMonth)),
       /** Limites de quem pede (null = não organiza): a tela mostra "3 de 5 este mês". */
@@ -1075,7 +1080,7 @@ export function registerTournamentRoutes(
     return {
       /** Limite de jogadores dos torneios da cota de apoiador (para o formulário de edição). */
       maxPlayersCap: t.quota && !isAdmin(u?.role) && !createsTournaments(u?.role) ? SUPPORTER_MAX_PLAYERS : MAX_PLAYERS,
-      canRegister: canRegisterNow(t, u) || Boolean(u && t.status === 'registration' && players.some((p) => p.userId === u.id) && !judges.some((j) => j.userId === u.id)),
+      canRegister: Boolean(u) && t.status === 'registration',
       /** Inscrição atrasada liberada para quem pede (entra na rodada 2 com uma derrota). */
       canLateRegister: !me && lateAllowed(t, u),
       /** Torneio com ingresso: o que a conta tem para entrar (null = torneio sem ingresso). */
@@ -1234,15 +1239,23 @@ export function registerTournamentRoutes(
       startedAt: t.startedAt,
       finishedAt: t.finishedAt,
       organizerName: t.organizerName,
+      /** Selo do antigo torneio do time (só os torneios de antes o têm). */
       official: t.official,
       prize: t.prize,
       sponsor: sponsorOf(t.sponsorId),
       /** Premiação apresentada pelo organizador (colocação, prêmio, link do produto e foto). */
       prizes: listPrizes(db, t.id).map((p) => publicPrize(t.id, p)),
       maxPrizes: MAX_PRIZES,
-      /** Inscrição antecipada: até esta hora só Almirantes se inscrevem. */
-      priorityUntil: t.priorityUntil,
-      priorityOpen: priorityOpen(t),
+      /** Torneio privado: fora das listas; só o vê quem aceitou o convite, os inscritos, os Judges e o organizador. */
+      private: t.private,
+      /** Para quem gerencia o torneio privado: o código do link de convite e quem já o aceitou (com quem está inscrito). */
+      invite:
+        manage && t.private
+          ? {
+              code: t.inviteCode,
+              guests: listInvites(db, t.id).map((g) => ({ ...g, registered: players.some((p) => p.userId === g.userId) })),
+            }
+          : null,
       /** Torneio com ingresso: o produto na loja do organizador (null = torneio sem ingresso). */
       ticket: publicTicket(db, t),
       /** Para quem gerencia: a loja e o produto do ingresso, como estão no formulário. */
@@ -1722,7 +1735,7 @@ export function registerTournamentRoutes(
     }
     const parsed = parseInput(req.body);
     if (isPlayerError(parsed)) return reply.code(400).send(parsed);
-    const input = officialFields(parsed, me, null);
+    const input = sponsorFields(parsed, me, null);
     if (isPlayerError(input)) return reply.code(400).send(input);
     const cap = capPlayers(input, limits.maxPlayers);
     if (cap) return reply.code(400).send(cap);
@@ -1810,9 +1823,8 @@ export function registerTournamentRoutes(
       return reply.code(400).send(fail('invalidChamberPlayers', `Jogadores do evento: de ${MIN_CHAMBER_PLAYERS} a ${MAX_CHAMBER_PLAYERS}.`, { min: MIN_CHAMBER_PLAYERS, max: MAX_CHAMBER_PLAYERS }));
     }
     if (parsed.topCut !== null && parsed.topCut > size) return reply.code(400).send(fail('invalidTopCut', 'Top cut maior que o evento.'));
-    const { priority: _priority, ...input } = parsed;
     ensurePlayer(db, accountOwnerKey(me.id));
-    const t = createTournament(db, { ...input, maxPlayers: size }, me.id, null, { preset: preset.id, size });
+    const t = createTournament(db, { ...parsed, maxPlayers: size }, me.id, null, { preset: preset.id, size });
     app.log.info(`sala do tempo ${t.id}: aberta por ${me.id} (${preset.id}, ${size} jogadores)`);
     return reply.code(201).send(detail(t, me));
   });
@@ -1824,8 +1836,12 @@ export function registerTournamentRoutes(
     if (found.t.chamber) return reply.code(409).send(fail('chamberNoEdit', 'A Sala do Tempo segue o evento escolhido: apague-a e abra outra para mudar as regras.'));
     const parsed = parseInput(req.body, found.t.clockMin);
     if (isPlayerError(parsed)) return reply.code(400).send(parsed);
-    const input = officialFields(parsed, found.me, found.t);
+    const input = sponsorFields(parsed, found.me, found.t);
     if (isPlayerError(input)) return reply.code(400).send(input);
+    // As ligas são públicas (página, classificação e a lista dos torneios): um torneio de liga não fica privado.
+    if (input.private && tournamentInLeague(db, found.t.id)) {
+      return reply.code(409).send(fail('tourPrivateInLeague', 'Este torneio faz parte de uma liga: tire-o da liga antes de deixá-lo privado.'));
+    }
     if (found.t.quota && !isAdmin(found.me.role) && !createsTournaments(found.me.role)) {
       const cap = capPlayers(input, SUPPORTER_MAX_PLAYERS);
       if (cap) return reply.code(400).send(cap);
@@ -1849,6 +1865,8 @@ export function registerTournamentRoutes(
     if (isPlayerError(ticket)) return reply.code(400).send(ticket);
     updateTournament(db, found.t.id, input);
     setTournamentTicket(db, found.t.id, ticket);
+    // Ficou privado com gente já inscrita: os inscritos entram na lista de quem tem o convite.
+    if (input.private && !found.t.private) for (const p of listPlayers(db, found.t.id)) acceptInvite(db, found.t.id, p.userId, nowIso());
     return detail(getTournament(db, found.t.id)!, found.me);
   });
 
@@ -2812,6 +2830,60 @@ export function registerTournamentRoutes(
     return null;
   };
 
+  // ---------------------------------------------------------------- torneio privado: convite
+
+  /**
+   * Aceita o convite do torneio privado (`{ code }`, o do link que o organizador mandou): a conta passa a ver
+   * o torneio e pode se inscrever. Código errado ou trocado responde como torneio inexistente.
+   */
+  app.post<{ Params: { id: string }; Body: { code?: unknown } }>(INVITE_ACCEPT_ROUTE, async (req, reply) => {
+    const me = account(req, reply);
+    if (!me) return reply;
+    const t = getTournament(db, req.params.id);
+    const invalid = () => reply.code(404).send(fail('tourInviteInvalid', 'Convite inválido ou trocado: peça um link novo a quem organiza o torneio.'));
+    if (!t) return invalid();
+    // Torneio público, ou conta que já o vê (inscrito, Judge, organizador, quem já aceitou): nada a aceitar.
+    if (seesTournament(db, t, me)) return detail(t, me);
+    const code = typeof req.body?.code === 'string' ? Buffer.from(req.body.code) : null;
+    const expected = t.inviteCode ? Buffer.from(t.inviteCode) : null;
+    if (!code || !expected || code.length !== expected.length || !timingSafeEqual(code, expected)) return invalid();
+    // O nome público de quem aceitou aparece na lista de convidados do organizador.
+    ensurePlayer(db, accountOwnerKey(me.id));
+    acceptInvite(db, t.id, me.id, nowIso());
+    return detail(t, me);
+  });
+
+  /** Gera um link de convite novo: o antigo para de valer (quem já aceitou continua com o acesso). */
+  app.post<{ Params: { id: string } }>('/api/tournaments/:id/invite/regenerate', async (req, reply) => {
+    const found = managed(req, reply);
+    if (!found) return reply;
+    if (!found.t.private) return reply.code(409).send(fail('tourNotPrivate', 'Este torneio não é privado.'));
+    regenerateInvite(db, found.t.id);
+    app.log.info(`torneio ${found.t.id}: link de convite trocado por ${found.me.id}`);
+    return detail(getTournament(db, found.t.id)!, found.me);
+  });
+
+  /**
+   * Tira uma pessoa do torneio privado: ela deixa de vê-lo e, se estava inscrita, a inscrição sai junto.
+   * Com o torneio em andamento, quem está jogando sai pela lista de inscritos ("Tirar"); o convite fica.
+   */
+  app.delete<{ Params: { id: string; userId: string } }>('/api/tournaments/:id/invites/:userId', async (req, reply) => {
+    const found = managed(req, reply);
+    if (!found) return reply;
+    const { t, me } = found;
+    const { userId } = req.params;
+    if (!isInvited(db, t.id, userId)) return reply.code(404).send(fail('tourInviteNotFound', 'Esta pessoa não está na lista de convidados.'));
+    if (isRegistered(t.id, userId)) {
+      if (t.status !== 'registration') {
+        return reply.code(409).send(fail('tourInvitePlaying', 'Esta pessoa está jogando o torneio: tire-a pela lista de inscritos.'));
+      }
+      removePlayer(t, userId);
+    }
+    removeInvite(db, t.id, userId);
+    app.log.info(`torneio ${t.id}: convite de ${userId} removido por ${me.id}`);
+    return detail(getTournament(db, t.id)!, me);
+  });
+
   // ---------------------------------------------------------------- jogadores
 
   /** Inscrição (ou troca de deck, enquanto as inscrições estão abertas). */
@@ -2828,13 +2900,6 @@ export function registerTournamentRoutes(
     // Inscrição atrasada (liberada pelo organizador na rodada 1 do suíço): entra com uma derrota.
     const late = t.status === 'running' && !already && lateAllowed(t, me);
     if (t.status !== 'registration' && !late) return reply.code(409).send(fail('registrationClosed', 'As inscrições deste torneio já fecharam.'));
-    // Inscrição antecipada: só barra inscrições novas (quem já está inscrito pode trocar de deck).
-    if (!already && !late && !canRegisterNow(t, me)) {
-      const opens = new Date(t.priorityUntil!).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
-      return reply
-        .code(403)
-        .send(fail('tourPriorityWindow', `Inscrição antecipada para apoiadores Almirante: abre para todos em ${opens}.`, { date: opens }));
-    }
     if (!already && t.maxPlayers !== null && countPlayers(db, t.id) >= t.maxPlayers) {
       return reply.code(409).send(fail('tourFull', 'O torneio está lotado.'));
     }
@@ -2957,6 +3022,7 @@ export function registerTournamentRoutes(
       liveHands: t.liveHands,
       disconnectMs: t.disconnectMin === null ? null : t.disconnectMin * 60_000,
       clockMs: clockMs(t),
+      ...(t.private ? { private: true } : {}),
     };
     let r: ReturnType<typeof lobby.tournamentRoom>;
     if (virtual) {

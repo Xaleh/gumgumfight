@@ -739,6 +739,9 @@ só troca pelo botão e nada pulsa.
 - **Sem desfazer, Auto ou pausa** no online. Chat da partida (mensagens curtas, com palavrões censurados no servidor, e
   emotes de uma lista fixa; em Configurações dá para esconder o que o oponente manda), revanche nas salas privadas e
   o replay completo para baixar no fim.
+- **Voltar para a mesa:** no resumo do fim de qualquer partida, o botão leva de volta à mesa como ela terminou, com a
+  mão do oponente, as cartas da Vida e a próxima carta de cada deck viradas para cima (quando a partida as revela);
+  tocar numa carta abre ela ampliada, e o botão **Ver o resultado** (no lugar do "Encerrar turno") reabre o resumo.
 - **Decklist do oponente:** no resumo do fim de qualquer partida (bot ou online; em replays e para quem assiste, um
   botão por jogador), um botão abre a lista completa do deck adversário como imagem (a mesma peça das decklists do kit de divulgação dos
   torneios, 1080×1350) para baixar e compartilhar, e em texto para copiar e importar no construtor de decks. **Nas partidas
@@ -1003,7 +1006,8 @@ O desenho e os limites estão em [`docs/plano-sala-do-tempo.md`](docs/plano-sala
 
 
 Em **Torneios** (no menu), contas com perfil **Organizador** ou **Admin** criam torneios; qualquer conta Google se
-inscreve (no [torneio com ingresso](#torneio-com-ingresso-shopify), só quem tem ingresso). O organizador que criou o
+inscreve (no [torneio com ingresso](#torneio-com-ingresso-shopify), só quem tem ingresso; no
+[torneio privado](#torneio-privado), só quem recebeu o convite). O organizador que criou o
 torneio gerencia o dele; um Admin gerencia qualquer um.
 
 - **Criação:** nome, descrição e regras, formato (Standard, Extra Grand Battle, All Blue ou Livre) e se aceita spoilers (veja
@@ -1085,9 +1089,10 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   alto do lobby deles, que também são notificados. A partida não para (o relógio do ausente segue correndo): o Judge
   ou o organizador entra na sala e decide entre esperar e **aplicar a derrota** naquele jogo. O tempo é o de
   `TOURNAMENT_IDLE_SECONDS`.
-- **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge veem, no resumo do fim, a
-  mão do oponente, as cartas da Vida e a próxima carta que cada um compraria; o resto do deck e as listas continuam
-  fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora
+- **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge podem **voltar para a mesa**
+  pelo resumo do fim e ver, de frente, a mão do oponente, as cartas da Vida e a próxima carta que cada um compraria
+  (tocando numa carta, ela abre ampliada; o botão **Ver o resultado** reabre o resumo); o resto do deck e as listas
+  continuam fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora
   depois do fim da partida.
 - **Auditoria:** todo jogo disputado nas salas fica gravado com o replay. Em cada partida da aba Rodadas, **Jogos
   gravados** lista os jogos (inclusive os que não contaram no placar) e o organizador e os Judges podem
@@ -1156,6 +1161,29 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   cada torneio já mostra depois do fim; as vitórias contam séries, sem bye, derrota dupla e espelho.
 - **Desistência:** o jogador (ou o organizador) pode tirá-lo do torneio; a partida pendente dele na rodada atual vai
   para o oponente e ele não é mais pareado.
+
+### Torneio privado
+
+Quem cria um torneio (Organizador, Admin ou apoiador Capitão/Almirante, pela cota do mês) pode marcar **Torneio
+privado** no formulário, na parte "Acesso". É para treinos de equipe, eventos de loja fechados e torneios entre amigos.
+Ele substitui o antigo "torneio do time" (Torneio da Tripulação), que só o admin marcava.
+
+- **Quem vê:** só quem aceitou o convite, quem está inscrito, os Judges e o organizador (e quem administra o site).
+  Para qualquer outra pessoa, com ou sem login, o torneio não existe: não aparece na lista de torneios, no meta, na
+  tela Assistir nem no perfil público dos jogadores, e o endereço dele responde "Torneio não encontrado".
+- **Convite:** na página do torneio, o organizador tem o painel **Convite**, com o link para copiar (o mesmo vai no
+  texto de "Compartilhar no WhatsApp"). Quem abre o link **logado** entra na lista de convidados, passa a ver o torneio
+  e pode se inscrever; sem login, a página pede a conta Google primeiro.
+- **Link novo:** "Gerar link novo" troca o link. O antigo para de funcionar; quem já tinha aceitado continua no torneio.
+- **Remover pessoas:** cada pessoa da lista tem o botão "Remover". Ela deixa de ver o torneio e, com as inscrições
+  abertas, a inscrição é cancelada. Com o torneio em andamento, quem está jogando sai pela lista de inscritos ("Tirar").
+- **Partidas:** as mesas não entram na lista Assistir (quem tem o convite assiste pela página do torneio) e as
+  partidas **não contam nas estatísticas**, como as do Livre.
+- **Ligas:** são públicas, então um torneio privado não entra em liga, e um torneio que já está numa liga não pode
+  ficar privado.
+- **Torneios antigos:** continuam públicos e abrem como antes. Os que eram "Torneio da Tripulação" guardam o selo ⚓.
+  A inscrição antecipada de 48 h dos Almirantes deixou de existir. O prêmio anunciado e a loja patrocinadora seguem
+  no formulário, na parte "Prêmio e loja", só para o admin.
 
 ### Torneio com ingresso (Shopify)
 
@@ -2094,8 +2122,9 @@ carregar, sem piscar o tema claro. As cores das cartas, dos DON!! e dos dados n�
 
 ### Som
 
-O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e duas músicas originais:
-"Brisa do Leste" no menu e "Valsa do Mar" na partida. Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
+O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e músicas instrumentais, com instrumentos de verdade:
+"Maré Mansa" no menu e, na partida, uma de três faixas à escolha em **Música da partida** ("Aventura", "Intensa" ou "Lofi";
+dá para trocar no meio do jogo, pelo menu da mesa, e quem escolhe ouve a faixa na hora). Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
 com botão de mudo, guardados no navegador. Os dois começam em **20%** (quem já tinha as configurações salvas fica com o
 volume que estava). O som só começa depois do primeiro toque na página (regra dos
 navegadores) e, no iPhone, respeita a chave de silencioso. Os efeitos são CC0 (Kenney e OpenGameArt) e a música foi
@@ -2151,7 +2180,9 @@ e voltar para a mesma sala, desistência), na **espera pela fila** (o cartão de
 minimizada que segue para as estatísticas, a pergunta "Sair da fila?" ao abrir o construtor e a partida que chega
 com o jogador em outra tela, e os spoilers novos alternando com as dicas e abrindo ampliados) e na **Ranqueada** com duas contas de teste (o bounty de quem vence sobe), e
 um **torneio** do começo ao fim (o organizador cria, os jogadores se inscrevem pelo link de convite, a rodada abre, a
-partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação) e um **torneio
+partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação), um **torneio
+privado** (`e2e/tournament-private.spec.ts`: fora da lista e do endereço para quem não foi convidado, a entrada pelo link
+de convite, o link novo que invalida o antigo e a remoção de uma pessoa) e um **torneio
 com ingresso** (`e2e/tickets.spec.ts`: a loja cadastrada pelo organizador, o aviso de pedido pago mandado pelo teste
 com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso repassado por código). A mesa também
 é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa

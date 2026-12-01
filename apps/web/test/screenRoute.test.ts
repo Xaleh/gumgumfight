@@ -13,6 +13,10 @@ describe('endereço de cada tela', () => {
     expect(screenFromUrl(url('?torneio=t-abc'))).toEqual({ name: 'tournaments', id: 't-abc' });
     expect(screenFromUrl(url('?torneio=t-abc&lobby=1'))).toEqual({ name: 'tournaments', id: 't-abc', lobby: true });
     expect(screenFromUrl(url('?torneio'))).toEqual({ name: 'tournaments' });
+    // Torneio privado: o código do convite fica no endereço (o login por redirecionamento volta para ele).
+    expect(screenSearch({ name: 'tournaments', id: 't-abc', invite: 'Ab3_-xyz' })).toBe('?torneio=t-abc&acesso=Ab3_-xyz');
+    expect(screenFromUrl(url('?torneio=t-abc&acesso=Ab3_-xyz'))).toEqual({ name: 'tournaments', id: 't-abc', invite: 'Ab3_-xyz' });
+    expect(screenFromUrl(url('?torneio&acesso=x'))).toEqual({ name: 'tournaments' });
   });
 
   it('ida e volta: a tela lida do endereço é a mesma', () => {

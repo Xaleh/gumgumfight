@@ -94,7 +94,7 @@ function Half({
         <StageZone state={state} player={player} h={h} />
       </div>
       <div className="up-deck">
-        <DeckPile state={state} player={player} />
+        <DeckPile state={state} player={player} h={h} />
       </div>
       <DonRow state={state} player={player} position={position} className="up-don" h={h}>
         <DonDeck state={state} player={player} />

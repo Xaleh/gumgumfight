@@ -1,6 +1,7 @@
 import { type Action, cardDef, type GameState, HIDDEN_CARD, type PlayerId } from '@gumgum/engine';
 import { useEffect, useRef } from 'react';
 import { audio } from '../audio';
+import { useSettings } from '../settings';
 import { freshTrigger } from './trigger';
 
 type Zone = 'deck' | 'hand' | 'life' | 'trash' | 'field';
@@ -206,9 +207,11 @@ export function useMatchAudio(state: GameState, opts: MatchAudioOptions) {
     if (state.phase === 'main' && (turnChanged || prev.phase !== 'main')) audio.play('turn', { detune: 0 });
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Música da mesa enquanto a partida dura; silêncio no fim (a vinheta toca no efeito acima).
+  // Música da mesa enquanto a partida dura (a faixa escolhida em Configurações; trocar no meio da partida
+  // troca na hora); silêncio no fim (a vinheta toca no efeito acima).
   const over = state.phase === 'gameover';
+  const track = useSettings().battleTrack;
   useEffect(() => {
-    audio.music(over ? null : 'battle');
-  }, [over]);
+    audio.music(over ? null : `battle-${track}`);
+  }, [over, track]);
 }

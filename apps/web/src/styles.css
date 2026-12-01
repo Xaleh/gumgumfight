@@ -6524,11 +6524,13 @@ button.hint-pill::after,
   flex-basis: 100%;
 }
 .nickname-setting,
-.animations-setting {
+.animations-setting,
+.track-setting {
   flex-basis: 100%;
 }
 .nickname-setting .sheet-label,
-.animations-setting .sheet-label {
+.animations-setting .sheet-label,
+.track-setting .sheet-label {
   margin-bottom: 4px;
 }
 
@@ -15946,6 +15948,39 @@ a.sponsor-card:hover {
   justify-content: flex-start;
   margin-top: 8px;
 }
+/* torneio privado: o selo, o painel do convite (quem gerencia) e a entrada pelo link sem login */
+.tour-badge.private {
+  background: #2f3a4f;
+  color: #fff;
+  margin-left: 8px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.tour-invite-link {
+  align-items: center;
+}
+.tour-invite-link input {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.tour-invite h4.tour-invite-guests {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.tour-private-signin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.tour-private-signin p {
+  margin: 0;
+}
+.tour-private-signin .tour-badge.private {
+  margin-left: 0;
+  margin-right: 4px;
+}
 /* divulgação do torneio (convite para os grupos de WhatsApp) */
 .tour-share {
   margin-top: 8px;
@@ -16091,37 +16126,6 @@ a.sponsor-card:hover {
 }
 .match-ended.won h2 {
   color: var(--ok);
-}
-/* "Como a mesa terminou": as mãos, a Vida e a próxima carta de cada deck no fim da partida. */
-.final-table {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.final-table > p {
-  margin: 0;
-}
-.final-side {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 10px 12px;
-  background: var(--panel2);
-}
-.final-side h4 {
-  margin: 0 0 6px;
-  font-size: 15px;
-}
-.final-side h5 {
-  margin: 10px 0 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.final-side h5:first-of-type {
-  margin-top: 0;
-}
-.final-side p {
-  margin: 0;
 }
 .lobby-head p {
   margin: 6px 0 0;
@@ -27477,7 +27481,4 @@ div.dk-tile-main {
   background: var(--danger-bg);
   color: var(--danger-text);
   border: 1px solid var(--danger-line);
-}
-.final-side .card-list {
-  justify-content: flex-start;
 }

@@ -1338,6 +1338,13 @@ export const api = {
     meta: (q: { format?: FormatId; days?: number } = {}) =>
       get<TournamentMeta>(`/api/tournaments/meta?${new URLSearchParams({ ...(q.format ? { format: q.format } : {}), ...(q.days ? { days: String(q.days) } : {}) })}`),
     get: (id: string) => get<TournamentDetail>(`/api/tournaments/${encodeURIComponent(id)}`),
+    /** Torneio privado: aceita o convite do link (a conta passa a ver o torneio e pode se inscrever). */
+    acceptInvite: (id: string, code: string) => send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/invite/accept`, { code }),
+    /** Torneio privado (quem gerencia): gera um link de convite novo; o antigo para de valer. */
+    regenerateInvite: (id: string) => send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/invite/regenerate`),
+    /** Torneio privado (quem gerencia): tira a pessoa do torneio (o acesso e, antes do início, a inscrição). */
+    removeInvite: (id: string, userId: string) =>
+      send<TournamentDetail>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/invites/${encodeURIComponent(userId)}`),
     create: (t: TournamentInput) => send<TournamentDetail>('POST', '/api/tournaments', t),
     update: (id: string, t: TournamentInput) => send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}`, t),
     remove: (id: string) => send<void>('DELETE', `/api/tournaments/${encodeURIComponent(id)}`),
@@ -1890,11 +1897,11 @@ export interface TournamentInput {
   toleranceMin: number;
   /** Relógio de cada jogador em cada jogo, em minutos (5 a 60; padrão 20). */
   clockMin?: number;
-  /** Só admin: torneio do time (Torneio da Tripulação), prêmio, loja patrocinadora e inscrição antecipada de 48 h para Almirantes. */
-  official?: boolean;
+  /** Torneio privado: fora das listas; só vê e entra quem aceitou o convite (o link que o organizador copia). */
+  private?: boolean;
+  /** Só admin: prêmio anunciado e loja patrocinadora. */
   prize?: string | null;
   sponsorId?: string | null;
-  priority?: boolean;
   /** A inscrição e o lobby são só para quem tem ingresso ou está na lista de convidados. */
   ticketed?: boolean;
   /** Loja de ingressos do organizador (null = só a lista de convidados). */
@@ -1994,12 +2001,12 @@ export interface TournamentSummary {
   registered: boolean;
   /** A inscrição e o lobby são só para quem tem ingresso (servidores antigos não mandam). */
   ticketed?: boolean;
-  /** Torneio do time (Torneio da Tripulação). */
+  /** Selo do antigo torneio do time (Torneio da Tripulação): só os torneios de antes o têm. */
   official: boolean;
   prize: string | null;
   sponsor: PublicSponsor | null;
-  /** Até quando só Almirantes se inscrevem. */
-  priorityUntil: string | null;
+  /** Torneio privado: só aparece na lista de quem pode vê-lo (servidores antigos não mandam). */
+  private?: boolean;
   /** Sala do Tempo (torneio simulado do Time) e o tamanho do evento simulado. */
   chamber?: boolean;
   chamberSize?: number | null;
@@ -2648,6 +2655,15 @@ export interface PrizeInput {
   image?: string | null;
 }
 
+/** Quem aceitou o convite de um torneio privado (para o organizador). */
+export interface TournamentGuest {
+  userId: string;
+  name: string;
+  acceptedAt: string;
+  /** Já se inscreveu. */
+  registered: boolean;
+}
+
 export interface TournamentDetail {
   id: string;
   name: string;
@@ -2718,9 +2734,10 @@ export interface TournamentDetail {
   prizes?: TournamentPrize[];
   /** Itens da premiação que o organizador pode cadastrar. */
   maxPrizes?: number;
-  /** Inscrição antecipada: até esta hora só Almirantes se inscrevem. */
-  priorityUntil: string | null;
-  priorityOpen: boolean;
+  /** Torneio privado: fora das listas; só o vê quem aceitou o convite, os inscritos, os Judges e o organizador. */
+  private?: boolean;
+  /** Para quem gerencia o torneio privado: o código do link de convite e quem já o aceitou. */
+  invite?: { code: string | null; guests: TournamentGuest[] } | null;
   /** Limite de jogadores que quem pede pode escolher ao editar. */
   maxPlayersCap: number;
   canManage: boolean;
