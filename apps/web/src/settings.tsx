@@ -74,7 +74,10 @@ export interface Settings {
   musicVolume: number;
   /** Tela do celular sempre acesa durante a partida (Wake Lock). */
   keepAwake: boolean;
-  /** Notificações no celular. Desligadas até a pessoa ligar (e o navegador pedir a permissão). */
+  /**
+   * Notificações no celular. Ligadas por padrão (e em quem já usava o app, ver `NOTIFY_DEFAULTS`); o
+   * navegador ainda pede a permissão no primeiro toque (ver `usePushSync`).
+   */
   notify: boolean;
   /** Avisos de partidas online (oponente entrou, sua vez) e de torneios (check-in, rodada, oponente na sala). */
   notifyMatches: boolean;
@@ -146,7 +149,7 @@ const DEFAULTS: Settings = {
   sfxVolume: 0.2,
   musicVolume: 0.2,
   keepAwake: true,
-  notify: false,
+  notify: true,
   notifyMatches: true,
   notifyTournaments: true,
   notifyFriends: true,
@@ -179,7 +182,40 @@ function savedAnimations(v: unknown): Animations {
   return v === false || v === 'off' ? 'off' : v === 'soft' ? 'soft' : 'full';
 }
 
+/** Grava as escolhas da pessoa neste navegador (só as editáveis). */
+function save(next: Settings) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(EDITABLE.map((k) => [k, next[k]]))));
+  } catch {
+    /* armazenamento indisponível: vale só nesta sessão */
+  }
+}
+
+/**
+ * Notificações ligadas por padrão (dezembro de 2026): até então vinham desligadas, e quase todo `notify: false`
+ * salvo era só o padrão antigo. Uma vez por navegador, liga o aviso geral e todos os tipos; depois disso vale o
+ * que a pessoa escolher nas configurações.
+ */
+const NOTIFY_DEFAULTS = 'gumgum.notifyDefaults';
+const NOTIFY_DEFAULTS_VERSION = '1';
+
+function withNotifyDefaults(s: Settings): Settings {
+  try {
+    if (localStorage.getItem(NOTIFY_DEFAULTS) === NOTIFY_DEFAULTS_VERSION) return s;
+    const next = { ...s, notify: true, notifyMatches: true, notifyTournaments: true, notifyFriends: true, notifyLeague: true };
+    if (localStorage.getItem(KEY)) save(next);
+    localStorage.setItem(NOTIFY_DEFAULTS, NOTIFY_DEFAULTS_VERSION);
+    return next;
+  } catch {
+    return s;
+  }
+}
+
 function load(): Settings {
+  return withNotifyDefaults(loadSaved());
+}
+
+function loadSaved(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...DEFAULTS, locale: detectLocale() };
@@ -281,11 +317,7 @@ export function SettingsProvider({ children, locale }: { children: ReactNode; lo
   const update: Ctx['update'] = (patch) =>
     setSettings((s) => {
       const next = { ...s, ...patch };
-      try {
-        localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(EDITABLE.map((k) => [k, next[k]]))));
-      } catch {
-        /* armazenamento indisponível: vale só nesta sessão */
-      }
+      save(next);
       return next;
     });
 
@@ -437,9 +469,24 @@ function ShortcutsButton({ className }: { className: string }) {
 }
 
 /** Uma opção do modal: título e explicação à esquerda, controle à direita. */
-function OptionRow({ title, hint, disabled, children }: { title: string; hint?: string; disabled?: boolean; children?: ReactNode }) {
+function OptionRow({
+  id,
+  title,
+  hint,
+  disabled,
+  spotlight,
+  children,
+}: {
+  id?: string;
+  title: string;
+  hint?: string;
+  disabled?: boolean;
+  /** Em destaque (a opção que a janela abriu para mostrar). */
+  spotlight?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <div className={['option-row', disabled ? 'disabled' : ''].join(' ')}>
+    <div id={id} className={['option-row', disabled ? 'disabled' : '', spotlight ? 'focused' : ''].join(' ')}>
       <div className="option-text">
         <div className="option-title">{title}</div>
         {hint && <div className="option-hint">{hint}</div>}
@@ -609,10 +656,13 @@ export function SettingsControls() {
 }
 
 /**
- * Notificações: desligadas até a pessoa ligar. Ligar pede a permissão do navegador (precisa
- * ser num toque) e inscreve este navegador; desligar cancela a inscrição (ver `usePushSync`).
+ * Notificações: ligadas por padrão, mas só valem com a permissão do navegador. Sem ela, o interruptor
+ * aparece desligado; ligar pede a permissão (precisa ser num toque) e inscreve este navegador;
+ * desligar cancela a inscrição (ver `usePushSync`). `spotlight`: a janela abriu para mostrar os avisos.
  */
-function NotificationRows() {
+const NOTIFICATIONS_ROW = 'settings-notifications';
+
+function NotificationRows({ spotlight }: { spotlight?: boolean }) {
   const s = useSettings();
   const t = useT();
   const [problem, setProblem] = useState<MessageKey | null>(null);
@@ -642,10 +692,10 @@ function NotificationRows() {
       setBusy(false);
     }
   };
-  const on = s.notify && !unavailable;
+  const on = s.notify && !unavailable && notificationPermission() === 'granted';
   return (
     <>
-      <OptionRow title={t('settings.notifications')} hint={t(hint)} disabled={unavailable}>
+      <OptionRow id={NOTIFICATIONS_ROW} title={t('settings.notifications')} hint={t(hint)} disabled={unavailable} spotlight={spotlight}>
         <Switch
           on={on}
           disabled={unavailable || busy}
@@ -694,9 +744,13 @@ function InstallRow() {
  * Modal de configurações (aberto no menu): cada opção de jogo com uma explicação e um interruptor
  * ou seletor. As escolhas ficam guardadas neste navegador (`localStorage`).
  */
-export function SettingsModal({ onClose }: { onClose: () => void }) {
+export function SettingsModal({ onClose, focus }: { onClose: () => void; focus?: 'notifications' }) {
   const s = useSettings();
   const t = useT();
+  // Aberta para mostrar os avisos (faixa da primeira notificação): rola até eles.
+  useEffect(() => {
+    if (focus === 'notifications') document.getElementById(NOTIFICATIONS_ROW)?.scrollIntoView({ block: 'start' });
+  }, [focus]);
   /** Layout da mesa: a tela de personalização por cima das configurações (Esc fecha só ela). */
   const [layoutOpen, setLayoutOpen] = useState(false);
   useEffect(() => {
@@ -787,7 +841,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 onChange={(on) => s.update({ keepAwake: on })}
               />
             </OptionRow>
-            <NotificationRows />
+            <NotificationRows spotlight={focus === 'notifications'} />
             <InstallRow />
             <OptionRow title={t('settings.apps')} hint={t('settings.appsHint')} />
             <ConnectedApps />

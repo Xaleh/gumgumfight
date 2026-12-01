@@ -16,6 +16,7 @@ import { Lesson } from './components/Lesson';
 import { Draft } from './components/Draft';
 import { Menu } from './components/Menu';
 import { useQueue } from './components/OnlineMenu';
+import { PushIntroBanner, pushIntroSeen } from './components/PushIntroBanner';
 import { QueueDock, QueueLeaveConfirm, QueueProvider, QueueStopped, type QueueView } from './components/QueueDock';
 import { Sandbox } from './components/Sandbox';
 import { Sealed } from './components/Sealed';
@@ -35,7 +36,7 @@ import { parseCrewParam, parseLeagueParam } from './crewLink';
 import { queuePolicy } from './queueScreens';
 import { holdsBack, isTable, ROOM_PARAM, sameScreen, type Screen, screenFromUrl, screenSearch, TOURNAMENT_PARAM } from './screenRoute';
 import { syncTutorialProgress } from './game/tutorial/progress';
-import { usePushSync, useWakeLock } from './pwa';
+import { openedFromPush, usePushSync, useWakeLock } from './pwa';
 import { canTurnScreen, turnScreen } from './screenTurn';
 import { useSettings } from './settings';
 import { useT } from './i18n';
@@ -300,8 +301,12 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
     enabled: settings.notify,
     prefs: { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, friends: settings.notifyFriends, league: settings.notifyLeague },
     userId: user?.id ?? null,
+    // O pedido de permissão do navegador não aparece no meio de uma partida.
+    canAsk: !inMatch,
     onRevoked: () => settings.update({ notify: false }),
   });
+  /** Primeira vez que a pessoa chega por uma notificação: a faixa que leva à escolha dos avisos (fora das mesas). */
+  const [pushIntro, setPushIntro] = useState(() => openedFromPush(location.href) && !pushIntroSeen());
 
   // Toque numa notificação: abre a partida online (se ainda estiver aberta) ou a página do
   // torneio. Com o app fechado, o endereço chega na URL; com ele aberto, numa mensagem do service worker.
@@ -332,7 +337,9 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
     // As outras telas do endereço já abriram (`initialScreen`); a partida precisa do assento, que vem do servidor.
     if (new URL(location.href).searchParams.has(ROOM_PARAM)) open(location.href);
     const onMessage = (e: MessageEvent) => {
-      if (e.data?.type === 'gumgum:open' && typeof e.data.url === 'string') open(e.data.url);
+      if (e.data?.type !== 'gumgum:open' || typeof e.data.url !== 'string') return;
+      open(e.data.url);
+      if (openedFromPush(e.data.url) && !pushIntroSeen()) setPushIntro(true);
     };
     navigator.serviceWorker?.addEventListener('message', onMessage);
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
@@ -619,5 +626,10 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
       />
     );
   };
-  return <PageNavContext.Provider value={pageNav}>{view()}</PageNavContext.Provider>;
+  return (
+    <PageNavContext.Provider value={pageNav}>
+      {view()}
+      {pushIntro && !inMatch && <PushIntroBanner onClose={() => setPushIntro(false)} />}
+    </PageNavContext.Provider>
+  );
 });
