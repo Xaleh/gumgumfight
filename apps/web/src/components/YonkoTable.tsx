@@ -45,7 +45,7 @@ import { useYonkoGame, type YonkoSetup } from '../game/useYonkoGame';
 import { useYonkoNotices } from '../game/useYonkoNotices';
 import { useBoardSize } from '../hooks/useBoardSize';
 import { type Translate, useT, useTryT } from '../i18n';
-import { AnimationsSeg, cardText, useSettings, VolumeControl } from '../settings';
+import { AnimationsSeg, BattleTrackSeg, cardText, useSettings, VolumeControl } from '../settings';
 import { CardTextInfo, StaticCardZoom } from './CardInfo';
 import { CardView, type Highlight, PickOrderContext } from './CardView';
 import { Icon } from './Icons';
@@ -1858,6 +1858,11 @@ export function YonkoTable({
                   <div className="yk-option row">
                     <b>{t('settings.music')}</b>
                     <VolumeControl kind="musicVolume" />
+                  </div>
+                  <div className="yk-option">
+                    <b>{t('settings.battleTrack')}</b>
+                    <BattleTrackSeg />
+                    <p className="muted small">{t('settings.battleTrackHint')}</p>
                   </div>
                 </div>
               ) : trashOf !== null && s.players[trashOf].trash.length ? (

@@ -36,4 +36,18 @@ test.describe('partida contra o bot', () => {
     await expectGameOver(page);
     await expect(page.getByText(label('result.defeat'), { exact: true })).toBeVisible();
   });
+
+  test('trocar a música da partida pelo menu da mesa toca a faixa escolhida na hora', async ({ page }) => {
+    // A música só é baixada quando vai tocar: o pedido do arquivo mostra qual faixa a mesa pediu.
+    const adventure = page.waitForResponse(/battle-adventure[^/]*\.mp3$/);
+    await startBotMatch(page);
+    expect((await adventure).ok()).toBe(true);
+    await page.getByRole('button', { name: label('game.menuLabel'), exact: true }).click();
+    const storm = page.waitForResponse(/battle-storm[^/]*\.mp3$/);
+    const pick = page.getByRole('button', { name: label('settings.trackStorm'), exact: true });
+    await pick.click();
+    expect((await storm).ok()).toBe(true);
+    await expect(pick).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gumgum.settings')!).battleTrack)).toBe('storm');
+  });
 });
