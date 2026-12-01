@@ -35,19 +35,21 @@ export async function createTournament(page: Page, name: string, { bestOf3 = fal
       .filter({ hasText: label('tour.bestOf', { n: 3 }) })
       .click();
   }
+  // O relógio de cada jogador por jogo vem com o padrão de 20 minutos.
+  await expect(page.getByLabel(label('tour.clockLabel'), { exact: true })).toHaveValue('20');
   await page.getByRole('button', { name: label('tour.createSubmit'), exact: true }).click();
   await expect(page.getByRole('button', { name: label('tour.start'), exact: true })).toBeVisible();
-  // O id vem da lista pública (a tela não põe o torneio na URL).
-  const { tournaments } = (await (await page.request.get('/api/tournaments')).json()) as { tournaments: Array<{ id: string; name: string }> };
-  const id = tournaments.find((t) => t.name === name)?.id;
-  expect(id, `torneio "${name}" na lista`).toBeTruthy();
+  // A página do torneio aberta fica no endereço (`/?torneio=<id>`, o mesmo link do convite).
+  await expect(page).toHaveURL(/\?torneio=[^&]+$/);
+  const id = new URL(page.url()).searchParams.get('torneio');
+  expect(id, `torneio "${name}" no endereço`).toBeTruthy();
   return id!;
 }
 
 /** Pelo link de convite: escolhe o deck pronto `deck` (o nome no seletor) e se inscreve. */
 export async function register(page: Page, id: string, deck: string) {
   await page.goto(inviteUrl(id));
-  await page.getByRole('button', { name: label('tour.deckLabel', { format: 'Standard' }), exact: true }).click();
+  await page.getByRole('button', { name: label('tour.step.deck', { format: 'Standard' }), exact: true }).click();
   const picker = page.getByRole('dialog', { name: label('decks.choose'), exact: true });
   // Dois cliques num deck: escolhe e fecha o seletor.
   await picker.getByRole('button', { name: deck }).dblclick();

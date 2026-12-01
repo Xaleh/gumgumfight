@@ -13,7 +13,7 @@ const tourform: Record<keyof typeof tourformPtBR, string> = {
   'tf.sectionSchedule': '定員と日時',
   'tf.sectionScheduleHint': '参加人数、開始日時、プレイヤーの集合方法。',
   'tf.sectionTable': '卓のルール',
-  'tf.sectionTableHint': '試合中のこと：警告、切断、配信。',
+  'tf.sectionTableHint': '試合中のこと：持ち時間、警告、切断、配信。',
   'tf.sectionTicket': 'チケット',
   'tf.sectionTicketHint': '参加登録とロビーを利用できる人。',
   'tf.sectionOfficial': 'チーム大会',

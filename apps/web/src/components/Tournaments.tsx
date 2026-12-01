@@ -30,6 +30,7 @@ import {
   winsNeeded,
   whyNotPlayable,
 } from '../api';
+import { useDeckSync } from '../deckSync';
 import { useAuth } from '../auth';
 import { playsFromSetup } from '../game/judgePlays';
 import { setupFromReplay } from '../game/setup';
@@ -38,6 +39,7 @@ import { type Locale, type MessageKey, type Translate, tryT, useLocale, useT } f
 import { fmtDateTime, fmtTime } from '../i18n/format';
 import { poll } from '../poll';
 import { prizePhoto } from '../picture';
+import { deckTime } from '../deckLibrary';
 import { CrewName } from './CrewBadge';
 import { DeckPicker } from './DeckPicker';
 import { DeckStateChip, LeaderBanner, useFavoriteToggle } from './DeckTile';
@@ -48,8 +50,10 @@ import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
 import { SupportModal } from './Support';
 import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
-import { ChoiceCards, Field, FormSection, Note, ToggleRow } from './TourFormParts';
+import { ChoiceCards, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
+import { PageMenu } from './AppShell';
+import { clearPendingTour, type PendingTour, pendingTour, setPendingTour } from '../tourPending';
 
 /** Kit de divulgação: carregado só quando aberto (desenho em canvas e geradores de ZIP/PDF). */
 const TournamentRecap = lazy(() => import('./TournamentRecap'));
@@ -189,8 +193,17 @@ export function Tournaments({
   onWatch,
   onReplay,
   onLeague,
+  onOpen,
+  onBuildDeck,
 }: {
   initialId?: string;
+  /** Abriu um torneio (ou voltou para a lista, null): o App põe no endereço e no histórico. */
+  onOpen?: (id: string | null) => void;
+  /**
+   * Leva para o construtor montar (ou, com `open`, ajustar) um deck para o torneio; "Voltar" de lá traz
+   * de volta para a página dele. A inscrição fica pendente (tourPending.ts) até ser confirmada.
+   */
+  onBuildDeck?: (tour: PendingTour, open?: string) => void;
   /** Abre direto o lobby do torneio (toque na notificação de chamado de Judge). */
   initialLobby?: boolean;
   /** Abre a liga por pontos de que o torneio faz parte. */
@@ -203,7 +216,13 @@ export function Tournaments({
   onReplay: (setup: GameSetup, tournamentId: string) => void;
 }) {
   const tr = useT();
-  const [openId, setOpenId] = useState<string | null>(initialId ?? null);
+  const [openId, setOpenIdNow] = useState<string | null>(initialId ?? null);
+  const setOpenId = (id: string | null) => {
+    setOpenIdNow(id);
+    onOpen?.(id);
+  };
+  // O endereço mudou por fora (Voltar do navegador, notificação): abre o torneio dele.
+  useEffect(() => setOpenIdNow(initialId ?? null), [initialId]);
   /** Criando um torneio: o limite de jogadores de quem cria (null = não está criando). */
   const [creating, setCreating] = useState<number | null>(null);
   /** Abrindo uma Sala do Tempo (só quem é do Time). */
@@ -251,6 +270,7 @@ export function Tournaments({
         onWatch={(t, lobby) => onWatch(t, openId, lobby)}
         onReplay={(setup) => onReplay(setup, openId)}
         onLeague={onLeague}
+        onBuildDeck={onBuildDeck}
       />
     );
   }
@@ -417,6 +437,7 @@ function TournamentList({
             {tr('tour.create')}
           </button>
         )}
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <div className="seg tour-tabs tour-views">
@@ -536,6 +557,7 @@ function TournamentForm({
     maxWarnings: initial?.maxWarnings ?? null,
     disconnectMin: initial?.disconnectMin ?? null,
     toleranceMin: initial?.toleranceMin ?? 5,
+    clockMin: initial?.clockMin ?? DEFAULT_CLOCK_MIN,
     official: initial?.official ?? false,
     prize: initial?.prize ?? null,
     sponsorId: initial?.sponsor?.id ?? null,
@@ -753,6 +775,9 @@ function TournamentForm({
 
           <FormSection id="tf-table" icon="⚖️" title={tr('tf.sectionTable')} hint={tr('tf.sectionTableHint')}>
             <div className="tf-grid">
+              <Field id="tour-clock" label={tr('tour.clockLabel')} hint={tr('tour.clockHint')}>
+                <ClockSelect id="tour-clock" value={form.clockMin ?? DEFAULT_CLOCK_MIN} onChange={(n) => set('clockMin', n)} />
+              </Field>
               <Field id="tour-warnings" label={tr('tour.maxWarnings')} hint={tr('tour.maxWarningsHint')}>
                 <select id="tour-warnings" className="admin-search" value={form.maxWarnings ?? ''} onChange={(e) => set('maxWarnings', e.target.value ? Number(e.target.value) : null)}>
                   <option value="">{tr('tour.maxWarningsNone')}</option>
@@ -856,9 +881,11 @@ function TournamentPage({
   onWatch,
   onReplay,
   onLeague,
+  onBuildDeck,
 }: {
   id: string;
   initialLobby?: boolean;
+  onBuildDeck?: (tour: PendingTour, open?: string) => void;
   onLeague?: (leagueId: string) => void;
   /** Acabou de ser criado: o convite para os grupos aparece em destaque. */
   justCreated?: boolean;
@@ -1010,6 +1037,7 @@ function TournamentPage({
         <button className="btn small header-menu" onClick={onExit}>
           {tr('tour.menu')}
         </button>
+        <PageMenu />
       </header>
       <div className="coverage-body tour-page">
         {error && <div className="error">{error}</div>}
@@ -1193,7 +1221,7 @@ function TournamentPage({
 
             <TicketPanel t={t} onChanged={load} />
 
-            <MyArea t={t} busy={busy} run={run} onPlay={onPlay} setError={setError} />
+            <MyArea t={t} busy={busy} run={run} onPlay={onPlay} setError={setError} onBuildDeck={onBuildDeck} />
 
             {t.canManage && (
               <section className="menu-card tour-manage">
@@ -1427,12 +1455,14 @@ function MyArea({
   run,
   onPlay,
   setError,
+  onBuildDeck,
 }: {
   t: TournamentDetail;
   busy: boolean;
   run: (fn: () => Promise<TournamentDetail | void>, confirmText?: string) => Promise<void>;
   onPlay: (seat: OnlineSeat) => void;
   setError: (e: string | null) => void;
+  onBuildDeck?: (tour: PendingTour, open?: string) => void;
 }) {
   const { user } = useAuth();
   const tr = useT();
@@ -1440,6 +1470,11 @@ function MyArea({
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
   const [deckId, setDeckId] = useState<string>(t.me?.deckId ?? '');
   const [picking, setPicking] = useState(false);
+  /** Inscrição deixada pela metade neste torneio: o jogador foi montar o deck e voltou (tourPending.ts). */
+  const [pending] = useState(() => {
+    const p = pendingTour();
+    return p && p.id === t.id ? p : null;
+  });
   const setLoadedDecks = useCallback(
     (fn: DeckSummary[] | ((ds: DeckSummary[]) => DeckSummary[])) => setDecks((ds) => (ds ? (typeof fn === 'function' ? fn(ds) : fn) : ds)),
     [],
@@ -1449,8 +1484,9 @@ function MyArea({
   /** Inscrição atrasada liberada (suíço, rodada 1): o mesmo formulário, entrando com uma derrota. */
   const late = t.status === 'running' && !t.me && t.canLateRegister;
 
+  const wantsDecks = (t.status === 'registration' || late) && Boolean(user);
   useEffect(() => {
-    if ((t.status !== 'registration' && !late) || !user) return;
+    if (!wantsDecks) return;
     let stop = false;
     api
       .decks()
@@ -1459,7 +1495,33 @@ function MyArea({
     return () => {
       stop = true;
     };
-  }, [t.status, late, user, setError]);
+  }, [wantsDecks, user, setError]);
+  // Deck montado em outra aba (ou outro aparelho, pelo botão do seletor) aparece sem recarregar a página.
+  const reloadDecks = useCallback(() => api.decks().then(setDecks), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined), wantsDecks);
+
+  // Inscrito (aqui ou em outro aparelho): a pendência já não serve.
+  const registered = Boolean(t.me);
+  useEffect(() => {
+    if (registered) clearPendingTour(t.id);
+  }, [registered, t.id]);
+
+  // Voltou do construtor: escolhe sozinho o deck montado para o torneio (ou o mais novo dos meus que vale nele).
+  useEffect(() => {
+    if (!pending || !decks || registered) return;
+    const rule = spoilerRule(t);
+    const spoilerSet = t.spoilerSet ?? currentSpoilerSet();
+    const ok = (d: DeckSummary) => canPlay(d, t.format, rule, spoilerSet);
+    setDeckId((cur) => {
+      if (cur) return cur;
+      const built = pending.deckId ? decks.find((d) => d.id === pending.deckId && ok(d)) : undefined;
+      const fresh = decks
+        .filter((d) => d.mine && ok(d) && deckTime(d.updatedAt) >= pending.at - 60_000)
+        .sort((a, b) => deckTime(b.updatedAt) - deckTime(a.updatedAt))[0];
+      return (built ?? fresh)?.id ?? cur;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, decks, registered]);
 
   // Torneio com ingresso: quem ainda não tem ingresso vê o painel do ingresso (TicketPanel) no lugar da inscrição.
   if (t.myTicket && !t.myTicket.has && !t.me) return null;
@@ -1496,6 +1558,75 @@ function MyArea({
     const playable = decks?.filter((d) => canPlay(d, t.format, rule, spoilerSet)) ?? [];
     const chosen = decks?.find((d) => d.id === deckId);
     const full = t.maxPlayers !== null && t.players.length >= t.maxPlayers && !t.me;
+    /** Leva para o construtor (`open`: ajustar esse deck) e deixa a inscrição pendente até a volta. */
+    const build = onBuildDeck
+      ? (open?: string) => {
+          const tour: PendingTour = { id: t.id, name: t.name, format: t.format, spoilers: rule, spoilerSet, startsAt: t.startsAt, at: Date.now() };
+          setPendingTour(tour);
+          onBuildDeck(tour, open);
+        }
+      : undefined;
+    const noneKey = build
+      ? t.spoilers
+        ? 'tour.noPlayableBuild'
+        : 'tour.noPlayableBuildReleased'
+      : t.spoilers
+        ? 'tour.noPlayableDeck'
+        : 'tour.noPlayableDeckReleased';
+    const none = Boolean(decks && !playable.length);
+    /** Sem deck escolhido, o botão não fica travado: abre a escolha do deck (ou o construtor, se não há nenhum que vale). */
+    const register = () => {
+      if (!deckId) {
+        if (playable.length) setPicking(true);
+        else build?.();
+        return;
+      }
+      void run(() =>
+        api.tournaments.register(t.id, deckId).then((r) => {
+          clearPendingTour(t.id);
+          return r;
+        }),
+      );
+    };
+    const deckField = (
+      <>
+        <button type="button" className="dk-chosen" aria-labelledby="tour-deck" disabled={!decks} onClick={() => setPicking(true)}>
+          {chosen ? (
+            <>
+              <LeaderBanner deck={chosen} />
+              <span className="dk-chosen-info">
+                <b>{chosen.name}</b>
+                <DeckStateChip deck={chosen} />
+              </span>
+            </>
+          ) : (
+            <span className="dk-chosen-info muted">{tr(decks ? 'tour.chooseDeck' : 'common.loading')}</span>
+          )}
+          <span className="dk-chosen-action">
+            {tr(chosen ? 'decks.change' : 'decks.choose')}
+            <Icon name="chevron" size={14} />
+          </span>
+        </button>
+        {picking && decks && (
+          <DeckPicker
+            title={tr('decks.choose')}
+            context={tr('decks.context.tournament', { rules: modeLabel(t) })}
+            decks={decks}
+            value={deckId}
+            canUse={(d) => canPlay(d, t.format, rule, spoilerSet)}
+            whyNot={(d) => whyNotPlayable(d, t.format, rule, spoilerSet)}
+            onPick={(id) => {
+              setDeckId(id);
+              setPicking(false);
+            }}
+            onClose={() => setPicking(false)}
+            onFavorite={toggleFavorite}
+            onEdit={build ? (id) => build(id) : undefined}
+            onRefresh={reloadDecks}
+          />
+        )}
+      </>
+    );
     return (
       <section className="menu-card tour-me">
         <h2>{tr(t.me ? 'tour.myRegistration' : late ? 'tour.lateRegistration' : 'tour.registration')}</h2>
@@ -1530,62 +1661,90 @@ function MyArea({
           <p className="muted">{tr('tour.priorityNotice', { date: dateTime(t.priorityUntil, locale) })}</p>
         ) : full ? (
           <p className="muted">{tr('tour.full')}</p>
-        ) : (
+        ) : t.me ? (
           <>
             <div className="field">
               <span className="field-label" id="tour-deck">
                 {tr('tour.deckLabel', { format: modeLabel(t) })}
               </span>
-              <button type="button" className="dk-chosen" aria-labelledby="tour-deck" disabled={!decks} onClick={() => setPicking(true)}>
-                {chosen ? (
-                  <>
-                    <LeaderBanner deck={chosen} />
-                    <span className="dk-chosen-info">
-                      <b>{chosen.name}</b>
-                      <DeckStateChip deck={chosen} />
-                    </span>
-                  </>
-                ) : (
-                  <span className="dk-chosen-info muted">{tr(decks ? 'tour.chooseDeck' : 'common.loading')}</span>
-                )}
-                <span className="dk-chosen-action">
-                  {tr(chosen ? 'decks.change' : 'decks.choose')}
-                  <Icon name="chevron" size={14} />
-                </span>
-              </button>
-              {decks && !playable.length && <p className="muted small">{tr(t.spoilers ? 'tour.noPlayableDeck' : 'tour.noPlayableDeckReleased', { format: modeLabel(t) })}</p>}
-            </div>
-            {picking && decks && (
-              <DeckPicker
-                title={tr('decks.choose')}
-                context={tr('decks.context.tournament', { rules: modeLabel(t) })}
-                decks={decks}
-                value={deckId}
-                canUse={(d) => canPlay(d, t.format, rule, spoilerSet)}
-                whyNot={(d) => whyNotPlayable(d, t.format, rule, spoilerSet)}
-                onPick={(id) => {
-                  setDeckId(id);
-                  setPicking(false);
-                }}
-                onClose={() => setPicking(false)}
-                onFavorite={toggleFavorite}
-              />
-            )}
-            <div className="btn-row">
-              <button
-                className="btn primary"
-                disabled={busy || !deckId || (t.me?.deckId === deckId)}
-                onClick={() => run(() => api.tournaments.register(t.id, deckId))}
-              >
-                {tr(t.me ? 'tour.changeDeck' : late ? 'tour.lateRegister' : 'tour.register')}
-              </button>
-              {t.me && (
-                <button className="btn" disabled={busy} onClick={() => run(() => api.tournaments.leave(t.id), tr('tour.confirmLeave'))}>
-                  {tr('tour.cancelRegistration')}
+              {deckField}
+              {none && <p className="muted small">{tr(noneKey, { format: modeLabel(t) })}</p>}
+              {build && (
+                <button type="button" className="btn small tour-build-link" onClick={() => build()}>
+                  <Icon name="plus" size={14} /> {tr('tour.buildNewDeck')}
                 </button>
               )}
             </div>
+            <div className="btn-row">
+              <button className="btn primary" disabled={busy || !deckId || t.me.deckId === deckId} onClick={register}>
+                {tr('tour.changeDeck')}
+              </button>
+              <button className="btn" disabled={busy} onClick={() => run(() => api.tournaments.leave(t.id), tr('tour.confirmLeave'))}>
+                {tr('tour.cancelRegistration')}
+              </button>
+            </div>
           </>
+        ) : (
+          // Primeira inscrição: passo a passo (deck, confirmar, check-in), sem nada travado.
+          <ol className="tour-steps">
+            <li className={['tour-step', chosen ? 'done' : 'current'].join(' ')}>
+              <span className="tour-step-n" aria-hidden="true">
+                {chosen ? <Icon name="check" size={14} /> : '1'}
+              </span>
+              <div className="tour-step-body">
+                <span className="tour-step-title" id="tour-deck">
+                  {tr('tour.step.deck', { format: modeLabel(t) })}
+                </span>
+                {none ? (
+                  <>
+                    <p className="small">{tr(noneKey, { format: modeLabel(t) })}</p>
+                    {build && (
+                      <div className="btn-row">
+                        <button type="button" className="btn primary" onClick={() => build()}>
+                          <Icon name="deck" size={16} /> {tr('tour.buildDeck')}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {deckField}
+                    {build && (
+                      <button type="button" className="btn small tour-build-link" onClick={() => build()}>
+                        <Icon name="plus" size={14} /> {tr('tour.buildNewDeck')}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </li>
+            <li className={['tour-step', chosen ? 'current' : 'todo'].join(' ')}>
+              <span className="tour-step-n" aria-hidden="true">
+                2
+              </span>
+              <div className="tour-step-body">
+                <span className="tour-step-title">{tr(late ? 'tour.step.confirmLate' : 'tour.step.confirm')}</span>
+                {pending && chosen && <p className="small tour-step-ready">{tr('tour.pendingReady', { deck: chosen.name })}</p>}
+                <div className="btn-row">
+                  <button className="btn primary" disabled={busy || !decks} onClick={register}>
+                    {tr(late ? 'tour.lateRegister' : 'tour.register')}
+                  </button>
+                </div>
+                {!chosen && decks && <p className="muted small">{tr(none ? 'tour.step.confirmNeedsBuild' : 'tour.step.confirmNeedsDeck')}</p>}
+              </div>
+            </li>
+            {t.checkIn && !late && (
+              <li className="tour-step todo">
+                <span className="tour-step-n" aria-hidden="true">
+                  3
+                </span>
+                <div className="tour-step-body">
+                  <span className="tour-step-title">{tr('tour.step.checkIn')}</span>
+                  <p className="muted small">{tr('tour.step.checkInHint', { before: minutes(tr, t.checkInMs), date: dateTime(t.startsAt, locale) })}</p>
+                </div>
+              </li>
+            )}
+          </ol>
         )}
       </section>
     );

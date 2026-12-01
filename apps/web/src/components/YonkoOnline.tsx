@@ -4,8 +4,9 @@
 
 import { CrewName, TableCrews } from './CrewBadge';
 import { type PlayerId, type TableRules, yonkoBannedIn } from '@gumgum/engine';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type DeckSummary, type YonkoRoomInfo, type YonkoSeatRef } from '../api';
+import { useDeckSync } from '../deckSync';
 import { yonkoLegal } from '../deckLibrary';
 import { useYonkoOnline } from '../game/useYonkoOnline';
 import { type Translate, useT, useTryT } from '../i18n';
@@ -192,6 +193,8 @@ function WaitingRoom({ online, room, seat, onExit, onBuildDecks }: { online: Onl
       .then(setDecks)
       .catch(() => setDecks([]));
   }, []);
+  const reloadDecks = useCallback(() => api.decks().then(setDecks), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined));
 
   const copy = async () => {
     try {
@@ -299,6 +302,7 @@ function WaitingRoom({ online, room, seat, onExit, onBuildDecks }: { online: Onl
           }}
           onClose={() => setPicking(false)}
           onFavorite={() => undefined}
+          onRefresh={reloadDecks}
         />
       )}
     </div>

@@ -60,6 +60,8 @@ export interface Tournament {
   disconnectMin: number | null;
   /** Minutos para entrar na sala em cada rodada (W.O. depois disso). */
   toleranceMin: number;
+  /** Relógio de cada jogador em cada jogo, em minutos: quem zera o tempo perde o jogo. */
+  clockMin: number;
   status: TournamentStatus;
   round: number;
   /** Quando a rodada atual foi gerada (os pareamentos aparecem; as salas ainda não abrem). */
@@ -158,6 +160,7 @@ export type TournamentInput = Pick<
   | 'maxWarnings'
   | 'disconnectMin'
   | 'toleranceMin'
+  | 'clockMin'
   | 'official'
   | 'prize'
   | 'sponsorId'
@@ -185,6 +188,7 @@ type TournamentRow = {
   max_warnings: number | null;
   disconnect_min: number | null;
   tolerance_min: number;
+  clock_min: number;
   status: TournamentStatus;
   round: number;
   round_at: string | null;
@@ -234,6 +238,7 @@ const toTournament = (r: TournamentRow): Tournament => ({
   maxWarnings: r.max_warnings ?? null,
   disconnectMin: r.disconnect_min ?? null,
   toleranceMin: r.tolerance_min,
+  clockMin: r.clock_min,
   status: r.status,
   round: r.round,
   roundAt: r.round_at,
@@ -282,8 +287,8 @@ export function createTournament(
   db.prepare(
     `INSERT INTO tournaments (id, name, description, format, structure, rounds, swiss_best_of, top_cut, bo3_from, bo5_from,
        max_players, starts_at, check_in, tolerance_min, official, prize, sponsor_id, priority_until, spoilers, auto_start, max_warnings,
-       live_hands, disconnect_min, organizer_id, quota, chamber, chamber_size)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       live_hands, disconnect_min, clock_min, organizer_id, quota, chamber, chamber_size)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, ...inputValues(input), organizerId, quota ? 1 : 0, chamber?.preset ?? null, chamber?.size ?? null);
   if (quota) db.prepare('INSERT INTO tournament_quota (tournament_id, organizer_id, created_at) VALUES (?, ?, ?)').run(id, organizerId, quota.at);
   return getTournament(db, id)!;
@@ -307,7 +312,7 @@ export function updateTournament(db: DB, id: string, input: TournamentInput) {
     `UPDATE tournaments SET name = ?, description = ?, format = ?, structure = ?, rounds = ?, swiss_best_of = ?, top_cut = ?,
        bo3_from = ?, bo5_from = ?, max_players = ?, starts_at = ?, check_in = ?, tolerance_min = ?,
        official = ?, prize = ?, sponsor_id = ?, priority_until = ?, spoilers = ?, auto_start = ?, max_warnings = ?,
-       live_hands = ?, disconnect_min = ?
+       live_hands = ?, disconnect_min = ?, clock_min = ?
      WHERE id = ?`,
   ).run(...inputValues(input), id);
 }
@@ -336,6 +341,7 @@ const inputValues = (i: TournamentInput) =>
     i.maxWarnings,
     i.liveHands ? 1 : 0,
     i.disconnectMin,
+    i.clockMin,
   ] as const;
 
 /** O ingresso do torneio (ver tickets/config.ts): exigido ou não, a loja e o produto que valem. */

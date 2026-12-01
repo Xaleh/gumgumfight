@@ -66,6 +66,8 @@ export default {
   'decks.leaderLine': '{colors} · {life|# vida|# vidas}',
   'decks.loading': 'Cargando el mazo…',
   'decks.pickHint': 'Toca un mazo para ver la vista previa; doble clic para usarlo.',
+  'decks.refresh': 'Actualizar',
+  'decks.refreshTitle': 'Volver a cargar la lista (un mazo creado en otra pestaña u otro dispositivo aparece aquí)',
 
   // ---- visor de mazos ----
   'decks.viewer.copy': 'Copiar lista',

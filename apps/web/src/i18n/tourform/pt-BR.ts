@@ -12,7 +12,7 @@ const tourformPtBR = {
   'tf.sectionSchedule': 'Vagas e horário',
   'tf.sectionScheduleHint': 'Quantos jogam, quando começa e como é a chegada dos jogadores.',
   'tf.sectionTable': 'Regras da mesa',
-  'tf.sectionTableHint': 'O que acontece durante as partidas: warnings, desconexão e transmissão.',
+  'tf.sectionTableHint': 'O que acontece durante as partidas: tempo de cada jogador, warnings, desconexão e transmissão.',
   'tf.sectionTicket': 'Ingresso',
   'tf.sectionTicketHint': 'Quem pode se inscrever e abrir o lobby.',
   'tf.sectionOfficial': 'Torneio do time',

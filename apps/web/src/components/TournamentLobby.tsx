@@ -16,6 +16,7 @@ import { useNow } from './HomeBlocks';
 import { LeaderArt } from './LeaderArt';
 import { LobbyChat } from './LobbyChat';
 import { WarningDots } from './Tournaments';
+import { PageMenu } from './AppShell';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const clockTime = (iso: string | null, locale: Locale) => (iso ? fmtTime(iso, locale) : '');
@@ -90,6 +91,7 @@ export default function TournamentLobby({
           {tr('lobby.back')}
         </button>
         <h2>{lobby ? tr('lobby.title', { name: lobby.name }) : tr('lobby.titlePlain')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <div className="lobby-main">

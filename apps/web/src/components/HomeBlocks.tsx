@@ -20,6 +20,7 @@ import { poll } from '../poll';
 import { CrewBadge, CrewName } from './CrewBadge';
 import { Icon } from './Icons';
 import { LeaderArt } from './LeaderArt';
+import type { PendingTour } from '../tourPending';
 
 /**
  * Busca `load` agora e a cada `ms` enquanto a aba está visível (e de novo ao voltar
@@ -98,7 +99,7 @@ export function LiveNow({ onWatch, onAll, top }: { onWatch: (t: WatchTarget) => 
   const live = usePoll(() => api.online.live(), 15_000);
   const rooms = (live?.rooms ?? []).filter((r) => !r.mine && r.players.length === 2).slice(0, 3);
   return (
-    <section className={top ? 'home-block live-top' : 'home-block'} aria-labelledby="home-live">
+    <section id="home-live-block" className={top ? 'home-block live-top' : 'home-block'} aria-labelledby="home-live">
       <div className="block-head">
         <h2 id="home-live">
           <span className="rec-dot" />
@@ -214,6 +215,31 @@ export function TournamentBanner({
           {t('home.openTournament')}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Inscrição deixada pela metade (tourPending.ts): o jogador foi montar o deck para um torneio e ainda
+ * não confirmou. Some quando ele se inscreve, quando o torneio fecha as inscrições ou ao dispensar.
+ */
+export function PendingTourBanner({ pending, onOpen, onDismiss }: { pending: PendingTour; onOpen: () => void; onDismiss: () => void }) {
+  const t = useT();
+  return (
+    <div className="home-banner tournament pending" role="status">
+      <span className="play-ico">
+        <Icon name="deck" size={16} />
+      </span>
+      <div className="home-banner-text">
+        <strong>{t('home.pendingTour', { name: pending.name })}</strong>
+        <span>{t(pending.deckId ? 'home.pendingTourConfirm' : 'home.pendingTourBuild')}</span>
+      </div>
+      <button type="button" className="btn primary" onClick={onOpen}>
+        {t('home.pendingTourContinue')}
+      </button>
+      <button type="button" className="btn" onClick={onDismiss}>
+        {t('home.pendingTourDismiss')}
+      </button>
     </div>
   );
 }

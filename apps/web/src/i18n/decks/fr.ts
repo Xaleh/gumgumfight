@@ -66,6 +66,8 @@ export default {
   'decks.leaderLine': '{colors} · {life|# vie|# vies}',
   'decks.loading': 'Chargement du deck…',
   'decks.pickHint': 'Touchez un deck pour voir l’aperçu ; double-cliquez pour l’utiliser.',
+  'decks.refresh': 'Actualiser',
+  'decks.refreshTitle': 'Recharger la liste (un deck créé dans un autre onglet ou appareil apparaît ici)',
 
   // ---- visionneuse de deck ----
   'decks.viewer.copy': 'Copier la liste',

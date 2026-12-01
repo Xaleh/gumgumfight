@@ -23,6 +23,7 @@ import {
   topCards,
 } from '../deckLibrary';
 import { type MessageKey, useT } from '../i18n';
+import { useSettings } from '../settings';
 import { StaticCard } from './CardView';
 import { CostCurve, DeckTile, LeaderBanner } from './DeckTile';
 import { DeckViewer } from './DeckViewer';
@@ -129,6 +130,7 @@ export function DeckPicker({
   onClose,
   onFavorite,
   onEdit,
+  onRefresh,
 }: {
   title: string;
   /** Para que o deck vai ser usado ("Torneio · Standard"…). */
@@ -146,6 +148,8 @@ export function DeckPicker({
   onFavorite: (d: DeckSummary) => void;
   /** Abre o deck no construtor (editar o meu, ou abrir o de outro para duplicar). */
   onEdit?: (id: string) => void;
+  /** Busca a lista de novo (deck montado em outra aba ou em outro aparelho). */
+  onRefresh?: () => Promise<unknown>;
 }) {
   const t = useT();
   const [local] = useState(() => new Map(localRecent()));
@@ -158,6 +162,16 @@ export function DeckPicker({
   const [viewing, setViewing] = useState(false);
   const [details, setDetails] = useState<Map<string, Detail>>(new Map());
   const grid = useRef<HTMLDivElement>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  // O ícone gira enquanto busca, menos com as animações desligadas (aí só fica apagado).
+  const spin = useSettings().animations !== 'off';
+  const refresh = () => {
+    if (!onRefresh || refreshing) return;
+    setRefreshing(true);
+    void onRefresh()
+      .catch(() => undefined)
+      .finally(() => setRefreshing(false));
+  };
 
   // Esc fecha (o visualizador aberto por cima fecha antes).
   useEffect(() => {
@@ -222,6 +236,19 @@ export function DeckPicker({
             <h3>{title}</h3>
             {context && <div className="muted small">{context}</div>}
           </div>
+          {onRefresh && (
+            <button
+              type="button"
+              className={['dk-refresh', refreshing && spin ? 'busy' : ''].join(' ')}
+              onClick={refresh}
+              disabled={refreshing}
+              aria-label={t('decks.refresh')}
+              title={t('decks.refreshTitle')}
+            >
+              <Icon name="refresh" size={18} stroke={2.2} />
+              <span className="dk-refresh-label">{t('decks.refresh')}</span>
+            </button>
+          )}
           <button className="zoom-close static" onClick={onClose} aria-label={t('common.close')}>
             ✕
           </button>

@@ -12,6 +12,7 @@ import { CrewBadge, CrewName } from './CrewBadge';
 import { LeagueManager, LeagueOrganizerPanel } from './LeagueAdmin';
 import { LeaguePodium } from './LeaguePodium';
 import { ACTIVITY_LABEL, breakdownLine, LEAGUE_STATUS_LABEL } from './leagueLabels';
+import { PageMenu } from './AppShell';
 
 type Tab = 'players' | 'crews' | 'rules' | 'tournaments' | 'mine' | 'manage';
 
@@ -26,8 +27,11 @@ export function League({
   onCrews,
   onProfile,
   onTournament,
+  onSelect,
 }: {
   initialId?: string;
+  /** Escolheu outra liga: o App põe no endereço. */
+  onSelect?: (id: string) => void;
   onExit: () => void;
   onCrew: (id: string) => void;
   onCrews: () => void;
@@ -40,6 +44,10 @@ export function League({
   const [leagues, setLeagues] = useState<LeagueSummary[] | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [id, setId] = useState<string | null>(initialId ?? null);
+  // O endereço mudou por fora (Voltar do navegador, notificação): mostra a liga dele.
+  useEffect(() => {
+    if (initialId) setId(initialId);
+  }, [initialId]);
   const [league, setLeague] = useState<LeagueDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [tab, setTab] = useState<Tab>('players');
@@ -113,6 +121,7 @@ export function League({
           {t('watch.menu')}
         </button>
         <h2>{t('league.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         {error && <div className="error">{error}</div>}
@@ -120,7 +129,11 @@ export function League({
         {leagues && leagues.length > 1 && (
           <div className="seg tour-tabs league-pick">
             {leagues.map((l) => (
-              <button key={l.id} className={l.id === id ? 'on' : ''} onClick={() => setId(l.id)}>
+              <button key={l.id} className={l.id === id ? 'on' : ''} onClick={() => {
+                  setId(l.id);
+                  onSelect?.(l.id);
+                }}
+              >
                 {l.name}
                 {l.status !== 'running' && <span className="muted small"> · {t(LEAGUE_STATUS_LABEL[l.status])}</span>}
               </button>
