@@ -75,7 +75,7 @@ export interface Settings {
   /** Tela do celular sempre acesa durante a partida (Wake Lock). */
   keepAwake: boolean;
   /**
-   * Notificações no celular. Ligadas por padrão (e em quem já usava o app, ver `NOTIFY_DEFAULTS`); o
+   * Notificações no celular. Ligadas por padrão (e em quem já usava o app, ver `PLAYER_DEFAULTS`); o
    * navegador ainda pede a permissão no primeiro toque (ver `usePushSync`).
    */
   notify: boolean;
@@ -133,11 +133,11 @@ const DEFAULTS: Settings = {
   serverImages: false,
   confirmActions: true,
   quickCounter: false,
-  donQuickPick: false,
-  shortcuts: false,
+  donQuickPick: true,
+  shortcuts: true,
   animations: 'full',
   replayCues: true,
-  coachTips: false,
+  coachTips: true,
   theme: 'system',
   opponentChat: true,
   confirmDeck: true,
@@ -192,19 +192,42 @@ function save(next: Settings) {
 }
 
 /**
- * Notificações ligadas por padrão (dezembro de 2026): até então vinham desligadas, e quase todo `notify: false`
- * salvo era só o padrão antigo. Uma vez por navegador, liga o aviso geral e todos os tipos; depois disso vale o
- * que a pessoa escolher nas configurações.
+ * Padrões de dezembro de 2026, valendo para todos: quem abre o app pela primeira vez já começa assim, e quem já
+ * tinha escolhas salvas recebe estes valores uma vez por navegador (depois disso vale o que a pessoa mudar nas
+ * configurações). Ficam de fora o idioma, os volumes, a Visão do Streamer, o painel lateral e o layout da mesa
+ * larga (só a escolha da mesa volta à clássica; o layout personalizado continua guardado).
+ * A marca substitui a antiga `gumgum.notifyDefaults`, que só ligava as notificações. O `index.html` lê a mesma
+ * marca para não pintar o tema antigo antes deste ajuste.
  */
-const NOTIFY_DEFAULTS = 'gumgum.notifyDefaults';
-const NOTIFY_DEFAULTS_VERSION = '1';
+const PLAYER_DEFAULTS = 'gumgum.playerDefaults';
+const PLAYER_DEFAULTS_VERSION = '2026-12';
+const PLAYER_DEFAULTS_PATCH = {
+  theme: 'system',
+  images: true,
+  confirmActions: true,
+  quickCounter: false,
+  donQuickPick: true,
+  shortcuts: true,
+  animations: 'full',
+  replayCues: true,
+  coachTips: true,
+  boardStyle: DEFAULT_STYLE,
+  confirmDeck: true,
+  opponentChat: true,
+  keepAwake: true,
+  notify: true,
+  notifyMatches: true,
+  notifyTournaments: true,
+  notifyFriends: true,
+  notifyLeague: true,
+} satisfies Partial<Settings>;
 
-function withNotifyDefaults(s: Settings): Settings {
+function withPlayerDefaults(s: Settings): Settings {
   try {
-    if (localStorage.getItem(NOTIFY_DEFAULTS) === NOTIFY_DEFAULTS_VERSION) return s;
-    const next = { ...s, notify: true, notifyMatches: true, notifyTournaments: true, notifyFriends: true, notifyLeague: true };
+    if (localStorage.getItem(PLAYER_DEFAULTS) === PLAYER_DEFAULTS_VERSION) return s;
+    const next: Settings = { ...s, ...PLAYER_DEFAULTS_PATCH };
     if (localStorage.getItem(KEY)) save(next);
-    localStorage.setItem(NOTIFY_DEFAULTS, NOTIFY_DEFAULTS_VERSION);
+    localStorage.setItem(PLAYER_DEFAULTS, PLAYER_DEFAULTS_VERSION);
     return next;
   } catch {
     return s;
@@ -212,7 +235,7 @@ function withNotifyDefaults(s: Settings): Settings {
 }
 
 function load(): Settings {
-  return withNotifyDefaults(loadSaved());
+  return withPlayerDefaults(loadSaved());
 }
 
 function loadSaved(): Settings {
@@ -231,7 +254,7 @@ function loadSaved(): Settings {
       streamerPlaymat: PLAYMATS.includes(saved.streamerPlaymat as Playmat) ? (saved.streamerPlaymat as Playmat) : 'navy',
       sidePanel: saved.sidePanel !== false,
       confirmActions: saved.confirmActions !== false,
-      shortcuts: saved.shortcuts === true,
+      shortcuts: saved.shortcuts !== false,
       boardStyle: parseStyle(saved.boardStyle, saved.boardLayout),
       boardLayout: parseLayout(saved.boardLayout),
       serverImages: false,
