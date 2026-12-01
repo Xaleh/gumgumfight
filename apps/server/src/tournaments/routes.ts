@@ -1509,6 +1509,11 @@ export function registerTournamentRoutes(
         roomId: m.roomId,
         room: room?.status ?? null,
         paused: Boolean(room?.isPaused),
+        /**
+         * Só para o Judge e o organizador: o jogador ausente por inatividade agora (não mexe em nada na tela, na
+         * própria vez, há `INACTIVE_MS`) e desde quando. A mesa pede a decisão deles (ver `idles`).
+         */
+        idle: judge && room?.idle ? { userId: room.data.seats[room.idle.seat]?.userId ?? null, since: new Date(room.idle.at).toISOString() } : null,
         /** A sala do último jogo da partida decidida ainda existe: quem a jogou (e o Judge) pode voltar e ver como a mesa terminou. */
         finalRoom: Boolean(m.result && (mine || judge) && finals.has(m.id)),
         p1: side(m.p1, 0)!,
@@ -1555,6 +1560,10 @@ export function registerTournamentRoutes(
       tables,
       pendingTables: pending.length,
       readyTables: pending.filter((m) => m.p1.ready && m.p2!.ready).length,
+      /** Mesas com um jogador ausente por inatividade, à espera da decisão do Judge ou do organizador (só eles veem). */
+      idles: tables
+        .filter((m) => m.idle)
+        .map((m) => ({ matchId: m.id, table: m.table, roomId: m.roomId, since: m.idle!.since, name: (m.p1.userId === m.idle!.userId ? m.p1.name : m.p2?.name) ?? '?', names: [m.p1.name, m.p2?.name ?? '?'] })),
       /** Salas pedindo a presença do Judge agora (só o Judge e o organizador). */
       calls: judge
         ? tables.filter((m) => m.call).map((m) => ({ matchId: m.id, table: m.table, roomId: m.roomId, openedAt: m.call!.openedAt, names: [m.p1.name, m.p2?.name ?? '?'], reason: m.call!.reason }))
@@ -2268,9 +2277,10 @@ export function registerTournamentRoutes(
   );
 
   /**
-   * Derrota por desconexão (`{ userId, note? }`): o Judge ou o organizador decide que o jogador que saiu da
-   * mesa e não voltou perde este jogo (a alternativa é esperar: a partida fica pausada, ou segue no relógio
-   * dele). Só vale com o jogador sem conexão com a sala. O jogo termina como abandono, o resultado entra na
+   * Derrota por desconexão ou por inatividade (`{ userId, note? }`): o Judge ou o organizador decide que o jogador
+   * que saiu da mesa e não voltou, ou que está nela sem mexer em nada há tempo demais (`Room.idle`), perde este jogo
+   * (a alternativa é esperar: a partida fica pausada, ou segue no relógio dele). Só vale com o jogador sem conexão
+   * com a sala ou ausente por inatividade. O jogo termina como abandono, o resultado entra na
    * série como qualquer outro, o chamado aberto fecha com esse desfecho e o jogador é avisado.
    */
   app.post<{ Params: { id: string; matchId: string }; Body: { userId?: unknown; note?: unknown } }>('/api/tournaments/:id/matches/:matchId/loss', async (req, reply) => {
@@ -2285,14 +2295,16 @@ export function registerTournamentRoutes(
     if (typeof userId !== 'string' || (seat !== 0 && seat !== 1)) return reply.code(404).send(fail('playerNotInMatch', 'Este jogador não está nesta partida.'));
     const name = room.data.seats[seat].name;
     const game = gameOf(m);
+    // Na mesa, mas sem mexer em nada há tempo demais (ausente por inatividade): a mesma derrota, com outro aviso.
+    const idle = room.idle?.seat === seat && room.connected(seat);
     const r = room.judgeLoss(seat);
     if (!r.ok) return reply.code(r.code).send(fail(r.errorCode ?? 'invalidAction', r.error, r.errorParams));
     const at = nowIso();
     const note = manualNote(req.body?.note) || null;
-    addIntervention(db, t.id, { matchId: m.id, roomId: room.id, game, userId: me.id, role: interventionRole(t, me), kind: 'loss', payload: { userId, name }, note, at });
+    addIntervention(db, t.id, { matchId: m.id, roomId: room.id, game, userId: me.id, role: interventionRole(t, me), kind: 'loss', payload: { userId, name, ...(idle ? { idle: true } : {}) }, note, at });
     if (openCall(db, t.id, m.id)) resolveCalls(db, t.id, m.id, me.id, at, note, { outcome: 'disconnect_loss', fix: null });
-    app.log.info(`torneio ${t.id}: partida ${m.id}: derrota por desconexão aplicada a ${userId} por ${me.id}${note ? ` (${note})` : ''}`);
-    tournamentNotice(t, userId, (locale) => pushText(locale, 'judgeLossBody'), 3600);
+    app.log.info(`torneio ${t.id}: partida ${m.id}: derrota por ${idle ? 'inatividade' : 'desconexão'} aplicada a ${userId} por ${me.id}${note ? ` (${note})` : ''}`);
+    tournamentNotice(t, userId, (locale) => pushText(locale, idle ? 'judgeIdleLossBody' : 'judgeLossBody'), 3600);
     return reply.code(204).send();
   });
 

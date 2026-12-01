@@ -227,6 +227,24 @@ export default function TournamentLobby({
               ))}
             </div>
           )}
+          {lobby && judge && (lobby.idles?.length ?? 0) > 0 && (
+            <div className="lobby-calls" role="alert">
+              {lobby.idles!.map((c) => (
+                <div key={c.matchId} className="lobby-call idle">
+                  <span className="lobby-call-ico">⏳</span>
+                  <div className="lobby-call-text">
+                    <strong>{tr('ops.idleBanner', { table: c.table, a: c.names[0], b: c.names[1], name: c.name })}</strong>
+                    <span className="small">{tr('ops.idleSince', { time: clockTime(c.since, locale) })}</span>
+                  </div>
+                  {c.roomId && (
+                    <button className="btn primary small" onClick={() => onWatch({ roomId: c.roomId!, hands: false, judge: true })}>
+                      {tr('lobby.enterRoom')}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           {lobby && judge && lobby.warningsPending.length > 0 && (
             <div className="error small">{tr('lobby.warningsPending', { names: lobby.warningsPending.map((p) => p.name).join(', ') })}</div>
           )}
@@ -456,6 +474,7 @@ function TableCard({
             {!m.result && started && m.room !== 'playing' && (p.present && !p.missing ? tr('lobby.present') : tr('lobby.absent'))}
             {m.bestOf > 1 && (m.wins[0] + m.wins[1] > 0 || m.result) && ` · ${m.wins[i]}`}
           </span>
+          {judge && !m.result && m.idle?.userId === p.userId && <span className="tour-call-tag">{tr('ops.idleTag')}</span>}
           {judge && p.warnings && (p.warnings.count > 0 || p.warnings.pending) && (
             <WarningDots w={{ ...p.warnings, limitReached: p.warnings.max !== null && p.warnings.count >= p.warnings.max }} />
           )}

@@ -514,6 +514,7 @@ export function buildApp(
     rateLimit: opts.onlineRateLimit,
     botRooms: server.onlineBotRooms ?? true,
     botDelayMs: opts.botDelayMs,
+    inactiveMs: server.tournamentIdleMs,
     limits: { ...stripUndefined(server.onlineLimits ?? {}), ...opts.onlineLimits },
     onTournamentGame: (game) => reportFromGame(db, game),
     onMatch: (id) => webhooks.matchFinished(id),

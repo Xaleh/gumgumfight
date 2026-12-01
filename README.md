@@ -71,6 +71,7 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `ADMIN_EMAILS`  | (vazio)                       | E-mails (separados por vírgula) das contas Google que viram Admin ao entrar (um Dev continua Dev) |
 | `ONLINE_BOT_ROOMS` | `on`                       | Transmitir o treino contra o bot (o servidor joga pelo bot; exige login); `off` desliga |
 | `ONLINE_MAX_ROOMS` | `400`                      | Salas online ativas ao mesmo tempo no servidor (acima disso, 503); cada sala custa memória e CPU |
+| `TOURNAMENT_IDLE_SECONDS` | `300`               | Partidas de torneio: segundos sem o jogador mexer em nada na própria vez até contar como ausente (o Judge e o organizador são chamados); `off` desliga |
 | `ONLINE_MAX_BOT_ROOMS` | `100`                  | Treinos contra o bot transmitidos ao mesmo tempo (o servidor joga pelo bot); acima disso o treino roda no navegador |
 | `PUSH`          | `on`                          | Notificações no celular (Web Push); `off` desliga e some a opção nas configurações |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | (gerado) | Par de chaves das notificações (base64url). Sem elas, o servidor gera um na primeira vez e guarda no banco |
@@ -1073,6 +1074,13 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   isso de uma vez em todas as mesas (aqui o check-in da rodada 1 não vale como presença: só quem entrou na sala). Os
   dois também **entram na sala que só tem um jogador** e dão o W.O. de lá. Em qualquer caso a sala fecha sozinha e
   quem esperava vê o fim da partida, e quem deu cada W.O. fica nas ocorrências do torneio.
+- **Ausência por inatividade:** numa partida de torneio, quem não mexe em nada na tela por **5 minutos** na própria
+  vez (nem uma jogada, nem um toque) é marcado como **ausente**. Ele vê o aviso de que pode levar a derrota se
+  demorar mais, com o botão **Estou aqui** (qualquer toque na tela já desfaz a ausência), e recebe uma notificação;
+  o oponente é avisado de que ele está ausente e de que o Judge e o organizador foram chamados; e a mesa aparece no
+  alto do lobby deles, que também são notificados. A partida não para (o relógio do ausente segue correndo): o Judge
+  ou o organizador entra na sala e decide entre esperar e **aplicar a derrota** naquele jogo. O tempo é o de
+  `TOURNAMENT_IDLE_SECONDS`.
 - **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge veem, no resumo do fim, a
   mão do oponente, as cartas da Vida e a próxima carta que cada um compraria; o resto do deck e as listas continuam
   fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora

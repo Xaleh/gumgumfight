@@ -56,6 +56,16 @@ const tourops: Record<keyof typeof touropsPtBR, string> = {
   'errors.matchPlayingUseJudge': 'このマッチは進行中です。敗北を適用するにはジャッジとしてルームに入ってください。',
   'errors.walkoverPlayerPresent': 'このプレイヤーはルームにいます。不参加の敗北は現れなかったプレイヤーだけに適用できます。',
   'errors.finalRoomGone': 'このマッチのルームはすでに閉じています。',
+  'idle.you': '⚠ {n}分以上操作がないため、不在と判定されました。ジャッジと主催者が呼ばれました。これ以上遅れると敗北になる場合があります。プレイしてください。',
+  'idle.imHere': 'います',
+  'idle.opponent': '{name}が{n}分以上操作しておらず、不在と判定されました。敗北を適用するか判断するため、ジャッジと主催者が呼ばれました。',
+  'idle.watch': '{name}が{n}分以上操作していません（不在）。',
+  'judge.idlePlayer': '⏳ {name}が{time}操作していません',
+  'judge.idleLossConfirm': '操作がないため、このゲームで{name}に敗北を適用しますか？',
+  'judge.idleHint': '判断してください：待つ（プレイヤーの時計は進み続け、画面に触れれば不在は解除されます）か、このゲームの敗北を適用するか。敗北になる可能性は本人に通知済みです。',
+  'ops.idleBanner': 'テーブル{table}（{a} 対 {b}）：{name}が不在（操作なし）',
+  'ops.idleSince': '{time}から操作なし',
+  'ops.idleTag': '⏳ 操作なし',
 };
 
 export default tourops;

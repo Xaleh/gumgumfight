@@ -56,6 +56,16 @@ const tourops: Record<keyof typeof touropsPtBR, string> = {
   'errors.matchPlayingUseJudge': 'Esta partida está en curso: entra en la sala como Judge para aplicar la derrota.',
   'errors.walkoverPlayerPresent': 'Este jugador está en la sala: la derrota por ausencia es solo para quien no se presentó.',
   'errors.finalRoomGone': 'La sala de esta partida ya se cerró.',
+  'idle.you': '⚠ Llevas más de {n} min sin jugar y se te marcó como ausente. Se llamó al Judge y al organizador: si tardas más, puedes recibir la derrota. Haz tu jugada.',
+  'idle.imHere': 'Estoy aquí',
+  'idle.opponent': '{name} lleva más de {n} min sin jugar y se le marcó como ausente. Se llamó al Judge y al organizador para decidir si aplican la derrota.',
+  'idle.watch': '{name} lleva más de {n} min sin jugar (ausente).',
+  'judge.idlePlayer': '⏳ {name} lleva {time} sin jugar',
+  'judge.idleLossConfirm': '¿Aplicar la derrota en este juego a {name}, por estar sin jugar?',
+  'judge.idleHint': 'Tú decides: esperar (el reloj del jugador sigue corriendo, y cualquier toque suyo en la pantalla anula la ausencia) o aplicar la derrota en este juego. Ya se le avisó de que puede perder.',
+  'ops.idleBanner': 'Mesa {table} ({a} x {b}): {name} está ausente (sin jugar)',
+  'ops.idleSince': 'sin tocar nada desde las {time}',
+  'ops.idleTag': '⏳ sin jugar',
 };
 
 export default tourops;

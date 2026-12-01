@@ -65,6 +65,8 @@ export interface LobbyDeps {
   log?: (msg: string) => void;
   rateLimit?: number;
   botDelayMs?: number;
+  /** Partida de torneio: tempo até a ausência por inatividade (ver `Room.inactiveMs`). */
+  inactiveMs?: number | null;
   /** Partida começou / vez de um jogador (notificações). */
   onRoomEvent?: (room: Room, event: RoomEvent) => void;
   /** Bot do Time: o perfil do deck do bot, pelo id do deck. */
@@ -256,6 +258,7 @@ export class Lobby {
       finish: this.deps.finish,
       rateLimit: this.deps.rateLimit,
       botDelayMs: this.deps.botDelayMs,
+      inactiveMs: this.deps.inactiveMs,
       onEvent: this.deps.onRoomEvent,
       botProfile: this.deps.botProfile,
       botHandGuess: this.deps.botHandGuess,

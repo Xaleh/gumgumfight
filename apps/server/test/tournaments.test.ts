@@ -1,5 +1,5 @@
 import { type Action, actingPlayer, type Aliases, aliasRefs, type CardData, cardDef, HIDDEN_CARD, legalActions, type PlayerId } from '@gumgum/engine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { dataVersion } from '../src/cache';
 import { proxiedImageUrl } from '../src/card-images';
@@ -8,7 +8,7 @@ import { type DB, getCards, getDeck, openDb, upsertCards } from '../src/db';
 import { createCall, listFinished, registerPlayer, resolveCalls } from '../src/tournaments/store';
 import { listReports, matchReplay } from '../src/reports/store';
 import type { Lobby } from '../src/online/lobby';
-import type { Connection } from '../src/online/room';
+import { type Connection, INACTIVE_MS } from '../src/online/room';
 import { seed } from '../src/seed';
 import { renamePlayer } from '../src/stats/store';
 import { AUTO_START_GRACE_MS, CHECK_IN_MS, DEFAULT_TOLERANCE_MIN, type TickResult } from '../src/tournaments/clock';
@@ -1439,6 +1439,57 @@ describe('torneios: Judge, chamados, warnings e início das rodadas', () => {
     expect(lobby.get(g2.room.id)).toBeNull();
     expect((await table(a)).finalRoom).toBe(false);
     expect((await final(a)).json()).toMatchObject({ errorCode: 'finalRoomGone' });
+  });
+
+  it('ausência por inatividade: a mesa de quem não mexe em nada por 5 minutos aparece para o Judge no lobby, o toque do jogador desfaz e o Judge aplica a derrota', async () => {
+    // Só o relógio da sala é de mentira: o resto do servidor segue com os temporizadores de verdade.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let now = Date.parse('2026-10-10T20:00:00Z');
+      const { db, app } = setup(() => now);
+      const { org, ps, t, who, lobby } = await arena(app, db);
+      const view = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
+      const m = view.rounds[0].matches[0];
+      const seats = [(await play(app, t.id, who(m.p1.userId), m)).json(), (await play(app, t.id, who(m.p2.userId), m)).json()];
+      const room = lobby.get(seats[0].roomId)!;
+      const acting = actingPlayer(room.state!)!;
+      const token = seats.find((x) => room.seatOf(x.token) === acting)!.token;
+      const idleUser = room.data.seats[acting].userId!;
+      const pass = (ms: number) => {
+        now += ms;
+        vi.advanceTimersByTime(ms);
+      };
+      const lob = async (by: ReturnType<typeof login>) => (await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, by)).json();
+      expect((await lob(org)).idles).toEqual([]);
+      pass(INACTIVE_MS + 100);
+      // O Judge (aqui, o organizador) vê a mesa no alto do lobby; os jogadores não recebem essa lista.
+      const l = await lob(org);
+      expect(l.idles).toMatchObject([{ matchId: m.id, table: m.table, roomId: room.id, name: room.data.seats[acting].name }]);
+      expect(l.tables.find((x: any) => x.id === m.id).idle).toMatchObject({ userId: idleUser });
+      const outsider = ps.find((p) => p.id !== m.p1.userId && p.id !== m.p2.userId)!;
+      expect((await lob(outsider)).idles).toEqual([]);
+      expect((await lob(outsider)).tables.find((x: any) => x.id === m.id).idle).toBeNull();
+      // O navegador do jogador avisa que ele tocou na tela: deixa de estar ausente.
+      expect((await app.inject({ method: 'POST', url: `/api/online/rooms/${room.id}/activity`, payload: { t: 'errado' } })).statusCode).toBe(404);
+      expect((await app.inject({ method: 'POST', url: `/api/online/rooms/${room.id}/activity`, payload: { t: token } })).statusCode).toBe(204);
+      expect((await lob(org)).idles).toEqual([]);
+      // Na mesa e conectado, a derrota sem motivo não vale...
+      const here = spectator(false);
+      room.attach({ ...here.conn, seat: acting });
+      const loss = () => req(app, 'POST', `/api/tournaments/${t.id}/matches/${m.id}/loss`, org, { userId: idleUser });
+      expect((await loss()).json()).toMatchObject({ errorCode: 'playerBackOnline' });
+      // ...até ele ficar ausente de novo: o Judge aplica a derrota neste jogo e fica nas ocorrências.
+      pass(INACTIVE_MS + 100);
+      expect((await lob(org)).idles).toHaveLength(1);
+      expect((await loss()).statusCode).toBe(204);
+      const after = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json().rounds[0].matches.find((x: any) => x.id === m.id);
+      expect(after.winner).toBe(room.data.seats[1 - acting].userId);
+      const incidents = (await req(app, 'GET', `/api/tournaments/${t.id}/incidents`, org)).json();
+      expect(incidents.interventions[0]).toMatchObject({ kind: 'loss', payload: { userId: idleUser, idle: true } });
+      expect((await lob(org)).idles).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lobby do Judge: busca pelo e-mail ou pelo nome da conta sem mandar nenhum dos dois para o navegador', async () => {

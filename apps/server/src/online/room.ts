@@ -72,6 +72,12 @@ export const TIME_BANK_MS = 17 * 60_000 + 30_000;
 export const ABANDON_MS = 2 * 60_000;
 /** Torneio: com o oponente desconectado há este tempo, quem ficou na mesa é avisado para chamar o Judge. */
 export const AWAY_NOTICE_MS = 30_000;
+/**
+ * Partida de torneio: o jogador de quem a mesa espera uma jogada e que não mexe em nada na tela por este
+ * tempo passa a contar como ausente (`Room.idle`). O Judge e o organizador são chamados para decidir a
+ * derrota, o oponente é avisado, e ele próprio, de que pode perder se demorar mais (ver `checkIdle`).
+ */
+export const INACTIVE_MS = 5 * 60_000;
 /** Limite de ações por assento numa janela de RATE_WINDOW_MS. */
 const RATE_LIMIT = 60;
 const RATE_WINDOW_MS = 10_000;
@@ -325,6 +331,8 @@ export interface RoomDeps {
   botDelayMs?: number;
   /** Momentos que viram notificação no celular (ver push/routes.ts). */
   onEvent?: (room: Room, event: RoomEvent) => void;
+  /** Partida de torneio: tempo sem sinal de vida até a ausência por inatividade (padrão `INACTIVE_MS`; null = desligada). */
+  inactiveMs?: number | null;
   /** Uma conexão entrou ou saiu (o número de espectadores da lista "Assistir" mudou). */
   onPresence?: (room: Room) => void;
   /**
@@ -345,9 +353,10 @@ export interface RoomDeps {
  * `start`: os dois jogadores estão na sala e a partida começou. `turn`: a vez passou para
  * um assento humano (começo do turno ou uma decisão no turno do oponente, como o Counter).
  * `seats`: quem avisar — só jogadores humanos longe do app (sem conexão ou com o app fora
- * da tela), nunca quem acabou de entrar na sala.
+ * da tela), nunca quem acabou de entrar na sala. `idle`: partida de torneio, o jogador de `seats`
+ * ficou ausente por inatividade (`INACTIVE_MS`): ele é avisado, e o Judge e o organizador são chamados.
  */
-export type RoomEvent = { type: 'start' | 'turn'; seats: PlayerId[] };
+export type RoomEvent = { type: 'start' | 'turn' | 'idle'; seats: PlayerId[] };
 
 /** A explicação de uma jogada do bot (evento `coach`): a posição da jogada no replay e o que o planejador explicou. */
 export type CoachEntry = BotExplanation & { index: number; seat: PlayerId };
@@ -562,6 +571,13 @@ export class Room {
   private turnNoticeAt: [number, number] = [-Infinity, -Infinity];
   /** O jogador está com o app fora da tela (o navegador avisa em /focus). Só em memória. */
   private hidden: [boolean, boolean] = [false, false];
+  /** Desde quando a mesa espera a jogada de quem está na vez agora (ou desde a retomada da pausa). Só em memória. */
+  private actingSince = 0;
+  /** Último sinal de vida de cada assento: uma jogada ou um toque na tela (`touch`). Só em memória. */
+  private lastTouch: [number, number] = [0, 0];
+  /** Jogador ausente por inatividade (partida de torneio; ver `INACTIVE_MS`) e desde quando está sem mexer em nada. */
+  private idle_: { seat: PlayerId; at: number } | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly deps: Required<Pick<RoomDeps, 'now' | 'log'>> & RoomDeps;
 
   constructor(data: RoomData, deps: RoomDeps) {
@@ -738,9 +754,69 @@ export class Room {
     if (!this.paused && this.data.manual) this.data.manual = null;
     this.since = this.deps.now();
     this.awaySince = null;
+    this.actingSince = this.since;
+    this.idle_ = null;
     this.updatePresence();
     this.schedule();
+    this.scheduleIdle();
     this.driveBot();
+  }
+
+  // ------------------------------------------------------------------ ausência por inatividade (torneio)
+
+  /** Tempo sem mexer em nada, na própria vez, até contar como ausente (ms); null fora das partidas de torneio. */
+  get inactiveMs(): number | null {
+    if (this.data.queue !== 'tournament') return null;
+    return this.deps.inactiveMs === undefined ? INACTIVE_MS : this.deps.inactiveMs;
+  }
+
+  /** O jogador ausente por inatividade agora (o assento e desde quando está sem mexer em nada), ou null. */
+  get idle(): { seat: PlayerId; at: number } | null {
+    return this.idle_;
+  }
+
+  /** De quando conta a inatividade de quem está na vez: do último sinal de vida dele, ou de quando a vez passou a ele. */
+  private idleBase(seat: PlayerId) {
+    return Math.max(this.actingSince, this.lastTouch[seat]);
+  }
+
+  private scheduleIdle() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+    const limit = this.inactiveMs;
+    if (limit === null || this.running === null || this.paused || this.idle_ || this.data.seats[this.running]?.bot) return;
+    const wait = this.idleBase(this.running) + limit - this.deps.now();
+    this.idleTimer = setTimeout(() => this.checkIdle(), Math.max(0, wait) + 5);
+  }
+
+  /**
+   * Passou o tempo sem nenhum sinal de vida de quem está na vez: ele fica ausente (a sala mostra isso aos dois
+   * e ao Judge) e o aviso sai uma vez (`idle`: o Judge e o organizador são chamados; o jogador é avisado de que
+   * pode levar a derrota). A partida segue, com o relógio dele correndo: qualquer toque dele desfaz a ausência.
+   */
+  private checkIdle() {
+    this.idleTimer = null;
+    const limit = this.inactiveMs;
+    const seat = this.running;
+    if (limit === null || seat === null || this.paused || this.idle_ || !this.state || this.state.phase === 'gameover') return;
+    const base = this.idleBase(seat);
+    if (this.deps.now() - base < limit) return this.scheduleIdle();
+    this.idle_ = { seat, at: base };
+    this.broadcast();
+    this.deps.onEvent?.(this, { type: 'idle', seats: [seat] });
+  }
+
+  /**
+   * Sinal de vida de um jogador (o navegador manda quando ele toca na tela; cada jogada também conta): quem
+   * estava ausente por inatividade deixa de estar.
+   */
+  touch(seat: PlayerId) {
+    this.lastTouch[seat] = this.deps.now();
+    if (this.idle_?.seat === seat) {
+      this.idle_ = null;
+      this.broadcast();
+    }
+    if (seat === this.running) this.scheduleIdle();
   }
 
   /** Desconta do jogador da vez o tempo desde a última mudança (nada durante a pausa nem na espera da animação). */
@@ -799,6 +875,11 @@ export class Room {
     this.lastAction = action;
     const before = this.running;
     this.running = this.state.phase === 'gameover' ? null : actingPlayer(this.state);
+    // A jogada é sinal de vida de quem a fez (não o fim por tempo nem a derrota aplicada); a vez de outro conta do zero.
+    if (action.type !== 'timeout') this.lastTouch[action.player] = now;
+    if (this.running !== before) this.actingSince = now;
+    this.idle_ = null;
+    this.scheduleIdle();
     /**
      * A espera da animação: enquanto a mesa anima esta jogada (cartas voando, DON!!, o ataque ou a
      * habilidade em destaque), quem está na vez não consegue agir, então o tempo dele só volta a
@@ -904,6 +985,9 @@ export class Room {
     this.timer = null;
     if (this.botTimer) clearTimeout(this.botTimer);
     this.botTimer = null;
+    // Com o Judge chamado, a ausência por inatividade deixa de contar (ele decide na mesa).
+    this.idle_ = null;
+    this.scheduleIdle();
     this.save();
     this.broadcast();
     return { ok: true, actionCount: this.state.actionCount };
@@ -920,7 +1004,9 @@ export class Room {
     if (last && last[1] === null) last[1] = now;
     this.since = now;
     this.awaySince = this.running !== null && !this.connected(this.running) ? now : null;
+    this.actingSince = now;
     this.schedule();
+    this.scheduleIdle();
     this.driveBot();
     this.save();
     this.broadcast();
@@ -940,7 +1026,10 @@ export class Room {
     if (this.data.queue !== 'tournament') return { ok: false, code: 409, ...fail('judgeLossTournamentOnly', 'A derrota aplicada pelo Judge só existe nas partidas de torneio.') };
     if (!this.state || this.state.phase === 'gameover') return { ok: false, code: 409, ...fail('matchNotStarted', 'A partida ainda não começou.') };
     if (seat !== 0 && seat !== 1) return { ok: false, code: 400, ...fail('invalidAction', 'Ação inválida.') };
-    if (!judge && this.connected(seat)) return { ok: false, code: 409, ...fail('playerBackOnline', 'Este jogador está conectado: a derrota por desconexão só vale para quem está fora da mesa.') };
+    // Sem motivo escrito: só para quem está fora da mesa (desconectado) ou ausente por inatividade.
+    if (!judge && this.connected(seat) && this.idle_?.seat !== seat) {
+      return { ok: false, code: 409, ...fail('playerBackOnline', 'Este jogador está conectado: a derrota por desconexão só vale para quem está fora da mesa.') };
+    }
     if (match && (!judge || !this.data.tournament)) return { ok: false, code: 400, ...fail('invalidAction', 'Ação inválida.') };
     try {
       if (match) this.data.tournament!.matchLoss = seat;
@@ -1458,7 +1547,7 @@ export class Room {
              * tempo fora a mesa avisa para chamar o Judge, e a derrota automática marcada pelo organizador
              * (ms na vez do desconectado; null = só o Judge ou o organizador decide).
              */
-            ...(this.data.queue === 'tournament' ? { awayNoticeMs: AWAY_NOTICE_MS, abandonMs: this.abandonMs } : {}),
+            ...(this.data.queue === 'tournament' ? { awayNoticeMs: AWAY_NOTICE_MS, abandonMs: this.abandonMs, inactiveMs: this.inactiveMs } : {}),
           }
         : null,
       status: late ? (over ? 'finished' : 'playing') : this.status,
@@ -1483,6 +1572,8 @@ export class Room {
       clock: late ? this.lateClock(late) : this.clock(),
       /** Pausada pelo chamado de Judge (`by`: assento que chamou; null = o Judge/organizador). */
       pause: !late && this.paused && this.data.pause ? { by: this.data.pause.by, at: this.data.pause.at } : null,
+      /** Jogador ausente por inatividade (só ao vivo, em partida de torneio): o assento e há quanto tempo está sem mexer em nada (ms). */
+      idle: !late && !over && this.idle_ ? { seat: this.idle_.seat, ms: Math.max(0, this.deps.now() - this.idle_.at) } : null,
       /** Modo manual do Judge (só ao vivo): quem está corrigindo a mesa. */
       manual: !late && this.paused && this.data.manual ? { name: this.data.manual.name, at: this.data.manual.at } : null,
       result: over ? this.data.result : null,
@@ -1611,6 +1702,8 @@ export class Room {
     this.timer = null;
     if (this.botTimer) clearTimeout(this.botTimer);
     this.botTimer = null;
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
     for (const late of this.lates.values()) if (late.timer) clearTimeout(late.timer);
     this.lates.clear();
     for (const c of this.conns) {

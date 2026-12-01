@@ -263,6 +263,43 @@ function AwayPlayers({ online, tour, busy, run }: { online: OnlineGame; tour: { 
 }
 
 /** Painel do Judge na sala: pausar/retomar (com o relato ao organizador), as jogadas, o modo manual e warnings. */
+/**
+ * Jogador ausente por inatividade, no painel do Judge: está na mesa, mas não mexe em nada na própria vez há
+ * tempo demais (a sala avisou os dois e chamou o Judge e o organizador). Esperar não precisa de botão: o relógio
+ * dele segue correndo e qualquer toque dele desfaz a ausência. "Aplicar derrota" encerra este jogo; o servidor só
+ * aceita enquanto ele segue ausente.
+ */
+function IdlePlayer({ online, tour, busy, run }: { online: OnlineGame; tour: { id: string; matchId: number }; busy: boolean; run: Run }) {
+  const t = useT();
+  const room = online.room!;
+  const idle = room.idle ?? null;
+  const p = idle ? room.players[idle.seat] : null;
+  // Desconectado, ele já aparece em "desconectado há…" (com o mesmo botão).
+  const show = Boolean(idle && p?.userId && p.connected);
+  useSecondTick(show);
+  if (!show || !idle || !p) return null;
+  return (
+    <div className="judge-away">
+      <div className="judge-away-row">
+        <span className="small">
+          <b>{t('judge.idlePlayer', { name: p.name, time: formatClock(idle.ms + (performance.now() - online.clockAt)) })}</b>
+        </span>
+        <button
+          className="btn small danger"
+          disabled={busy}
+          onClick={() => {
+            if (!window.confirm(t('judge.idleLossConfirm', { name: p.name }))) return;
+            void run(() => api.tournaments.loss(tour.id, tour.matchId, p.userId!), t('judge.lossDone', { name: p.name }));
+          }}
+        >
+          {t('judge.lossBtn', { name: p.name })}
+        </button>
+      </div>
+      <p className="muted small">{t('judge.idleHint')}</p>
+    </div>
+  );
+}
+
 export function JudgePanel({ online }: { online: OnlineGame }) {
   const t = useT();
   const room = online.room;
@@ -336,6 +373,7 @@ export function JudgePanel({ online }: { online: OnlineGame }) {
       {open && (
         <div className="judge-panel-body">
           {playing && <AwayPlayers online={online} tour={tour} busy={busy} run={run} />}
+          {playing && <IdlePlayer online={online} tour={tour} busy={busy} run={run} />}
           {paused ? (
             <>
               {call && <CallBox call={call} onSeePlay={() => openPlays(call.play)} />}

@@ -81,6 +81,9 @@ function saveWatchMute(on: boolean) {
   }
 }
 
+/** Intervalo mínimo entre dois sinais de vida do jogador (partida de torneio; ver `imHere`). */
+const ACTIVITY_EVERY_MS = 20_000;
+
 /** Quantas mensagens do chat ficam no histórico do painel. */
 const CHAT_HISTORY = 50;
 
@@ -294,6 +297,33 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     return () => document.removeEventListener('visibilitychange', report);
   }, [seat.roomId, seat.token, watching]);
 
+  // Partida de torneio: tocar na tela (ou no teclado) é sinal de vida. Quem não dá sinal na própria vez por
+  // `inactiveMs` fica ausente por inatividade; o aviso vai no máximo a cada ACTIVITY_EVERY_MS, e só de quem a
+  // mesa espera (ou de quem já está ausente, na hora, para desfazer a ausência).
+  const roomRef = useRef<OnlineRoomInfo | null>(null);
+  roomRef.current = room;
+  const lastPing = useRef(0);
+  const imHere = useCallback(() => {
+    lastPing.current = Date.now();
+    void api.online.activity(seat.roomId, seat.token);
+  }, [seat.roomId, seat.token]);
+  useEffect(() => {
+    if (watching) return;
+    const onInput = () => {
+      const r = roomRef.current;
+      if (!r || r.status !== 'playing' || r.you === null || !r.tournament?.inactiveMs) return;
+      const idle = r.idle?.seat === r.you;
+      if (!idle && (r.clock.running !== r.you || Date.now() - lastPing.current < ACTIVITY_EVERY_MS)) return;
+      imHere();
+    };
+    document.addEventListener('pointerdown', onInput, true);
+    document.addEventListener('keydown', onInput, true);
+    return () => {
+      document.removeEventListener('pointerdown', onInput, true);
+      document.removeEventListener('keydown', onInput, true);
+    };
+  }, [watching, imHere]);
+
   // Ações em fila: cada POST leva a versão da mesa em que a ação foi feita.
   const queue = useRef<Action[]>([]);
   const busy = useRef(false);
@@ -387,6 +417,7 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     handsRefused,
     coach,
     ended,
+    imHere,
   };
 }
 

@@ -1915,6 +1915,14 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
   `absentSides(..., strict)`) e devolve `{ tables, players, removed }`. Os dois gravam a intervenção (`walkover` ou
   `winner`). O lobby (`GET /lobby`) marca `missing` por lado e soma `missing: { tables, players }` para quem é Judge,
   e aceita `?q=` (Judge): a busca pelo e-mail e pelo nome da conta é feita no servidor e só os ids voltam (`search`).
+- **Ausência por inatividade** (só salas `tournament`; `INACTIVE_MS` = 5 min, ou `TOURNAMENT_IDLE_SECONDS`): a sala
+  guarda o último sinal de vida de cada assento (uma jogada, ou `POST /api/online/rooms/:id/activity`, que o navegador
+  manda no máximo a cada 20 s quando o jogador da vez toca na tela) e desde quando a mesa espera quem está na vez.
+  Passado o tempo sem sinal, `Room.idle` marca o assento (`room.idle = { seat, ms }` no estado, para os dois e para o
+  Judge) e o evento `idle` sai uma vez: notificação ao jogador e ao organizador e Judges (`idleNotice`). Nada pausa;
+  uma jogada, um toque dele ou a pausa do Judge desfazem. O lobby do Judge lista as mesas em `idles` (e `idle` na
+  mesa), e `POST /matches/:matchId/loss` aceita o ausente por inatividade além do desconectado (intervenção `loss`
+  com `payload.idle`). Só em memória: reiniciar o servidor recomeça a contagem.
 - **Mesa final**: a sala de torneio terminada dura `TOURNAMENT_FINISHED_TTL_MS` (1 h). Com a série decidida
   (`Room.seriesOver`), a visão dos dois assentos e do Judge passa a incluir as mãos, a Vida e o topo de cada deck
   (`finalCardsOf`); o resto segue fechado (`sealed`). `POST /matches/:matchId/final` devolve o assento de quem jogou

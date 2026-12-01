@@ -56,6 +56,16 @@ const tourops: Record<keyof typeof touropsPtBR, string> = {
   'errors.matchPlayingUseJudge': 'Ce match est en cours : entrez dans le salon comme Judge pour appliquer la défaite.',
   'errors.walkoverPlayerPresent': 'Ce joueur est dans le salon : la défaite par absence ne vaut que pour celui qui ne s’est pas présenté.',
   'errors.finalRoomGone': 'Le salon de ce match a déjà fermé.',
+  'idle.you': '⚠ Vous n’avez pas joué depuis plus de {n} min et avez été marqué absent. Le Judge et l’organisateur ont été appelés : si vous tardez encore, vous pouvez recevoir la défaite. Jouez votre coup.',
+  'idle.imHere': 'Je suis là',
+  'idle.opponent': '{name} n’a pas joué depuis plus de {n} min et a été marqué absent. Le Judge et l’organisateur ont été appelés pour décider d’appliquer ou non la défaite.',
+  'idle.watch': '{name} n’a pas joué depuis plus de {n} min (absent).',
+  'judge.idlePlayer': '⏳ {name} n’a pas joué depuis {time}',
+  'judge.idleLossConfirm': 'Appliquer la défaite dans cette manche à {name}, qui ne joue pas ?',
+  'judge.idleHint': 'À vous de décider : attendre (l’horloge du joueur continue de tourner, et le moindre appui de sa part sur l’écran annule l’absence) ou appliquer la défaite dans cette manche. Il a déjà été prévenu qu’il peut perdre.',
+  'ops.idleBanner': 'Table {table} ({a} x {b}) : {name} est absent (ne joue pas)',
+  'ops.idleSince': 'aucune action depuis {time}',
+  'ops.idleTag': '⏳ ne joue pas',
 };
 
 export default tourops;

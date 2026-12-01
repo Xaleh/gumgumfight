@@ -1578,6 +1578,17 @@ export const api = {
         headers: { 'content-type': 'application/json', 'x-deck-owner': ownerToken() },
         body: JSON.stringify({ t, visible }),
       }).catch(() => undefined),
+    /**
+     * Sinal de vida do jogador (ele tocou na tela): numa partida de torneio, quem não dá sinal na própria vez
+     * por `inactiveMs` fica ausente por inatividade.
+     */
+    activity: (roomId: string, t: string) =>
+      fetch(`/api/online/rooms/${roomId}/activity`, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'content-type': 'application/json', 'x-deck-owner': ownerToken() },
+        body: JSON.stringify({ t }),
+      }).catch(() => undefined),
     /** Lançamento do dado do sorteio (velocidade em larguras/alturas da mesa por segundo). */
     dice: (roomId: string, t: string, vx: number, vy: number) => send<void>('POST', `/api/online/rooms/${roomId}/dice`, { t, vx, vy }),
     /** Pede revanche; com `deckId`, troca o próprio deck para ela. */
@@ -1751,7 +1762,14 @@ export interface OnlineRoomInfo {
     awayNoticeMs?: number;
     /** Derrota automática do desconectado, na própria vez, marcada pelo organizador (ms); null = só o Judge ou o organizador decide. */
     abandonMs?: number | null;
+    /** Tempo sem mexer em nada, na própria vez, até o jogador contar como ausente por inatividade (ms). */
+    inactiveMs?: number | null;
   } | null;
+  /**
+   * Partida de torneio: o jogador ausente por inatividade agora (o assento e há quanto tempo está sem mexer em
+   * nada, em ms). O Judge e o organizador foram chamados para decidir a derrota.
+   */
+  idle?: { seat: PlayerId; ms: number } | null;
   status: 'waiting' | 'playing' | 'finished';
   /** Seu assento; null = você está assistindo. */
   you: PlayerId | null;
@@ -2165,6 +2183,8 @@ export interface LobbyTable {
   paused: boolean;
   /** A sala do último jogo da partida decidida ainda existe: quem a jogou (e o Judge) volta para ver como a mesa terminou. */
   finalRoom?: boolean;
+  /** Só para o Judge e o organizador: o jogador ausente por inatividade agora (não mexe em nada, na própria vez) e desde quando. */
+  idle?: { userId: string | null; since: string } | null;
   p1: LobbyPlayer & LobbySide;
   p2: (LobbyPlayer & LobbySide) | null;
   /** Chamado de Judge aberto (`byName` só para o Judge e o organizador). */
@@ -2216,6 +2236,8 @@ export interface TournamentLobby {
   noShowLimit?: number;
   /** Só para o Judge e o organizador: mesas e jogadores que levariam o W.O. dado de uma vez. */
   missing?: { tables: number; players: number };
+  /** Mesas com um jogador ausente por inatividade, à espera da decisão do Judge ou do organizador (só eles recebem). */
+  idles?: Array<{ matchId: number; table: number; roomId: string | null; since: string; name: string; names: string[] }>;
   /** A busca pedida (`q`): os inscritos achados pelo e-mail ou pelo nome da conta (o servidor não manda nenhum dos dois). */
   search?: { q: string; userIds: string[] } | null;
   /** Salas pedindo a presença do Judge agora (só o Judge e o organizador). */

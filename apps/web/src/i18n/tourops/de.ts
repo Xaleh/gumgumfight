@@ -56,6 +56,16 @@ const tourops: Record<keyof typeof touropsPtBR, string> = {
   'errors.matchPlayingUseJudge': 'Dieses Match läuft: Betritt den Raum als Judge, um die Niederlage zu geben.',
   'errors.walkoverPlayerPresent': 'Dieser Spieler ist im Raum: Die kampflose Niederlage gilt nur für Nichterschienene.',
   'errors.finalRoomGone': 'Der Raum dieses Matches ist bereits geschlossen.',
+  'idle.you': '⚠ Du hast seit über {n} Min. nicht gespielt und wurdest als abwesend markiert. Der Judge und der Veranstalter wurden gerufen: Wenn du noch länger brauchst, kannst du die Niederlage erhalten. Mach deinen Zug.',
+  'idle.imHere': 'Ich bin da',
+  'idle.opponent': '{name} hat seit über {n} Min. nicht gespielt und wurde als abwesend markiert. Der Judge und der Veranstalter wurden gerufen, um über die Niederlage zu entscheiden.',
+  'idle.watch': '{name} hat seit über {n} Min. nicht gespielt (abwesend).',
+  'judge.idlePlayer': '⏳ {name} hat seit {time} nicht gespielt',
+  'judge.idleLossConfirm': '{name} in diesem Spiel die Niederlage geben, weil nicht gespielt wird?',
+  'judge.idleHint': 'Du entscheidest: warten (die Uhr des Spielers läuft weiter, und jede Berührung des Bildschirms hebt die Abwesenheit auf) oder die Niederlage in diesem Spiel geben. Er wurde bereits gewarnt, dass er verlieren kann.',
+  'ops.idleBanner': 'Tisch {table} ({a} x {b}): {name} ist abwesend (spielt nicht)',
+  'ops.idleSince': 'keine Eingabe seit {time}',
+  'ops.idleTag': '⏳ spielt nicht',
 };
 
 export default tourops;

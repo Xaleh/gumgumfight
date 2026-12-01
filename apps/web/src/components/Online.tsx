@@ -106,6 +106,8 @@ export function OnlineStatus({ online }: { online: OnlineGame }) {
     return <div className="toast error online-toast">{t('online.roomGone')}</div>;
   }
   if (!room || room.status !== 'playing') return null;
+  // Partida de torneio com um jogador ausente por inatividade (com a partida pausada, o Judge já está na mesa).
+  if (room.idle && !room.pause) return <IdleNotice online={online} />;
   if (room.you === null) {
     const away = room.players.find((p) => !p.connected && !p.bot);
     return away ? <div className="toast online-toast">{t('online.playerLeft', { name: away.name })}</div> : null;
@@ -118,6 +120,34 @@ export function OnlineStatus({ online }: { online: OnlineGame }) {
     return <div className="toast online-toast">{t('online.opponentLeft', { name: opp.name })}</div>;
   }
   return null;
+}
+
+/**
+ * Partida de torneio com um jogador ausente por inatividade (não mexe em nada na tela, na própria vez, há
+ * `inactiveMs`). Ele vê o aviso de que pode levar a derrota, com "Estou aqui" (qualquer toque na tela já
+ * desfaz a ausência); o oponente, que o Judge e o organizador foram chamados para decidir.
+ */
+function IdleNotice({ online }: { online: OnlineGame }) {
+  const t = useT();
+  const room = online.room!;
+  const idle = room.idle!;
+  const n = Math.max(1, Math.round((room.tournament?.inactiveMs ?? 300_000) / 60_000));
+  const name = room.players[idle.seat]?.name ?? '?';
+  if (room.you === idle.seat) {
+    return (
+      <div className="toast online-toast away-call idle-you" role="alert">
+        <span>{t('idle.you', { n })}</span>
+        <button className="btn small primary" onClick={online.imHere}>
+          {t('idle.imHere')}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="toast online-toast idle-opp" role="status">
+      {t(room.you === null ? 'idle.watch' : 'idle.opponent', { name, n })}
+    </div>
+  );
 }
 
 /** Verdadeiro a partir do instante `at` (performance.now()); null = nunca. Re-renderiza quando a hora chega. */
