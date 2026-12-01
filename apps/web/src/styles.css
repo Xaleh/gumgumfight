@@ -4670,6 +4670,176 @@ button.hint-pill::after,
   -webkit-user-select: none;
 }
 
+/*
+ * Balões que o jogador arrasta (`Movable`): o grupo da decisão na faixa central (o confronto e o botão de
+ * decisão) e o balão das perguntas. A alça, a etiqueta "Fixado" com o "Voltar ao lugar" e o contorno do lugar de
+ * origem. Nada aqui se mexe sozinho, a não ser a volta ao lugar (`.gliding`), que o componente só liga com as
+ * animações do jogador ligadas.
+ */
+.decision-group {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  max-width: 100%;
+  justify-self: center;
+}
+/* tela estreita, com o botão de decisão: o grupo toma o lugar do meio e o do botão, nas mesmas colunas da faixa */
+.decision-group.spans {
+  grid-column: 2 / -1;
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+/*
+ * Fora do lugar o balão fica por cima das cartas: a do atacante sobe a 3 (`.hl-attacker`), e a faixa mora em 2.
+ * Os botões do canto da mesa (5) seguem por cima dele; só durante o arrasto ele passa por cima de tudo isso.
+ */
+.center-band:has(> .movable.moved) {
+  z-index: 4;
+}
+.center-band:has(> .movable.dragging) {
+  z-index: 6;
+}
+.movable.by-body {
+  cursor: grab;
+}
+.movable.gliding {
+  transition: translate 0.22s ease-out;
+}
+.movable.dragging,
+.movable.dragging * {
+  cursor: grabbing !important;
+}
+.move-grip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--slate);
+  color: #fff;
+  opacity: 0.6;
+  cursor: grab;
+  touch-action: none;
+}
+/* a área de toque passa da alça */
+.move-grip::before {
+  content: '';
+  position: absolute;
+  inset: -6px -8px;
+}
+.move-grip:hover,
+.move-grip:focus-visible,
+.movable.moved > .move-grip,
+.movable.dragging > .move-grip {
+  opacity: 1;
+}
+.decision-group > .move-grip {
+  top: 50%;
+  left: -22px;
+  margin-top: -18px;
+}
+/*
+ * Tela estreita: o balão vai de ponta a ponta na faixa e não sobra lugar ao lado dele. A alça vira uma aba
+ * deitada embaixo do balão, e a etiqueta "Fixado" fica ao lado dela.
+ */
+.game:not(.wide) .decision-group > .move-grip {
+  top: calc(100% + 4px);
+  left: 0;
+  width: 36px;
+  height: 16px;
+  margin-top: 0;
+}
+.game:not(.wide) .decision-group > .move-grip svg {
+  rotate: 90deg;
+}
+.game:not(.wide) .decision-group > .move-chip {
+  top: calc(100% + 3px);
+  left: 41px;
+}
+.move-chip {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: default;
+}
+.move-pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--slate);
+  color: #fff;
+}
+.move-reset {
+  border: 0;
+  font: inherit;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1.5px var(--slate), 0 2px 6px rgba(var(--shadow-rgb), 0.2);
+  cursor: pointer;
+}
+/* o lugar de origem, enquanto o balão é arrastado e com o ponteiro no "Voltar ao lugar" */
+.move-spot {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  border: 2px dashed var(--slate);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+.move-spot small {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--slate);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* o balão das perguntas: a alça deitada no alto, e a etiqueta dentro dele (ele rola quando é alto) */
+.prompt-pill > .move-grip {
+  top: 0;
+  left: 50%;
+  width: 52px;
+  height: 12px;
+  margin-left: -26px;
+  background: none;
+  color: var(--muted);
+}
+.prompt-pill > .move-grip svg {
+  rotate: 90deg;
+}
+.prompt-pill > .move-chip {
+  position: static;
+  margin: 2px 0 6px;
+}
+.board-col > .move-spot {
+  z-index: 39;
+}
+
 .modal-backdrop {
   position: absolute;
   inset: 0;

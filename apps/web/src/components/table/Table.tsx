@@ -884,6 +884,8 @@ export function Table({
           onEnd={() => dispatch({ type: 'endTurn', player: human! })}
           onCancelMode={() => setMode(null)}
           onTogglePause={() => game.setPaused((p) => !p)}
+          // Nas lições o treinador aponta para a decisão no lugar de sempre; quem só assiste não tem o que decidir.
+          movable={human !== null && !tutorial && !lateral && Boolean(state.battle || decision)}
           request={targets ? <TargetRequest state={state} pending={targets} picked={picked} hint={cancelHint} /> : !mode && undoName ? <UndoPill name={undoName} onUndo={cancelAction} /> : undefined}
           decision={
             decision ? (
@@ -1080,6 +1082,7 @@ export function Table({
           quick={quickChoice}
           onCard={onCard}
           highlight={highlight}
+          fixed={Boolean(tutorial)}
         />
 
         <AttackArrow state={state} drag={drag} mode={mode} hovered={hovered} legal={legal} />

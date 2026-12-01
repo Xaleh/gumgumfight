@@ -231,4 +231,68 @@ test.describe('a pergunta no meio de um ataque', () => {
     await page.getByRole('button', { name: label('game.backToQuestion'), exact: true }).click();
     await expect(battle).toBeVisible();
   });
+
+  test('os balões de decisão arrastam para outro lugar, lembram a posição e voltam com "Voltar ao lugar" @iphone', async ({ page }) => {
+    await page.goto(`/?sandbox=${Buffer.from(JSON.stringify(spec)).toString('base64url')}`);
+    await page.getByRole('button', { name: label('sandbox.play'), exact: true }).click();
+    await drag(page, await point(myLeader(page)), await point(theirLeader(page)));
+    const peek = page.getByRole('button', { name: label('game.peek'), exact: true });
+    const backToQuestion = page.getByRole('button', { name: label('game.backToQuestion'), exact: true });
+    const top = async (balloon: Locator) => Math.round((await balloon.boundingBox())!.y);
+    const grip = (balloon: Locator) => balloon.getByRole('button', { name: label('game.balloonMove'), exact: true });
+    const pinned = (balloon: Locator) => balloon.getByText(label('game.balloonPinned'), { exact: true });
+    const reset = (balloon: Locator) => balloon.getByRole('button', { name: new RegExp(label('game.balloonReset')) });
+
+    // "Ver a mesa": a pergunta vira um balão por cima da mesa, e ele se arrasta pela alça.
+    await peek.click();
+    const pill = page.locator('.prompt-pill');
+    await expect(backToQuestion).toBeVisible();
+    await expect(pinned(pill)).toBeHidden();
+    // `point` espera o balão parar (ele entra com uma animação curta): só então a posição dele é a de origem.
+    const from = await point(grip(pill));
+    const pillHome = await top(pill);
+    await drag(page, from, { x: from.x, y: from.y + 200 });
+    await expect(pinned(pill)).toBeVisible();
+    const pillAway = await top(pill);
+    expect(pillAway - pillHome).toBeGreaterThan(150);
+    // O contorno do lugar de origem só aparece durante o arrasto.
+    await expect(page.locator('.move-spot')).toBeHidden();
+
+    // A posição fica guardada: o balão fechado e aberto de novo volta no lugar escolhido, e o botão dele responde ali.
+    await backToQuestion.click();
+    await peek.click();
+    await expect(pinned(pill)).toBeVisible();
+    // `poll`: o balão entra com uma animação curta.
+    await expect.poll(() => top(pill)).toBe(pillAway);
+    await reset(pill).click();
+    await expect(pinned(pill)).toBeHidden();
+    await expect.poll(() => top(pill)).toBe(pillHome);
+
+    // A decisão da defesa (o confronto e o botão, na faixa central) se arrasta pelo corpo.
+    await backToQuestion.click();
+    await page.getByRole('button', { name: label('game.dontUse'), exact: true }).click();
+    const decision = page.locator('.decision-group');
+    const decide = decision.locator('[data-hotkey~="confirm"]');
+    await expect(decide).toBeVisible();
+    const home = await top(decision);
+    const body = await point(decision.locator('.battle-info'));
+    await page.mouse.move(body.x, body.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(body.x, body.y - i * 10);
+    // No meio do arrasto, o lugar de origem fica marcado na mesa.
+    await expect(page.getByText(label('game.balloonSpot'), { exact: true })).toBeVisible();
+    await page.mouse.up();
+    await expect(pinned(decision)).toBeVisible();
+    expect(home - (await top(decision))).toBeGreaterThan(100);
+    await reset(decision).click();
+    await expect(pinned(decision)).toBeHidden();
+    await expect.poll(() => top(decision)).toBe(home);
+
+    // Fora do lugar o botão de decisão segue valendo: a etapa de Counter termina.
+    await drag(page, body, { x: body.x, y: body.y - 120 });
+    await expect(pinned(decision)).toBeVisible();
+    // `force`: o botão pulsa quando só resta concluir.
+    await decide.click({ force: true });
+    await expect(decide).toBeHidden();
+  });
 });
