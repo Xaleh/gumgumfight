@@ -138,7 +138,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   vê o nível, pode pedir a dica e lê a explicação ao resolver; e a Administração acompanha a taxa de acerto por
   desafio, corrige o nível e tira da fila o que ninguém erra ou ninguém resolve.
   *Plano:* [`plano-editor-desafios.md`](plano-editor-desafios.md) (fase 4).
-  *Feito em:* 01/12/2026
+  *Feito em:* 01/12/2026, [PR #313](https://github.com/Xaleh/gumgumfight/pull/313)
 
 - [x] **B5. Sandbox de regras**
   Mesa livre para montar uma situação (cartas em campo, na mão, DON!!, Vida) e testar a interação de duas cartas, sem
