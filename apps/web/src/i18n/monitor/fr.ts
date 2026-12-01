@@ -5,7 +5,7 @@ import type monitorPtBR from './pt-BR';
 const monitor = {
   'monitor.tab': 'Surveillance',
   'monitor.hint':
-    'Erreurs du serveur et du navigateur (les identiques sont regroupées), les canaux en direct des parties et le processus en cours. Mise à jour toutes les 15 s. L’alerte de site hors ligne vient de GitHub (issue « Site fora do ar »).',
+    'Erreurs du serveur et du navigateur (les identiques sont regroupées), les canaux en direct des parties et le processus en cours. Mise à jour toutes les 15 s. L’alerte de site hors ligne vient d’UptimeRobot.',
   'monitor.testServer': 'Provoquer une erreur serveur',
   'monitor.testBrowser': 'Provoquer une erreur navigateur',
   'monitor.testServerDone': 'Erreur provoquée sur le serveur. Elle apparaît dans la liste ci-dessous.',

@@ -4,7 +4,7 @@
 const monitorPtBR = {
   'monitor.tab': 'Monitoramento',
   'monitor.hint':
-    'Erros do servidor e do navegador (iguais ficam juntos), os canais ao vivo das partidas e o processo no ar. Atualiza a cada 15 s. O alerta de site fora do ar vem do GitHub (issue "Site fora do ar").',
+    'Erros do servidor e do navegador (iguais ficam juntos), os canais ao vivo das partidas e o processo no ar. Atualiza a cada 15 s. O alerta de site fora do ar vem do UptimeRobot.',
   'monitor.testServer': 'Forçar erro no servidor',
   'monitor.testBrowser': 'Forçar erro no navegador',
   'monitor.testServerDone': 'Erro forçado no servidor. Ele aparece na lista abaixo.',

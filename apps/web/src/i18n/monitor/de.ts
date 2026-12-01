@@ -5,7 +5,7 @@ import type monitorPtBR from './pt-BR';
 const monitor = {
   'monitor.tab': 'Überwachung',
   'monitor.hint':
-    'Fehler von Server und Browser (gleiche werden zusammengefasst), die Live-Kanäle der Partien und der laufende Prozess. Aktualisiert alle 15 s. Die Warnung, dass die Seite down ist, kommt von GitHub (Issue „Site fora do ar“).',
+    'Fehler von Server und Browser (gleiche werden zusammengefasst), die Live-Kanäle der Partien und der laufende Prozess. Aktualisiert alle 15 s. Die Warnung, dass die Seite down ist, kommt von UptimeRobot.',
   'monitor.testServer': 'Serverfehler auslösen',
   'monitor.testBrowser': 'Browserfehler auslösen',
   'monitor.testServerDone': 'Serverfehler ausgelöst. Er erscheint in der Liste unten.',

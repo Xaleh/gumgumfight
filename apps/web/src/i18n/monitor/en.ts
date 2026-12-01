@@ -5,7 +5,7 @@ import type monitorPtBR from './pt-BR';
 const monitor = {
   'monitor.tab': 'Monitoring',
   'monitor.hint':
-    'Server and browser errors (identical ones are grouped), the live match channels and the running process. Refreshes every 15 s. The site-down alert comes from GitHub (issue "Site fora do ar").',
+    'Server and browser errors (identical ones are grouped), the live match channels and the running process. Refreshes every 15 s. The site-down alert comes from UptimeRobot.',
   'monitor.testServer': 'Force a server error',
   'monitor.testBrowser': 'Force a browser error',
   'monitor.testServerDone': 'Server error forced. It shows up in the list below.',

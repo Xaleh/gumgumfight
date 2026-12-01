@@ -2177,7 +2177,7 @@ importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/h
 | Banco | `~gumgum/apps/gumgumfight/shared/gumgum.db`; backup diário 04:15 (7 cópias) |
 | Logs | `pm2 logs gumgumfight` (Fastify com logger JSON em produção) |
 
-### Monitoramento (`monitor/`, `apps/web/src/monitor.ts`, `.github/workflows/uptime.yml`)
+### Monitoramento (`monitor/`, `apps/web/src/monitor.ts`)
 
 - **Erros do servidor**: hook `onError` do Fastify (exceção numa rota que vira 5xx; a resposta não muda) e
   `watchProcess` (exceções sem tratamento). **Do navegador**: `installMonitor()` no `main.tsx` escuta `error` e
@@ -2193,12 +2193,11 @@ importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/h
   token; espectador: sala + IP) em até 2 min. Totais desde que o processo subiu em memória; por hora em
   `monitor_sse_hours`, somados a cada minuto e no `onClose`.
 - **Painel**: Administração → Monitoramento (`components/Monitor.tsx`), atualiza a cada 15 s.
-- **Site fora do ar**: o workflow **Site no ar** roda no GitHub a cada 5 min (de fora da VPS, então pega também a VPS
-  inteira fora). 3 falhas seguidas em `/api/health` (`UPTIME_URL` troca o endereço) → issue "Site fora do ar"
-  (rótulo `site-fora-do-ar`, atribuída ao dono; o run fica vermelho só nessa primeira vez) e, com o secret
-  `ALERT_WEBHOOK_URL`, um POST para Discord/Slack (`{content, text}`) ou ntfy.sh (texto). Na volta: comentário com o
-  tempo fora e a issue fechada. *Run workflow* com uma `url` que falha simula a queda. Complementa o
-  `gumgum-watchdog` da VPS (que reinicia o Nginx, mas não avisa ninguém).
+- **Site fora do ar**: o monitor "GumGum Fight (site)" no **UptimeRobot** (serviço externo, plano gratuito,
+  configurado na conta do UptimeRobot, fora deste repositório) faz um GET em `https://gumgumfight.app/api/health` a
+  cada 5 min, de fora da VPS (então pega também a VPS inteira fora), e avisa por e-mail ao dono da conta. Complementa
+  o `gumgum-watchdog` da VPS (que reinicia o Nginx, mas não avisa ninguém). Não há workflow de monitoramento no
+  GitHub Actions: o agendamento (`schedule`) de 5 min rodava só 2 ou 3 vezes por dia.
 
 ### Servidor que já roda outros apps (alternativa)
 
