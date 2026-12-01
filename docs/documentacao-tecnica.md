@@ -1987,9 +1987,10 @@ Ferramentas de mesa (só quem gerencia; cada ação vai para o log do servidor):
 ### Kit de divulgação
 
 Com o torneio `finished`, quem gerencia abre "Kit de divulgação" e baixa as peças para redes sociais, em
-1080×1350 (feed/carrossel) ou 1080×1920 (stories): campeão, campanha do campeão (uma linha por rodada; por jogo, um
-selo verde se o campeão venceu o jogo e vermelho se perdeu, com o dado e W/L (venceu ou perdeu o sorteio; só nos jogos
-com sorteio) e a curva de DON!! em que jogou, ímpar começando ou par em segundo), decklists do top 4 (arte das cartas, líder primeiro, depois por custo, quantidade em selo e código), pizza
+1080×1350 (feed/carrossel) ou 1080×1920 (stories): campeão, campanha do campeão (uma linha por rodada; fundo puxando
+para a cor do resultado da série; por jogo, uma linha com três selinhos: o dado, aceso se o campeão venceu o sorteio e
+translúcido se perdeu (só nos jogos com sorteio), a curva de DON!! em que jogou, ímpar começando ou par em segundo, e
+W/L verde ou vermelho com o resultado do jogo; a série melhor de 3 empilha os jogos e ganha altura), decklists do top 4 (arte das cartas, líder primeiro, depois por custo, quantidade em selo e código), pizza
 dos líderes do top 8 (só com mais de 8 inscritos) e de todos os inscritos (fatias com a arte do líder). Cada peça sai
 em PNG; "Baixar tudo" gera um ZIP numerado na ordem do carrossel e "Baixar PDF", um A4 com uma peça por página.
 
