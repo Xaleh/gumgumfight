@@ -826,8 +826,15 @@ espectadores seguem para a partida nova.
   torneio vale o atraso escolhido pelo streamer, até nenhum (as mãos saem ao vivo). A decisão é do organizador: serve
   para eventos em que os jogadores não assistem à live durante a partida. Salas privadas continuam com o mínimo de 1 min.
 - **Interagir assistindo:** quem assiste toca numa carta à vista para ampliá-la e ler o efeito (no computador, passar
-  o mouse mostra a carta no painel lateral), abre o descarte dos dois jogadores e o histórico, e o botão **Chat** da
+  o mouse mostra a carta no painel lateral), abre o descarte dos dois jogadores e o histórico, e o botão **Balões** da
   faixa do espectador esconde ou mostra as mensagens e emotes dos jogadores só para si (lembrado no navegador).
+- **Chat dos espectadores:** quem assiste conversa numa aba **Chat** do painel lateral (no celular, uma folha aberta
+  pelo botão 💬 ao lado do histórico), com a conta das mensagens novas no botão e na aba. Qualquer espectador lê;
+  para escrever é preciso entrar com a conta, e a mensagem sai com o nome do perfil e a mini logo do bando. **Os
+  jogadores não veem essa conversa** (nem a conta que joga a partida aberta em outra aba, que também não escreve),
+  para ninguém comentar a mão de um para o outro. As mensagens têm até 200 caracteres, com palavrões censurados e o
+  mesmo ritmo do chat da partida; quem chega no meio recebe as 50 últimas, e na mesa atrasada (com as mãos) a conversa
+  chega com o mesmo atraso da mesa. Nada fica gravado: a conversa é de cada partida e some com a sala.
 - **Modo transmissão (OBS, Streamer, Organizador e Admin):** em **Assistir partidas**, o painel **Modo transmissão** cria um link
   secreto (`/?transmissao=<chave>`) para colocar no OBS como **Fonte de navegador** (1920 × 1080). A fonte do OBS não
   tem o login do Google: a chave faz esse papel, só para assistir. Cada partida da lista ganha o botão **📡 Transmitir**,
@@ -1641,7 +1648,7 @@ a linha errada contra o servidor), mas só com cartas que existem no repositóri
   No turno do oponente, ficam apagados os Personagens dele que entraram em campo neste turno e não atacam nele; os
   com [Rush] (ou [Rush: Character]) seguem normais, porque ainda podem atacar.
 - **Mão cheia (mouse):** a carta erguida é a da faixa sob o ponteiro, então andar com o mouse pela mão passa por todas
-  as cartas, uma a uma. Na mesa larga, com a mão no canto, o leque abre por cima da mesa enquanto o mouse está nele.
+  as cartas, uma a uma. Na mesa em pé com a mão na lateral, o leque abre por cima da mesa enquanto o mouse está nele.
   "Ver mão" continua abrindo a mão inteira em tamanho grande.
 - **Animações** (Configurações ou menu da partida): **Completas**, **Suaves** (as cartas só vão de um lugar ao outro,
   sem as paradas no centro da mesa nem a faixa animada de troca de turno) ou **Desligadas**. Fora da mesa, só as
@@ -2090,10 +2097,14 @@ partida é jogada na sala do torneio, o resultado entra sozinho e o torneio term
 com ingresso** (`e2e/tickets.spec.ts`: a loja cadastrada pelo organizador, o aviso de pedido pago mandado pelo teste
 com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso repassado por código). A mesa também
 é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa
-carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. O gibi das
+carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. Os três
+modelos da mesa em pé do desktop também (`e2e/board-layout.spec.ts`): em cada um, nenhuma zona sai da tela nem da
+própria metade, e o modelo se troca pelo menu da partida. O gibi das
 lições sem mesa do tutorial também (`e2e/tutorial.spec.ts`): virar a página pelo botão e puxando a ponta. E a tela
 virando como página ao entrar e sair das seções do menu (`e2e/screen-turn.spec.ts`). E o painel do desafio do dia no
-celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). E os bandos com a liga
+celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). E o chat de quem assiste
+(`e2e/spectator-chat.spec.ts`): dois espectadores conversando na aba do painel, a conta das mensagens novas e os
+jogadores sem a conversa. E os bandos com a liga
 (`e2e/league.spec.ts`): o capitão cria o bando, o amigo entra pelo convite, o admin cria a liga e dá pontos, e a
 classificação aparece com a mini logo na frente do nome; a mini logo na faixa do nome numa partida online, o convite de
 amigo para o bando, o pódio de uma liga encerrada e o troféu no perfil; a liga de loja com o torneio da semana salvo

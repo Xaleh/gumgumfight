@@ -109,6 +109,10 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   bounty de quem venceu sobe (`/api/players/me`).
 - Os dois são `@iphone` desde 2026-11-27. Ficavam só no desktop por causa do arranjo da mesa no celular e da queda do
   WebKit (acima); os passos (`e2e/support/online.ts`) valem para os dois arranjos sem mudança.
+- `spectator-chat.spec.ts` (2026-12-01), chat de quem assiste: dois jogadores numa partida da fila, uma conta e um
+  navegador sem login assistindo. A conta escreve na aba **Chat** do painel; o outro vê a conta das mensagens novas no
+  botão do canto e na aba, lê a conversa e o convite para entrar (sem campo de texto); quem chega depois recebe a
+  conversa; na mesa dos jogadores não há o botão nem as mensagens. `@iphone`: a conversa na folha do celular.
 
 ### Fase 3 — Torneio: criar e jogar ✅
 

@@ -165,6 +165,9 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
                     <b className="admin-user-name">{u.name ?? t('admin.googleAccount')}</b>
                   </span>
                   <div className="admin-user-body">
+                    <span className="admin-user-nick small" title={u.nickname ?? undefined}>
+                      <span className="muted">{t('admin.nickname')}</span> {u.nickname ? <b>{u.nickname}</b> : <span className="muted">{t('admin.noNickname')}</span>}
+                    </span>
                     {u.email && (
                       <span className="admin-user-email muted small" title={u.email}>
                         {u.email}

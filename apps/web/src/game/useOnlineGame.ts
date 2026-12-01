@@ -1,6 +1,6 @@
 import type { Action, CardDef, GameState, LogEntry, PlayerId } from '@gumgum/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, type CoachEntry, errorMessage, type OnlineRoomInfo, type OnlineSeat, type WatchTarget } from '../api';
+import { api, ApiError, type CoachEntry, errorMessage, type OnlineRoomInfo, type OnlineSeat, type SpectatorMessage, type WatchTarget } from '../api';
 import { t } from '../i18n';
 
 /** Mensagem de erro de uma resposta do servidor: o `errorCode` traduzido, se o dicionário o conhece; senão o `error` que veio. */
@@ -87,6 +87,20 @@ const ACTIVITY_EVERY_MS = 20_000;
 /** Quantas mensagens do chat ficam no histórico do painel. */
 const CHAT_HISTORY = 50;
 
+/** Quantas mensagens do chat de quem assiste ficam na conversa deste navegador. */
+export const SPECTATOR_CHAT_KEEP = 100;
+
+/**
+ * Junta mensagens à conversa de quem assiste: cada uma entra uma vez só (ao reconectar a sala manda a conversa
+ * de novo, e a própria mensagem chega pela resposta do envio e pelo canal), na ordem em que foram escritas.
+ */
+export function mergeSpectatorChat(list: SpectatorMessage[], more: SpectatorMessage[]): SpectatorMessage[] {
+  const byId = new Map(list.map((m) => [m.id, m]));
+  for (const m of more) if (!byId.has(m.id)) byId.set(m.id, m);
+  if (byId.size === list.length) return list;
+  return [...byId.values()].sort((a, b) => a.id - b.id).slice(-SPECTATOR_CHAT_KEEP);
+}
+
 /** Revanche: a sala nova (espectadores recebem só o id e seguem assistindo). */
 export interface RematchTarget {
   roomId: string;
@@ -124,6 +138,14 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
   const [chatBubbles, setChatBubbles] = useState<ChatMessage[]>([]);
   /** Bot do Time: as explicações das jogadas do bot (painel do treinador), na ordem das jogadas. */
   const [coach, setCoach] = useState<CoachEntry[]>([]);
+  /** Espectador: a conversa de quem assiste (a sala manda as últimas mensagens a quem chega e as novas quando saem). */
+  const [spectatorChat, setSpectatorChat] = useState<SpectatorMessage[]>([]);
+  /**
+   * A última mensagem que já estava na conversa quando este navegador chegou (0 = ainda não veio, ou não havia):
+   * o que veio antes não conta como mensagem nova.
+   */
+  const [spectatorChatFrom, setSpectatorChatFrom] = useState(0);
+  const spectatorChatBegun = useRef(false);
   /**
    * Jogador: silenciar o oponente só nesta partida (a configuração geral fica em Configurações).
    * Espectador: silenciar o chat dos dois jogadores só para si (lembrado neste navegador).
@@ -212,6 +234,18 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
         setChat((list) => [...list.slice(-(CHAT_HISTORY - 1)), msg]);
         setChatBubbles((list) => [...list.filter((x) => x.seat !== m.seat), msg]);
         setTimeout(() => setChatBubbles((list) => list.filter((x) => x.key !== key)), 5000);
+      });
+      // Chat de quem assiste: `spectatorChatLog` traz a conversa até ali, a cada conexão; `spectatorChat`, cada mensagem nova.
+      es.addEventListener('spectatorChatLog', (e) => {
+        const log = JSON.parse((e as MessageEvent).data) as SpectatorMessage[];
+        if (!spectatorChatBegun.current && log.length) setSpectatorChatFrom(log[log.length - 1].id);
+        spectatorChatBegun.current = true;
+        setSpectatorChat((list) => mergeSpectatorChat(list, log));
+      });
+      es.addEventListener('spectatorChat', (e) => {
+        spectatorChatBegun.current = true;
+        const m = JSON.parse((e as MessageEvent).data) as SpectatorMessage;
+        setSpectatorChat((list) => mergeSpectatorChat(list, [m]));
       });
       es.addEventListener('dice', (e) => {
         const t = JSON.parse((e as MessageEvent).data) as DiceThrow;
@@ -360,6 +394,20 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     (text: string) => api.online.chat(seat.roomId, seat.token, text).catch((e) => setError(errorText(e))),
     [seat.roomId, seat.token],
   );
+  /** Espectador: manda uma mensagem no chat de quem assiste. Falha com o motivo já no idioma da interface. */
+  const sendSpectatorChat = useCallback(
+    async (text: string) => {
+      try {
+        const sent = await api.online.spectatorChat(seat.roomId, text);
+        spectatorChatBegun.current = true;
+        // Na mesa atrasada o canal só entrega a mensagem depois do atraso: quem escreveu já a vê.
+        setSpectatorChat((list) => mergeSpectatorChat(list, [sent]));
+      } catch (e) {
+        throw new Error(errorText(e));
+      }
+    },
+    [seat.roomId],
+  );
   const sendDice = useCallback(
     (vx: number, vy: number) => {
       if (!watching) void api.online.dice(seat.roomId, seat.token, vx, vy).catch(() => undefined);
@@ -418,6 +466,9 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     coach,
     ended,
     imHere,
+    spectatorChat,
+    spectatorChatFrom,
+    sendSpectatorChat,
   };
 }
 

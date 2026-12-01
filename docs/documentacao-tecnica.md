@@ -626,7 +626,8 @@ de todas as rotas e o `SseMetrics` que vai para as rotas online e do Yonko; ver 
   assento). O chat (`Room.chat`) limpa o texto (sem controle/quebras, até 120 caracteres) e censura palavrões em PT/EN
   (`online/profanity.ts`: palavra inteira, sem acentos, com trocas de letra por número/símbolo, repetição e soletrado) antes
   de repassar; nada fica gravado. As regras do texto e do ritmo ficam em `online/chat-rules.ts` (`chatText`, `chatPace`)
-  e valem também para o chat do lobby do torneio (até 240 caracteres, por conta e por torneio; ver "Chat do lobby").
+  e valem também para o chat do lobby do torneio (até 240 caracteres, por conta e por torneio; ver "Chat do lobby") e
+  para o chat de quem assiste (até 200 caracteres, por conta e por sala; ver "Chat de quem assiste").
 - **Tetos de salas** (`online/lobby.ts`, `DEFAULT_LIMITS`, conferidos em `lobby.admit` antes de criar sala, entrar numa,
   entrar na fila ou abrir treino contra o bot): 400 salas ativas no servidor (`ONLINE_MAX_ROOMS`, 503 acima), 100 salas de
   bot (`ONLINE_MAX_BOT_ROOMS`, 503; o menu cai para o treino no navegador), 16 salas ou lugares na fila por IP ao mesmo tempo (429) e 60 criações por IP a cada
@@ -780,33 +781,43 @@ configuração `replayCues` ("Cliques no replay", em `settings.tsx`; também na 
 
 ### Layout da mesa (desktop)
 
-No PC (`wide`, ≥ 1000 px) quem joga escolhe a mesa em Configurações › Layout da mesa (`boardStyle`, em
-`settings.tsx`). O padrão é a **mesa clássica** (`classic`): a `Board.tsx` deitada (`[data-landscape]`), cada lado
-numa faixa só (você = Vida · Stage · Líder · Deck, os cinco Personagens, os DON!!; o oponente espelhado), a mão
-embaixo e o painel lateral com a carta em detalhe e o histórico. Ela não tem ajustes. A outra é a **mesa larga**
-(`custom`, `WideBoard.tsx`), montada bloco a bloco. Celular, tutorial, transmissão, replay embutido e visão do
-Streamer ficam sempre com a `Board.tsx`. `parseStyle` lê a escolha salva; quem salvou as configurações quando a mesa
-larga era a única do desktop só continua nela se tinha mexido no layout (quem estava no padrão volta à clássica).
+No PC (`wide`, ≥ 1000 px) quem joga escolhe a mesa em Configurações › Layout da mesa, entre **quatro modelos prontos**
+(`boardStyle`, em `settings.tsx`; tipos e medidas em `game/boardLayout.ts`). Não há ajustes por bloco: cada modelo tem
+proporções fixas, conferidas para nenhuma zona sair da tela nem da própria área. Celular, tutorial, transmissão,
+replay embutido e visão do Streamer ficam sempre com a `Board.tsx`.
 
-Na mesa larga, cada metade tem os
-Personagens (com a Vida numa coluna ao lado), a fileira do Líder (área de custo dos DON!!, Stage, Deck, Descarte) e,
-se o jogador quiser, uma fileira de DON!! própria; as mãos ficam nos cantos, fora da mesa, e o hover de carta e o
-histórico moram no painel lateral ou nas laterais da mesa. O que fica onde, e de que tamanho, é o `boardLayout` das
-configurações (`game/boardLayout.ts`): dez blocos (DON!!, mão, Vida, Líder, Stage, Descarte, deck de DON!!, Deck,
-histórico, hover), cada um com tamanho (P · M · G = 0,8× · 1× · 1,25×), posição por encaixe e, nos dois de que o jogo
-não depende (histórico e hover), se aparece. `parseLayout` valida campo a campo o que está salvo; `effectiveLayout`
-aplica as regras de conflito (se o histórico ou o hover está no painel, o outro "ao lado da mesa" entra nele; com a
-fileira de DON!! abaixo do Líder a mão não fica embaixo da mesa); `measureLayout` estima `rows`/`cols` em larguras de
-carta e o CSS faz `--cw = min((altura - fixa) / rows, largura / cols, 150px)`, então nada sai da tela; a mesa ainda mede
-a própria caixa depois de renderizar e aperta a conta se algo passou (até três vezes). O markup das zonas é o mesmo da
-mesa em coluna (`LifeZone`, `DonRow`, `DeckPile`... exportados de `Board.tsx`), então as animações (`data-anchor`), a
-seta de ataque e o arrasto (`data-drop`, `.don-row.bottom`, `.hand.bottom`) não mudam. A tela de personalização
-(`BoardLayoutEditor.tsx`, em Configurações › Layout da mesa › Personalizar e no menu da partida) mostra a prévia viva
-(a própria partida, ou uma de exemplo montada com `createScenario` a partir do primeiro deck pronto) e, nas
-predefinições, a **Clássica** e as quatro da mesa larga (Mesa larga, Compacta, Cartas grandes, Mesa aberta). Com a
-clássica escolhida não há cartões de bloco, só o botão que leva à mesa larga; nela, um cartão por bloco, e as opções
-que outra escolha bloqueia ficam desabilitadas com o motivo no `title`. "Restaurar padrão" volta à mesa clássica (o
-layout da mesa larga fica guardado para quando a pessoa voltar a ela).
+1. **Clássica** (`classic`, o padrão e a identidade do app): a `Board.tsx` deitada (`[data-landscape]`), cada lado
+   numa faixa só (você = Vida · Stage · Líder · Deck, os cinco Personagens, os DON!!; o oponente espelhado), a mão
+   embaixo e o painel lateral com a carta em detalhe e o histórico.
+2. **Em pé** (`upright`): a mesa em pé (`UprightBoard.tsx`), como um playmat. Cada metade tem três fileiras: os cinco
+   Personagens; a do Líder (Líder na coluna do meio, Stage ao lado); e a de DON!! (deck de DON!!, área de custo com
+   os dez DON!! lado a lado, Descarte). A Vida ocupa uma ponta, na altura das duas primeiras fileiras; na outra ponta
+   ficam os contadores de DON!! e o Deck. O oponente é a mesma mesa girada 180°. A sua mão fica embaixo de tudo, num
+   leque cortado pela borda da tela (a carta sob o mouse sobe inteira), e a ponta da mão do oponente em cima; as
+   faixas dos jogadores ficam junto das mãos e o painel lateral é o mesmo da clássica.
+3. **Líder à frente** (`leader`): a mesma, com a fileira do Líder (Líder, Stage e Deck) junto do centro da mesa e os
+   Personagens atrás dela, nas duas metades (`.leader-front` troca as duas fileiras na grade).
+4. **Mão na lateral** (`side`): a mesma mesa, com a sua mão no canto de baixo à esquerda e a do oponente no canto de
+   cima à direita, fora da mesa. A carta em detalhe fica na lateral esquerda (acima da sua mão) e o histórico na
+   direita (abaixo da mão do oponente); não há painel lateral (`hasSidePanel`). Com muitas cartas, o leque do canto
+   abre por cima da mesa enquanto o mouse está nele.
+
+`uprightModel(style)` diz o que muda entre os três modelos da mesa em pé (`hand`: `bottom` ou `corner`;
+`leaderFront`). `measureUpright` dá `rows`/`cols` em larguras de carta e as folgas fixas em px, e o CSS faz
+`--cw = min((altura - fixedPx) / rows, (largura - fixedW) / cols, 150px)`: a altura é o que limita o tamanho das
+cartas (a mesa tem 10 cartas de largura e cada metade 4,39 de altura; ver `UPRIGHT`, com os mesmos números do CSS
+`.up-*`). A mesa ainda mede a própria caixa depois de renderizar e aperta a conta se algo passou (até quatro vezes),
+sem `scrollHeight` (que contaria a carta erguida da mão). Com a mão embaixo, numa janela estreita a mesa cede o lugar
+dos botões do canto (menu, histórico, Auto) indo um pouco para a direita. O markup das zonas é o mesmo da mesa
+clássica (`LifeZone`, `DonRow`, `DeckPile`... exportados de `Board.tsx`), então as animações (`data-anchor`), a seta de
+ataque e o arrasto (`data-drop`, `.don-row.bottom`, `.hand.bottom`) não mudam.
+
+A tela de escolha (`BoardLayoutEditor.tsx`, em Configurações › Layout da mesa e no menu da partida) mostra a prévia
+viva (a própria partida, ou uma de exemplo montada com `createScenario` a partir do primeiro deck pronto) e um cartão
+por modelo, com o desenho dele (`ModelThumb`); a escolha só vale ao salvar. `parseStyle` lê o que está salvo: um valor
+desconhecido volta à clássica, e quem tinha a mesa montada bloco a bloco de antes (`custom`, com o `boardLayout` dos
+blocos) passa ao modelo mais parecido (a mão embaixo da mesa vira **Em pé**; senão, **Mão na lateral**). O teste
+`e2e/board-layout.spec.ts` abre uma partida em cada modelo e falha se alguma zona sair da tela ou da própria metade.
 
 ### Partida online e espectador
 
@@ -1531,6 +1542,8 @@ Plano e fases em [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md).
 | `presence` | `{connected: [bool, bool], spectators}` | alguém conecta/desconecta |
 | `emote` | `{seat, emote}` | emote de um jogador (lista fixa de 8) |
 | `chat` | `{seat, text}` | mensagem do chat já censurada (todas as conexões, espectadores também) |
+| `spectatorChat` | `{id, userId, name, crew, text, at}` | mensagem do chat de quem assiste (só espectadores; nunca os assentos) |
+| `spectatorChatLog` | lista de mensagens | ao conectar como espectador: as últimas mensagens do chat de quem assiste |
 | `dice` | `{seat, vx, vy}` | lançamento do dado do sorteio (só animação) |
 | `rematch` | `{roomId, token?}` | revanche aceita (espectador recebe só o `roomId`) |
 | `closed` | `{}` | sala cancelada/expirada (não reconectar) |
@@ -1577,7 +1590,7 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
   (`lates`: estado + quantas ações aplicadas + fila de eventos + timer), criada quando chega o primeiro espectador com
   aquele atraso (`createGame` + as ações com instante ≤ agora − atraso) e descartada quando sai o último. Um
   `setTimeout` aplica cada ação quando ela completa o atraso, e cada uma vira um `state` (as animações acompanham).
-  Emotes, chat, dados do sorteio e o aviso de revanche ficam em `recentEvents` (últimos 10 min, só em memória) e na
+  Emotes, chat (o da partida e o de quem assiste), dados do sorteio e o aviso de revanche ficam em `recentEvents` (últimos 10 min, só em memória) e na
   fila de cada mesa, e saem com o mesmo atraso, depois das ações que vieram antes deles. No `room` dessa conexão,
   `status`, `result`, `rematch` e o relógio (`lateClock`, refeito da `timeline`) são os daquele momento, e `delay` é
   o atraso (0 ao vivo). As mãos dos dois só saem da mesa atrasada. Sala gravada sem `timeline` (de antes do campo, ou
@@ -1604,8 +1617,23 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
   pelos primeiros bytes). A logo é da conta e **só aparece na tela dela**: `User.playmatLogo` vem em `/api/auth/me`
   (null sem logo ou sem o perfil; a imagem fica guardada se o perfil voltar) e a `Table` põe a classe `custom-logo`
   e a variável `--lat-logo` na mesa lateral. Os outros espectadores e o replay embutido seguem com a padrão.
-- **Espectador no app**: amplia cartas à vista, abre o descarte e o histórico; o botão **Chat** da faixa do espectador
+- **Espectador no app**: amplia cartas à vista, abre o descarte e o histórico; o botão **Balões** da faixa do espectador
   silencia o chat dos jogadores só para ele (`localStorage.gumgum.watchChatOff`).
+- **Chat de quem assiste** (`Room.spectatorSay`, `POST /api/online/rooms/:id/spectator-chat { text }` → 201 com a
+  mensagem): uma conversa só entre os espectadores da sala. Ler é de qualquer espectador, pelo canal `/watch`; escrever
+  pede a conta (401 `loginRequired`), e o nome é o do perfil público (`ensurePlayer`), com a mini logo do bando da hora.
+  **Os assentos nunca recebem** os eventos `spectatorChat*` (`Room.hears`), nem a conexão de espectador da conta que
+  joga a sala ou a tela de transmissão (`Connection.noSpectatorChat`, marcado na rota `/watch`); a conta que joga
+  também não escreve (403 `spectatorChatOwnMatch`). Motivo: quem assiste vendo as mãos comentaria a mão de um para o
+  outro. O texto e o ritmo são os de `online/chat-rules.ts` (até `SPECTATOR_CHAT_MAX_LENGTH` = 200, por conta e por
+  sala). A sala guarda as últimas `SPECTATOR_CHAT_HISTORY` (50) mensagens em memória (`spectatorLog`, nada no banco) e
+  as manda a quem chega (`spectatorChatLog`); o `id` é único e crescente (parte do instante da mensagem), então o
+  navegador junta o que chega duas vezes (`mergeSpectatorChat`, em `useOnlineGame.ts`). As mensagens passam por
+  `emit`, como o chat da partida: ao vivo na hora e, na mesa atrasada, depois do atraso dela (quem chega atrasado
+  recebe em `spectatorChatLog` só o que a mesa dele já mostrou); quem escreveu vê a própria mensagem na hora, pela
+  resposta do envio. No web: `components/table/SpectatorChat.tsx` (a conversa e `useSpectatorChatUnread`, a conta das
+  mensagens novas), a aba `chat` do painel de quem assiste (`TableSidePanels.tsx`, `Panel` em `table/shared.ts`) e, na
+  tela estreita, a folha `chat` (`Sheet`). A conversa é por sala: na revanche e no jogo seguinte de uma série, recomeça.
 - Limite **100 espectadores por sala** (429 acima). Espectadores não se identificam: entram só como número.
 - Na revanche de sala privada, os espectadores seguem para a sala nova automaticamente.
 - Cada espectador recebe o **mesmo volume** de dados que um jogador (um `state` completo por ação, ~9,5 KB), mas o
@@ -2544,6 +2572,7 @@ Quem chama, na coluna da direita:
 | POST | `/api/online/bot` | Treino contra o bot transmitido (`{ deckId, botDeckId \| random, format, first?, level?, personality? }`) | Sessão |
 | GET | `/api/online/rooms/:id/events?t=` | Canal SSE do jogador | Assento |
 | POST | `/api/online/rooms/:id/{action,dice,emote,chat,focus,rematch,leave}` | Ação, dado, emote, chat (censurado), presença, revanche, sair | Assento |
+| POST | `/api/online/rooms/:id/spectator-chat` | Mensagem no chat de quem assiste (`{ text }`, censurado; os jogadores da sala não escrevem nem leem) | Sessão |
 | GET | `/api/online/rooms/:id/replay` | Replay completo da sala (depois do fim; nunca de torneio) | Pública |
 | GET | `/api/online/live` · `/api/online/watch/:code` · `/api/online/rooms/:id` | Partidas para assistir; sala privada pelo código; resumo de uma sala | Pública |
 | GET | `/api/online/rooms/:id/watch?hands=1` · `?k=` · `?judge=1` | Canal SSE do espectador (`hands`: mesa atrasada com as mãos; `k`: tela de transmissão; `judge`: o Judge vê as mãos ao vivo) | Pública; `hands`: Streamer; `k`: chave; `judge`: Judge |

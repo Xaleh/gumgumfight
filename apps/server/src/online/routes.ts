@@ -589,7 +589,12 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
   });
 
   /** Abre o canal SSE de uma conexão (jogador ou espectador) com a sala. */
-  const stream = (req: FastifyRequest, reply: FastifyReply, room: Room, init: Pick<Connection, 'seat' | 'hands' | 'coach'>) => {
+  const stream = (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    room: Room,
+    init: Pick<Connection, 'seat' | 'hands' | 'as' | 'delay' | 'judge' | 'coach' | 'noSpectatorChat'>,
+  ) => {
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, {
@@ -751,7 +756,28 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
       view = { hands: true, delay: handsDelayFor(db, account!.id, room) };
     }
     if (room.spectators >= MAX_SPECTATORS) return reply.code(429).send(fail('tooManySpectators', 'Esta partida já tem espectadores demais.'));
-    stream(req, reply, room, { seat: null, ...view });
+    // O chat de quem assiste não vai para a tela de transmissão (que não o mostra) nem para quem joga esta partida.
+    const noSpectatorChat = req.query.k !== undefined || room.isPlayer(viewerHash(req), user(req)?.id ?? null);
+    stream(req, reply, room, { seat: null, ...view, ...(noSpectatorChat ? { noSpectatorChat } : {}) });
+  });
+
+  /**
+   * Chat de quem assiste (a aba "Chat" do painel do espectador): uma conversa só entre os espectadores da
+   * partida. Ler é de qualquer espectador (as mensagens chegam pelo canal `/watch`); escrever pede a conta,
+   * que dá o nome à mensagem. Quem joga a partida não escreve nem lê: ver `Room.spectatorSay`.
+   */
+  app.post<{ Params: { id: string }; Body: { text?: unknown } }>('/api/online/rooms/:id/spectator-chat', async (req, reply) => {
+    const room = watchable(req.params.id);
+    if (!room || room.status === 'waiting') return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+    const account = user(req);
+    if (!account) return reply.code(401).send(fail('loginRequired', 'Entre com a conta Google.'));
+    const owner = accountOwnerKey(account.id);
+    if (room.isPlayer(owner, account.id)) {
+      return reply.code(403).send(fail('spectatorChatOwnMatch', 'Você está jogando esta partida: o chat de quem assiste é só dos espectadores.'));
+    }
+    // O nome é o do perfil público (o mesmo que aparece na mesa quando a conta joga).
+    const r = room.spectatorSay({ userId: account.id, name: ensurePlayer(db, owner).name, crew: crewBadgeOf(db, account.id) }, req.body?.text);
+    return r.ok ? reply.code(201).send(r.message) : reply.code(r.code).send(refused(r));
   });
 
   // ---------------------------------------------------------------- modo transmissão

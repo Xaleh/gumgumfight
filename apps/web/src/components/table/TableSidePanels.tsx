@@ -1,16 +1,17 @@
 // Os painéis ao lado da mesa no desktop: o treinador da lição, o histórico da transmissão, o painel do Streamer
-// (histórico, partidas, decklist) e o de quem joga (histórico, a própria decklist, o treinador do bot).
+// (histórico, chat de quem assiste, partidas, decklist) e o de quem joga (histórico, a própria decklist, o treinador do bot).
 
 import type { CardData, CardDef } from '@gumgum/engine';
 import type { CoachEntry, LiveRoom, RoomDecks } from '../../api';
-import type { EffectiveLayout } from '../../game/boardLayout';
 import type { CoachMark } from '../../game/botReport';
+import type { OnlineGame } from '../../game/useOnlineGame';
 import { useT } from '../../i18n';
 import { CoachPanel } from '../CoachPanel';
 import type { TableGame, TableKind, TableTutorial } from '../GameScreen';
 import { DeckListPanel, DeckPanel, MatchesPanel } from '../StreamerPanel';
 import { CardDetail } from './CardZoom';
 import { LogPanel } from './LogPanel';
+import { SpectatorChat } from './SpectatorChat';
 import type { Panel } from './shared';
 import type { ExitTo } from './Table';
 
@@ -26,6 +27,8 @@ export function TableSidePanels({
   shownPanel,
   setPanel,
   spectator,
+  spectatorChat,
+  chatNew,
   onExit,
   exitTo,
   bare,
@@ -41,8 +44,6 @@ export function TableSidePanels({
   coachReport,
   toggleMark,
   updateMark,
-  wideBoard,
-  layout,
 }: {
   game: TableGame;
   kind: TableKind;
@@ -57,6 +58,9 @@ export function TableSidePanels({
   shownPanel: Panel;
   setPanel: (p: Panel) => void;
   spectator?: { roomId?: string; onSwitchRoom?: (room: LiveRoom) => void };
+  /** Quem assiste: a partida, para a aba do chat dos espectadores, e quantas mensagens chegaram com ela fechada. */
+  spectatorChat?: OnlineGame;
+  chatNew: number;
   onExit: () => void;
   exitTo: ExitTo;
   /** Replay embutido sem os botões de sair e de baixar. */
@@ -76,9 +80,6 @@ export function TableSidePanels({
   coachReport: string;
   toggleMark: (index: number, step: number) => void;
   updateMark: (index: number, step: number, patch: Partial<Pick<CoachMark, 'alt' | 'why'>>) => void;
-  /** Mesa larga (layout por blocos) e o layout em vigor. */
-  wideBoard: boolean;
-  layout: EffectiveLayout;
 }) {
   const { state, human } = game;
   const t = useT();
@@ -112,6 +113,16 @@ export function TableSidePanels({
               <button type="button" role="tab" aria-selected={panel === 'log'} className={panel === 'log' ? 'on' : ''} onClick={() => setPanel('log')}>
                 {t('game.log')}
               </button>
+              {spectatorChat && (
+                <button type="button" role="tab" aria-selected={panel === 'chat'} className={panel === 'chat' ? 'on' : ''} onClick={() => setPanel('chat')}>
+                  {t('spectatorChat.tab')}
+                  {chatNew > 0 && (
+                    <span className="dk-count tab-unread" aria-label={t('spectatorChat.unread', { n: chatNew })}>
+                      {chatNew > 99 ? '99+' : chatNew}
+                    </span>
+                  )}
+                </button>
+              )}
               {spectator?.onSwitchRoom && (
                 <button type="button" role="tab" aria-selected={panel === 'matches'} className={panel === 'matches' ? 'on' : ''} onClick={() => setPanel('matches')}>
                   {t('game.matches')}
@@ -128,6 +139,7 @@ export function TableSidePanels({
             </button>
           </div>
           {panel === 'log' && <LogPanel state={state} onCardZoom={setLogCard} onSearching={onLogSearching} />}
+          {panel === 'chat' && spectatorChat && <SpectatorChat online={spectatorChat} />}
           {panel === 'matches' && spectator?.onSwitchRoom && <MatchesPanel currentId={spectator.roomId ?? null} onWatch={spectator.onSwitchRoom} />}
           {panel === 'deck' && spectator?.roomId && <DeckPanel roomId={spectator.roomId} onZoom={setDeckCard} />}
         </aside>
@@ -189,8 +201,8 @@ export function TableSidePanels({
             <CoachPanel state={state} entries={coachEntries} marks={marks} report={coachReport} onToggle={toggleMark} onUpdate={updateMark} />
           ) : (
             <>
-              {(!wideBoard || (layout.hover.show && layout.hover.position === 'panel')) && <CardDetail state={state} uid={detailUid} />}
-              {(!wideBoard || (layout.log.show && layout.log.position === 'panel')) && <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} />}
+              <CardDetail state={state} uid={detailUid} />
+              <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} />
             </>
           )}
         </aside>
