@@ -1298,8 +1298,8 @@ um `nonce` aleatório, que também vai no pedido ao Google e volta dentro do ID 
 do navegador. O servidor só abre a sessão se o `nonce` do token bater com o do cookie (ou, na falta dele, o
 `g_csrf_token` do formulário com o cookie do Google): assim um site de fora não consegue entrar com outra conta no
 seu navegador. Depois redireciona de volta (só para caminhos do próprio site) com o resultado no cookie
-`gg_login_result`, que a página lê e apaga. A tela aberta (torneio, liga, estatísticas…) fica guardada na aba
-(`sessionStorage`) e volta junto. A exceção é a janela de reportar um problema na mesa, que usa o popup
+`gg_login_result`, que a página lê e apaga. Como o endereço acompanha a tela aberta (`screenRoute.ts`), a pessoa
+volta para a mesma tela (torneio, liga, estatísticas…). A exceção é a janela de reportar um problema na mesa, que usa o popup
 (`POST /api/auth/google` com o ID token) para não sair da partida.
 
 - **No primeiro login**, os decks e o perfil de estatísticas criados naquele navegador passam para a conta. Se a conta
