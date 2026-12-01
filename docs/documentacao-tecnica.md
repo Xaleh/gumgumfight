@@ -1987,13 +1987,17 @@ Ferramentas de mesa (só quem gerencia; cada ação vai para o log do servidor):
 ### Kit de divulgação
 
 Com o torneio `finished`, quem gerencia abre "Kit de divulgação" e baixa as peças para redes sociais, em
-1080×1350 (feed/carrossel) ou 1080×1920 (stories): campeão, campanha do campeão (uma linha por rodada, com play/draw
-por jogo), decklists do top 4 (arte das cartas, líder primeiro, depois por custo, quantidade em selo e código), pizza
+1080×1350 (feed/carrossel) ou 1080×1920 (stories): campeão, campanha do campeão (uma linha por rodada; por jogo, um
+selo verde se o campeão venceu o jogo e vermelho se perdeu, com o dado e W/L (venceu ou perdeu o sorteio; só nos jogos
+com sorteio) e a curva de DON!! em que jogou, ímpar começando ou par em segundo), decklists do top 4 (arte das cartas, líder primeiro, depois por custo, quantidade em selo e código), pizza
 dos líderes do top 8 (só com mais de 8 inscritos) e de todos os inscritos (fatias com a arte do líder). Cada peça sai
 em PNG; "Baixar tudo" gera um ZIP numerado na ordem do carrossel e "Baixar PDF", um A4 com uma peça por página.
 
-- **Dados:** `GET /api/tournaments/:id/recap` (`tournaments/recap.ts`; só quem gerencia, 409 antes do fim). Play/draw
-  vem de `tournament_games.stats_match_id` → `match_seats.went_first` da conta; jogos lançados pelo organizador ou por
+- **Dados:** `GET /api/tournaments/:id/recap` (`tournaments/recap.ts`; só quem gerencia, 409 antes do fim). A curva
+  vem de `tournament_games.stats_match_id` → `match_seats.went_first` da conta; o dado (`wonRoll`), do replay gravado em
+  `matches.replay`: com `firstPlayer` fixo (jogos 2+ da série, quem perdeu o anterior começa) não houve sorteio (null);
+  senão, quem venceu é o autor da primeira ação, a resposta "primeiro ou segundo?", ou, sem ela, o sorteado
+  (`matches.first_player`). Jogos lançados pelo organizador ou por
   W.O. não têm o dado e aparecem como "Resultado lançado"/"W.O.". Encerrado por `finish` → `earlyFinish` (aviso na peça).
 - **Desenho:** no navegador de quem organiza, em canvas (`apps/web/src/recap/draw.ts`), sem custo na VPS. O
   componente (`TournamentRecap.tsx`), o desenho e os geradores de ZIP e PDF (`recap/export.ts`, sem dependências:

@@ -787,11 +787,23 @@ describe('torneios: rotas', () => {
     expect(final.bestOf).toBe(3);
     const lobby = (app as unknown as { onlineLobby: Lobby }).onlineLobby;
     const who = (userId: string) => ps.find((p) => p.id === userId)!;
+    let rollSeat = -1;
+    let champSeat = -1;
     for (let g = 0; g < 2; g++) {
       const a = (await req(app, 'POST', `/api/tournaments/${t.id}/matches/${final.id}/play`, who(final.p1.userId))).json();
       const b = (await req(app, 'POST', `/api/tournaments/${t.id}/matches/${final.id}/play`, who(final.p2.userId))).json();
       const room = lobby.get(a.roomId)!;
-      await app.inject({ method: 'POST', url: `/api/online/rooms/${room.id}/action`, payload: { t: b.token, seq: 0, action: { type: 'concede', player: room.seatOf(b.token)! } } });
+      const act = (t: string, action: object) =>
+        app.inject({ method: 'POST', url: `/api/online/rooms/${room.id}/action`, payload: { t, seq: room.state!.actionCount, action } });
+      // Jogo 1: quem venceu o dado escolhe jogar em segundo (o dado e a curva ficam opostos).
+      const pending = room.state!.pending;
+      if (g === 0) {
+        expect(pending?.kind).toBe('chooseFirst');
+        rollSeat = pending!.player;
+        await act(room.seatOf(a.token) === rollSeat ? a.token : b.token, { type: 'answer', player: rollSeat, yes: false });
+        champSeat = room.seatOf(a.token)!;
+      }
+      await act(b.token, { type: 'concede', player: room.seatOf(b.token)! });
     }
     view = (await req(app, 'POST', `/api/tournaments/${t.id}/next`, org, { begin: true })).json();
     expect(view.status).toBe('finished');
@@ -821,6 +833,10 @@ describe('torneios: rotas', () => {
     expect(last.games.every((g: any) => typeof g.first === 'boolean')).toBe(true);
     // Quem perdeu o jogo 1 começa o jogo 2: o campeão estava na draw.
     expect(last.games[1].first).toBe(false);
+    // O dado só no jogo 1 (quem venceu escolheu jogar em segundo); no 2, sem sorteio.
+    expect(last.games[0].wonRoll).toBe(rollSeat === champSeat);
+    expect(last.games[0].first).toBe(rollSeat !== champSeat);
+    expect(last.games[1].wonRoll).toBeNull();
     for (const r of kit.campaign.slice(0, 2)) {
       expect(['organizer', 'bye']).toContain(r.how);
       expect(r.games).toEqual([]);

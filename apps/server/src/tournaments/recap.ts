@@ -53,8 +53,16 @@ export interface RecapGame {
   game: number;
   /** O campeão venceu este jogo (null = jogo sem vencedor). */
   won: boolean | null;
-  /** O campeão começou (na play) ou foi o segundo (na draw); null = sem o dado. */
+  /**
+   * O campeão começou (na play: curva ímpar de DON!!, 1-3-5…) ou foi o segundo (na draw: curva par,
+   * 2-4-6…); null = jogo sem gravação.
+   */
   first: boolean | null;
+  /**
+   * O campeão venceu o sorteio (o dado) deste jogo; null = sem dado (jogos 2+ da série: quem perdeu
+   * o anterior começa) ou sem gravação.
+   */
+  wonRoll: boolean | null;
 }
 
 export interface RecapRound {
@@ -130,15 +138,28 @@ const how = (m: TournamentMatch): RecapRound['how'] => {
   return (['game', 'bye', 'drop', 'noshow', 'late'] as const).find((r) => r === m.reportedBy) ?? 'organizer';
 };
 
-/** Quem começou cada jogo gravado nas estatísticas, por conta (`user:<id>`). */
-function wentFirst(db: DB, statsMatchId: number, userId: string): boolean | null {
+/**
+ * Quem começou cada jogo gravado nas estatísticas e quem venceu o dado, por conta (`user:<id>`).
+ * O dado sai do replay: com quem começa já definido pela sala (jogos 2+ da série) não houve
+ * sorteio; senão, quem venceu responde primeiro "jogar primeiro ou segundo?" (a primeira ação) e,
+ * sem essa resposta (desistência antes dela, ou salas antigas sem a escolha), o sorteado começou.
+ */
+function seatFacts(db: DB, statsMatchId: number, userId: string): Pick<RecapGame, 'first' | 'wonRoll'> {
   const r = db
     .prepare(
-      `SELECT s.went_first FROM match_seats s JOIN players p ON p.id = s.player_id
+      `SELECT s.seat, s.went_first, m.first_player,
+              json_extract(m.replay, '$.firstPlayer') AS fixed_first,
+              json_extract(m.replay, '$.actions[0].type') AS first_action,
+              json_extract(m.replay, '$.actions[0].player') AS first_actor
+       FROM match_seats s JOIN players p ON p.id = s.player_id JOIN matches m ON m.id = s.match_id
        WHERE s.match_id = ? AND p.owner_hash = ?`,
     )
-    .get(statsMatchId, `user:${userId}`) as { went_first: number } | undefined;
-  return r ? Boolean(r.went_first) : null;
+    .get(statsMatchId, `user:${userId}`) as
+    | { seat: number; went_first: number; first_player: number | null; fixed_first: number | null; first_action: string | null; first_actor: number | null }
+    | undefined;
+  if (!r) return { first: null, wonRoll: null };
+  const rollWinner = r.fixed_first !== null ? null : r.first_action === 'answer' ? r.first_actor : r.first_player;
+  return { first: Boolean(r.went_first), wonRoll: rollWinner === null ? null : rollWinner === r.seat };
 }
 
 const record = (ms: TournamentMatch[], userId: string): RecapRecord | null => {
@@ -222,7 +243,7 @@ export function buildRecap(db: DB, t: Tournament, { present, cardImages, sponsor
               .map((g) => ({
                 game: g.game,
                 won: g.winner ? g.winner === champion.userId : null,
-                first: g.statsMatchId ? wentFirst(db, g.statsMatchId, champion.userId) : null,
+                ...(g.statsMatchId ? seatFacts(db, g.statsMatchId, champion.userId) : { first: null, wonRoll: null }),
               })),
           };
         })
