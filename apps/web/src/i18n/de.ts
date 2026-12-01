@@ -2962,6 +2962,7 @@ export default {
   'errors.loginExpired': 'Anmeldung abgelaufen; versuch es noch einmal.',
   'errors.googleLoginOff': 'Die Google-Anmeldung ist auf diesem Server nicht eingerichtet.',
   'errors.googleCredentialMissing': 'Google-Anmeldedaten fehlen.',
+  'errors.loginCsrf': 'Die Anmeldung konnte in diesem Browser nicht bestätigt werden. Versuch es noch einmal.',
   'errors.googleKeysUnavailable': 'Google-Schlüssel nicht verfügbar ({status})',
   'errors.googleTokenMalformed': 'Fehlerhaftes Google-Token.',
   'errors.googleTokenBadAlg': 'Das Google-Token hat eine unerwartete Signatur.',

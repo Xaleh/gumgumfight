@@ -130,7 +130,9 @@ Se o último passo ("Verifica o site público") falhar, o app está no ar na VPS
 ## 6. Login com Google (opcional)
 
 No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), nas **Origens JavaScript
-autorizadas** do Client ID, use `https://gumgumfight.app` (o `www` e o `.cloud` redirecionam, não precisam entrar).
+autorizadas** do Client ID, use `https://gumgumfight.app` (o `www` e o `.cloud` redirecionam, não precisam entrar),
+e nas **URIs de redirecionamento autorizados**, `https://gumgumfight.app/api/auth/google/redirect` (o login volta
+do Google por ela; sem ela, o Google mostra `redirect_uri_mismatch`).
 Cadastre o Client ID na Variable `GOOGLE_CLIENT_ID` do GitHub e rode um deploy.
 
 ## 7. Apoio ao projeto (opcional)

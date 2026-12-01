@@ -1434,6 +1434,135 @@ input[type='number'] {
 #home-live-block {
   scroll-margin-top: 84px;
 }
+/* "Ao vivo agora" na coluna da direita do topo (entre os números ao vivo e o desafio do dia). */
+.hero-live {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-radius: 18px;
+  background: rgba(253, 245, 224, 0.06);
+  border: 1px solid rgba(253, 245, 224, 0.14);
+  color: var(--cream);
+}
+.hero-live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hero-live h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #e6d6b4;
+}
+.hero-live .rec-dot {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-red) 35%, transparent);
+}
+.hero-live-all {
+  min-height: 32px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--cream);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  text-decoration: underline;
+  text-decoration-color: rgba(253, 245, 224, 0.45);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.hero-live-all:hover {
+  text-decoration-color: currentColor;
+}
+.hero-live-empty {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #e6d6b4;
+}
+.live-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.live-row {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(253, 245, 224, 0.05);
+  border: 1px solid rgba(253, 245, 224, 0.1);
+  color: var(--cream);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.live-row:hover {
+  background: rgba(253, 245, 224, 0.12);
+  border-color: rgba(253, 245, 224, 0.24);
+}
+.home :is(.live-row, .hero-live-all):focus-visible {
+  outline: 3px solid #8cc8ff;
+  outline-offset: 2px;
+}
+.live-leaders {
+  display: flex;
+  flex: none;
+}
+.live-leaders .leader-art + .leader-art {
+  margin-left: -8px;
+}
+.live-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.live-info strong,
+.live-info span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-info strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+.live-info span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e6d6b4;
+}
+.eyes {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #e6d6b4;
+}
+.live-go {
+  flex: none;
+  display: grid;
+  color: rgba(253, 245, 224, 0.6);
+}
+.live-go svg {
+  transform: rotate(-90deg);
+}
 /* Desafio do dia (DailyChallenge.tsx: DailyCard) */
 .daily-card {
   flex: 1 1 auto;
@@ -2234,59 +2363,6 @@ input[type='number'] {
   border-radius: 50%;
   background: var(--brand-red);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-red) 22%, transparent);
-}
-.live-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-.live-leaders {
-  display: flex;
-  flex: none;
-}
-.live-leaders .leader-art + .leader-art {
-  margin-left: -8px;
-}
-.live-info {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.live-info strong,
-.live-info span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.live-info span {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--muted);
-}
-.eyes {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--muted);
-}
-.small-btn {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 900;
-  cursor: pointer;
-}
-.small-btn:hover {
-  background: var(--panel2);
 }
 .tour-item {
   width: 100%;

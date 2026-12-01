@@ -2960,6 +2960,7 @@ export default {
   'errors.loginExpired': 'ログインの有効期限が切れました。もう一度お試しください。',
   'errors.googleLoginOff': 'このサーバーではGoogleログインが設定されていません。',
   'errors.googleCredentialMissing': 'Googleの認証情報がありません。',
+  'errors.loginCsrf': 'このブラウザーでログインを確認できませんでした。もう一度お試しください。',
   'errors.googleKeysUnavailable': 'Googleの鍵を取得できません（{status}）',
   'errors.googleTokenMalformed': 'Googleトークンの形式が不正です。',
   'errors.googleTokenBadAlg': 'Googleトークンの署名方式が想定外です。',

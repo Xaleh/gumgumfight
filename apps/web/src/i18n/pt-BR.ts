@@ -2966,6 +2966,7 @@ const ptBR = {
   'errors.loginExpired': 'Login expirado; tente de novo.',
   'errors.googleLoginOff': 'Login com Google não configurado neste servidor.',
   'errors.googleCredentialMissing': 'Credencial do Google ausente.',
+  'errors.loginCsrf': 'Não deu para confirmar o login neste navegador. Tente de novo.',
   'errors.googleKeysUnavailable': 'Chaves do Google indisponíveis ({status})',
   'errors.googleTokenMalformed': 'Token do Google malformado.',
   'errors.googleTokenBadAlg': 'Token do Google com assinatura inesperada.',

@@ -2962,6 +2962,7 @@ export default {
   'errors.loginExpired': 'La sesión caducó; inténtalo de nuevo.',
   'errors.googleLoginOff': 'El inicio de sesión con Google no está configurado en este servidor.',
   'errors.googleCredentialMissing': 'Falta la credencial de Google.',
+  'errors.loginCsrf': 'No se pudo confirmar el inicio de sesión en este navegador. Inténtalo de nuevo.',
   'errors.googleKeysUnavailable': 'Claves de Google no disponibles ({status})',
   'errors.googleTokenMalformed': 'Token de Google mal formado.',
   'errors.googleTokenBadAlg': 'El token de Google tiene una firma inesperada.',

@@ -1060,6 +1060,7 @@ export function Menu({
                 <span>{t('menu.inQueueNow')}</span>
               </button>
             </div>
+            <LiveNow onWatch={onWatchRoom} onAll={onWatch} />
             <DailyCard onOpen={onDaily} />
           </aside>
         </div>
@@ -1276,7 +1277,6 @@ export function Menu({
         </section>
 
         <div className="home-blocks">
-          <LiveNow onWatch={onWatchRoom} onAll={onWatch} />
           <TournamentsBlock list={tournaments} onOpen={onTournaments} />
           <LeagueBlock onOpen={onLeague} onCrews={onCrews} />
           <MetaBlock onStats={onStats} />
