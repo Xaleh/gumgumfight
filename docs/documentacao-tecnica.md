@@ -2172,10 +2172,11 @@ importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/h
   token; espectador: sala + IP) em até 2 min. Totais desde que o processo subiu em memória; por hora em
   `monitor_sse_hours`, somados a cada minuto e no `onClose`.
 - **Painel**: Administração → Monitoramento (`components/Monitor.tsx`), atualiza a cada 15 s.
-- **Site fora do ar**: um monitor no **UptimeRobot** (serviço externo, configurado na conta do UptimeRobot, fora
-  deste repositório) confere o site de fora da VPS, então pega também a VPS inteira fora, e avisa da queda.
-  Complementa o `gumgum-watchdog` da VPS (que reinicia o Nginx, mas não avisa ninguém). Não há workflow de
-  monitoramento no GitHub Actions: o agendamento (`schedule`) de 5 min rodava só 2 ou 3 vezes por dia.
+- **Site fora do ar**: o monitor "GumGum Fight (site)" no **UptimeRobot** (serviço externo, plano gratuito,
+  configurado na conta do UptimeRobot, fora deste repositório) faz um GET em `https://gumgumfight.app/api/health` a
+  cada 5 min, de fora da VPS (então pega também a VPS inteira fora), e avisa por e-mail ao dono da conta. Complementa
+  o `gumgum-watchdog` da VPS (que reinicia o Nginx, mas não avisa ninguém). Não há workflow de monitoramento no
+  GitHub Actions: o agendamento (`schedule`) de 5 min rodava só 2 ou 3 vezes por dia.
 
 ### Servidor que já roda outros apps (alternativa)
 
