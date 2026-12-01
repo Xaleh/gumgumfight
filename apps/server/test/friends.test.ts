@@ -1,12 +1,13 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { createSession, upsertGoogleUser } from '../src/auth/store';
+import { accountOwnerKey, createSession, upsertGoogleUser } from '../src/auth/store';
 import { type DB, openDb } from '../src/db';
 import { INVITE_GAP_MS, INVITE_TTL_MS, REQUEST_LIMIT } from '../src/friends/routes';
 import { isFriendCode } from '../src/friends/store';
 import type { PushPayload } from '../src/push/routes';
 import { seed } from '../src/seed';
+import { ensurePlayer } from '../src/stats/store';
 
 type Sent = { endpoint: string; payload: PushPayload };
 
@@ -367,5 +368,49 @@ describe('Amigos: convite para a mesa do Yonko', () => {
     expect(JSON.stringify(await list(app, a))).not.toContain(table.code);
     expect((await call(app, 'POST', `/api/yonko/tables/${table.id}/leave`, b, { t: table.token })).statusCode).toBe(200);
     expect(await status()).toBe('offline');
+  });
+});
+
+describe('Amigos: pedido pela página do jogador', () => {
+  /** Id do perfil público da conta (o jogador nasce no primeiro pedido, como no app). */
+  const profileOf = (db: DB, who: Who) => ensurePlayer(db, accountOwnerKey(who.id)).id;
+  const friendOn = async (app: App, profile: string, who: { headers: Record<string, string> }) => (await call(app, 'GET', `/api/profiles/${profile}`, who)).json().friend;
+
+  it('o perfil mostra a amizade e o botão pede, aceita e respeita o perfil escondido', async () => {
+    const { db, app } = setup();
+    const a = login(db);
+    const b = login(db);
+    const pb = profileOf(db, b);
+    const pa = profileOf(db, a);
+    // Sem login: pede para entrar; o dono não vê o botão.
+    expect(await friendOn(app, pb, { headers: { 'x-deck-owner': 'browser-anon-0123456789abcdef' } })).toBe('signin');
+    expect(await friendOn(app, pb, b)).toBeUndefined();
+    expect(await friendOn(app, pb, a)).toBe('none');
+
+    const r = await call(app, 'POST', '/api/friends/requests', a, { profile: pb });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ id: b.id, status: 'pending' });
+    expect(await friendOn(app, pb, a)).toBe('sent');
+    expect(await friendOn(app, pa, b)).toBe('received');
+    // Pelo perfil de quem pediu, o outro aceita.
+    expect((await call(app, 'POST', '/api/friends/requests', b, { profile: pa })).json()).toMatchObject({ id: a.id, status: 'accepted' });
+    expect(await friendOn(app, pb, a)).toBe('friends');
+    expect((await list(app, a)).friends.map((f: { id: string }) => f.id)).toEqual([b.id]);
+
+    // O próprio perfil, id inválido e perfil escondido não recebem pedido.
+    expect((await call(app, 'POST', '/api/friends/requests', a, { profile: pa })).json().errorCode).toBe('ownFriendProfile');
+    expect((await call(app, 'POST', '/api/friends/requests', a, { profile: 'p-zzz' })).statusCode).toBe(404);
+    const c = login(db);
+    const pc = profileOf(db, c);
+    expect((await call(app, 'PUT', '/api/players/me/profile', c, { visible: false })).statusCode).toBe(200);
+    expect((await call(app, 'POST', '/api/friends/requests', a, { profile: pc })).json().errorCode).toBe('friendProfileNotFound');
+  });
+
+  it('jogador sem conta (só o navegador) não tem botão nem recebe pedido', async () => {
+    const { db, app } = setup();
+    const a = login(db);
+    const guest = ensurePlayer(db, 'browser-hash-sem-conta').id;
+    expect(await friendOn(app, guest, a)).toBeUndefined();
+    expect((await call(app, 'POST', '/api/friends/requests', a, { profile: guest })).statusCode).toBe(404);
   });
 });

@@ -11,6 +11,7 @@ import { MonitorPanel } from './Monitor';
 import { ReportsPanel } from './Reports';
 import { TeamBotPanel } from './TeamBot';
 import { TutorialFunnelPanel } from './TutorialFunnel';
+import { PageMenu } from './AppShell';
 
 /** O que cada perfil pode fazer: chave do dicionário. */
 const ROLE_HELP: Record<Role, MessageKey> = {
@@ -85,6 +86,7 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
           {t('admin.menu')}
         </button>
         <h2>{t('admin.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <div className="seg tour-tabs">

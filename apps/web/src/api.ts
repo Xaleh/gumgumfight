@@ -1,3 +1,4 @@
+import { announceDeckChange } from './deckSync';
 import { type MessageKey, type Params, t, type Translate, tryT } from './i18n';
 import {
   type Action,
@@ -486,6 +487,14 @@ async function get<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { 'x-deck-owner': ownerToken() } });
   if (!res.ok) throw await apiError(res, url);
   return res.json() as Promise<T>;
+}
+
+/** Mudança na lista de decks: depois de dar certo, avisa as outras abas (`deckSync.ts`). */
+function announced<T>(p: Promise<T>): Promise<T> {
+  return p.then((r) => {
+    announceDeckChange();
+    return r;
+  });
 }
 
 async function send<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -1043,6 +1052,7 @@ export interface LeagueWeeklyInput {
     topCut?: number | null;
     maxPlayers?: number | null;
     toleranceMin?: number;
+    clockMin?: number;
     description?: string;
   };
 }
@@ -1080,6 +1090,8 @@ export const api = {
     /** A lista também conta esta conta como online para os amigos. */
     list: () => get<FriendList>('/api/friends'),
     request: (code: string) => send<{ id: string; name: string; status: 'pending' | 'accepted' }>('POST', '/api/friends/requests', { code }),
+    /** O mesmo pedido pela página do jogador (o id do perfil público); aceita na hora se ele já tinha pedido. */
+    requestByProfile: (profile: string) => send<{ id: string; name: string; status: 'pending' | 'accepted' }>('POST', '/api/friends/requests', { profile }),
     accept: (id: string) => send<{ id: string; status: 'accepted' }>('POST', `/api/friends/${encodeURIComponent(id)}/accept`),
     /** Recusar um pedido, cancelar o que enviei ou desfazer a amizade. */
     remove: (id: string) => send<void>('DELETE', `/api/friends/${encodeURIComponent(id)}`),
@@ -1174,14 +1186,14 @@ export const api = {
     send<EngineTextDetail>('PUT', `/api/dev/engine-texts/${encodeURIComponent(id)}`, { text, trigger }),
   removeEngineText: (id: string) => send<EngineTextDetail>('DELETE', `/api/dev/engine-texts/${encodeURIComponent(id)}`),
   /** `checkDuplicate`: responde 409 `deckDuplicate` (com `duplicate`) quando já existe um deck com a mesma lista. */
-  createDeck: (d: DeckInput, opts: { checkDuplicate?: boolean } = {}) => send<DeckSummary>('POST', '/api/decks', { ...d, ...opts }),
-  favoriteDeck: (id: string, favorite: boolean) => send<{ id: string; favorite: boolean }>('PUT', `/api/decks/${encodeURIComponent(id)}/favorite`, { favorite }),
+  createDeck: (d: DeckInput, opts: { checkDuplicate?: boolean } = {}) => announced(send<DeckSummary>('POST', '/api/decks', { ...d, ...opts })),
+  favoriteDeck: (id: string, favorite: boolean) => announced(send<{ id: string; favorite: boolean }>('PUT', `/api/decks/${encodeURIComponent(id)}/favorite`, { favorite })),
   deckCleanup: (kind: DeckCleanupKind) => get<DeckCleanup>(`/api/admin/decks/cleanup?kind=${kind}`),
-  deleteDecks: (ids: string[]) => send<{ deleted: number }>('POST', '/api/admin/decks/delete', { ids }),
-  updateDeck: (id: string, d: DeckInput) => send<DeckSummary>('PUT', `/api/decks/${encodeURIComponent(id)}`, d),
+  deleteDecks: (ids: string[]) => announced(send<{ deleted: number }>('POST', '/api/admin/decks/delete', { ids })),
+  updateDeck: (id: string, d: DeckInput) => announced(send<DeckSummary>('PUT', `/api/decks/${encodeURIComponent(id)}`, d)),
   /** Só o nome: o dono ou um admin/dev (em decks de outros jogadores). */
-  renameDeck: (id: string, name: string) => send<DeckSummary>('PUT', `/api/decks/${encodeURIComponent(id)}/name`, { name }),
-  deleteDeck: (id: string) => send<void>('DELETE', `/api/decks/${encodeURIComponent(id)}`),
+  renameDeck: (id: string, name: string) => announced(send<DeckSummary>('PUT', `/api/decks/${encodeURIComponent(id)}/name`, { name })),
+  deleteDeck: (id: string) => announced(send<void>('DELETE', `/api/decks/${encodeURIComponent(id)}`)),
   /** Envia o replay de uma partida terminada; o servidor refaz a partida antes de gravar as estatísticas. */
   saveMatch: (m: MatchUpload) => send<{ id: number }>('POST', '/api/matches', m).catch(() => undefined),
   player: () => get<PlayerProfile | null>('/api/players/me'),
@@ -1821,6 +1833,8 @@ export interface TournamentInput {
   disconnectMin: number | null;
   /** Minutos para entrar na sala em cada rodada (1 a 60). */
   toleranceMin: number;
+  /** Relógio de cada jogador em cada jogo, em minutos (5 a 60; padrão 20). */
+  clockMin?: number;
   /** Só admin: torneio do time (Torneio da Tripulação), prêmio, loja patrocinadora e inscrição antecipada de 48 h para Almirantes. */
   official?: boolean;
   prize?: string | null;
@@ -2586,6 +2600,8 @@ export interface TournamentDetail {
   roundsAuto: boolean;
   /** Relógio de cada jogador em cada jogo (ms): quem zera o tempo perde. */
   clockMs: number;
+  /** O mesmo relógio em minutos, como o organizador escolheu (servidores antigos não mandam). */
+  clockMin?: number;
   maxPlayers: number | null;
   startsAt: string | null;
   /** Torneio com hora marcada: check-in, início automático (opção) e W.O. por ausência. */
@@ -2812,6 +2828,11 @@ export interface PublicProfile {
   decks: Array<DeckList & { games: number; wins: number }>;
   /** Quem pede é o dono (aí vem `settings`). */
   mine: boolean;
+  /**
+   * Amizade com o dono (só quando ele tem conta e não sou eu): `signin` (preciso entrar), `none`,
+   * `sent` (meu pedido esperando), `received` (o pedido dele esperando por mim) ou `friends`.
+   */
+  friend?: 'signin' | 'none' | 'sent' | 'received' | 'friends';
   settings?: ProfileSettings;
   cards: Record<string, { name: string; category: string; colors: string[]; imageUrl?: string }>;
 }

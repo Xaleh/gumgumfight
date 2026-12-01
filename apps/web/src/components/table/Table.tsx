@@ -705,9 +705,19 @@ export function Table({
       if (el.querySelector('.coach.collapsed')) root.style.setProperty('--coach-reserve', `${el.offsetHeight}px`);
     };
     measure();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    // Em um frame à parte: a reserva muda o tamanho da mesa, que tem o próprio observer (useBoardSize); medir
+    // dentro do aviso deixava o WebKit acusar o loop do observer quando a mesa abre direto (`/?desafio`).
+    let frame = 0;
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(measure);
+          });
     ro?.observe(el);
     return () => {
+      cancelAnimationFrame(frame);
       ro?.disconnect();
       root.style.removeProperty('--coach-reserve');
     };

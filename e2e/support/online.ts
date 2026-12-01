@@ -4,11 +4,20 @@ import { expect, type Page } from '@playwright/test';
 import { label } from './i18n';
 import type { MessageKey } from '../../apps/web/src/i18n/pt-BR';
 
-/** Menu → card da fila (Partida rápida ou Ranqueada) → confirma o deck equipado. */
+/**
+ * Menu → card da fila (Partida rápida ou Ranqueada) → confirma o deck equipado. A partida rápida passa antes pela
+ * janela de opções (o Líder do oponente).
+ */
 export async function joinQueue(page: Page, queue: 'casual' | 'ranked') {
   const card = page.getByRole('article', { name: label(queue === 'casual' ? 'menu.casual' : 'menu.ranked'), exact: true });
   await card.getByRole('button', { name: label('menu.findMatch'), exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: label('menu.findMatch'), exact: true }).click();
+  if (queue === 'casual') {
+    const options = page.getByRole('dialog', { name: label('menu.casual') });
+    await options.getByRole('button', { name: label('menu.findMatch'), exact: true }).click();
+    await expect(options).toBeHidden();
+  }
+  const confirm = page.getByRole('dialog', { name: label('deckConfirm.title') });
+  await confirm.getByRole('button', { name: label('menu.findMatch'), exact: true }).click();
 }
 
 /** O botão de encerrar o turno: habilitado só para quem está com o turno. */

@@ -26,6 +26,26 @@ export function FormSection({ id, icon, title, hint, children }: { id: string; i
   );
 }
 
+/** Relógio de cada jogador por jogo que o organizador pode escolher (minutos) e o padrão do servidor. */
+const CLOCK_MINUTES = [5, 10, 15, 20, 25, 30, 40, 50, 60];
+export const DEFAULT_CLOCK_MIN = 20;
+
+/** Escolha do relógio de cada jogador por jogo (torneio e modelo do torneio da semana da liga). */
+export function ClockSelect({ id, value, onChange }: { id: string; value: number; onChange: (minutes: number) => void }) {
+  const tr = useT();
+  // Um valor fora da lista (gravado de outro jeito) continua aparecendo como escolhido.
+  const options = [...new Set([...CLOCK_MINUTES, value])].sort((a, b) => a - b);
+  return (
+    <select id={id} className="admin-search" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {options.map((n) => (
+        <option key={n} value={n}>
+          {tr(n === DEFAULT_CLOCK_MIN ? 'tour.clockDefault' : 'tour.clockOption', { n })}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** Campo com rótulo (e "opcional", fora do rótulo para não mudar o nome do campo) e a explicação embaixo. */
 export function Field({ id, label, hint, optional, children }: { id?: string; label: string; hint?: ReactNode; optional?: boolean; children: ReactNode }) {
   const tr = useT();

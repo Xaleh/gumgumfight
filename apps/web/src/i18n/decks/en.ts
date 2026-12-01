@@ -66,6 +66,8 @@ export default {
   'decks.leaderLine': '{colors} · {life|# Life|# Life}',
   'decks.loading': 'Loading deck…',
   'decks.pickHint': 'Tap a deck to preview it; double-click to use it.',
+  'decks.refresh': 'Refresh',
+  'decks.refreshTitle': 'Load the list again (a deck built in another tab or device shows up here)',
 
   // ---- deck viewer ----
   'decks.viewer.copy': 'Copy list',

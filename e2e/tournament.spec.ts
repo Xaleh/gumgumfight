@@ -20,6 +20,8 @@ test('torneio suíço: criar, inscrever, jogar a rodada e encerrar @iphone', asy
   // O organizador cria o torneio (suíço, Standard, sem data: começa à mão).
   await openHome(organizer);
   const id = await createTournament(organizer, `Torneio E2E ${Date.now()}`);
+  // A página do torneio diz o tempo de cada jogador (o ⏱ do texto fica na coluna do ícone).
+  await expect(organizer.getByText(t('tour.clockInfo', { clock: t('tour.clockMin', { m: 20 }) }).replace(/^⏱\uFE0F?\s*/u, ''), { exact: true })).toBeVisible();
 
   // Os jogadores entram pelo link de convite e se inscrevem, o organizador começa e abre a rodada, e cada um entra
   // na sala da mesa. Eles jogam; quem não começou desiste.
@@ -204,6 +206,43 @@ test('chat do lobby: inscrito e organizador conversam, o visitante só lê e o o
     await expect(chat.locator('.lobby-chat-msg')).toHaveCount(1);
     await expect(chat.locator('.lobby-chat-msg')).toContainText('Em dez minutos!');
   }
+});
+
+test('primeira inscrição: nada travado sem deck, e montar o deck deixa a inscrição pendente até voltar @iphone', async ({ page: organizer, newPlayer }) => {
+  const ana = await newPlayer();
+  await login(organizer, 'Org Passo', 'organizer');
+  await login(ana, 'Ana Passo');
+  await openHome(organizer);
+  const name = `Torneio Passo ${Date.now()}`;
+  const id = await createTournament(organizer, name);
+
+  // Sem deck escolhido, "Inscrever-se" não fica travado: abre a escolha do deck.
+  await ana.goto(inviteUrl(id));
+  await ana.getByRole('button', { name: label('tour.register'), exact: true }).click();
+  const picker = ana.getByRole('dialog', { name: label('decks.choose'), exact: true });
+  await expect(picker).toBeVisible();
+  await ana.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+
+  // Ir montar um deck: o construtor diz para que torneio é e leva de volta para ele.
+  await ana.getByRole('button', { name: label('tour.buildNewDeck') }).click();
+  const goal = ana.locator('.tour-goal');
+  await expect(goal).toContainText(label('tour.goal.title', { name }));
+  await goal.getByRole('button', { name: label('tour.goal.back'), exact: true }).click();
+  await expect(ana.getByRole('button', { name: label('tour.register'), exact: true })).toBeVisible();
+
+  // A inscrição ficou pendente: o menu lembra e leva de volta ao torneio; inscrever-se tira o lembrete.
+  await openHome(ana);
+  const banner = ana.locator('.home-banner.pending');
+  await expect(banner).toContainText(label('home.pendingTour', { name }));
+  await banner.getByRole('button', { name: label('home.pendingTourContinue'), exact: true }).click();
+  await ana.getByRole('button', { name: label('tour.step.deck', { format: 'Standard' }), exact: true }).click();
+  await picker.getByRole('button', { name: 'Luffy Roxo/Vermelho (ST10)' }).dblclick();
+  await expect(picker).toBeHidden();
+  await ana.getByRole('button', { name: label('tour.register'), exact: true }).click();
+  await expect(ana.getByRole('button', { name: label('tour.cancelRegistration'), exact: true })).toBeVisible();
+  await openHome(ana);
+  await expect(ana.getByRole('button', { name: label('home.pendingTourContinue'), exact: true })).toHaveCount(0);
 });
 
 test('chat do lobby no celular: a barra de baixo conta as mensagens que chegam com ele fechado @iphone', async ({ page: organizer, newPlayer }, testInfo) => {

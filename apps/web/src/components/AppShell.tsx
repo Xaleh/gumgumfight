@@ -1,14 +1,14 @@
-// Barra superior do site: logo, seções, contador de conectados, tema e conta.
+// Barra superior do site: logo, seções, contador de conectados, doação e conta (com idioma e tema no menu dela).
 // No desktop as seções ficam na barra; abaixo de 1024 px elas vão para o menu ☰
 // (gaveta lateral), junto com a conta e os atalhos de admin/dev.
 
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ROLE_LABEL, TIER_LABEL } from '../api';
 import { GoogleButton, useAuth } from '../auth';
-import { LOCALES, useT } from '../i18n';
+import { useT } from '../i18n';
 import { squarePicture } from '../picture';
-import { LocaleSeg, useSettings } from '../settings';
-import { Flag } from './Flags';
+import { LocaleSeg, SettingsModal, useSettings } from '../settings';
 import { Icon, type IconName } from './Icons';
 
 export interface NavItem {
@@ -242,40 +242,6 @@ function ThemeButton({ className, withLabel }: { className: string; withLabel?: 
   );
 }
 
-/**
- * Idioma na barra superior: botão com a bandeira atual que abre as seis bandeiras (mesmo padrão do
- * menu da conta). Na gaveta ☰ as bandeiras aparecem direto (`LocaleSeg`).
- */
-function LocaleButton({ className }: { className: string }) {
-  const { locale } = useSettings();
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEscape(open, () => setOpen(false));
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
-  }, [open]);
-  const name = LOCALES.find((l) => l.code === locale)?.name ?? locale;
-  const label = `${t('topbar.language')}: ${name}`;
-  return (
-    <div className={['locale-wrap', className].join(' ')} ref={ref}>
-      <button type="button" className="icon-btn locale-btn" aria-label={label} title={label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <Flag locale={locale} width={24} />
-      </button>
-      {open && (
-        <div className="locale-pop">
-          <LocaleSeg onChange={() => setOpen(false)} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function SignOutButton({ className, onDone }: { className: string; onDone?: () => void }) {
   const { user, signOut } = useAuth();
   const t = useT();
@@ -297,17 +263,29 @@ function SignOutButton({ className, onDone }: { className: string; onDone?: () =
 
 export function TopBar({
   nav,
+  more = [],
   extra,
   online,
   onHome,
+  support,
+  name,
+  alert = 0,
 }: {
   /** Seções principais (na barra no desktop; na gaveta no celular). */
   nav: NavItem[];
+  /** As outras seções: no menu da conta e, na gaveta, na lista principal logo depois das da barra. */
+  more?: NavItem[];
   /** Configurações e atalhos de admin/dev (no menu da conta e na gaveta). */
   extra: NavItem[];
   /** Pessoas conectadas agora (null = ainda sem número). */
   online: number | null;
   onHome: () => void;
+  /** Botão de doação à direita (só no desktop; no celular ele fica na gaveta, entre os `extra`). */
+  support?: { label: string; title: string; onClick: () => void };
+  /** Nome mostrado sem login (o apelido deste navegador). */
+  name?: string | null;
+  /** Avisos dentro do menu da conta (ex.: pedidos de amizade): um número sobre o avatar e o ☰. */
+  alert?: number;
 }) {
   const { user, clientId } = useAuth();
   const t = useT();
@@ -317,7 +295,6 @@ export function TopBar({
   const innerRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   useSqueeze(innerRef, navRef);
-  useEscape(drawer, () => setDrawer(false));
   useEscape(account, () => setAccount(false));
 
   // Menu da conta: fecha ao clicar fora.
@@ -329,16 +306,6 @@ export function TopBar({
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
   }, [account]);
-
-  // Gaveta aberta: a página atrás não rola.
-  useEffect(() => {
-    if (!drawer) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [drawer]);
 
   const onlineLabel = online === null ? t('topbar.counting') : t('topbar.online', { n: online });
 
@@ -364,8 +331,11 @@ export function TopBar({
             <span>{online ?? '–'}</span>
             <span className="live-pill-label">{t('topbar.onlineWord', { n: online ?? 0 })}</span>
           </div>
-          <LocaleButton className="desktop-only" />
-          <ThemeButton className="icon-btn desktop-only" />
+          {support && (
+            <button type="button" className="support-pill desktop-only" title={support.title} onClick={support.onClick}>
+              {support.label}
+            </button>
+          )}
           <div className="account-wrap desktop-only" ref={accountRef}>
             <button
               type="button"
@@ -375,61 +345,120 @@ export function TopBar({
               onClick={() => setAccount((v) => !v)}
             >
               <Avatar />
-              <span className="account-btn-name">{user ? (user.name?.split(' ')[0] ?? t('topbar.account')) : clientId ? t('topbar.signIn') : t('topbar.account')}</span>
+              <span className="account-btn-name">{user ? (user.name?.split(' ')[0] ?? t('topbar.account')) : (name ?? (clientId ? t('topbar.signIn') : t('topbar.account')))}</span>
+              {alert > 0 && <span className="topbar-alert" aria-hidden="true">{alert}</span>}
               <Icon name="chevron" size={16} />
             </button>
             {account && (
               <div className="account-pop">
                 <AccountBlock />
+                {more.length > 0 && (
+                  <div className="nav-list">
+                    {more.map((item) => (
+                      <NavButton key={item.key} item={item} className="nav-item" onDone={() => setAccount(false)} />
+                    ))}
+                  </div>
+                )}
                 <div className="nav-list">
                   {extra.map((item) => (
                     <NavButton key={item.key} item={item} className="nav-item" onDone={() => setAccount(false)} />
                   ))}
                   <SignOutButton className="nav-item" onDone={() => setAccount(false)} />
                 </div>
+                <div className="account-prefs">
+                  <LocaleSeg flagWidth={24} />
+                  <ThemeButton className="pill-btn" withLabel />
+                </div>
               </div>
             )}
           </div>
           <button type="button" className="icon-btn menu-toggle" aria-label={t('topbar.openMenu')} aria-expanded={drawer} onClick={() => setDrawer(true)}>
             <Icon name="menu" size={22} stroke={2.2} />
+            {alert > 0 && <span className="topbar-alert" aria-hidden="true">{alert}</span>}
           </button>
         </div>
       </div>
 
-      {drawer && (
-        <>
-          <div className="drawer-backdrop" onClick={() => setDrawer(false)} />
-          <nav className="drawer" aria-label={t('topbar.menu')}>
-            <div className="drawer-head">
-              <img src="/brand/header-mark.svg" alt="" />
-              <span>{t('topbar.menu')}</span>
-              <button type="button" className="icon-btn" aria-label={t('topbar.closeMenu')} autoFocus onClick={() => setDrawer(false)}>
-                <Icon name="close" />
-              </button>
-            </div>
-            <AccountBlock />
-            <div className="nav-list">
-              {nav.map((item) => (
-                <NavButton key={item.key} item={item} className="nav-item" onDone={() => setDrawer(false)} />
-              ))}
-            </div>
-            {extra.length > 0 && (
-              <div className="nav-list">
-                {extra.map((item) => (
-                  <NavButton key={item.key} item={item} className="nav-item" onDone={() => setDrawer(false)} />
-                ))}
-              </div>
-            )}
-            <div className="drawer-locale">
-              <LocaleSeg flagWidth={28} />
-            </div>
-            <div className="drawer-foot">
-              <ThemeButton className="pill-btn" withLabel />
-              <SignOutButton className="pill-btn" onDone={() => setDrawer(false)} />
-            </div>
-          </nav>
-        </>
-      )}
+      {drawer && <NavDrawer nav={[...nav, ...more]} extra={extra} onClose={() => setDrawer(false)} />}
     </header>
+  );
+}
+
+/** A gaveta ☰: conta, seções, configurações e atalhos, idioma, tema e sair. Esc e o fundo fecham. */
+function NavDrawer({ nav, extra, onClose }: { nav: NavItem[]; extra: NavItem[]; onClose: () => void }) {
+  const t = useT();
+  useEscape(true, onClose);
+  // Gaveta aberta: a página atrás não rola.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  return createPortal(
+    <>
+      <div className="drawer-backdrop" onClick={onClose} />
+      <nav className="drawer" aria-label={t('topbar.menu')}>
+        <div className="drawer-head">
+          <img src="/brand/header-mark.svg" alt="" />
+          <span>{t('topbar.menu')}</span>
+          <button type="button" className="icon-btn" aria-label={t('topbar.closeMenu')} autoFocus onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <AccountBlock />
+        <div className="nav-list">
+          {nav.map((item) => (
+            <NavButton key={item.key} item={item} className="nav-item" onDone={onClose} />
+          ))}
+        </div>
+        {extra.length > 0 && (
+          <div className="nav-list">
+            {extra.map((item) => (
+              <NavButton key={item.key} item={item} className="nav-item" onDone={onClose} />
+            ))}
+          </div>
+        )}
+        <div className="drawer-locale">
+          <LocaleSeg flagWidth={28} />
+        </div>
+        <div className="drawer-foot">
+          <ThemeButton className="pill-btn" withLabel />
+          <SignOutButton className="pill-btn" onDone={onClose} />
+        </div>
+      </nav>
+    </>,
+    document.body,
+  );
+}
+
+/**
+ * Seções e atalhos que a gaveta ☰ das outras páginas mostra (o App monta, com a tela aberta marcada).
+ * As configurações não entram aqui: o próprio `PageMenu` abre a janela delas.
+ */
+export const PageNavContext = createContext<{ nav: NavItem[]; extra: NavItem[] } | null>(null);
+
+/**
+ * O ☰ no cabeçalho das páginas fora da tela inicial: a mesma gaveta da barra do topo (seções, conta,
+ * configurações, idioma e tema), para não precisar voltar ao menu só para mexer nas configurações.
+ * `confirmLeave`: a página tem trabalho não salvo (pergunta antes de trocar de seção).
+ */
+export function PageMenu({ confirmLeave }: { confirmLeave?: () => boolean }) {
+  const ctx = useContext(PageNavContext);
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
+  if (!ctx) return null;
+  const guard = (item: NavItem): NavItem => ({ ...item, onClick: () => (!confirmLeave || confirmLeave()) && item.onClick() });
+  const extra: NavItem[] = [{ key: 'settings', label: t('menu.navSettings'), icon: 'sliders', onClick: () => setSettings(true) }, ...ctx.extra.map(guard)];
+  return (
+    <>
+      <button type="button" className="icon-btn page-menu" aria-label={t('topbar.openMenu')} title={t('topbar.openMenu')} aria-expanded={open} onClick={() => setOpen(true)}>
+        <Icon name="menu" size={22} stroke={2.2} />
+      </button>
+      {open && <NavDrawer nav={ctx.nav.map(guard)} extra={extra} onClose={() => setOpen(false)} />}
+      {settings && <SettingsModal onClose={() => setSettings(false)} />}
+    </>
   );
 }

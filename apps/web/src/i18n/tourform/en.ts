@@ -13,7 +13,7 @@ const tourform: Record<keyof typeof tourformPtBR, string> = {
   'tf.sectionSchedule': 'Seats and schedule',
   'tf.sectionScheduleHint': 'How many play, when it starts and how players arrive.',
   'tf.sectionTable': 'Table rules',
-  'tf.sectionTableHint': 'What happens during the games: warnings, disconnections and streaming.',
+  'tf.sectionTableHint': 'What happens during the games: each player\'s time, warnings, disconnections and streaming.',
   'tf.sectionTicket': 'Ticket',
   'tf.sectionTicketHint': 'Who can register and open the lobby.',
   'tf.sectionOfficial': 'Team tournament',

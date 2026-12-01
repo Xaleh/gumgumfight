@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 import { poll } from '../poll';
 import { LeaderArt } from './LeaderArt';
 import { QUEUE_LABEL, tierName } from './Online';
+import { PageMenu } from './AppShell';
 
 const HANDS_PREF = 'gumgum.watchHands';
 
@@ -93,6 +94,7 @@ export function Watch({ onExit, onWatch }: { onExit: () => void; onWatch: (t: Wa
           {t('watch.menu')}
         </button>
         <h2>{t('watch.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         {error && <div className="error">{error}</div>}
