@@ -99,10 +99,13 @@ export function playerById(db: DB, id: string): ProfilePlayer | null {
   return r ? { id: r.id, ownerHash: r.owner_hash, name: r.name, bounty: r.bounty, rankedGames: r.ranked_games, createdAt: sqliteToIso(r.created_at) } : null;
 }
 
-/** Partida que não é de um torneio em andamento (alias `s` em match_seats). */
+/**
+ * Partida que não é de um torneio em andamento nem de um torneio privado (alias `s` em match_seats): as do
+ * privado nunca aparecem no perfil público, nem depois do fim.
+ */
 const NOT_LIVE_TOURNAMENT = `(s.queue <> 'tournament' OR s.match_id IN (
   SELECT g.stats_match_id FROM tournament_games g JOIN tournaments t ON t.id = g.tournament_id
-  WHERE t.status = 'finished' AND g.stats_match_id IS NOT NULL))`;
+  WHERE t.status = 'finished' AND t.private = 0 AND g.stats_match_id IS NOT NULL))`;
 
 export interface ProfileLeader {
   leader: string;

@@ -494,6 +494,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
           key={screen.lobby ? `lobby:${screen.id}` : 'tournaments'}
           initialId={screen.id}
           initialLobby={screen.lobby}
+          initialInvite={screen.invite}
           onOpen={(id) => setScreen({ name: 'tournaments', ...(id ? { id } : {}) })}
           onExit={() => flip(-1, { name: 'menu' })}
           onPlay={(seat, tournament, lobby) => setScreen({ name: 'online', seat, tournament, ...(lobby ? { lobby } : {}) })}

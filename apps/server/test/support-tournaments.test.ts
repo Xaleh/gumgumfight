@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { createSession, type Role, setSupporter, setUserRole, upsertGoogleUser } from '../src/auth/store';
@@ -5,6 +8,7 @@ import { type DB, openDb } from '../src/db';
 import { seed } from '../src/seed';
 import type { SupporterTier } from '../src/support/tiers';
 import { monthStart } from '../src/tournaments/routes';
+import { getTournament } from '../src/tournaments/store';
 
 // 2026-10-20 12:00 em Brasília.
 const T0 = Date.parse('2026-10-20T15:00:00Z');
@@ -91,9 +95,9 @@ describe('torneios: cota de apoiador', () => {
   });
 });
 
-describe('torneios do time e lojas patrocinadoras', () => {
-  it('só admin marca o torneio do time, o prêmio e a loja; inscrição antecipada de 48 h só para Almirantes', async () => {
-    const { db, app, setClock } = setup();
+describe('prêmio anunciado e lojas patrocinadoras', () => {
+  it('só admin anuncia o prêmio e escolhe a loja; ninguém mais marca o torneio do time nem a inscrição antecipada', async () => {
+    const { db, app } = setup();
     const admin = login(db, { role: 'admin' });
     const org = login(db, { role: 'organizer' });
     const almirante = login(db, { tier: 'almirante' });
@@ -103,50 +107,65 @@ describe('torneios do time e lojas patrocinadoras', () => {
     const shop = (await req(app, 'POST', '/api/admin/sponsors', admin, { name: 'Loja do Porto', url: 'https://loja.example', offer: '10% no booster' })).json();
     expect((await req(app, 'POST', '/api/admin/sponsors', org, { name: 'X' })).statusCode).toBe(403);
 
-    // Organizador comum não consegue marcar como torneio do time.
-    const plain = (await req(app, 'POST', '/api/tournaments', org, { ...body('Copa comum'), official: true, prize: 'Box', sponsorId: shop.id })).json();
-    expect(plain).toMatchObject({ official: false, prize: null, sponsor: null, priorityUntil: null });
+    // Organizador comum não anuncia prêmio nem escolhe loja.
+    const plain = (await req(app, 'POST', '/api/tournaments', org, { ...body('Copa comum'), prize: 'Box', sponsorId: shop.id })).json();
+    expect(plain).toMatchObject({ official: false, prize: null, sponsor: null });
 
-    expect((await req(app, 'POST', '/api/tournaments', admin, { ...body(), official: true, sponsorId: 'sp-nao-existe' })).statusCode).toBe(400);
+    expect((await req(app, 'POST', '/api/tournaments', admin, { ...body(), sponsorId: 'sp-nao-existe' })).statusCode).toBe(400);
+    // Os campos do antigo torneio do time são ignorados, mesmo vindos do admin.
     const t = (
       await req(app, 'POST', '/api/tournaments', admin, {
         ...body(),
         official: true,
+        priority: true,
         prize: '1 booster box, cortesia da Loja do Porto',
         sponsorId: shop.id,
-        priority: true,
       })
     ).json();
-    expect(t).toMatchObject({ official: true, prize: '1 booster box, cortesia da Loja do Porto', priorityOpen: true });
+    expect(t).toMatchObject({ official: false, prize: '1 booster box, cortesia da Loja do Porto' });
     expect(t.sponsor).toMatchObject({ id: shop.id, name: 'Loja do Porto', offer: '10% no booster' });
-    expect(Date.parse(t.priorityUntil) - T0).toBe(48 * 3_600_000);
+    expect(t).not.toHaveProperty('priorityUntil');
+    expect(t).not.toHaveProperty('priorityOpen');
 
+    // Sem inscrição antecipada: qualquer conta se inscreve desde o início, com ou sem plano.
     const reg = (who: { headers: Record<string, string> }, deckId: string) => req(app, 'POST', `/api/tournaments/${t.id}/register`, who, { deckId });
-    const early = await reg(capitao, 'st02-kid');
-    expect(early.statusCode).toBe(403);
-    expect(early.json().error).toMatch(/Almirante/);
-    expect((await req(app, 'GET', `/api/tournaments/${t.id}`, player)).json().canRegister).toBe(false);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}`, player)).json().canRegister).toBe(true);
+    expect((await reg(capitao, 'st02-kid')).statusCode).toBe(200);
+    expect((await reg(player, 'st03-crocodile')).statusCode).toBe(200);
     const ok = (await reg(almirante, 'st01-luffy')).json();
     // Selo do plano ao lado do nome.
     expect(ok.players.find((p: { userId: string }) => p.userId === almirante.id).supporter).toBe('almirante');
 
-    // Ligar a janela depois não tira quem já estava inscrito: ele ainda troca de deck.
-    const regular = login(db);
-    const other = (await req(app, 'POST', '/api/tournaments', admin, { ...body('Outra copa'), official: true })).json();
-    await req(app, 'POST', `/api/tournaments/${other.id}/register`, regular, { deckId: 'st01-luffy' });
-    await req(app, 'PUT', `/api/tournaments/${other.id}`, admin, { ...body('Outra copa'), official: true, priority: true });
-    expect((await req(app, 'POST', `/api/tournaments/${other.id}/register`, regular, { deckId: 'st02-kid' })).statusCode).toBe(200);
-    expect((await req(app, 'POST', `/api/tournaments/${other.id}/register`, player, { deckId: 'st02-kid' })).statusCode).toBe(403);
-
-    // Passadas as 48 h, abre para todos.
-    setClock(T0 + 49 * 3_600_000);
-    expect((await reg(player, 'st03-crocodile')).statusCode).toBe(200);
     const list = (await req(app, 'GET', '/api/tournaments')).json().tournaments;
-    expect(list.find((x: { id: string }) => x.id === t.id)).toMatchObject({ official: true, sponsor: { name: 'Loja do Porto' } });
+    expect(list.find((x: { id: string }) => x.id === t.id)).toMatchObject({ official: false, private: false, sponsor: { name: 'Loja do Porto' } });
 
-    // Editar sem marcar a inscrição antecipada a desliga.
-    const edited = (await req(app, 'PUT', `/api/tournaments/${t.id}`, admin, { ...body(), official: true, sponsorId: shop.id })).json();
-    expect(edited.priorityUntil).toBeNull();
+    // Outro organizador edita o próprio torneio sem perder nem ganhar prêmio; o admin troca a loja.
+    const edited = (await req(app, 'PUT', `/api/tournaments/${t.id}`, admin, { ...body(), prize: null, sponsorId: null })).json();
+    expect(edited).toMatchObject({ prize: null, sponsor: null });
+  });
+
+  it('o torneio do time de antes guarda o selo, e a coluna da inscrição antecipada sai do banco', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gg-official-'));
+    const path = join(dir, 'gumgum.db');
+    try {
+      // Banco como estava antes: a coluna `priority_until` e um Torneio da Tripulação com a janela aberta.
+      const old = openDb(path);
+      const u = upsertGoogleUser(old, { sub: 'old-admin', email: 'old@example.com', emailVerified: true, name: 'Old', picture: null });
+      old.exec('ALTER TABLE tournaments ADD COLUMN priority_until TEXT');
+      old
+        .prepare("INSERT INTO tournaments (id, name, format, structure, organizer_id, official, prize, priority_until) VALUES ('t-old', 'Copa antiga', 'egb', 'swiss', ?, 1, 'Box', '2099-01-01T00:00:00.000Z')")
+        .run(u.id);
+      old.close();
+
+      const db = openDb(path);
+      const cols = (db.prepare('PRAGMA table_info(tournaments)').all() as Array<{ name: string }>).map((c) => c.name);
+      expect(cols).not.toContain('priority_until');
+      expect(cols).toEqual(expect.arrayContaining(['official', 'private', 'invite_code']));
+      expect(getTournament(db, 't-old')).toMatchObject({ name: 'Copa antiga', official: true, prize: 'Box', private: false, inviteCode: null, status: 'registration' });
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('lojas: cadastro, período ativo, lugares do site e logo validado pelos bytes', async () => {

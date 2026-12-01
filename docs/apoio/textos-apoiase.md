@@ -44,7 +44,6 @@ apoio do mês, então os valores mínimos das recompensas precisam ser exatament
 ### Almirante — a partir de R$ 50/mês
 
 > Tudo do Capitão, mais:
-> - **Prioridade nos torneios premiados do time**: 48 horas de inscrição antecipada, com a vaga garantida.
 > - Destaque na lista de Apoiadores.
 
 ## Mensagem de agradecimento

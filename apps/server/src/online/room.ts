@@ -173,6 +173,8 @@ export interface RoomTournament {
   disconnectMs?: number | null;
   /** Relógio de cada jogador neste jogo (escolha do organizador); ausente = `TIME_BANK_MS` (salas de antes da opção). */
   clockMs?: number;
+  /** Torneio privado: a sala fica fora da lista "Assistir" e só assiste quem vê o torneio (convite, inscritos, Judges, organizador). */
+  private?: boolean;
   /**
    * Sala do Tempo: a mesa é contra um jogador virtual, jogado pelo bot do servidor; este é o id dele no
    * torneio (`v:17`), que entra como vencedor ou perdedor no placar da série (o assento do bot não tem conta).

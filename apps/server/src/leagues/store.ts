@@ -315,6 +315,11 @@ export function removeLeagueTournament(db: DB, leagueId: string, tournamentId: s
   return n > 0;
 }
 
+/** O torneio faz parte de alguma liga (publicada ou não)? */
+export function tournamentInLeague(db: DB, tournamentId: string): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM league_tournaments WHERE tournament_id = ?').get(tournamentId));
+}
+
 /** As ligas publicadas de que o torneio faz parte. */
 export function leaguesOfTournament(db: DB, tournamentId: string): Array<{ id: string; name: string }> {
   return db

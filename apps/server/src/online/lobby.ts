@@ -439,7 +439,8 @@ export class Lobby {
 
   /**
    * Partidas para assistir: as das filas (e as de treino contra o bot, se `bots`).
-   * Salas privadas não aparecem; para assisti-las é preciso o código (byCode).
+   * Salas privadas não aparecem; para assisti-las é preciso o código (byCode). As mesas de um torneio
+   * privado também não: quem tem o convite assiste pela página do torneio.
    */
   live(opts: { bots: boolean }): LiveRoom[] {
     const out: LiveRoom[] = [];
@@ -452,6 +453,7 @@ export class Lobby {
   /** A sala entra na lista "Assistir"? */
   private listed(room: Room, opts: { bots: boolean }) {
     if (room.status !== 'playing' || !room.state) return false;
+    if (room.data.tournament?.private) return false;
     return room.data.queue !== 'private' && (room.data.queue !== 'bot' || opts.bots);
   }
 

@@ -14,7 +14,7 @@ import { Icon } from './Icons';
 const PERKS: Record<SupporterTier, MessageKey[]> = {
   grumete: ['support.perk.grumete.1', 'support.perk.grumete.2'],
   capitao: ['support.perk.capitao.1', 'support.perk.capitao.2', 'support.perk.capitao.3', 'support.perk.capitao.4', 'support.perk.capitao.5'],
-  almirante: ['support.perk.almirante.1', 'support.perk.almirante.2', 'support.perk.almirante.3'],
+  almirante: ['support.perk.almirante.1', 'support.perk.almirante.2'],
 };
 /** Torneios por mês e jogadores por torneio dos planos que organizam (iguais aos do servidor). */
 const ORGANIZE = { n: 5, max: 64 };

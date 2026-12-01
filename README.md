@@ -1006,7 +1006,8 @@ O desenho e os limites estão em [`docs/plano-sala-do-tempo.md`](docs/plano-sala
 
 
 Em **Torneios** (no menu), contas com perfil **Organizador** ou **Admin** criam torneios; qualquer conta Google se
-inscreve (no [torneio com ingresso](#torneio-com-ingresso-shopify), só quem tem ingresso). O organizador que criou o
+inscreve (no [torneio com ingresso](#torneio-com-ingresso-shopify), só quem tem ingresso; no
+[torneio privado](#torneio-privado), só quem recebeu o convite). O organizador que criou o
 torneio gerencia o dele; um Admin gerencia qualquer um.
 
 - **Criação:** nome, descrição e regras, formato (Standard, Extra Grand Battle, All Blue ou Livre) e se aceita spoilers (veja
@@ -1160,6 +1161,29 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   cada torneio já mostra depois do fim; as vitórias contam séries, sem bye, derrota dupla e espelho.
 - **Desistência:** o jogador (ou o organizador) pode tirá-lo do torneio; a partida pendente dele na rodada atual vai
   para o oponente e ele não é mais pareado.
+
+### Torneio privado
+
+Quem cria um torneio (Organizador, Admin ou apoiador Capitão/Almirante, pela cota do mês) pode marcar **Torneio
+privado** no formulário, na parte "Acesso". É para treinos de equipe, eventos de loja fechados e torneios entre amigos.
+Ele substitui o antigo "torneio do time" (Torneio da Tripulação), que só o admin marcava.
+
+- **Quem vê:** só quem aceitou o convite, quem está inscrito, os Judges e o organizador (e quem administra o site).
+  Para qualquer outra pessoa, com ou sem login, o torneio não existe: não aparece na lista de torneios, no meta, na
+  tela Assistir nem no perfil público dos jogadores, e o endereço dele responde "Torneio não encontrado".
+- **Convite:** na página do torneio, o organizador tem o painel **Convite**, com o link para copiar (o mesmo vai no
+  texto de "Compartilhar no WhatsApp"). Quem abre o link **logado** entra na lista de convidados, passa a ver o torneio
+  e pode se inscrever; sem login, a página pede a conta Google primeiro.
+- **Link novo:** "Gerar link novo" troca o link. O antigo para de funcionar; quem já tinha aceitado continua no torneio.
+- **Remover pessoas:** cada pessoa da lista tem o botão "Remover". Ela deixa de ver o torneio e, com as inscrições
+  abertas, a inscrição é cancelada. Com o torneio em andamento, quem está jogando sai pela lista de inscritos ("Tirar").
+- **Partidas:** as mesas não entram na lista Assistir (quem tem o convite assiste pela página do torneio) e as
+  partidas **não contam nas estatísticas**, como as do Livre.
+- **Ligas:** são públicas, então um torneio privado não entra em liga, e um torneio que já está numa liga não pode
+  ficar privado.
+- **Torneios antigos:** continuam públicos e abrem como antes. Os que eram "Torneio da Tripulação" guardam o selo ⚓.
+  A inscrição antecipada de 48 h dos Almirantes deixou de existir. O prêmio anunciado e a loja patrocinadora seguem
+  no formulário, na parte "Prêmio e loja", só para o admin.
 
 ### Torneio com ingresso (Shopify)
 
@@ -2101,7 +2125,9 @@ e voltar para a mesma sala, desistência), na **espera pela fila** (o cartão de
 minimizada que segue para as estatísticas, a pergunta "Sair da fila?" ao abrir o construtor e a partida que chega
 com o jogador em outra tela, e os spoilers novos alternando com as dicas e abrindo ampliados) e na **Ranqueada** com duas contas de teste (o bounty de quem vence sobe), e
 um **torneio** do começo ao fim (o organizador cria, os jogadores se inscrevem pelo link de convite, a rodada abre, a
-partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação) e um **torneio
+partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação), um **torneio
+privado** (`e2e/tournament-private.spec.ts`: fora da lista e do endereço para quem não foi convidado, a entrada pelo link
+de convite, o link novo que invalida o antigo e a remoção de uma pessoa) e um **torneio
 com ingresso** (`e2e/tickets.spec.ts`: a loja cadastrada pelo organizador, o aviso de pedido pago mandado pelo teste
 com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso repassado por código). A mesa também
 é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa
