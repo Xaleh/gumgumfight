@@ -691,7 +691,7 @@ sendo o primeiro jogador do arquivo. A Vida exata fica no editor como `lifeCards
 | Chave | Conteúdo |
 |---|---|
 | `localStorage.gumgum.owner` | token do dono dos decks/perfil (sem login) |
-| `localStorage.gumgum.settings` | `{locale, images, confirmActions (desligado: a escolha de alvos sai sem o botão "Confirmar" e o Counter é usado no toque), quickCounter, shortcuts (atalhos de teclado na mesa, desligados por padrão; as teclas em `game/shortcuts.ts`, o que cada uma faz em `onShortcut` no `GameScreen.tsx`), animations (`'full' \| 'soft' \| 'off'`; o `true`/`false` antigo é migrado), replayCues, theme, opponentChat, sfxVolume, musicVolume, keepAwake, notify, notifyMatches, notifyTournaments}` (`lang: 'pt'\|'en'` antigo é migrado para `locale`) |
+| `localStorage.gumgum.settings` | `{locale, images, confirmActions (desligado: a escolha de alvos sai sem o botão "Confirmar" e o Counter é usado no toque), quickCounter, shortcuts (atalhos de teclado na mesa, desligados por padrão; as teclas em `game/shortcuts.ts`, o que cada uma faz em `onShortcut` no `GameScreen.tsx`), animations (`'full' \| 'soft' \| 'off'`; o `true`/`false` antigo é migrado), replayCues, theme, opponentChat, sfxVolume, musicVolume, battleTrack (`'adventure' \| 'storm' \| 'lofi'`: a faixa da partida), keepAwake, notify, notifyMatches, notifyTournaments}` (`lang: 'pt'\|'en'` antigo é migrado para `locale`) |
 | `localStorage.gumgum.installDismissed` | quando o convite de instalação foi dispensado ("Agora não" esconde por 30 dias) |
 | Cache Storage `gumgum-<versão>` | casca do app guardada pelo service worker |
 | `localStorage.gumgum.lastDecks`, `gumgum.format` | últimos decks e formato escolhidos |
@@ -912,9 +912,11 @@ curso ou outro app segurando o áudio, o WebKit rejeita com `InvalidStateError: 
 Com o contexto suspenso os efeitos são descartados, para não tocarem todos juntos na volta. `game/useMatchAudio.ts` deriva os sons da diferença entre o estado anterior e o
 novo da partida (como `Motion.tsx` faz com as animações), então valem para a partida contra o bot, online,
 espectador e replay (mudos nos pulos e no replay em 8×); `App.tsx` toca a música do menu fora da mesa e a mesa troca
-para a da partida. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a licença de cada um em
-`assets/audio/CREDITS.md`: efeitos CC0 do Kenney e do OpenGameArt, duas músicas ("Maré Mansa" no menu,
-"Vento em Popa" na partida) geradas com o Eleven Music e cortadas em loop sem emenda por `scripts/audio/loop.py`
+para a da partida: a faixa da configuração `battleTrack` (`BATTLE_TRACKS` em `audio.ts`), escolhida no `BattleTrackSeg`
+(Configurações, menu da mesa e opções do Yonko). Mudar a faixa no meio da partida troca na hora; fora da mesa,
+`audio.preview` toca a faixa escolhida no lugar da música do menu até as Configurações fecharem. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a licença de cada um em
+`assets/audio/CREDITS.md`: efeitos CC0 do Kenney e do OpenGameArt, quatro músicas ("Maré Mansa" no menu e as três
+da partida, `battle-<faixa>.mp3`) geradas com o Eleven Music e cortadas em loop sem emenda por `scripts/audio/loop.py`
 (acha o ponto de loop, funde a cauda, confere a emenda e grava o MP3 com o número exato de amostras), e as vinhetas do
 resultado, escritas em MIDI por `scripts/audio/compose.py` e renderizadas com FluidSynth;
 `scripts/audio/sfx.py` refaz a conversão dos efeitos.

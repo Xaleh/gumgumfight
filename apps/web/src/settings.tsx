@@ -1,7 +1,7 @@
 import { registerCardCdn } from '@gumgum/engine';
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import { audio } from './audio';
+import { audio, BATTLE_TRACKS, type BattleTrack } from './audio';
 import { BoardLayoutEditor } from './components/BoardLayoutEditor';
 import { ConnectedApps } from './components/ConnectedApps';
 import { Flag } from './components/Flags';
@@ -70,6 +70,8 @@ export interface Settings {
   sfxVolume: number;
   /** Volume da música de fundo (0 = mudo … 1). */
   musicVolume: number;
+  /** A faixa que toca durante a partida. */
+  battleTrack: BattleTrack;
   /** Tela do celular sempre acesa durante a partida (Wake Lock). */
   keepAwake: boolean;
   /**
@@ -108,6 +110,7 @@ const EDITABLE: Editable[] = [
   'boardStyle',
   'sfxVolume',
   'musicVolume',
+  'battleTrack',
   'keepAwake',
   'notify',
   'notifyMatches',
@@ -144,6 +147,7 @@ const DEFAULTS: Settings = {
   boardStyle: DEFAULT_STYLE,
   sfxVolume: 0.2,
   musicVolume: 0.2,
+  battleTrack: 'adventure',
   keepAwake: true,
   notify: true,
   notifyMatches: true,
@@ -257,6 +261,7 @@ function loadSaved(): Settings {
       pushKey: null,
       sfxVolume: volume(saved.sfxVolume, DEFAULTS.sfxVolume),
       musicVolume: volume(saved.musicVolume, DEFAULTS.musicVolume),
+      battleTrack: BATTLE_TRACKS.includes(saved.battleTrack as BattleTrack) ? (saved.battleTrack as BattleTrack) : DEFAULTS.battleTrack,
     };
   } catch {
     return { ...DEFAULTS, locale: detectLocale() };
@@ -472,6 +477,36 @@ export function VolumeControl({ kind }: { kind: 'sfxVolume' | 'musicVolume' }) {
   );
 }
 
+const TRACK_LABEL: Record<BattleTrack, MessageKey> = { adventure: 'settings.trackAdventure', storm: 'settings.trackStorm', lofi: 'settings.trackLofi' };
+const TRACK_TITLE: Record<BattleTrack, MessageKey> = {
+  adventure: 'settings.trackAdventureTitle',
+  storm: 'settings.trackStormTitle',
+  lofi: 'settings.trackLofiTitle',
+};
+
+/**
+ * Música da partida: uma das três faixas. Quem escolhe ouve a faixa na hora, mesmo fora da mesa (prévia);
+ * ao fechar as Configurações a música do lugar volta. Na partida, a mesa já troca para a faixa escolhida.
+ */
+export function BattleTrackSeg() {
+  const s = useSettings();
+  const t = useT();
+  useEffect(() => () => audio.preview(null), []);
+  const pick = (track: BattleTrack) => {
+    s.update({ battleTrack: track });
+    audio.preview(`battle-${track}`);
+  };
+  return (
+    <div className="seg small" role="group" aria-label={t('settings.battleTrack')}>
+      {BATTLE_TRACKS.map((track) => (
+        <button key={track} type="button" className={s.battleTrack === track ? 'on' : ''} aria-pressed={s.battleTrack === track} onClick={() => pick(track)} title={t(TRACK_TITLE[track])}>
+          {t(TRACK_LABEL[track])}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** "Ver atalhos": abre a lista dos atalhos de teclado por cima de onde estiver (Configurações ou o menu da partida). */
 function ShortcutsButton({ className }: { className: string }) {
   const s = useSettings();
@@ -670,6 +705,10 @@ export function SettingsControls() {
         <label className="sheet-label">{t('settings.music')}</label>
         <VolumeControl kind="musicVolume" />
       </div>
+      <div className="setting track-setting" title={t('settings.battleTrackHint')}>
+        <label className="sheet-label">{t('settings.battleTrack')}</label>
+        <BattleTrackSeg />
+      </div>
     </div>
   );
 }
@@ -847,6 +886,9 @@ export function SettingsModal({ onClose, focus }: { onClose: () => void; focus?:
             </OptionRow>
             <OptionRow title={t('settings.music')} hint={t('settings.musicHint')}>
               <VolumeControl kind="musicVolume" />
+            </OptionRow>
+            <OptionRow title={t('settings.battleTrack')} hint={t('settings.battleTrackHint')}>
+              <BattleTrackSeg />
             </OptionRow>
             <OptionRow
               title={t('settings.keepAwake')}

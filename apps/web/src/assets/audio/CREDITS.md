@@ -8,7 +8,7 @@ One Piece é usado.
 
 ### Faixas de fundo
 
-Duas faixas instrumentais geradas para o GumGum Fight com o **Eleven Music** (ElevenLabs, modelo
+Quatro faixas instrumentais geradas para o GumGum Fight com o **Eleven Music** (ElevenLabs, modelo
 `eleven_music_v2`) a partir das descrições abaixo, cortadas em loop sem emenda por `scripts/audio/loop.py`.
 Uso conforme os [Music Terms da ElevenLabs](https://elevenlabs.io/music-terms) para o plano da conta que
 as gerou (no plano gratuito a atribuição ao Eleven Music é obrigatória; esta página a registra).
@@ -16,21 +16,31 @@ as gerou (no plano gratuito a atribuição ao Eleven Music é obrigatória; esta
 | Arquivo | Peça | Uso |
 |---|---|---|
 | `menu.mp3` | **"Maré Mansa"**: violão de nylon dedilhado, piano, violoncelo e shaker, calma, em Sol maior (84 bpm, 24 compassos, 68,6 s em loop) | Menu e telas fora da mesa |
-| `battle.mp3` | **"Vento em Popa"**: folk de marinheiro com banda acústica, violão, rabeca, bandolim, baixo acústico e percussão de mão, em Ré maior (112 bpm, 32 compassos, 68,6 s em loop) | Partida, online e espectador |
+| `battle-adventure.mp3` | **"Vento em Popa"**: folk de marinheiro com banda acústica, violão, rabeca, bandolim, baixo acústico e percussão de mão, em Ré maior (112 bpm, 32 compassos, 68,6 s em loop) | Partida, faixa "Aventura" (a padrão) |
+| `battle-storm.mp3` | **"Mar Bravo"**: aventura em alto-mar, tensa e heroica, violão, rabeca, violoncelo, baixo acústico e tambores, em Ré menor (132 bpm, 48 compassos, 87,3 s em loop) | Partida, faixa "Intensa" |
+| `battle-lofi.mp3` | **"Calmaria"**: lofi tranquilo, piano elétrico, baixo acústico, bateria suave e violão de nylon (84 bpm, 24 compassos, 68,6 s em loop) | Partida, faixa "Lofi" |
+
+A faixa da partida (online, contra o bot, espectador e replay) é escolhida em Configurações, "Música da partida".
 
 Descrição enviada ao gerador (a letra foi `[Instrumental]`):
 
 - `menu.mp3`: "Instrumental calm seaside acoustic, fingerpicked nylon guitar, soft felt piano, warm cello,
   light shaker, gentle and nostalgic, G major, 84 bpm, relaxed steady feel, no vocals"
-- `battle.mp3`: "Instrumental seafaring folk, live acoustic band, fingerpicked guitar, fiddle lead, mandolin,
-  upright bass, hand percussion, bright and hopeful, D major, 112 bpm, steady energy, no vocals"
+- `battle-adventure.mp3`: "Instrumental seafaring folk, live acoustic band, fingerpicked guitar, fiddle lead,
+  mandolin, upright bass, hand percussion, bright and hopeful, D major, 112 bpm, steady energy, no vocals"
+- `battle-storm.mp3`: "Instrumental high-seas adventure, driving acoustic guitar, bold fiddle and cello melody,
+  bodhran and tom drums, upright bass, heroic and tense, D minor, 132 bpm, steady energy, no vocals"
+- `battle-lofi.mp3`: "Instrumental lo-fi hip hop, mellow Rhodes piano chords, warm upright bass, soft dusty drums,
+  gentle nylon guitar melody, cozy and relaxed, A minor, 84 bpm, steady, no vocals"
 
-Cada geração dura 3 minutos; o loop é um trecho dela, escolhido e cortado assim:
+Cada geração dura de 2,5 a 3 minutos; o loop é um trecho dela, escolhido e cortado assim (`M` é a pasta `music/`):
 
 ```bash
 python3 scripts/audio/loop.py achar  menu-gerada.mp3 55 100 8
-python3 scripts/audio/loop.py cortar menu-gerada.mp3   apps/web/src/assets/audio/music/menu.mp3   67.199 96  84  -16
-python3 scripts/audio/loop.py cortar battle-gerada.mp3 apps/web/src/assets/audio/music/battle.mp3 80.689 128 112 -15.5
+python3 scripts/audio/loop.py cortar menu-gerada.mp3      $M/menu.mp3             67.199 96  84  -16
+python3 scripts/audio/loop.py cortar adventure-gerada.mp3 $M/battle-adventure.mp3 80.689 128 112 -15.5
+python3 scripts/audio/loop.py cortar storm-gerada.mp3     $M/battle-storm.mp3     54.242 192 132 -15.5
+python3 scripts/audio/loop.py cortar lofi-gerada.mp3      $M/battle-lofi.mp3      57.911 96  84  -16
 ```
 
 ### Vinhetas

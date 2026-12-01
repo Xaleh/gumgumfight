@@ -6524,11 +6524,13 @@ button.hint-pill::after,
   flex-basis: 100%;
 }
 .nickname-setting,
-.animations-setting {
+.animations-setting,
+.track-setting {
   flex-basis: 100%;
 }
 .nickname-setting .sheet-label,
-.animations-setting .sheet-label {
+.animations-setting .sheet-label,
+.track-setting .sheet-label {
   margin-bottom: 4px;
 }
 
