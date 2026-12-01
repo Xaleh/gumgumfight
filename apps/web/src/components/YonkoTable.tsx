@@ -37,6 +37,7 @@ import { type CSSProperties, type PointerEvent, type ReactNode, useContext, useE
 import { audio } from '../audio';
 import { abilityCostLabel, abilityText, abilityTitle } from '../game/abilityText';
 import { listText, logText, msgText, winReasonText } from '../game/engineText';
+import { counterOutlook, counterStepKey } from '../game/counterStep';
 import { enteredWithoutRush } from '../game/freshCharacter';
 import { usePreloadCardImages } from '../game/preloadImages';
 import { useMatchAudio } from '../game/useMatchAudio';
@@ -1038,6 +1039,11 @@ export function YonkoTable({
   const pickWindow = select !== null && (Boolean(select.shown?.length) || select.options.every((u) => offTable.includes(u)));
   /** "Não escolher" com cartas à escolha: o primeiro toque só arma, o segundo confirma (o toque sem querer não sai como escolha vazia). */
   const skip = useSkipGuard(myPending);
+  /**
+   * Fim da etapa de Counter ("Passar"), como na mesa de dois: inerte nos primeiros instantes depois de cada mudança
+   * na etapa e, com a mão ainda segurando um golpe letal ou uma defesa parada no meio, só passa no segundo toque.
+   */
+  const passGuard = useSkipGuard(myPending?.kind === 'counter' ? counterStepKey(s, myPending.options) : myPending);
 
   const highlight = (uid: string): Highlight => {
     if (drag) {
@@ -1240,21 +1246,41 @@ export function YonkoTable({
             buttons: [{ label: t('yonko.noBlock'), kind: 'primary', onClick: () => send({ type: 'choose', player: me, uids: [] }) }],
           };
         case 'counter': {
-          // Os Counters marcados (sem "Counter sem confirmação"): o botão usa todos e encerra a etapa, como na
-          // mesa de dois, com o resultado previsto do ataque. O Evento [Counter] escolhido é usado sozinho.
+          // Os Counters marcados (sem "Counter sem confirmação"): o botão usa todos, como na mesa de dois, com o
+          // resultado previsto do ataque; só encerra a etapa junto se eles seguram o ataque. O Evento [Counter]
+          // escolhido é usado sozinho.
           const marked = picked.filter((u) => p.options.includes(u));
           const event = sel !== null && p.options.includes(sel) ? sel : null;
           const amount = marked.reduce((sum, u) => sum + counterValue(s, u), 0);
           const atk = getPower(s, battle!.attacker) ?? 0;
           const total = (getPower(s, battle!.target) ?? 0) + amount;
+          const counters = marked.map((uid): Action => ({ type: 'counter', player: me, uid }));
+          // Passar com a mão ainda segurando um golpe letal, ou com a defesa parada no meio, pede o segundo toque
+          // (quem só ajuda outro jogador, não).
+          const outlook = p.bystander ? null : counterOutlook(s, p.options);
+          const pass: Btn = outlook?.confirmPass
+            ? {
+                label: passGuard.armed ? (outlook.lethal ? t('game.passLethalArmed') : t('game.passHoldableArmed')) : t('yonko.pass'),
+                small: passGuard.armed ? t('game.passArmedSub', { amount: outlook.inHand }) : undefined,
+                kind: passGuard.armed ? 'danger' : 'primary',
+                onClick: () => passGuard.press(() => send({ type: 'pass', player: me })),
+              }
+            : { label: t('yonko.pass'), kind: 'primary', onClick: () => passGuard.settled() && send({ type: 'pass', player: me }) };
           const buttons: Btn[] = marked.length
             ? [
-                {
-                  label: t('game.useCounters', { amount }),
-                  small: t('game.resultSub', { result: atk >= total ? t('game.attackPasses') : t('game.defended'), atk, def: total }),
-                  kind: 'primary',
-                  onClick: () => sendAll([...marked.map((uid): Action => ({ type: 'counter', player: me, uid })), { type: 'pass', player: me }]),
-                },
+                atk >= total
+                  ? {
+                      label: t('game.useCounters', { amount }),
+                      small: t('game.useCountersShortSub', { need: atk - total + 1000 }),
+                      kind: 'primary',
+                      onClick: () => sendAll(counters),
+                    }
+                  : {
+                      label: t('game.useCounters', { amount }),
+                      small: t('game.resultSub', { result: t('game.defended'), atk, def: total }),
+                      kind: 'primary',
+                      onClick: () => sendAll([...counters, { type: 'pass', player: me }]),
+                    },
                 { label: t('yonko.cancel'), onClick: () => setPicked([]) },
               ]
             : event
@@ -1262,7 +1288,7 @@ export function YonkoTable({
                   { label: t('yonko.play', { cost: playCost(s, event) }), kind: 'primary', onClick: () => send({ type: 'counter', player: me, uid: event }) },
                   { label: t('yonko.cancel'), onClick: () => setSel(null) },
                 ]
-              : [{ label: t('yonko.pass'), kind: 'primary', onClick: () => send({ type: 'pass', player: me }) }];
+              : [pass];
           return {
             icon: 'shield',
             mine: true,

@@ -26,7 +26,7 @@ const SKIP_ARMED_MS = 3500;
  * O botão fica inerte nos primeiros instantes e o primeiro toque só arma ("Seguir sem escolher?"); o
  * segundo confirma. `reset`: muda quando a pergunta muda (desarma e reinicia a espera).
  */
-export function useSkipGuard(reset: unknown): { armed: boolean; press: (skip: () => void) => void } {
+export function useSkipGuard(reset: unknown): { armed: boolean; press: (skip: () => void) => void; settled: () => boolean } {
   const [armed, setArmed] = useState(false);
   const shownAt = useRef(performance.now());
   useEffect(() => {
@@ -38,18 +38,20 @@ export function useSkipGuard(reset: unknown): { armed: boolean; press: (skip: ()
     const id = setTimeout(() => setArmed(false), SKIP_ARMED_MS);
     return () => clearTimeout(id);
   }, [armed]);
+  /** Já passou a espera desde que a pergunta apareceu (ou mudou): um toque agora não é o rebote do anterior. */
+  const settled = useCallback(() => performance.now() - shownAt.current >= SKIP_GUARD_MS, []);
   const press = useCallback(
     (skip: () => void) => {
-      if (performance.now() - shownAt.current < SKIP_GUARD_MS) return;
+      if (!settled()) return;
       if (!armed) {
         setArmed(true);
         return;
       }
       skip();
     },
-    [armed],
+    [armed, settled],
   );
-  return { armed, press };
+  return { armed, press, settled };
 }
 
 export function Prompt(props: {
