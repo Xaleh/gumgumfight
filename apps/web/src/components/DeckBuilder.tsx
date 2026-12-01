@@ -17,6 +17,7 @@ import {
   MAX_COPIES,
   anyNumberAllowed,
   parseDeckList,
+  rarityCode,
   spoilerCards,
   validateDeck,
   validateYonkoDeck,
@@ -32,7 +33,7 @@ import type { DeckLink } from '../deeplink';
 import { useLongPress } from '../hooks/useLongPress';
 import { type MessageKey, type Translate, useT, useTryT } from '../i18n';
 import { CardHoverPreview, fillSlots, StaticCardZoom } from './CardInfo';
-import { CardFilterBar, SPOILER_SET as SPOILERS } from './CardFilterBar';
+import { CardFilterBar, cardRarities, type RarityFilter, SPOILER_SET as SPOILERS } from './CardFilterBar';
 import { StaticCard } from './CardView';
 import { DeckLibrary } from './DeckLibrary';
 import { CostCurve, useFavoriteToggle } from './DeckTile';
@@ -191,6 +192,7 @@ export function DeckBuilder({
   const [colors, setColors] = useState<Color[]>([]);
   const [category, setCategory] = useState<'' | 'leader' | 'character' | 'event' | 'stage'>('');
   const [cost, setCost] = useState('');
+  const [rarity, setRarity] = useState<RarityFilter>('');
   const [set, setSet] = useState('');
   const [onlyCompatible, setOnlyCompatible] = useState(true);
   const [onlyAutomated, setOnlyAutomated] = useState(false);
@@ -263,7 +265,7 @@ export function DeckBuilder({
     setError(errors.length ? errors.join('\n') : null);
   };
 
-  useEffect(() => setLimit(PAGE), [query, colors, category, cost, set, onlyCompatible, onlyAutomated, allBlue, yonko, draft.leader]);
+  useEffect(() => setLimit(PAGE), [query, colors, category, cost, rarity, set, onlyCompatible, onlyAutomated, allBlue, yonko, draft.leader]);
 
   // Avisa antes de sair com alterações não salvas.
   useEffect(() => {
@@ -282,6 +284,9 @@ export function DeckBuilder({
   const sets = useMemo(() => [...new Set(allCards.map((c) => c.set ?? c.id.split('-')[0]))].sort(), [allCards]);
   /** Coleções que ainda têm cartas de spoiler (não lançadas na API oficial). */
   const spoilerSets = useMemo(() => new Set(allCards.filter((c) => c.spoiler).map((c) => c.set ?? c.id.split('-')[0])), [allCards]);
+
+  /** Raridades que existem no catálogo (o seletor some na escolha do Líder: todo Líder é "L"). */
+  const rarities = useMemo(() => cardRarities(allCards), [allCards]);
 
   /** Sem Líder escolhido, a lista mostra só Líderes. */
   const choosingLeader = !draft.leader;
@@ -304,6 +309,7 @@ export function DeckBuilder({
         if (!choosingLeader && !category && c.category === 'leader' && !q.wantsLeaders) return false;
         if (colors.length && !c.colors.some((col) => colors.includes(col))) return false;
         if (cost !== '' && (cost === '10' ? (c.cost ?? -1) < 10 : c.cost !== Number(cost))) return false;
+        if (!choosingLeader && rarity && rarityCode(c.rarity) !== rarity) return false;
         if (set === SPOILERS ? !c.spoiler : set && (c.set ?? c.id.split('-')[0]) !== set) return false;
         if (onlyCompatible && leader && c.category !== 'leader' && (!isColorCompatible(leader, c) || !leaderAllows(leader, c))) return false;
         if (onlyAutomated && needsManual(c)) return false;
@@ -311,7 +317,7 @@ export function DeckBuilder({
         return matchesCardQuery(c, q, ctx);
       })
       .sort((a, b) => a.id.localeCompare(b.id));
-  }, [allCards, query, searchAliases, colors, category, cost, set, onlyCompatible, onlyAutomated, allBlue, leader, choosingLeader, draft.leader, draft.cards]);
+  }, [allCards, query, searchAliases, colors, category, cost, rarity, set, onlyCompatible, onlyAutomated, allBlue, leader, choosingLeader, draft.leader, draft.cards]);
 
   const deckList = useMemo(
     () => ({
@@ -775,16 +781,18 @@ export function DeckBuilder({
         <section className="builder-catalog">
           <div className="catalog-top">
           <CardFilterBar
-            value={{ query, colors, category, cost, set }}
+            value={{ query, colors, category, cost, rarity: choosingLeader ? '' : rarity, set }}
             onChange={(p) => {
               if (p.query !== undefined) setQuery(p.query);
               if (p.colors !== undefined) setColors(p.colors);
               if (p.category !== undefined) setCategory(p.category);
               if (p.cost !== undefined) setCost(p.cost);
+              if (p.rarity !== undefined) setRarity(p.rarity);
               if (p.set !== undefined) setSet(p.set);
             }}
             narrow={narrow}
             categories={choosingLeader ? [] : ['character', 'event', 'stage', 'leader']}
+            rarities={choosingLeader ? [] : rarities}
             sets={sets}
             spoilerSets={spoilerSets}
             extraActive={[!onlyCompatible, onlyAutomated, allBlue, yonko].filter(Boolean).length}

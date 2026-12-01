@@ -31,7 +31,7 @@ import type { GameSetup } from '../game/useGame';
 import { type MessageKey, type Translate, useT, useTryT } from '../i18n';
 import { useSettings } from '../settings';
 import { Booster, BoosterOpening } from './BoosterPack';
-import { activeFilterCount, CardFilterBar, type CardFilters, cardSetOf, matchesCardFilters, NO_FILTERS, useSearchAliases } from './CardFilterBar';
+import { activeFilterCount, CardFilterBar, type CardFilters, cardRarities, cardSetOf, matchesCardFilters, NO_FILTERS, useSearchAliases } from './CardFilterBar';
 import { CardHoverPreview, StaticCardZoom } from './CardInfo';
 import { CubeList } from './Cube';
 import { StaticCard } from './CardView';
@@ -836,6 +836,8 @@ function Build({
   }, [owned, filters, searchAliases, deck]);
   const filtering = filters.query.trim() !== '' || activeFilterCount(filters) > 0;
   /** As coleções das cartas abertas: o seletor só aparece quando há mais de uma (Pack Rush, Cubo). */
+  /** As raridades das cartas abertas, para o seletor de raridade. */
+  const poolRarities = useMemo(() => cardRarities(owned), [owned]);
   const poolSets = useMemo(() => [...new Set(owned.map(cardSetOf))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), [owned]);
   const poolSize = owned.reduce((n, c) => n + (have.get(c.id) ?? 0), 0);
 
@@ -900,7 +902,7 @@ function Build({
           )}
         </div>
         <div className="sealed-filters">
-          <CardFilterBar value={filters} onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))} narrow={narrow} categories={['character', 'event', 'stage']} sets={poolSets} />
+          <CardFilterBar value={filters} onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))} narrow={narrow} categories={['character', 'event', 'stage']} rarities={poolRarities} sets={poolSets} />
         </div>
         <p className="muted small">{peek.canHover ? t('sealed.hintMouse') : t('sealed.hintTouch')}</p>
         {filtering && visible.length === 0 && <p className="sealed-empty">{t('sealed.filterNone')}</p>}

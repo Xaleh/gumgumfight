@@ -1,10 +1,10 @@
 // A barra de busca e filtros de cartas, a mesma no construtor de decks e na montagem do Selado:
 // a busca com atalhos (c3, c2000, blocker…; `cardSearch.ts`) e o painel "?" que os explica, as
-// cores, a categoria, o custo e a coleção. Em tela estreita os filtros ficam atrás do botão
+// cores, a categoria, o custo, a raridade e a coleção. Em tela estreita os filtros ficam atrás do botão
 // "Filtros". Quem usa guarda o estado e decide o que mais filtra (`children`: caixas extras, que na
 // tela larga ficam atrás do botão "Mais filtros").
 
-import type { CardData, Color } from '@gumgum/engine';
+import { type CardData, type Color, rarityCode } from '@gumgum/engine';
 import { type ReactNode, useMemo, useState } from 'react';
 import { type CardQuery, type CardSearchContext, matchesCardQuery } from '../cardSearch';
 import { type MessageKey, useT } from '../i18n';
@@ -19,11 +19,13 @@ export interface CardFilters {
   category: CategoryFilter;
   /** '' (qualquer), '0' a '9', ou '10' (10 ou mais). */
   cost: string;
+  /** '' (todas) ou o código curto da raridade (`FILTER_RARITIES`). */
+  rarity: RarityFilter;
   /** '' (todas), o código da coleção, ou `SPOILER_SET` (só cartas de spoiler). */
   set: string;
 }
 
-export const NO_FILTERS: CardFilters = { query: '', colors: [], category: '', cost: '', set: '' };
+export const NO_FILTERS: CardFilters = { query: '', colors: [], category: '', cost: '', rarity: '', set: '' };
 /** Valor do filtro de coleção que mostra só as cartas de spoiler. */
 export const SPOILER_SET = '__spoilers';
 
@@ -42,6 +44,28 @@ export const CATEGORY_LABEL: Record<CardData['category'], MessageKey> = {
   stage: 'deck.cat.stage',
 };
 
+/**
+ * Raridades do seletor, da mais comum à mais rara, no código curto do motor (`rarityCode`: "PR" e "P"
+ * são promo). O Líder ("L") fica de fora: ele já é uma categoria.
+ */
+export const FILTER_RARITIES = ['C', 'UC', 'R', 'SR', 'SEC', 'P'] as const;
+export type RarityFilter = '' | (typeof FILTER_RARITIES)[number];
+export const RARITY_LABEL: Record<Exclude<RarityFilter, ''>, MessageKey> = {
+  C: 'deck.rarity.C',
+  UC: 'deck.rarity.UC',
+  R: 'deck.rarity.R',
+  SR: 'deck.rarity.SR',
+  SEC: 'deck.rarity.SEC',
+  P: 'deck.rarity.P',
+};
+
+/** As raridades que existem entre as cartas, na ordem do seletor. */
+export function cardRarities(cards: Iterable<Pick<CardData, 'rarity'>>): Array<Exclude<RarityFilter, ''>> {
+  const found = new Set<string | null>();
+  for (const c of cards) found.add(rarityCode(c.rarity));
+  return FILTER_RARITIES.filter((r) => found.has(r));
+}
+
 export const cardSetOf = (c: Pick<CardData, 'id' | 'set'>) => c.set ?? c.id.split('-')[0];
 
 /** Nomes das cores e das categorias no idioma em vigor também valem como atalho da busca ("rouge", "eventos"). */
@@ -56,13 +80,14 @@ export function useSearchAliases(): Record<string, string> {
 }
 
 /** Quantos filtros da barra estão ligados (a busca não conta: ela está sempre à vista). */
-export const activeFilterCount = (f: CardFilters) => [f.colors.length > 0, f.category !== '', f.cost !== '', f.set !== ''].filter(Boolean).length;
+export const activeFilterCount = (f: CardFilters) => [f.colors.length > 0, f.category !== '', f.cost !== '', f.rarity !== '', f.set !== ''].filter(Boolean).length;
 
 /** Se a carta passa por todos os filtros da barra e pela busca já interpretada (`parseCardQuery`). */
 export function matchesCardFilters(card: CardData, f: CardFilters, q: CardQuery, ctx: CardSearchContext = {}): boolean {
   if (f.category && card.category !== f.category) return false;
   if (f.colors.length && !card.colors.some((c) => f.colors.includes(c))) return false;
   if (f.cost !== '' && (f.cost === '10' ? (card.cost ?? -1) < 10 : card.cost !== Number(f.cost))) return false;
+  if (f.rarity && rarityCode(card.rarity) !== f.rarity) return false;
   if (f.set === SPOILER_SET ? !card.spoiler : f.set && cardSetOf(card) !== f.set) return false;
   return matchesCardQuery(card, q, ctx);
 }
@@ -72,6 +97,7 @@ export function CardFilterBar({
   onChange,
   narrow,
   categories = ['character', 'event', 'stage', 'leader'],
+  rarities = [],
   sets = [],
   spoilerSets,
   extraActive = 0,
@@ -83,6 +109,8 @@ export function CardFilterBar({
   narrow: boolean;
   /** Categorias do seletor, na ordem; vazio esconde o seletor. */
   categories?: ReadonlyArray<Exclude<CategoryFilter, ''>>;
+  /** Raridades do seletor (`cardRarities`), na ordem; com menos de duas, ele não aparece. */
+  rarities?: ReadonlyArray<Exclude<RarityFilter, ''>>;
   /** Coleções do seletor; com menos de duas, ele não aparece. */
   sets?: readonly string[];
   /** Coleções que ainda têm cartas de spoiler (ganham a marca e a opção "só spoilers"). */
@@ -152,6 +180,16 @@ export function CardFilterBar({
               </option>
             ))}
           </select>
+          {rarities.length > 1 && (
+            <select value={value.rarity} aria-label={t('deck.allRarities')} onChange={(e) => onChange({ rarity: e.target.value as RarityFilter })}>
+              <option value="">{t('deck.allRarities')}</option>
+              {rarities.map((r) => (
+                <option key={r} value={r}>
+                  {t(RARITY_LABEL[r])}
+                </option>
+              ))}
+            </select>
+          )}
           {sets.length > 1 && (
             <select value={value.set} aria-label={t('deck.allSets')} onChange={(e) => onChange({ set: e.target.value })}>
               <option value="">{t('deck.allSets')}</option>
