@@ -5,7 +5,7 @@ import type monitorPtBR from './pt-BR';
 const monitor = {
   'monitor.tab': '監視',
   'monitor.hint':
-    'サーバーとブラウザのエラー（同じものはまとめて表示）、対戦のライブチャンネル、稼働中のプロセス。15秒ごとに更新します。サイト停止のアラートは GitHub から届きます（issue「Site fora do ar」）。',
+    'サーバーとブラウザのエラー（同じものはまとめて表示）、対戦のライブチャンネル、稼働中のプロセス。15秒ごとに更新します。サイト停止のアラートは UptimeRobot から届きます。',
   'monitor.testServer': 'サーバーでエラーを発生させる',
   'monitor.testBrowser': 'ブラウザでエラーを発生させる',
   'monitor.testServerDone': 'サーバーでエラーを発生させました。下の一覧に表示されます。',

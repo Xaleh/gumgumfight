@@ -183,13 +183,9 @@ pm2 restart gumgumfight     # reiniciar
   em até 2 min) e o pico. O histórico por hora fica 30 dias no banco e sobrevive aos deploys.
 - **Teste:** os botões **Forçar erro no servidor** e **Forçar erro no navegador** geram um erro de verdade em cada
   lado; ele aparece na lista marcado como *teste*.
-- **Site fora do ar:** o workflow **Site no ar** (`.github/workflows/uptime.yml`) confere `https://gumgumfight.app/api/health`
-  de fora da VPS a cada 5 min. Três falhas seguidas abrem a issue **"Site fora do ar"** (rótulo `site-fora-do-ar`,
-  atribuída ao dono do repositório: o GitHub avisa por e-mail e no app) e, se o secret `ALERT_WEBHOOK_URL` existir
-  (webhook do Discord ou do Slack, ou um tópico do ntfy.sh para notificação no celular), avisam lá também. Quando o
-  site volta, o workflow comenta quanto tempo ficou fora e fecha a issue. Para **simular uma queda**: Actions →
-  "Site no ar" → *Run workflow* com uma URL que falhe (ex.: `https://gumgumfight.app/api/simula-queda`); a issue sai
-  como "(simulação)" e a próxima conferência normal a fecha. `UPTIME_URL` (Variables) troca o endereço conferido.
+- **Site fora do ar:** quem confere o site de fora da VPS e avisa da queda é um monitor no **UptimeRobot** (serviço
+  externo, configurado na conta do UptimeRobot: nada dele fica neste repositório). O GitHub Actions não serve para
+  isso: o agendamento de 5 min de um workflow rodava só 2 ou 3 vezes por dia.
 
 Para importar mais coleções, use `import-cards.mjs` do release atual com o `DB_PATH` do banco compartilhado
 (para `--spoilers`, informe também `DATA_DIR=<release>/data`; o app no pm2 já recebe essa variável);
