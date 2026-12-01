@@ -36,9 +36,9 @@ import { useMatchAudio } from '../../game/useMatchAudio';
 import { type OnlineGame } from '../../game/useOnlineGame';
 import { useSettings } from '../../settings';
 import { Board, handIsKnown, vars, WatchHand } from '../Board';
-import { WideBoard } from '../WideBoard';
+import { UprightBoard } from '../UprightBoard';
 import { BoardLayoutEditor } from '../BoardLayoutEditor';
-import { effectiveLayout, panelWidth } from '../../game/boardLayout';
+import { hasSidePanel, uprightModel } from '../../game/boardLayout';
 import { LateralBoard } from '../LateralBoard';
 import { StaticCardZoom } from '../CardInfo';
 import { QueueChip } from '../QueueDock';
@@ -69,7 +69,7 @@ import { AttackArrow, BattleInfo, CenterBand, CoachTipPill, DonBar } from './Cen
 import { CancelButton, DecisionButton, TargetRequest, targetsOnTable, UndoPill } from './decisions';
 import { Prompt } from './Prompt';
 import { useArrange } from './ArrangeCards';
-import { CardDetail, CardZoom, HoverTip, RevealedCards, SheetFrame } from './CardZoom';
+import { CardDetail, CardZoom, RevealedCards, SheetFrame } from './CardZoom';
 import { LogPanel } from './LogPanel';
 import { TableMenu } from './TableMenu';
 import { TableSidePanels } from './TableSidePanels';
@@ -174,7 +174,7 @@ export function Table({
    */
   // O replay embutido com `layout=` usa a mesma visão (em pé ou lateral, conforme o link).
   const streamer = (watching || Boolean(embed?.layout)) && !broadcast && wide;
-  const { quickCounter: quickCounterOn, confirmActions, donQuickPick, shortcuts, animations, replayCues, coachTips, locale, streamerLayout, streamerPlaymat, sidePanel, showImages, boardStyle, boardLayout, update: updateSettings } = useSettings();
+  const { quickCounter: quickCounterOn, confirmActions, donQuickPick, shortcuts, animations, replayCues, coachTips, locale, streamerLayout, streamerPlaymat, sidePanel, showImages, boardStyle, update: updateSettings } = useSettings();
   /**
    * "Confirmar ações" desligado: a escolha de alvos sai assim que estiver completa (sem o botão "Confirmar") e o
    * Counter é usado no toque. No tutorial as lições descrevem o botão: ali a confirmação fica sempre.
@@ -191,12 +191,11 @@ export function Table({
   const canOpenHand = (p: PlayerId) => canOpenHands || handIsKnown(state, p);
   const bare = Boolean(embed?.bare);
   /**
-   * Quem joga no desktop escolhe a mesa em Configurações › Layout da mesa: a clássica (o padrão) ou a mesa
-   * larga, bloco a bloco. Streamer, transmissão, tutorial e replay embutido ficam sempre com a clássica.
+   * Quem joga no desktop escolhe a mesa em Configurações › Layout da mesa: a padrão ou um dos três modelos da
+   * mesa em pé (`upright`). Streamer, transmissão, tutorial e replay embutido ficam sempre com a padrão.
    */
   const layoutChoice = wide && !streamer && !broadcast && !tutorial && !embed;
-  const wideBoard = layoutChoice && boardStyle === 'custom';
-  const layout = useMemo(() => effectiveLayout(boardLayout), [boardLayout]);
+  const upright = layoutChoice ? uprightModel(boardStyle) : null;
   // Só a opção do app decide: muitos celulares ligam "reduzir movimento" sozinhos
   // (economia de bateria) e as animações e os dados sumiriam sem o jogador saber por quê.
   const animate = animations !== 'off';
@@ -269,8 +268,8 @@ export function Table({
     setPanelState(p);
     if (playerPanel) updateSettings({ sidePanel: p !== null });
   };
-  /** Na mesa larga o histórico e o hover só moram no painel se o layout os puser lá; sem nada nele, o painel fecha. */
-  const panelLogOn = !wideBoard || layout.panelOn;
+  /** Com as mãos nos cantos, o histórico e a carta em detalhe ficam ao lado da mesa: o painel não os mostra. */
+  const panelLogOn = !layoutChoice || hasSidePanel(boardStyle);
   /** O painel na tela agora (no celular não há painel: o histórico abre numa folha). */
   const shownPanel = streamer || playerPanel ? (panel === 'log' && !panelLogOn ? null : panel) : null;
   const openPanel = (p: Panel) => {
@@ -847,7 +846,7 @@ export function Table({
         )}
         {/*
           Painel do treinador (marcar jogada errada do bot): em toda mesa, ao lado do chat. No desktop com o painel
-          lateral ele abre a aba do painel; na mesa larga sem painel lateral (onde a aba não tinha como abrir), a folha.
+          lateral ele abre a aba do painel; na mesa de mãos nos cantos, sem painel lateral (onde a aba não tinha como abrir), a folha.
         */}
         {coachOn && (
           <button
@@ -927,9 +926,8 @@ export function Table({
         playmatLogo ? 'custom-logo' : '',
         streamer && panel ? 'with-panel' : '',
         playerPanel && !shownPanel ? 'no-panel' : '',
-        wideBoard ? 'wide-board' : '',
       ].join(' ')}
-      style={wideBoard ? vars({ '--panel-w': `${panelWidth(layout)}px` }) : playmatLogo ? vars({ '--lat-logo': `url("${playmatLogo}")` }) : undefined}
+      style={playmatLogo ? vars({ '--lat-logo': `url("${playmatLogo}")` }) : undefined}
       ref={gameRef}
       onPointerDown={onPointerDown}
       onClickCapture={onClickCapture}
@@ -946,13 +944,13 @@ export function Table({
             miniHands={{ open: openHands, canOpen: canOpenHand, onToggle: toggleHand }}
             {...handlers}
           />
-        ) : wideBoard ? (
-          <WideBoard
+        ) : upright ? (
+          <UprightBoard
             state={state}
             bottom={bottom}
             revealBottom={!handsSecret}
             revealTop={(showBotHand || Boolean(game.openOpponentHand)) && !handsSecret}
-            layout={layout}
+            model={upright}
             corner={corner}
             tools={sideTools}
             bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
@@ -964,9 +962,10 @@ export function Table({
             lifted={lifted}
             ghost={drag?.kind === 'hand' ? drag.uid : null}
             center={centerBand}
-            sideLeft={layout.sideHover ? <CardDetail state={state} uid={detailUid} /> : undefined}
-            sideRight={layout.sideLog ? <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} /> : undefined}
-            overlay={layout.hover.show && layout.hover.position === 'center' && hovered ? <CardDetail state={state} uid={hovered} /> : undefined}
+            sideLeft={upright.hand === 'corner' ? <CardDetail state={state} uid={detailUid} /> : undefined}
+            sideRight={
+              upright.hand === 'corner' ? <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} /> : undefined
+            }
             {...handlers}
           />
         ) : (
@@ -1086,8 +1085,6 @@ export function Table({
         />
 
         <AttackArrow state={state} drag={drag} mode={mode} hovered={hovered} legal={legal} />
-
-        {wideBoard && layout.hover.show && layout.hover.position === 'tooltip' && hovered && !drag && <HoverTip state={state} uid={hovered} />}
 
         {drag && drag.kind !== 'attacker' && (
           <div
@@ -1328,8 +1325,6 @@ export function Table({
         coachReport={coachReport}
         toggleMark={toggleMark}
         updateMark={updateMark}
-        wideBoard={wideBoard}
-        layout={layout}
       />
 
       {replay && (

@@ -1,51 +1,19 @@
-// Configurações › Layout da mesa › Personalizar: a prévia da mesa (viva: muda a cada toque) e, na mesa
-// larga, um cartão por bloco com o que aparece, o tamanho e a posição; a mesa clássica (o padrão) não tem
-// ajustes. Aberto nas Configurações (com uma partida de exemplo) ou no menu da partida (com a própria
-// partida). As escolhas só valem ao salvar.
+// Configurações › Layout da mesa: a prévia da mesa (viva: muda a cada toque) e os quatro modelos prontos,
+// cada um num cartão com o desenho dele. Aberto nas Configurações (com uma partida de exemplo) ou no menu
+// da partida (com a própria partida). A escolha só vale ao salvar.
 
 import { type CardData, cardDef, createScenario, type GameState, type PlayerId } from '@gumgum/engine';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import {
-  BLOCK_IDS,
-  BLOCK_SIZES,
-  type BlockId,
-  type BlockSize,
-  type BoardLayout,
-  type BoardStyle,
-  blockedPositions,
-  cloneLayout,
-  effectiveLayout,
-  LAYOUT_PRESETS,
-  type LayoutPreset,
-  matchingPreset,
-  panelWidth,
-  presetLayout,
-  sameLayout,
-} from '../game/boardLayout';
+import { BOARD_STYLES, type BoardStyle, DEFAULT_STYLE, hasSidePanel, uprightModel } from '../game/boardLayout';
 import { buildSetup } from '../game/setup';
 import { useBoardSize } from '../hooks/useBoardSize';
 import { type MessageKey, useT } from '../i18n';
-import { Switch, useSettings } from '../settings';
+import { useSettings } from '../settings';
 import { Board, type BoardHandlers } from './Board';
 import { CardTextInfo } from './CardInfo';
 import { CardView } from './CardView';
-import { WideBoard } from './WideBoard';
-
-/** Posições que cada bloco oferece (as chaves de texto ficam em `layout.pos.<bloco>.<posição>`). */
-const POSITIONS: { [K in BlockId]?: readonly string[] } = {
-  don: ['left', 'right', 'row'],
-  hand: ['corner-left', 'corner-right', 'bottom'],
-  life: ['col-left', 'col-right', 'base'],
-  stage: ['left', 'right'],
-  trash: ['left', 'right', 'don'],
-  donDeck: ['outer', 'inner'],
-  deck: ['left', 'right'],
-  log: ['panel', 'side'],
-  hover: ['panel', 'center', 'side', 'tooltip'],
-};
-/** Blocos de que o jogo não depende: podem sumir da tela. */
-const HIDEABLE: readonly BlockId[] = ['log', 'hover'];
+import { UprightBoard } from './UprightBoard';
 
 /** A mesa da prévia não responde a nada. */
 const INERT: BoardHandlers = {
@@ -114,52 +82,11 @@ async function sampleState(): Promise<GameState> {
   }
 }
 
-function Seg<T extends string>({
-  options,
-  value,
-  label,
-  onPick,
-  disabled,
-  blocked,
-}: {
-  options: ReadonlyArray<{ id: T; label: string; title?: string }>;
-  value: T;
-  label: string;
-  onPick: (v: T) => void;
-  disabled?: boolean;
-  /** Opções que outra escolha bloqueia, com o motivo (no `title`). */
-  blocked?: Partial<Record<T, string>>;
-}) {
-  return (
-    <div className="seg small" role="group" aria-label={label}>
-      {options.map((o) => {
-        const why = blocked?.[o.id];
-        return (
-          <button
-            key={o.id}
-            type="button"
-            className={o.id === value ? 'on' : ''}
-            aria-pressed={o.id === value}
-            disabled={disabled || Boolean(why)}
-            title={why ?? o.title}
-            onClick={() => onPick(o.id)}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Largura do painel lateral na mesa clássica (px), a mesma de `.game.wide`. */
-const CLASSIC_PANEL_W = 340;
-
 /** Prévia do painel lateral (o de verdade mora no GameScreen): a carta em detalhe e o histórico. */
-function PanelPreview({ state, detail, log }: { state: GameState; detail: boolean; log: boolean }) {
+function PanelPreview({ state }: { state: GameState }) {
   const t = useT();
   return (
-    <aside className="side-panel tabbed-panel player-panel wm-preview-panel" aria-hidden="true">
+    <aside className="side-panel tabbed-panel player-panel layout-preview-panel" aria-hidden="true">
       <div className="panel-tabs">
         <div className="seg small">
           <button type="button" className="on">
@@ -168,8 +95,8 @@ function PanelPreview({ state, detail, log }: { state: GameState; detail: boolea
           <button type="button">{t('game.decklist')}</button>
         </div>
       </div>
-      {detail && <DetailPreview state={state} />}
-      {log && <LogPreview state={state} />}
+      <DetailPreview state={state} />
+      <LogPreview state={state} />
     </aside>
   );
 }
@@ -205,14 +132,90 @@ function DetailPreview({ state }: { state: GameState }) {
 }
 
 /**
+ * O desenho de um modelo: a tela, as duas metades da mesa (o oponente em cima), o Líder, os Personagens, os
+ * DON!! e as mãos. Só para reconhecer a mesa de relance; as proporções de verdade estão na prévia.
+ */
+function ModelThumb({ style }: { style: BoardStyle }) {
+  const model = uprightModel(style);
+  const cards = (x: number, y: number, n: number, w: number, h: number, gap: number, cls = 'lt-card') =>
+    Array.from({ length: n }, (_, i) => <rect key={`${cls}${x}-${y}-${i}`} className={cls} x={x + i * (w + gap)} y={y} width={w} height={h} rx="1" />);
+  let body: ReactNode;
+  if (!model) {
+    // A mesa padrão: cada lado numa faixa só (base, Personagens, DON!!), a sua mão embaixo e o painel à direita.
+    body = (
+      <>
+        <rect className="lt-top" x="4" y="12" width="118" height="26" rx="3" />
+        <rect className="lt-bottom" x="4" y="46" width="118" height="26" rx="3" />
+        {cards(12, 18, 3, 6, 9, 2, 'lt-don')}
+        {cards(40, 16, 5, 8, 12, 3)}
+        <rect className="lt-leader" x="102" y="16" width="9" height="13" rx="1" />
+        <rect className="lt-leader" x="15" y="52" width="9" height="13" rx="1" />
+        {cards(40, 53, 5, 8, 12, 3)}
+        {cards(98, 55, 3, 6, 9, 2, 'lt-don')}
+        {cards(45, 4, 5, 6, 5, 1, 'lt-opp')}
+        {cards(36, 77, 7, 7, 13, 1, 'lt-hand')}
+        <rect className="lt-panel" x="128" y="4" width="28" height="82" rx="3" />
+      </>
+    );
+  } else {
+    const corner = model.hand === 'corner';
+    // A mesa em pé: três fileiras por metade (Personagens, Líder e DON!!), a do oponente girada.
+    const x = corner ? 46 : 34;
+    const [field, base] = model.leaderFront ? [1, 0] : [0, 1];
+    const top = corner ? 6 : 10;
+    const rowH = corner ? 11 : 9;
+    const halfH = 3 * rowH + 4;
+    const row = (half: 'top' | 'bottom', i: number) => (half === 'bottom' ? top + halfH + 8 + 2 + i * rowH : top + 2 + (2 - i) * rowH);
+    const half = (which: 'top' | 'bottom') => {
+      const flip = which === 'top';
+      return (
+        <g key={which}>
+          <rect className={`lt-${which}`} x={x} y={which === 'top' ? top : top + halfH + 8} width="68" height={halfH} rx="3" />
+          <rect className="lt-card" x={flip ? x + 59 : x + 3} y={row(which, flip ? 1 : 0)} width="6" height={rowH * 2 - 3} rx="1" />
+          {cards(x + 13, row(which, field), 5, 6, rowH - 3, 3)}
+          <rect className="lt-leader" x={x + 31} y={row(which, base)} width="6" height={rowH - 3} rx="1" />
+          <rect className="lt-card" x={flip ? x + 22 : x + 40} y={row(which, base)} width="6" height={rowH - 3} rx="1" />
+          <rect className="lt-card" x={flip ? x + 3 : x + 59} y={row(which, base)} width="6" height={rowH - 3} rx="1" />
+          {cards(flip ? x + 25 : x + 13, row(which, 2), 6, 4, rowH - 4, 1, 'lt-don')}
+        </g>
+      );
+    };
+    body = (
+      <>
+        {half('top')}
+        {half('bottom')}
+        {corner ? (
+          <>
+            {cards(6, 68, 5, 6, 14, 1, 'lt-hand')}
+            <rect className="lt-panel" x="6" y="22" width="34" height="40" rx="3" />
+            {cards(121, 6, 5, 5, 9, 1, 'lt-opp')}
+            <rect className="lt-panel" x="120" y="20" width="34" height="64" rx="3" />
+          </>
+        ) : (
+          <>
+            {cards(54, 3, 5, 5, 5, 1, 'lt-opp')}
+            {cards(41, 79, 7, 7, 11, 1, 'lt-hand')}
+            <rect className="lt-panel" x="128" y="4" width="28" height="82" rx="3" />
+          </>
+        )}
+      </>
+    );
+  }
+  return (
+    <svg className="layout-thumb" viewBox="0 0 160 90" aria-hidden="true">
+      {body}
+    </svg>
+  );
+}
+
+/**
  * A tela. `state`: a partida em andamento (no menu da partida); sem ela, uma partida de exemplo.
  */
 export function BoardLayoutEditor({ state, onClose }: { state?: GameState; onClose: () => void }) {
   const t = useT();
   const settings = useSettings();
-  /** A mesa em edição: a clássica (sem ajustes) ou a larga, com o `draft` dos blocos. */
+  /** O modelo em edição (só vale ao salvar). */
   const [style, setStyle] = useState<BoardStyle>(settings.boardStyle);
-  const [draft, setDraft] = useState<BoardLayout>(() => cloneLayout(settings.boardLayout));
   const [sample, setSample] = useState<GameState | null>(state ?? null);
   const [failed, setFailed] = useState(false);
   const [toast, setToast] = useState<MessageKey | null>(null);
@@ -238,142 +241,64 @@ export function BoardLayoutEditor({ state, onClose }: { state?: GameState; onClo
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const eff = useMemo(() => effectiveLayout(draft), [draft]);
   // A prévia mede a própria coluna (--bw/--bh), como a mesa de verdade faz no GameScreen.
   const previewCol = useRef<HTMLDivElement>(null);
   useBoardSize(previewCol);
-  const classic = style === 'classic';
-  const preset = classic ? null : matchingPreset(draft);
-  const dirty = style !== settings.boardStyle || !sameLayout(draft, settings.boardLayout);
+  const model = uprightModel(style);
+  const dirty = style !== settings.boardStyle;
   const key = (k: string) => k as MessageKey;
-  const patch = <K extends BlockId>(id: K, p: Partial<BoardLayout[K]>) => setDraft((d) => ({ ...d, [id]: { ...d[id], ...p } }));
   const save = () => {
-    settings.update({ boardStyle: style, boardLayout: cloneLayout(draft) });
+    settings.update({ boardStyle: style });
     setToast('layout.saved');
   };
   const bottom: PlayerId = 0;
 
-  const blocks = BLOCK_IDS.map((id) => {
-    const b = draft[id] as { size: BlockSize; position?: string; show?: boolean; collapsed?: boolean };
-    const hideable = HIDEABLE.includes(id);
-    const off = hideable && b.show === false;
-    const positions = POSITIONS[id];
-    const blocked = blockedPositions(draft, id);
-    const blockedText: Record<string, string> = {};
-    for (const [pos, why] of Object.entries(blocked)) blockedText[pos] = t(key(`layout.blocked.${why}`));
-    const name = t(key(`layout.block.${id}`));
-    return (
-      <div key={id} className={['layout-block', off ? 'off' : ''].join(' ')}>
-        <div className="layout-block-head">
-          <div className="layout-block-name">
-            {name}
-            {!hideable && (
-              <span className="layout-lock" title={t('layout.requiredTitle')}>
-                {t('layout.required')}
-              </span>
-            )}
-          </div>
-          <Switch on={!off} disabled={!hideable} label={t('layout.show', { name })} onChange={(on) => patch(id, { show: on } as Partial<BoardLayout[typeof id]>)} />
-        </div>
-        <p className="layout-hint">{t(key(`layout.hint.${id}`))}</p>
-        <div className="layout-row">
-          <span className="layout-label">{t('layout.size')}</span>
-          <Seg
-            label={t('layout.size')}
-            value={b.size}
-            disabled={off}
-            options={BLOCK_SIZES.map((sz) => ({ id: sz, label: t(key(`layout.size.${sz}`)), title: t(key(`layout.sizeTitle.${sz}`)) }))}
-            onPick={(sz) => patch(id, { size: sz } as Partial<BoardLayout[typeof id]>)}
-          />
-        </div>
-        {positions && (
-          <div className="layout-row">
-            <span className="layout-label">{t('layout.position')}</span>
-            <Seg
-              label={t('layout.position')}
-              value={(eff[id] as { position?: string }).position ?? b.position ?? ''}
-              disabled={off}
-              blocked={blockedText}
-              options={positions.map((pos) => ({ id: pos, label: t(key(`layout.pos.${id}.${pos}`)) }))}
-              onPick={(pos) => patch(id, { position: pos } as Partial<BoardLayout[typeof id]>)}
-            />
-          </div>
-        )}
-        {id === 'hand' && (
-          <div className="layout-row">
-            <span className="layout-label" title={t('layout.collapsedHint')}>
-              {t('layout.collapsed')}
-            </span>
-            <Switch on={Boolean(b.collapsed)} label={t('layout.collapsed')} onChange={(on) => patch('hand', { collapsed: on })} />
-          </div>
-        )}
-      </div>
-    );
-  });
-
   // A coluna da prévia existe desde o primeiro render (mesmo sem a partida de exemplo ainda): o useBoardSize
   // mede a coluna ao montar e só avisa de novo quando o tamanho muda; se ela surgisse depois, ficaria sem medida.
-  const pill = sample && <span className="hint-pill soft">{t('layout.previewTurn', { n: sample.turn })}</span>;
-  // Na mesa clássica o painel lateral (carta em detalhe e histórico) abre e fecha pelo botão do histórico.
-  const panelShown = Boolean(sample) && (classic ? settings.sidePanel : eff.panelOn);
+  // A faixa do meio da prévia: só a etiqueta do turno, no centro (o lugar do círculo do turno e o de "Encerrar turno" vazios).
+  const pill = sample && (
+    <>
+      <span />
+      <div className="band-middle">
+        <span className="hint-pill soft">{t('layout.previewTurn', { n: sample.turn })}</span>
+      </div>
+      <span />
+    </>
+  );
+  // O painel lateral (carta em detalhe e histórico) abre e fecha pelo botão do histórico; com as mãos nos
+  // cantos ele não existe: os dois ficam ao lado da mesa.
+  const panelShown = Boolean(sample) && hasSidePanel(style) && settings.sidePanel;
   const preview: ReactNode = (
-    <div
-      className={['wm-preview', classic ? 'classic' : '', panelShown ? '' : 'no-panel'].join(' ')}
-      style={{ ['--panel-w' as string]: `${classic ? CLASSIC_PANEL_W : panelWidth(eff)}px` }}
-    >
-      <div className="board-col wm-preview-col" ref={previewCol}>
-        {sample && classic ? (
+    <div className={['layout-preview', model ? '' : 'classic', panelShown ? '' : 'no-panel'].join(' ')}>
+      <div className="board-col layout-preview-col" ref={previewCol}>
+        {sample && !model ? (
           <Board state={sample} bottom={bottom} revealBottom revealTop={false} corner={null} center={pill} {...INERT} />
-        ) : sample ? (
-          <WideBoard
+        ) : sample && model ? (
+          <UprightBoard
             state={sample}
             bottom={bottom}
             revealBottom
             revealTop={false}
-            layout={eff}
+            model={model}
             center={pill}
-            sideLeft={eff.sideHover ? <DetailPreview state={sample} /> : undefined}
-            sideRight={eff.sideLog ? <LogPreview state={sample} /> : undefined}
-            overlay={eff.hover.show && eff.hover.position === 'center' ? <DetailPreview state={sample} /> : undefined}
+            sideLeft={model.hand === 'corner' ? <DetailPreview state={sample} /> : undefined}
+            sideRight={model.hand === 'corner' ? <LogPreview state={sample} /> : undefined}
             inert
             {...INERT}
           />
         ) : (
-          <div className="wm-preview-wait">{failed ? t('layout.previewFailed') : t('common.loading')}</div>
+          <div className="layout-preview-wait">{failed ? t('layout.previewFailed') : t('common.loading')}</div>
         )}
       </div>
-      {panelShown && sample && (
-        <PanelPreview
-          state={sample}
-          detail={classic || (eff.hover.show && eff.hover.position === 'panel')}
-          log={classic || (eff.log.show && eff.log.position === 'panel')}
-        />
-      )}
+      {panelShown && sample && <PanelPreview state={sample} />}
     </div>
   );
-  /** Escolher uma predefinição da mesa larga (ou mexer num bloco dela) sai da mesa clássica. */
-  const pickPreset = (p: LayoutPreset | 'classic' | '') => {
-    if (p === 'classic') return setStyle('classic');
-    if (!p) return;
-    setStyle('custom');
-    setDraft(presetLayout(p));
-  };
-  const presetName = classic ? t('layout.preset.classic') : preset ? t(key(`layout.preset.${preset}`)) : t('layout.custom');
 
   return (
     <div className="modal-backdrop sheet-backdrop page-sheet centered" onClick={onClose}>
       <div className="sheet layout-sheet" role="dialog" aria-label={t('layout.title')} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h3>{t('layout.title')}</h3>
-          <div className="layout-presets">
-            <span className="muted small">{t('layout.presets')}</span>
-            <Seg<LayoutPreset | 'classic' | ''>
-              label={t('layout.presets')}
-              value={classic ? 'classic' : (preset ?? '')}
-              options={(['classic', ...LAYOUT_PRESETS] as const).map((p) => ({ id: p, label: t(key(`layout.preset.${p}`)) }))}
-              onPick={pickPreset}
-            />
-          </div>
           <button className="zoom-close static" onClick={onClose} aria-label={t('common.close')}>
             ✕
           </button>
@@ -382,41 +307,37 @@ export function BoardLayoutEditor({ state, onClose }: { state?: GameState; onClo
           <div className="layout-preview-note muted small">
             <span>{t('layout.previewHint')}</span>
             <span>
-              {presetName}
+              {t(key(`layout.model.${style}`))}
               {dirty ? ` · ${t('layout.unsaved')}` : ''}
             </span>
           </div>
           {preview}
-          {classic ? (
-            <div className="layout-classic">
-              <div>
-                <b>{t('layout.classicTitle')}</b>
-                <p className="layout-hint">{t('layout.classicNote')}</p>
-              </div>
-              <button type="button" className="btn" onClick={() => setStyle('custom')}>
-                {t('layout.classicCustomize')}
+          <div className="layout-models" role="radiogroup" aria-label={t('layout.models')}>
+            {BOARD_STYLES.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={id === style}
+                className={['layout-model', id === style ? 'on' : ''].join(' ')}
+                onClick={() => setStyle(id)}
+              >
+                <ModelThumb style={id} />
+                <span className="layout-model-name">
+                  {t(key(`layout.model.${id}`))}
+                  {id === DEFAULT_STYLE && <span className="layout-tag">{t('layout.default')}</span>}
+                </span>
+                <span className="layout-hint">{t(key(`layout.modelHint.${id}`))}</span>
               </button>
-            </div>
-          ) : (
-            <div className="layout-blocks">{blocks}</div>
-          )}
+            ))}
+          </div>
         </div>
         <div className="sheet-foot layout-foot">
-          <button className="btn" onClick={() => setStyle('classic')} disabled={classic}>
-            {t('layout.reset')}
-          </button>
           <span className="layout-toast" role="status">
             {toast ? t(toast) : ''}
           </span>
           <div className="layout-actions">
-            <button
-              className="btn"
-              onClick={() => {
-                setStyle(settings.boardStyle);
-                setDraft(cloneLayout(settings.boardLayout));
-              }}
-              disabled={!dirty}
-            >
+            <button className="btn" onClick={() => setStyle(settings.boardStyle)} disabled={!dirty}>
               {t('common.cancel')}
             </button>
             <button className="btn primary" onClick={save} disabled={!dirty}>

@@ -781,33 +781,43 @@ configuração `replayCues` ("Cliques no replay", em `settings.tsx`; também na 
 
 ### Layout da mesa (desktop)
 
-No PC (`wide`, ≥ 1000 px) quem joga escolhe a mesa em Configurações › Layout da mesa (`boardStyle`, em
-`settings.tsx`). O padrão é a **mesa clássica** (`classic`): a `Board.tsx` deitada (`[data-landscape]`), cada lado
-numa faixa só (você = Vida · Stage · Líder · Deck, os cinco Personagens, os DON!!; o oponente espelhado), a mão
-embaixo e o painel lateral com a carta em detalhe e o histórico. Ela não tem ajustes. A outra é a **mesa larga**
-(`custom`, `WideBoard.tsx`), montada bloco a bloco. Celular, tutorial, transmissão, replay embutido e visão do
-Streamer ficam sempre com a `Board.tsx`. `parseStyle` lê a escolha salva; quem salvou as configurações quando a mesa
-larga era a única do desktop só continua nela se tinha mexido no layout (quem estava no padrão volta à clássica).
+No PC (`wide`, ≥ 1000 px) quem joga escolhe a mesa em Configurações › Layout da mesa, entre **quatro modelos prontos**
+(`boardStyle`, em `settings.tsx`; tipos e medidas em `game/boardLayout.ts`). Não há ajustes por bloco: cada modelo tem
+proporções fixas, conferidas para nenhuma zona sair da tela nem da própria área. Celular, tutorial, transmissão,
+replay embutido e visão do Streamer ficam sempre com a `Board.tsx`.
 
-Na mesa larga, cada metade tem os
-Personagens (com a Vida numa coluna ao lado), a fileira do Líder (área de custo dos DON!!, Stage, Deck, Descarte) e,
-se o jogador quiser, uma fileira de DON!! própria; as mãos ficam nos cantos, fora da mesa, e o hover de carta e o
-histórico moram no painel lateral ou nas laterais da mesa. O que fica onde, e de que tamanho, é o `boardLayout` das
-configurações (`game/boardLayout.ts`): dez blocos (DON!!, mão, Vida, Líder, Stage, Descarte, deck de DON!!, Deck,
-histórico, hover), cada um com tamanho (P · M · G = 0,8× · 1× · 1,25×), posição por encaixe e, nos dois de que o jogo
-não depende (histórico e hover), se aparece. `parseLayout` valida campo a campo o que está salvo; `effectiveLayout`
-aplica as regras de conflito (se o histórico ou o hover está no painel, o outro "ao lado da mesa" entra nele; com a
-fileira de DON!! abaixo do Líder a mão não fica embaixo da mesa); `measureLayout` estima `rows`/`cols` em larguras de
-carta e o CSS faz `--cw = min((altura - fixa) / rows, largura / cols, 150px)`, então nada sai da tela; a mesa ainda mede
-a própria caixa depois de renderizar e aperta a conta se algo passou (até três vezes). O markup das zonas é o mesmo da
-mesa em coluna (`LifeZone`, `DonRow`, `DeckPile`... exportados de `Board.tsx`), então as animações (`data-anchor`), a
-seta de ataque e o arrasto (`data-drop`, `.don-row.bottom`, `.hand.bottom`) não mudam. A tela de personalização
-(`BoardLayoutEditor.tsx`, em Configurações › Layout da mesa › Personalizar e no menu da partida) mostra a prévia viva
-(a própria partida, ou uma de exemplo montada com `createScenario` a partir do primeiro deck pronto) e, nas
-predefinições, a **Clássica** e as quatro da mesa larga (Mesa larga, Compacta, Cartas grandes, Mesa aberta). Com a
-clássica escolhida não há cartões de bloco, só o botão que leva à mesa larga; nela, um cartão por bloco, e as opções
-que outra escolha bloqueia ficam desabilitadas com o motivo no `title`. "Restaurar padrão" volta à mesa clássica (o
-layout da mesa larga fica guardado para quando a pessoa voltar a ela).
+1. **Clássica** (`classic`, o padrão e a identidade do app): a `Board.tsx` deitada (`[data-landscape]`), cada lado
+   numa faixa só (você = Vida · Stage · Líder · Deck, os cinco Personagens, os DON!!; o oponente espelhado), a mão
+   embaixo e o painel lateral com a carta em detalhe e o histórico.
+2. **Em pé** (`upright`): a mesa em pé (`UprightBoard.tsx`), como um playmat. Cada metade tem três fileiras: os cinco
+   Personagens; a do Líder (Líder na coluna do meio, Stage ao lado); e a de DON!! (deck de DON!!, área de custo com
+   os dez DON!! lado a lado, Descarte). A Vida ocupa uma ponta, na altura das duas primeiras fileiras; na outra ponta
+   ficam os contadores de DON!! e o Deck. O oponente é a mesma mesa girada 180°. A sua mão fica embaixo de tudo, num
+   leque cortado pela borda da tela (a carta sob o mouse sobe inteira), e a ponta da mão do oponente em cima; as
+   faixas dos jogadores ficam junto das mãos e o painel lateral é o mesmo da clássica.
+3. **Líder à frente** (`leader`): a mesma, com a fileira do Líder (Líder, Stage e Deck) junto do centro da mesa e os
+   Personagens atrás dela, nas duas metades (`.leader-front` troca as duas fileiras na grade).
+4. **Mão na lateral** (`side`): a mesma mesa, com a sua mão no canto de baixo à esquerda e a do oponente no canto de
+   cima à direita, fora da mesa. A carta em detalhe fica na lateral esquerda (acima da sua mão) e o histórico na
+   direita (abaixo da mão do oponente); não há painel lateral (`hasSidePanel`). Com muitas cartas, o leque do canto
+   abre por cima da mesa enquanto o mouse está nele.
+
+`uprightModel(style)` diz o que muda entre os três modelos da mesa em pé (`hand`: `bottom` ou `corner`;
+`leaderFront`). `measureUpright` dá `rows`/`cols` em larguras de carta e as folgas fixas em px, e o CSS faz
+`--cw = min((altura - fixedPx) / rows, (largura - fixedW) / cols, 150px)`: a altura é o que limita o tamanho das
+cartas (a mesa tem 10 cartas de largura e cada metade 4,39 de altura; ver `UPRIGHT`, com os mesmos números do CSS
+`.up-*`). A mesa ainda mede a própria caixa depois de renderizar e aperta a conta se algo passou (até quatro vezes),
+sem `scrollHeight` (que contaria a carta erguida da mão). Com a mão embaixo, numa janela estreita a mesa cede o lugar
+dos botões do canto (menu, histórico, Auto) indo um pouco para a direita. O markup das zonas é o mesmo da mesa
+clássica (`LifeZone`, `DonRow`, `DeckPile`... exportados de `Board.tsx`), então as animações (`data-anchor`), a seta de
+ataque e o arrasto (`data-drop`, `.don-row.bottom`, `.hand.bottom`) não mudam.
+
+A tela de escolha (`BoardLayoutEditor.tsx`, em Configurações › Layout da mesa e no menu da partida) mostra a prévia
+viva (a própria partida, ou uma de exemplo montada com `createScenario` a partir do primeiro deck pronto) e um cartão
+por modelo, com o desenho dele (`ModelThumb`); a escolha só vale ao salvar. `parseStyle` lê o que está salvo: um valor
+desconhecido volta à clássica, e quem tinha a mesa montada bloco a bloco de antes (`custom`, com o `boardLayout` dos
+blocos) passa ao modelo mais parecido (a mão embaixo da mesa vira **Em pé**; senão, **Mão na lateral**). O teste
+`e2e/board-layout.spec.ts` abre uma partida em cada modelo e falha se alguma zona sair da tela ou da própria metade.
 
 ### Partida online e espectador
 
