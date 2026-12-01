@@ -546,7 +546,8 @@ function TournamentForm({
     maxPlayers: initial?.maxPlayers ?? null,
     startsAt: initial?.startsAt ?? null,
     checkIn: initial?.checkIn ?? true,
-    autoStart: initial?.autoStart ?? false,
+    // O início automático (com a tolerância de 5 minutos para o W.O.) é o padrão de quem marca a hora.
+    autoStart: initial?.autoStart ?? true,
     liveHands: initial?.liveHands ?? false,
     maxWarnings: initial?.maxWarnings ?? null,
     disconnectMin: initial?.disconnectMin ?? null,
@@ -962,6 +963,7 @@ function TournamentPage({
           onWatch={(w) => onWatch(w, true)}
           run={run}
           busy={busy}
+          actionError={error}
         />
       </Suspense>
     );
@@ -2044,6 +2046,8 @@ function MatchRow({
     ) : null;
   const [askDouble, setAskDouble] = useState(false);
   const [dropBoth, setDropBoth] = useState(false);
+  /** Placar escolhido à espera da confirmação (um clique errado não lança resultado); [0, 0] = apagar. */
+  const [askScore, setAskScore] = useState<[number, number] | null>(null);
   const played = m.wins[0] + m.wins[1] > 0;
   const missing = deadline && !m.result && m.p2 ? [m.p1, m.p2].filter((_, i) => !m.present[i]).map((p) => p.name) : [];
   return (
@@ -2097,7 +2101,15 @@ function MatchRow({
             const winner = a > b ? m.p1.name : m.p2!.name;
             const on = m.wins[0] === a && m.wins[1] === b;
             return (
-              <button key={`${a}-${b}`} className={on ? 'on' : ''} disabled={busy || on} onClick={() => onScore([a, b])}>
+              <button
+                key={`${a}-${b}`}
+                className={on ? 'on' : ''}
+                disabled={busy || on}
+                onClick={() => {
+                  setAskDouble(false);
+                  setAskScore([a, b]);
+                }}
+              >
                 {m.bestOf === 1
                   ? tr('tour.scoreWon', { name: winner })
                   : tr('tour.scoreSeries', { name: winner, a: Math.max(a, b), b: Math.min(a, b) })}
@@ -2110,17 +2122,48 @@ function MatchRow({
             title={tr('tour.doubleLossTitle')}
             onClick={() => {
               setDropBoth(false);
+              setAskScore(null);
               setAskDouble(true);
             }}
           >
             {tr('tour.doubleLoss')}
           </button>
           {current && (played || m.result) && (
-            <button disabled={busy} title={tr('tour.clearScore')} onClick={() => onScore([0, 0])}>
+            <button
+              disabled={busy}
+              title={tr('tour.clearScore')}
+              onClick={() => {
+                setAskDouble(false);
+                setAskScore([0, 0]);
+              }}
+            >
               ✕
             </button>
           )}
         </div>
+      )}
+      {editable && m.p2 && askScore && (
+        <InlineConfirm
+          text={
+            askScore[0] === askScore[1]
+              ? tr('ops.scoreClearConfirm')
+              : m.bestOf === 1
+                ? tr('ops.scoreConfirm', { name: askScore[0] > askScore[1] ? m.p1.name : m.p2.name })
+                : tr('ops.scoreConfirmSeries', {
+                    name: askScore[0] > askScore[1] ? m.p1.name : m.p2.name,
+                    a: Math.max(askScore[0], askScore[1]),
+                    b: Math.min(askScore[0], askScore[1]),
+                  })
+          }
+          busy={busy}
+          confirmLabel={askScore[0] === askScore[1] ? tr('ops.scoreClear') : tr('ops.confirmResult')}
+          onConfirm={() => {
+            const wins = askScore;
+            setAskScore(null);
+            onScore(wins);
+          }}
+          onCancel={() => setAskScore(null)}
+        />
       )}
       {editable && m.p2 && askDouble && (
         <InlineConfirm
@@ -2876,7 +2919,15 @@ function Incidents({
               <li key={i.id}>
                 <b>{dots(where(i.match), tr('tour.interventionBy', { name: i.byName, role: tr(`tour.interventionRole.${i.role}`) }))}</b>
                 <span className="small">
-                  {dots(tr(`tour.intervention.${i.kind}`, { n: i.removedCount, game: i.game, name: (i.payload as { name?: string } | null)?.name ?? '?' }), time(i.at, locale))}
+                  {dots(
+                    tr(`tour.intervention.${i.kind}`, {
+                      n: i.removedCount,
+                      game: i.game,
+                      name: (i.payload as { name?: string } | null)?.name ?? '?',
+                      winner: (i.payload as { winner?: string } | null)?.winner ?? '?',
+                    }),
+                    time(i.at, locale),
+                  )}
                 </span>
                 {i.note && <span className="small tour-incident-note">{i.note}</span>}
               </li>

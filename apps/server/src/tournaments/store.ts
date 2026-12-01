@@ -45,7 +45,7 @@ export interface Tournament {
   startsAt: string | null;
   /**
    * Torneio com hora marcada: check-in 30 min antes e, em cada rodada iniciada, quem não
-   * entra na sala em `toleranceMin` minutos perde por W.O. (ver clock.ts).
+   * entra na sala em `toleranceMin` minutos perde por W.O. (ver clock.ts); na segunda ausência, sai do torneio.
    */
   checkIn: boolean;
   /** Com check-in: começa sozinho em `startsAt` (para quando o organizador não está presente). */
@@ -506,6 +506,17 @@ export function unregisterPlayer(db: DB, tournamentId: string, userId: string): 
   return Number(db.prepare('DELETE FROM tournament_players WHERE tournament_id = ? AND user_id = ?').run(tournamentId, userId).changes) > 0;
 }
 
+/**
+ * As contas dos inscritos (o e-mail e o nome da conta Google), para a busca do lobby do Judge e do
+ * organizador: a busca é feita no servidor e só os ids saem daqui (ver a rota do lobby).
+ */
+export function playerAccounts(db: DB, tournamentId: string): Array<{ userId: string; email: string | null; name: string | null }> {
+  const rows = db
+    .prepare('SELECT tp.user_id, u.email, u.name FROM tournament_players tp JOIN users u ON u.id = tp.user_id WHERE tp.tournament_id = ?')
+    .all(tournamentId) as Array<{ user_id: string; email: string | null; name: string | null }>;
+  return rows.map((r) => ({ userId: r.user_id, email: r.email, name: r.name }));
+}
+
 export function countPlayers(db: DB, tournamentId: string): number {
   return Number((db.prepare('SELECT COUNT(*) AS n FROM tournament_players WHERE tournament_id = ?').get(tournamentId) as { n: number }).n);
 }
@@ -756,23 +767,47 @@ export function markEntered(db: DB, tournamentId: string, id: number, side: 'p1'
   db.prepare(`UPDATE tournament_matches SET ${col} = COALESCE(${col}, ?) WHERE tournament_id = ? AND id = ?`).run(at, tournamentId, id);
 }
 
+/** Derrotas por ausência (W.O.) que tiram o jogador do torneio: na primeira ele só perde a partida. */
+export const NO_SHOW_LIMIT = 2;
+
+/** Derrotas por ausência (W.O.) do jogador no torneio, contando os W.O. duplos. */
+export function noShowCount(db: DB, tournamentId: string, userId: string): number {
+  const r = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM tournament_matches WHERE tournament_id = ? AND reported_by = 'noshow'
+         AND ((p1 = ? AND result IN ('p2', 'none')) OR (p2 = ? AND result IN ('p1', 'none')))`,
+    )
+    .get(tournamentId, userId, userId) as { n: number };
+  return Number(r.n);
+}
+
 /**
- * W.O. por ausência: quem não apareceu perde e sai do torneio. Com os dois ausentes,
- * a partida fica sem vencedor (`none`) e os dois saem.
+ * W.O. por ausência: quem não apareceu perde a partida; na segunda derrota por ausência no torneio
+ * (`NO_SHOW_LIMIT`), sai dele. Com os dois ausentes, a partida fica sem vencedor (`none`) e a derrota
+ * conta para os dois. Devolve quem saiu do torneio agora.
  */
-export function noShow(db: DB, tournamentId: string, m: TournamentMatch, absent: Array<'p1' | 'p2'>) {
-  if (!absent.length || !m.p2) return;
+export function noShow(db: DB, tournamentId: string, m: TournamentMatch, absent: Array<'p1' | 'p2'>): string[] {
+  if (!absent.length || !m.p2) return [];
   dataVersion.bump();
   const result: MatchResult = absent.length === 2 ? 'none' : absent[0] === 'p1' ? 'p2' : 'p1';
-  const wins: [number, number] = result === 'p1' ? [winsNeeded(m.bestOf), 0] : result === 'p2' ? [0, winsNeeded(m.bestOf)] : [0, 0];
+  // Quem vence fica com os jogos que faltavam; o placar do ausente fica como estava (0, no W.O. do relógio).
+  const wins: [number, number] = result === 'p1' ? [winsNeeded(m.bestOf), m.wins[1]] : result === 'p2' ? [m.wins[0], winsNeeded(m.bestOf)] : [0, 0];
+  const removed: string[] = [];
   transaction(db, () => {
-    db.prepare(
-      `UPDATE tournament_matches SET wins1 = ?, wins2 = ?, result = ?, reported_by = 'noshow', room_id = NULL, updated_at = datetime('now')
-       WHERE tournament_id = ? AND id = ? AND result IS NULL`,
-    ).run(wins[0], wins[1], result, tournamentId, m.id);
-    const drop = db.prepare('UPDATE tournament_players SET dropped = 1 WHERE tournament_id = ? AND user_id = ?');
-    for (const side of absent) drop.run(tournamentId, side === 'p1' ? m.p1 : m.p2);
+    const changed = db
+      .prepare(
+        `UPDATE tournament_matches SET wins1 = ?, wins2 = ?, result = ?, reported_by = 'noshow', room_id = NULL, updated_at = datetime('now')
+         WHERE tournament_id = ? AND id = ? AND result IS NULL`,
+      )
+      .run(wins[0], wins[1], result, tournamentId, m.id).changes;
+    if (!Number(changed)) return;
+    const drop = db.prepare('UPDATE tournament_players SET dropped = 1 WHERE tournament_id = ? AND user_id = ? AND dropped = 0');
+    for (const side of absent) {
+      const userId = side === 'p1' ? m.p1 : m.p2!;
+      if (noShowCount(db, tournamentId, userId) >= NO_SHOW_LIMIT && Number(drop.run(tournamentId, userId).changes)) removed.push(userId);
+    }
   });
+  return removed;
 }
 
 export function finishTournament(db: DB, id: string) {
@@ -1148,9 +1183,12 @@ export function fileFixReports(db: DB, tournamentId: string, matchId: number) {
  * `loss` = derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`); `game_loss` = derrota
  * no jogo por decisão do Judge (`payload`: `{ userId, name, opponent }`, `note`: o motivo, sempre); `undo` só existe
  * nos registros antigos. `match_loss` = o mesmo, na partida inteira (`payload` também com `wins`, o placar final
- * da série na ordem p1, p2).
+ * da série na ordem p1, p2). `walkover` = derrota por ausência (W.O.) dada à mão a quem não entrou na sala
+ * (`payload`: `{ userId, name, opponent, removed }`; `removed` = saiu do torneio, pela segunda ausência);
+ * `winner` = vencedor da partida definido sem jogo (`payload`: `{ userId, name, winner, wins }`, com `userId` e
+ * `name` de quem perdeu).
  */
-export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss' | 'game_loss' | 'match_loss';
+export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss' | 'game_loss' | 'match_loss' | 'walkover' | 'winner';
 /** Papel de quem interveio naquele momento (o Judge da lista perde o modo manual quando o torneio termina). */
 export type InterventionRole = 'admin' | 'dev' | 'organizer' | 'judge';
 

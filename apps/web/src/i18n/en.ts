@@ -9,6 +9,7 @@ import team from './team/en';
 import chamber from './chamber/en';
 import tickets from './tickets/en';
 import tourform from './tourform/en';
+import tourops from './tourops/en';
 import profile from './profile/en';
 import sealed from './sealed/en';
 import yonko from './yonko/en';
@@ -1068,7 +1069,7 @@ export default {
   'tour.startsAtLabel': 'Scheduled start',
   'tour.checkInOption': 'Check-in, automatic start and no-show losses',
   'tour.checkInHint':
-    'Check-in opens 30 minutes before the start for registered players. At the scheduled time the tournament starts on its own: round 1 is drawn among all registered players and each table’s room is ready for both players. In every round, each player has the tolerance below to join the room: whoever doesn’t join loses by no-show and leaves the tournament; if neither joins, both lose. In round 1, check-in already counts as being present.',
+    'Check-in opens 30 minutes before the start for registered players. At the scheduled time the tournament starts on its own: round 1 is drawn among all registered players and each table’s room is ready for both players. In every round, each player has the tolerance below to join the room: whoever doesn’t join loses the match by no-show and, on the second no-show, leaves the tournament; if neither joins, both lose. In round 1, check-in already counts as being present.',
   'tour.tolerance': 'Time to join the room (minutes)',
   'tour.noStartHint': 'With a start date, the tournament can have check-in and start on its own at the scheduled time.',
   'tour.roundsAutoHint': 'Rounds left blank: the number is calculated at the start from the total of registered players.',
@@ -1084,7 +1085,7 @@ export default {
   'tour.autoStart': 'the tournament starts on its own at {date}',
   'tour.checkedInCount': '{n}/{total} checked in',
   'tour.toleranceInfo':
-    '⏳ In every round, each player has {tolerance} to join the room: whoever doesn’t join loses by no-show and leaves the tournament; if neither joins, both lose.',
+    '⏳ In every round, each player has {tolerance} to join the room: whoever doesn’t join loses the match by no-show and, on the second no-show, leaves the tournament; if neither joins, both lose.',
   'tour.elimLine': 'Elimination: {rules}.',
   'tour.elimBo3': 'best of 3 from {phase}',
   'tour.elimBo5': 'best of 5 from {phase}',
@@ -3230,6 +3231,7 @@ export default {
   ...chamber,
   ...tickets,
   ...tourform,
+  ...tourops,
   ...profile,
   ...sealed,
   ...yonko,

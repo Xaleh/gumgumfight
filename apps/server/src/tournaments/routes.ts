@@ -74,6 +74,7 @@ import {
   MAX_TOLERANCE_MIN,
   MIN_TOLERANCE_MIN,
   nextStep,
+  noShowWinner,
   pendingWarnings,
   roundComplete,
   roundDeadline,
@@ -133,6 +134,9 @@ import {
   MAX_PRIZES,
   openCall,
   myTournaments,
+  NO_SHOW_LIMIT,
+  noShow,
+  playerAccounts,
   type PrizeInput,
   prizeImage,
   quotaUsed,
@@ -239,7 +243,7 @@ export type TournamentBody = TicketBody & {
   maxPlayers?: unknown;
   startsAt?: unknown;
   checkIn?: unknown;
-  /** Com check-in: o torneio começa sozinho na hora marcada. */
+  /** Com check-in: o torneio começa sozinho na hora marcada (o padrão; `false` = o organizador dá o start). */
   autoStart?: unknown;
   /** Warnings até o organizador decidir a eliminação (1 a 10; vazio = sem regra). */
   maxWarnings?: unknown;
@@ -298,7 +302,8 @@ export function parseInput(b: TournamentBody | undefined, keepClockMin?: number 
   }
   const checkIn = Boolean(b.checkIn);
   if (checkIn && !startsAt) return fail('checkInNeedsStart', 'O check-in e o início automático precisam de uma data e hora de início.');
-  const autoStart = checkIn && Boolean(b.autoStart);
+  // O início automático é o padrão dos torneios com hora marcada: só fica de fora se o organizador o desligar.
+  const autoStart = checkIn && (b.autoStart === undefined || b.autoStart === null ? true : Boolean(b.autoStart));
   const maxWarnings = int(b.maxWarnings);
   if (maxWarnings !== null && (!Number.isInteger(maxWarnings) || maxWarnings < 1 || maxWarnings > MAX_WARNINGS)) {
     return fail('invalidMaxWarnings', `Limite de warnings inválido (1 a ${MAX_WARNINGS}, ou vazio).`, { max: MAX_WARNINGS });
@@ -468,6 +473,22 @@ function reinstateOptions(
   return { restore: restorable ? 'optional' : 'no', match: restorable };
 }
 
+/** Texto para a busca do lobby: sem acentos, sem diferenciar maiúsculas. */
+const searchText = (v: string) =>
+  v
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .trim();
+
+/**
+ * Quem ainda não entrou na sala da partida, com a rodada iniciada (é quem leva o W.O. dado à mão pelo Judge
+ * ou pelo organizador: aqui o check-in da rodada 1 não vale como presença). Vazio antes de a rodada começar,
+ * numa partida com resultado ou com a série já em andamento, e na Sala do Tempo (as mesas são contra o bot).
+ */
+const missingSides = (t: Tournament, m: TournamentMatch, players: TournamentPlayer[]): Array<'p1' | 'p2'> =>
+  t.status === 'running' && t.roundStartedAt && !t.chamber && m.round === t.round ? absentSides(t, m, players, true) : [];
+
 /** Validade do torneio completo em cache (só por garantia: cada gravação já o invalida). */
 const DETAIL_TTL_MS = 5_000;
 /** Validade do painel do meta em cache (cada torneio alterado já o invalida). */
@@ -596,10 +617,28 @@ export function registerTournamentRoutes(
     for (const p of listPlayers(db, t.id)) if (!p.checkedInAt && !p.dropped) tournamentNotice(t, p.userId, (locale) => pushText(locale, 'checkInBody'), ttl);
   };
 
+  /**
+   * W.O. por ausência numa partida (do relógio, do Judge ou do organizador): quem não apareceu é avisado da
+   * derrota (e de que a próxima ausência o tira do torneio, ou de que já saiu) e quem ficou, da vitória.
+   */
+  const notifyNoShow = (t: Tournament, m: TournamentMatch, absent: Array<'p1' | 'p2'>, removed: string[]) => {
+    if (!m.p2 || !absent.length) return;
+    const players = listPlayers(db, t.id);
+    const name = (userId: string) => players.find((p) => p.userId === userId)?.name ?? '?';
+    const tables = listMatches(db, t.id).filter((x) => x.round === m.round).length;
+    const round = (locale: string) => roundName(locale, m.stage, m.round, tables);
+    for (const side of absent) {
+      const id = side === 'p1' ? m.p1 : m.p2;
+      tournamentNotice(t, id, (locale) => pushText(locale, removed.includes(id) ? 'noShowOutBody' : 'noShowLossBody', { round: round(locale), limit: NO_SHOW_LIMIT }), 3600);
+    }
+    const winner = noShowWinner(m, absent);
+    if (winner) tournamentNotice(t, winner, (locale) => pushText(locale, 'noShowWinBody', { round: round(locale), opponent: name(winner === m.p1 ? m.p2! : m.p1) }), 3600);
+  };
+
   // Relógio dos torneios com hora marcada: início automático e W.O. por ausência.
   const tick = () => {
     try {
-      const r = tournamentTick(db, now(), (roomId) => lobby.closeIfWaiting(roomId));
+      const r = tournamentTick(db, now(), (roomId, winner) => lobby.closeIfWaiting(roomId, { winner, reason: 'noshow' }));
       for (const id of r.checkIns) notifyCheckIn(id);
       for (const { tournamentId, userIds } of r.removed) {
         app.log.info(`torneio ${tournamentId}: inscrição cancelada no início (deck não vale mais no formato): ${userIds.join(', ')}`);
@@ -612,7 +651,12 @@ export function registerTournamentRoutes(
         app.log.info(`torneio ${id}: começou sozinho na hora marcada`);
         notifyRound(id, true);
       }
-      for (const w of r.noShows) app.log.info(`torneio ${w.tournamentId}: W.O. na partida ${w.matchId} (${w.absent.join(', ')} ausente)`);
+      for (const w of r.noShows) {
+        app.log.info(`torneio ${w.tournamentId}: W.O. na partida ${w.matchId} (${w.absent.join(', ')} ausente)${w.removed.length ? `; saem do torneio: ${w.removed.join(', ')}` : ''}`);
+        const t = getTournament(db, w.tournamentId);
+        const m = t && getMatch(db, t.id, w.matchId);
+        if (t && m) notifyNoShow(t, m, w.absent, w.removed);
+      }
       for (const a of r.advanced) {
         if (a.finished) app.log.info(`torneio ${a.tournamentId}: encerrado sozinho (última rodada completa)`);
         else {
@@ -1381,7 +1425,7 @@ export function registerTournamentRoutes(
    * está conectado e os chamados de Judge abertos. Antes do início: os inscritos e o check-in.
    * Leve (sem as listas dos decks) e sem cache: o lobby do organizador consulta a cada 2 s.
    */
-  app.get<{ Params: { id: string } }>('/api/tournaments/:id/lobby', async (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { q?: string } }>('/api/tournaments/:id/lobby', async (req, reply) => {
     const t = getTournament(db, req.params.id);
     if (!t) return reply.code(404).send(fail('tourNotFound', 'Torneio não encontrado.'));
     const u = user(req);
@@ -1418,10 +1462,22 @@ export function registerTournamentRoutes(
       };
     };
     const round = matches.filter((m) => m.round === t.round);
+    // As salas terminadas que ainda existem: os jogadores da partida (e o Judge) voltam para ver como a mesa terminou.
+    const finals = lobby.finishedTournamentRooms(t.id);
+    // Busca do Judge e do organizador pelo e-mail ou pelo nome da conta: feita aqui, e só os ids dos
+    // inscritos encontrados saem (o e-mail e o nome da conta de ninguém vão para o navegador). O apelido
+    // o lobby já tem, e filtra sozinho.
+    const q = judge && typeof req.query.q === 'string' ? searchText(req.query.q).slice(0, 80) : '';
+    const search =
+      q.length >= 2
+        ? { q, userIds: playerAccounts(db, t.id).filter((a) => searchText(a.email ?? '').includes(q) || searchText(a.name ?? '').includes(q)).map((a) => a.userId) }
+        : null;
     // Sala do Tempo: só as mesas com humano (as só de virtuais já saíram decididas no sorteio).
     const tables = round.filter((m) => !t.chamber || humanTable(m)).map((m) => {
       const room = m.roomId ? lobby.get(m.roomId) : null;
       const absent = absentSides(t, m, players);
+      const missing = judge ? missingSides(t, m, players) : [];
+      const mine = Boolean(u && (m.p1 === u.id || m.p2 === u.id));
       const call = calls.find((c) => c.matchId === m.id) ?? null;
       const seatOf = (userId: string) => room?.data.seats.findIndex((s) => s.userId === userId) ?? -1;
       const clock = room && judge ? room.clock() : null;
@@ -1432,6 +1488,11 @@ export function registerTournamentRoutes(
           ...entry(userId),
           ready: m.ready[i] || isVirtualId(userId),
           present: !absent.includes(i === 0 ? 'p1' : 'p2') || isVirtualId(userId),
+          /**
+           * Só para o Judge e o organizador: a rodada começou e o jogador ainda não entrou na sala (nem o
+           * check-in da rodada 1 conta aqui); é quem leva o W.O. dado à mão.
+           */
+          missing: missing.includes(i === 0 ? 'p1' : 'p2'),
           /** Só para o Judge e o organizador: conectado à sala e o tempo que resta. */
           connected: judge && room && (seat === 0 || seat === 1) ? room.connected(seat) : null,
           remaining: clock && (seat === 0 || seat === 1) ? clock.remaining[seat] : null,
@@ -1450,6 +1511,13 @@ export function registerTournamentRoutes(
         roomId: m.roomId,
         room: room?.status ?? null,
         paused: Boolean(room?.isPaused),
+        /**
+         * Só para o Judge e o organizador: o jogador ausente por inatividade agora (não mexe em nada na tela, na
+         * própria vez, há `INACTIVE_MS`) e desde quando. A mesa pede a decisão deles (ver `idles`).
+         */
+        idle: judge && room?.idle ? { userId: room.data.seats[room.idle.seat]?.userId ?? null, since: new Date(room.idle.at).toISOString() } : null,
+        /** A sala do último jogo da partida decidida ainda existe: quem a jogou (e o Judge) pode voltar e ver como a mesa terminou. */
+        finalRoom: Boolean(m.result && (mine || judge) && finals.has(m.id)),
         p1: side(m.p1, 0)!,
         p2: side(m.p2, 1),
         /** Chamado de Judge aberto (só o Judge e o organizador veem quem chamou e desde quando). */
@@ -1457,11 +1525,18 @@ export function registerTournamentRoutes(
       };
     });
     const pending = tables.filter((m) => m.p2 && !m.result);
+    const missingTables = tables.filter((m) => m.p1.missing || m.p2?.missing);
     return {
       id: t.id,
       name: t.name,
       status: t.status,
       round: t.round,
+      /** Derrotas por ausência (W.O.) que tiram o jogador do torneio. */
+      noShowLimit: NO_SHOW_LIMIT,
+      /** Só para o Judge e o organizador: mesas e jogadores que levariam o W.O. dado de uma vez (`POST /rounds/noshow`). */
+      missing: { tables: missingTables.length, players: missingTables.reduce((n, m) => n + Number(m.p1.missing) + Number(Boolean(m.p2?.missing)), 0) },
+      /** A busca pedida (`?q=`), com os inscritos achados pelo e-mail ou pelo nome da conta; null sem busca. */
+      search,
       label: t.round ? roundLabel(matches, t.round) : null,
       stage: round[0]?.stage ?? null,
       roundAt: t.roundAt,
@@ -1487,6 +1562,10 @@ export function registerTournamentRoutes(
       tables,
       pendingTables: pending.length,
       readyTables: pending.filter((m) => m.p1.ready && m.p2!.ready).length,
+      /** Mesas com um jogador ausente por inatividade, à espera da decisão do Judge ou do organizador (só eles veem). */
+      idles: tables
+        .filter((m) => m.idle)
+        .map((m) => ({ matchId: m.id, table: m.table, roomId: m.roomId, since: m.idle!.since, name: (m.p1.userId === m.idle!.userId ? m.p1.name : m.p2?.name) ?? '?', names: [m.p1.name, m.p2?.name ?? '?'] })),
       /** Salas pedindo a presença do Judge agora (só o Judge e o organizador). */
       calls: judge
         ? tables.filter((m) => m.call).map((m) => ({ matchId: m.id, table: m.table, roomId: m.roomId, openedAt: m.call!.openedAt, names: [m.p1.name, m.p2?.name ?? '?'], reason: m.call!.reason }))
@@ -2200,9 +2279,10 @@ export function registerTournamentRoutes(
   );
 
   /**
-   * Derrota por desconexão (`{ userId, note? }`): o Judge ou o organizador decide que o jogador que saiu da
-   * mesa e não voltou perde este jogo (a alternativa é esperar: a partida fica pausada, ou segue no relógio
-   * dele). Só vale com o jogador sem conexão com a sala. O jogo termina como abandono, o resultado entra na
+   * Derrota por desconexão ou por inatividade (`{ userId, note? }`): o Judge ou o organizador decide que o jogador
+   * que saiu da mesa e não voltou, ou que está nela sem mexer em nada há tempo demais (`Room.idle`), perde este jogo
+   * (a alternativa é esperar: a partida fica pausada, ou segue no relógio dele). Só vale com o jogador sem conexão
+   * com a sala ou ausente por inatividade. O jogo termina como abandono, o resultado entra na
    * série como qualquer outro, o chamado aberto fecha com esse desfecho e o jogador é avisado.
    */
   app.post<{ Params: { id: string; matchId: string }; Body: { userId?: unknown; note?: unknown } }>('/api/tournaments/:id/matches/:matchId/loss', async (req, reply) => {
@@ -2217,14 +2297,16 @@ export function registerTournamentRoutes(
     if (typeof userId !== 'string' || (seat !== 0 && seat !== 1)) return reply.code(404).send(fail('playerNotInMatch', 'Este jogador não está nesta partida.'));
     const name = room.data.seats[seat].name;
     const game = gameOf(m);
+    // Na mesa, mas sem mexer em nada há tempo demais (ausente por inatividade): a mesma derrota, com outro aviso.
+    const idle = room.idle?.seat === seat && room.connected(seat);
     const r = room.judgeLoss(seat);
     if (!r.ok) return reply.code(r.code).send(fail(r.errorCode ?? 'invalidAction', r.error, r.errorParams));
     const at = nowIso();
     const note = manualNote(req.body?.note) || null;
-    addIntervention(db, t.id, { matchId: m.id, roomId: room.id, game, userId: me.id, role: interventionRole(t, me), kind: 'loss', payload: { userId, name }, note, at });
+    addIntervention(db, t.id, { matchId: m.id, roomId: room.id, game, userId: me.id, role: interventionRole(t, me), kind: 'loss', payload: { userId, name, ...(idle ? { idle: true } : {}) }, note, at });
     if (openCall(db, t.id, m.id)) resolveCalls(db, t.id, m.id, me.id, at, note, { outcome: 'disconnect_loss', fix: null });
-    app.log.info(`torneio ${t.id}: partida ${m.id}: derrota por desconexão aplicada a ${userId} por ${me.id}${note ? ` (${note})` : ''}`);
-    tournamentNotice(t, userId, (locale) => pushText(locale, 'judgeLossBody'), 3600);
+    app.log.info(`torneio ${t.id}: partida ${m.id}: derrota por ${idle ? 'inatividade' : 'desconexão'} aplicada a ${userId} por ${me.id}${note ? ` (${note})` : ''}`);
+    tournamentNotice(t, userId, (locale) => pushText(locale, idle ? 'judgeIdleLossBody' : 'judgeLossBody'), 3600);
     return reply.code(204).send();
   });
 
@@ -2428,7 +2510,7 @@ export function registerTournamentRoutes(
         return { code: 409, ...fail('nextMatchStarted', 'A partida seguinte da chave já começou: zere o placar dela antes de corrigir esta.') };
       }
     }
-    if (m.roomId) lobby.closeIfWaiting(m.roomId);
+    if (m.roomId) lobby.closeIfWaiting(m.roomId, { winner: null, reason: 'judge' });
     releaseRoom(t, m, me.id);
     setDoubleLoss(db, t.id, m.id, me.id);
     if (next && oldWinner) {
@@ -2493,10 +2575,154 @@ export function registerTournamentRoutes(
         }
       }
       setMatchScore(db, t.id, m.id, m.bestOf, wins, me.id);
-      if (result) releaseRoom(t, m, me.id);
+      if (result) {
+        // Quem esperava o oponente na sala vê o fim da partida (a sala em espera fecha sozinha).
+        if (m.roomId) lobby.closeIfWaiting(m.roomId, { winner: result === 'p1' ? m.p1 : m.p2, reason: 'judge' });
+        releaseRoom(t, m, me.id);
+      }
       return detail(getTournament(db, t.id)!, me);
     },
   );
+
+  /** Registro, na auditoria do torneio, de um W.O. dado à mão a cada ausente da partida. */
+  const logWalkover = (t: Tournament, me: User, m: TournamentMatch, absent: Array<'p1' | 'p2'>, removed: string[], names: (id: string) => string, note: string | null, at: string) => {
+    for (const side of absent) {
+      const userId = side === 'p1' ? m.p1 : m.p2!;
+      const opponent = side === 'p1' ? m.p2! : m.p1;
+      addIntervention(db, t.id, {
+        matchId: m.id,
+        roomId: m.roomId,
+        game: gameOf(m),
+        userId: me.id,
+        role: interventionRole(t, me),
+        kind: 'walkover',
+        payload: { userId, name: names(userId), opponent: names(opponent), removed: removed.includes(userId) },
+        note,
+        at,
+      });
+    }
+  };
+
+  /**
+   * O Judge ou o organizador define o vencedor de uma partida pendente da rodada atual, sem jogo
+   * (`{ winner: userId, noShow?, note? }`), mesmo com um dos jogadores (ou os dois) fora da sala. Quem
+   * vence fica com os jogos que faltavam na série; o placar de quem perde fica como estava.
+   * `noShow`: a derrota é por ausência (W.O.), só para quem não está na sala: conta para o limite de
+   * ausências (`NO_SHOW_LIMIT`: na segunda, o jogador sai do torneio). A sala em espera fecha sozinha e
+   * quem esperava nela vê o fim da partida; os dois são avisados. Com um jogo em andamento na sala, a
+   * derrota é aplicada lá dentro, pelo painel do Judge (`game-loss` / `match-loss`). Corrigir uma partida
+   * que já tem resultado continua sendo do organizador (`PUT .../result`).
+   */
+  app.post<{ Params: { id: string; matchId: string }; Body: { winner?: unknown; noShow?: unknown; note?: unknown } }>(
+    '/api/tournaments/:id/matches/:matchId/decide',
+    async (req, reply) => {
+      const found = judged(req, reply);
+      if (!found) return reply;
+      const { t, me } = found;
+      const m = getMatch(db, t.id, Number(req.params.matchId));
+      if (!m) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+      if (t.status !== 'running' || m.round !== t.round) return reply.code(409).send(fail('matchNotCurrentRound', 'Esta partida não é da rodada atual.'));
+      if (!m.p2) return reply.code(400).send(fail('matchIsBye', 'Esta partida é um bye.'));
+      if (m.result) return reply.code(409).send(fail('matchHasResult', 'Esta partida já tem resultado.'));
+      const winner = req.body?.winner;
+      if (winner !== m.p1 && winner !== m.p2) return reply.code(404).send(fail('playerNotInMatch', 'Este jogador não está nesta partida.'));
+      const room = m.roomId ? lobby.get(m.roomId) : null;
+      if (room?.status === 'playing') {
+        return reply.code(409).send(fail('matchPlayingUseJudge', 'Esta partida está em andamento: entre na sala como Judge para aplicar a derrota.'));
+      }
+      const loserSide = winner === m.p1 ? 'p2' : 'p1';
+      const loser = loserSide === 'p1' ? m.p1 : m.p2;
+      const walkover = Boolean(req.body?.noShow);
+      if (walkover) {
+        if (!t.roundStartedAt) return reply.code(409).send(fail('roundNotStarted', 'A rodada ainda não foi iniciada pelo organizador.'));
+        if (room?.status === 'waiting' && room.data.seats.some((s) => s.userId === loser)) {
+          return reply.code(409).send(fail('walkoverPlayerPresent', 'Este jogador está na sala: o W.O. é só para quem não apareceu.'));
+        }
+      }
+      const players = listPlayers(db, t.id);
+      const name = (id: string) => players.find((p) => p.userId === id)?.name ?? '?';
+      const note = manualNote(req.body?.note) || null;
+      const at = nowIso();
+      if (m.roomId) lobby.closeIfWaiting(m.roomId, { winner, reason: walkover ? 'noshow' : 'judge' });
+      if (walkover) {
+        const removed = noShow(db, t.id, m, [loserSide]);
+        logWalkover(t, me, m, [loserSide], removed, name, note, at);
+        notifyNoShow(t, m, [loserSide], removed);
+        app.log.info(`torneio ${t.id}: W.O. na partida ${m.id} dado a ${loser} por ${me.id}${removed.length ? ' (sai do torneio)' : ''}`);
+      } else {
+        const wins: [number, number] = [...m.wins];
+        wins[winner === m.p1 ? 0 : 1] = winsNeeded(m.bestOf);
+        setMatchScore(db, t.id, m.id, m.bestOf, wins, me.id);
+        addIntervention(db, t.id, {
+          matchId: m.id,
+          roomId: m.roomId,
+          game: gameOf(m),
+          userId: me.id,
+          role: interventionRole(t, me),
+          kind: 'winner',
+          payload: { userId: loser, name: name(loser), winner: name(winner), wins },
+          note,
+          at,
+        });
+        tournamentNotice(t, winner, (locale) => pushText(locale, 'judgeWinBody', { opponent: name(loser) }), 3600);
+        tournamentNotice(t, loser, (locale) => pushText(locale, 'judgeDefeatBody', { opponent: name(winner) }), 3600);
+        app.log.info(`torneio ${t.id}: vencedor da partida ${m.id} definido por ${me.id}: ${winner}`);
+      }
+      releaseRoom(t, m, me.id);
+      return detail(getTournament(db, t.id)!, me);
+    },
+  );
+
+  /**
+   * W.O. de uma vez a todos os ausentes da rodada atual (Judge ou organizador): em cada partida pendente,
+   * quem ainda não entrou na sala perde por ausência (os dois, se nenhum entrou), como no W.O. do relógio,
+   * mas sem esperar a tolerância e sem o check-in da rodada 1 valer como presença. As salas em espera
+   * fecham e quem esperava vê a vitória. Devolve quantas mesas e jogadores levaram o W.O.
+   */
+  app.post<{ Params: { id: string } }>('/api/tournaments/:id/rounds/noshow', async (req, reply) => {
+    const found = judged(req, reply);
+    if (!found) return reply;
+    const { t, me } = found;
+    if (t.status !== 'running') return reply.code(409).send(fail('tourNotRunning', 'O torneio não está em andamento.'));
+    if (!t.roundStartedAt) return reply.code(409).send(fail('roundNotStarted', 'A rodada ainda não foi iniciada pelo organizador.'));
+    const players = listPlayers(db, t.id);
+    const name = (id: string) => players.find((p) => p.userId === id)?.name ?? '?';
+    const at = nowIso();
+    const out = { tables: 0, players: 0, removed: 0 };
+    for (const m of listMatches(db, t.id).filter((x) => x.round === t.round)) {
+      const absent = missingSides(t, m, players);
+      if (!absent.length) continue;
+      if (m.roomId) lobby.closeIfWaiting(m.roomId, { winner: noShowWinner(m, absent), reason: 'noshow' });
+      const removed = noShow(db, t.id, m, absent);
+      logWalkover(t, me, m, absent, removed, name, null, at);
+      notifyNoShow(t, m, absent, removed);
+      out.tables++;
+      out.players += absent.length;
+      out.removed += removed.length;
+    }
+    app.log.info(`torneio ${t.id}: W.O. a todos os ausentes da rodada ${t.round} por ${me.id} (${out.players} em ${out.tables} mesas; ${out.removed} saem do torneio)`);
+    return out;
+  });
+
+  /**
+   * Voltar à sala de uma partida já decidida, para ver como a mesa terminou (enquanto a sala do último jogo
+   * ainda existe: `TOURNAMENT_FINISHED_TTL_MS`). Quem jogou recebe o próprio assento de volta: com a série
+   * decidida, a sala mostra a ele a mão do oponente, as cartas da Vida e a próxima carta que cada um
+   * compraria (ver `Room.seriesOver`). O Judge e o organizador recebem só a sala, e entram como Judge.
+   */
+  app.post<{ Params: { id: string; matchId: string } }>('/api/tournaments/:id/matches/:matchId/final', async (req, reply) => {
+    const me = account(req, reply);
+    if (!me) return reply;
+    const t = getTournament(db, req.params.id);
+    const m = t && getMatch(db, t.id, Number(req.params.matchId));
+    if (!t || !m) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+    const judge = isJudge(t, me);
+    if (m.p1 !== me.id && m.p2 !== me.id && !judge) return reply.code(403).send(fail('notYourMatch', 'Esta partida não é sua.'));
+    const room = m.result ? lobby.finishedTournamentRooms(t.id).get(m.id) : undefined;
+    if (!room) return reply.code(404).send(fail('finalRoomGone', 'A sala desta partida já fechou.'));
+    const seat = room.data.seats.find((s) => !s.bot && s.userId === me.id);
+    return seat ? { roomId: room.id, token: seat.token } : { roomId: room.id };
+  });
 
   /** Tira um jogador: nas inscrições, cancela a inscrição; durante o torneio, é uma desistência. */
   app.post<{ Params: { id: string; userId: string } }>('/api/tournaments/:id/players/:userId/drop', async (req, reply) => {
@@ -2577,7 +2803,11 @@ export function registerTournamentRoutes(
       if (p.dropped) return { code: 409, ...fail('playerAlreadyDropped', 'Este jogador já saiu do torneio.') };
       const pending = listMatches(db, t.id).find((m) => m.round === t.round && !m.result && m.p2 && (m.p1 === userId || m.p2 === userId));
       dropPlayer(db, t, userId);
-      if (pending) releaseRoom(t, pending, userId);
+      if (pending) {
+        // O oponente que esperava na sala vê o fim da partida (a sala em espera fecha sozinha).
+        if (pending.roomId) lobby.closeIfWaiting(pending.roomId, { winner: pending.p1 === userId ? pending.p2 : pending.p1, reason: 'drop' });
+        releaseRoom(t, pending, userId);
+      }
     } else return { code: 409, ...fail('tourFinished', 'O torneio já terminou.') };
     return null;
   };

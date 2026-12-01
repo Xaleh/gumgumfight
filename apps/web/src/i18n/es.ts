@@ -9,6 +9,7 @@ import team from './team/es';
 import chamber from './chamber/es';
 import tickets from './tickets/es';
 import tourform from './tourform/es';
+import tourops from './tourops/es';
 import profile from './profile/es';
 import sealed from './sealed/es';
 import yonko from './yonko/es';
@@ -1068,7 +1069,7 @@ export default {
   'tour.startsAtLabel': 'Inicio programado',
   'tour.checkInOption': 'Check-in, inicio automático y derrota por ausencia',
   'tour.checkInHint':
-    'El check-in se abre 30 minutos antes del inicio para los inscritos. A la hora programada el torneo empieza solo: la ronda 1 se sortea entre todos los inscritos y la sala de cada mesa queda lista para los dos jugadores. En cada ronda, cada jugador tiene la tolerancia de abajo para entrar en la sala: quien no entre pierde por ausencia y sale del torneo; si no entra ninguno, pierden los dos. En la ronda 1, el check-in ya cuenta como presencia.',
+    'El check-in se abre 30 minutos antes del inicio para los inscritos. A la hora programada el torneo empieza solo: la ronda 1 se sortea entre todos los inscritos y la sala de cada mesa queda lista para los dos jugadores. En cada ronda, cada jugador tiene la tolerancia de abajo para entrar en la sala: quien no entre pierde la partida por ausencia y, a la segunda ausencia, sale del torneo; si no entra ninguno, pierden los dos. En la ronda 1, el check-in ya cuenta como presencia.',
   'tour.tolerance': 'Tiempo para entrar en la sala (minutos)',
   'tour.noStartHint': 'Con fecha de inicio, el torneo puede tener check-in y empezar solo a la hora programada.',
   'tour.roundsAutoHint': 'Rondas en blanco: el número se calcula al inicio según el total de inscritos.',
@@ -1084,7 +1085,7 @@ export default {
   'tour.autoStart': 'el torneo empieza solo el {date}',
   'tour.checkedInCount': '{n}/{total} con check-in',
   'tour.toleranceInfo':
-    '⏳ En cada ronda, cada jugador tiene {tolerance} para entrar en la sala: quien no entre pierde por ausencia y sale del torneo; si no entra ninguno, pierden los dos.',
+    '⏳ En cada ronda, cada jugador tiene {tolerance} para entrar en la sala: quien no entre pierde la partida por ausencia y, a la segunda ausencia, sale del torneo; si no entra ninguno, pierden los dos.',
   'tour.elimLine': 'Eliminatoria: {rules}.',
   'tour.elimBo3': 'al mejor de 3 desde {phase}',
   'tour.elimBo5': 'al mejor de 5 desde {phase}',
@@ -3230,6 +3231,7 @@ export default {
   ...chamber,
   ...tickets,
   ...tourform,
+  ...tourops,
   ...profile,
   ...sealed,
   ...yonko,

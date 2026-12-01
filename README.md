@@ -71,6 +71,7 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `ADMIN_EMAILS`  | (vazio)                       | E-mails (separados por vírgula) das contas Google que viram Admin ao entrar (um Dev continua Dev) |
 | `ONLINE_BOT_ROOMS` | `on`                       | Transmitir o treino contra o bot (o servidor joga pelo bot; exige login); `off` desliga |
 | `ONLINE_MAX_ROOMS` | `400`                      | Salas online ativas ao mesmo tempo no servidor (acima disso, 503); cada sala custa memória e CPU |
+| `TOURNAMENT_IDLE_SECONDS` | `300`               | Partidas de torneio: segundos sem o jogador mexer em nada na própria vez até contar como ausente (o Judge e o organizador são chamados); `off` desliga |
 | `ONLINE_MAX_BOT_ROOMS` | `100`                  | Treinos contra o bot transmitidos ao mesmo tempo (o servidor joga pelo bot); acima disso o treino roda no navegador |
 | `PUSH`          | `on`                          | Notificações no celular (Web Push); `off` desliga e some a opção nas configurações |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | (gerado) | Par de chaves das notificações (base64url). Sem elas, o servidor gera um na primeira vez e guarda no banco |
@@ -1011,7 +1012,8 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
 - **Criação:** nome, descrição e regras, formato (Standard, Extra Grand Battle, All Blue ou Livre) e se aceita spoilers (veja
   [Formatos](#formatos); o Livre sempre aceita), estrutura, limite de jogadores e
   início previsto. Dá para editar tudo enquanto as inscrições estão abertas.
-- **Check-in, início automático e W.O. por ausência** (torneios com data de início; ligado por padrão ao criar):
+- **Check-in, início automático e W.O. por ausência** (torneios com data de início; os três vêm ligados por padrão
+  ao criar, com 5 minutos de tolerância):
   - O **check-in** abre 30 minutos antes do início, na página do torneio e num atalho no alto da tela inicial, para
     quem está inscrito.
   - Na hora marcada o torneio **começa sozinho**: a rodada 1 é sorteada entre todos os inscritos e a sala de cada mesa
@@ -1023,9 +1025,11 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
     espera da decisão do organizador**: o organizador e os Judges são avisados uma vez, e o torneio segue sozinho
     quando tudo for resolvido (ou o organizador gera a rodada à mão).
   - Em cada rodada, cada jogador tem a **tolerância escolhida pelo organizador** (1 a 60 minutos; padrão 5) para
-    entrar na sala. Quem não entra **perde por W.O.** e sai do torneio; se nenhum dos dois entra, **os dois perdem**
-    (W.O. duplo: na chave, a mesa seguinte fica com bye). Na rodada 1, o check-in feito antes já vale como presença.
-    Depois do primeiro jogo de uma série a tolerância não corre mais (o organizador lança o placar, se precisar).
+    entrar na sala. Quem não entra **perde a partida por W.O.**; na **segunda derrota por ausência** no torneio, sai
+    dele. Se nenhum dos dois entra, **os dois perdem** (W.O. duplo: na chave, a mesa seguinte fica com bye). Na
+    rodada 1, o check-in feito antes já vale como presença para o relógio. Depois do primeiro jogo de uma série a
+    tolerância não corre mais (o organizador lança o placar, se precisar). Quem ficou esperando na sala vê o fim da
+    partida ali mesmo, com a vitória: a sala fecha sozinha.
   - Durante o torneio, a tela inicial mostra a sua partida da rodada (mesa, oponente e prazo) com o atalho para a
     sala, ou avisa que você espera a próxima rodada.
 - **Não há empate** (como no One Piece TCG): toda partida tem um vencedor.
@@ -1068,7 +1072,26 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   torneio e depois fica só para leitura. A [Sala do Tempo](#sala-do-tempo) não tem chat.
 - **Organização:** o organizador lança o placar de qualquer partida (W.O., queda de conexão, partida jogada fora do
   site), tira jogadores e avança: próxima rodada do suíço, início do top cut, próxima fase da chave e, depois da
-  final, o encerramento. **Encerrar agora** termina antes.
+  final, o encerramento. **Encerrar agora** termina antes. Lançar, trocar ou apagar um placar pede **confirmação**.
+- **Lobby do Judge e do organizador:** um **filtro** acha as mesas pelo jogador (apelido, nome da conta ou e-mail; o
+  nome e o e-mail são conferidos no servidor e não aparecem na tela) ou pela situação (falta jogador, não iniciada,
+  em andamento, chamando o Judge, encerrada). Em cada mesa pendente, **Definir vencedor** lança o resultado sem jogo,
+  com confirmação, mesmo com um dos jogadores (ou os dois) fora da sala; se quem perde não apareceu, a derrota pode
+  ser por ausência (**Dar W.O. a …**), que conta para o limite de duas ausências. **Dar W.O. a todos os ausentes** faz
+  isso de uma vez em todas as mesas (aqui o check-in da rodada 1 não vale como presença: só quem entrou na sala). Os
+  dois também **entram na sala que só tem um jogador** e dão o W.O. de lá. Em qualquer caso a sala fecha sozinha e
+  quem esperava vê o fim da partida, e quem deu cada W.O. fica nas ocorrências do torneio.
+- **Ausência por inatividade:** numa partida de torneio, quem não mexe em nada na tela por **5 minutos** na própria
+  vez (nem uma jogada, nem um toque) é marcado como **ausente**. Ele vê o aviso de que pode levar a derrota se
+  demorar mais, com o botão **Estou aqui** (qualquer toque na tela já desfaz a ausência), e recebe uma notificação;
+  o oponente é avisado de que ele está ausente e de que o Judge e o organizador foram chamados; e a mesa aparece no
+  alto do lobby deles, que também são notificados. A partida não para (o relógio do ausente segue correndo): o Judge
+  ou o organizador entra na sala e decide entre esperar e **aplicar a derrota** naquele jogo. O tempo é o de
+  `TOURNAMENT_IDLE_SECONDS`.
+- **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge veem, no resumo do fim, a
+  mão do oponente, as cartas da Vida e a próxima carta que cada um compraria; o resto do deck e as listas continuam
+  fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora
+  depois do fim da partida.
 - **Auditoria:** todo jogo disputado nas salas fica gravado com o replay. Em cada partida da aba Rodadas, **Jogos
   gravados** lista os jogos (inclusive os que não contaram no placar) e o organizador e os Judges podem
   **assistir ao replay** ou abrir as **📜 Jogadas** do jogo (o que cada jogador escolheu, veja abaixo); os dois jogadores

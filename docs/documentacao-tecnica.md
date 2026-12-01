@@ -1931,10 +1931,31 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
   devolve `autoNextHold` (para Judge e organizador) com os motivos. Sem `auto_start`, o relógio não gera rodadas.
 - **W.O. por ausência**: `round_started_at + tolerance_min` depois de cada rodada **iniciada**, cada partida pendente com placar 0 x 0 é
   conferida: presença = entrou na sala (`p1_in`/`p2_in`, gravado em `play`) ou, na rodada 1, fez check-in. O ausente
-  perde (`reported_by = noshow`) e sai (`dropped`); os dois ausentes = `result = none` e os dois saem. A sala em espera
-  é fechada (`lobby.closeIfWaiting`). A varredura roda uma vez por rodada (`round_wo`), então o organizador pode
-  zerar/corrigir depois sem que o W.O. volte. Na chave, `singleNextRound` dá bye a quem avançaria contra uma mesa sem
+  perde (`reported_by = noshow`) e, na segunda derrota por ausência no torneio (`NO_SHOW_LIMIT`, contada por
+  `noShowCount` nas partidas `noshow` que ele perdeu), sai (`dropped`); os dois ausentes = `result = none`, e a
+  ausência conta para os dois. A sala em espera é fechada (`lobby.closeIfWaiting`, com o desfecho no aviso `closed`:
+  `{ ended: { winner, reason } }`, que a tela de espera mostra a quem estava nela). A varredura roda uma vez por
+  rodada (`round_wo`), então o organizador pode zerar/corrigir depois sem que o W.O. volte. Na chave, `singleNextRound` dá bye a quem avançaria contra uma mesa sem
   vencedor; sem ninguém para avançar, `next` encerra.
+- **W.O. à mão e vencedor sem jogo** (Judge ou organizador): `POST /matches/:matchId/decide` (`{ winner, noShow?,
+  note? }`) fecha uma partida pendente da rodada atual sem jogo em andamento (com jogo, 409 `matchPlayingUseJudge`: a
+  derrota é aplicada na sala); `noShow` só vale para quem não está na sala e conta como ausência. `POST
+  /rounds/noshow` dá o W.O. a todos os que ainda não entraram na sala (aqui o check-in da rodada 1 não é presença:
+  `absentSides(..., strict)`) e devolve `{ tables, players, removed }`. Os dois gravam a intervenção (`walkover` ou
+  `winner`). O lobby (`GET /lobby`) marca `missing` por lado e soma `missing: { tables, players }` para quem é Judge,
+  e aceita `?q=` (Judge): a busca pelo e-mail e pelo nome da conta é feita no servidor e só os ids voltam (`search`).
+- **Ausência por inatividade** (só salas `tournament`; `INACTIVE_MS` = 5 min, ou `TOURNAMENT_IDLE_SECONDS`): a sala
+  guarda o último sinal de vida de cada assento (uma jogada, ou `POST /api/online/rooms/:id/activity`, que o navegador
+  manda no máximo a cada 20 s quando o jogador da vez toca na tela) e desde quando a mesa espera quem está na vez.
+  Passado o tempo sem sinal, `Room.idle` marca o assento (`room.idle = { seat, ms }` no estado, para os dois e para o
+  Judge) e o evento `idle` sai uma vez: notificação ao jogador e ao organizador e Judges (`idleNotice`). Nada pausa;
+  uma jogada, um toque dele ou a pausa do Judge desfazem. O lobby do Judge lista as mesas em `idles` (e `idle` na
+  mesa), e `POST /matches/:matchId/loss` aceita o ausente por inatividade além do desconectado (intervenção `loss`
+  com `payload.idle`). Só em memória: reiniciar o servidor recomeça a contagem.
+- **Mesa final**: a sala de torneio terminada dura `TOURNAMENT_FINISHED_TTL_MS` (1 h). Com a série decidida
+  (`Room.seriesOver`), a visão dos dois assentos e do Judge passa a incluir as mãos, a Vida e o topo de cada deck
+  (`finalCardsOf`); o resto segue fechado (`sealed`). `POST /matches/:matchId/final` devolve o assento de quem jogou
+  (ou só a sala, para o Judge) enquanto a sala existe (`finalRoom` na mesa do lobby).
 - **Notificações** (para quem ligou os avisos de torneios): check-in aberto (uma vez por `starts_at`, só para quem não
   confirmou), rodada nova em `start`, `next` e no início automático (oponente e prazo de tolerância, ou bye), rodada
   completa à espera no início automático (para o organizador e os Judges, com os motivos) e, em `play`, "oponente

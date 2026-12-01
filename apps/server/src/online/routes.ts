@@ -48,7 +48,7 @@ import { deriveMatch } from '../stats/derive';
 import { ensurePlayer, matchBounties, recordMatch } from '../stats/store';
 import { botDeck as sealedBotDeck, checkDeck as checkSealedDeck, getPool as getSealedPool, poolDeck, poolIdOf, recordResult as recordSealedResult } from '../sealed/store';
 import { isApprentice } from '../tutorial/store';
-import { actsAsJudge, getTournament } from '../tournaments/store';
+import { actsAsJudge, getMatch, getTournament, listJudges } from '../tournaments/store';
 import { pushText } from '../push/messages';
 import { noNotifier, type Notifier } from '../push/routes';
 import {
@@ -94,6 +94,8 @@ interface Deps {
   /** Tetos de salas (servidor e por IP); ver `DEFAULT_LIMITS` em lobby.ts. */
   limits?: Partial<LobbyLimits>;
   botDelayMs?: number;
+  /** Partida de torneio: tempo até a ausência por inatividade (TOURNAMENT_IDLE_SECONDS; ver `Room.inactiveMs`). */
+  inactiveMs?: number | null;
   /** Fim de uma partida de torneio: lança o resultado no torneio. */
   onTournamentGame?: (game: { tournamentId: string; matchId: number; roomId: string; winner: string | null; statsMatchId: number | null }) => void;
   /** Chamado com o id de cada partida gravada (avisos "partida terminada" aos apps parceiros). */
@@ -111,6 +113,7 @@ interface Deps {
  * escolheu quem avisar: quem está longe do app). Tocar no aviso abre a partida (`?partida=`).
  */
 export function roomNotice(notifier: Notifier, room: Room, event: RoomEvent) {
+  if (event.type === 'idle') return;
   for (const i of event.seats) {
     const seat = room.data.seats[i];
     const opponent = room.data.seats[i === 0 ? 1 : 0]?.name ?? '?';
@@ -128,6 +131,33 @@ export function roomNotice(notifier: Notifier, room: Room, event: RoomEvent) {
       },
     );
   }
+}
+
+/**
+ * Partida de torneio com um jogador ausente por inatividade (`Room.idle`): ele é avisado de que pode levar a
+ * derrota se demorar mais, e o Judge e o organizador são chamados para decidir (o aviso abre o lobby do torneio,
+ * onde a mesa aparece no alto). Quem ficou na mesa vê o aviso na própria tela.
+ */
+export function idleNotice(db: DB, notifier: Notifier, room: Room, seat: PlayerId) {
+  const tour = room.data.tournament;
+  const t = tour ? getTournament(db, tour.id) : null;
+  const m = t && getMatch(db, t.id, tour!.matchId);
+  const idle = room.data.seats[seat];
+  const other = room.data.seats[seat === 0 ? 1 : 0];
+  if (!t || !m || !idle || !other || room.inactiveMs === null) return;
+  const minutes = Math.round(room.inactiveMs / 60_000);
+  const send = (userIds: string[], body: (locale: string) => string, url: string) =>
+    void notifier.notify(
+      { userIds },
+      { category: 'tournaments', text: (locale) => ({ title: t.name, body: body(locale) }), tag: `tour-${t.id}`, url, ttl: 600, urgency: 'high' },
+    );
+  if (idle.userId) send([idle.userId], (locale) => pushText(locale, 'idlePlayerBody', { minutes, opponent: other.name }), `/?partida=${encodeURIComponent(room.id)}`);
+  const judges = [...new Set([t.organizerId, ...listJudges(db, t.id).map((j) => j.userId)])];
+  send(
+    judges,
+    (locale) => pushText(locale, 'judgeIdleBody', { table: m.table, a: room.data.seats[0]?.name ?? '?', b: room.data.seats[1]?.name ?? '?', away: idle.name, minutes }),
+    `/?torneio=${encodeURIComponent(t.id)}&lobby=1`,
+  );
 }
 
 const isError = (v: unknown): v is LobbyError => typeof v === 'object' && v !== null && 'error' in v;
@@ -285,9 +315,14 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     now: deps.now,
     rateLimit: deps.rateLimit,
     botDelayMs: deps.botDelayMs,
+    inactiveMs: deps.inactiveMs,
     limits: deps.limits,
     log: (msg) => app.log.warn(msg),
-    onRoomEvent: (room, event) => roomNotice(deps.notifier ?? noNotifier, room, event),
+    onRoomEvent: (room, event) => {
+      if (event.type !== 'idle') return roomNotice(deps.notifier ?? noNotifier, room, event);
+      app.log.info(`torneio ${room.data.tournament?.id}: partida ${room.data.tournament?.matchId}: ${room.data.seats[event.seats[0]]?.userId} ausente por inatividade`);
+      idleNotice(db, deps.notifier ?? noNotifier, room, event.seats[0]);
+    },
     botProfile: deps.botProfile,
     botHandGuess: deps.botHandGuess,
     crewOf: (userId) => crewBadgeOf(db, userId),
@@ -846,6 +881,17 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     const found = withSeat(req);
     if (!found) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     found.room.setVisible(found.seat, req.body?.visible !== false);
+    return reply.code(204).send();
+  });
+
+  /**
+   * Sinal de vida do jogador (o navegador manda quando ele toca na tela, no máximo a cada poucos segundos): numa
+   * partida de torneio, quem não dá sinal na própria vez fica ausente por inatividade (`Room.idle`).
+   */
+  app.post<{ Params: { id: string }; Body: SeatBody }>('/api/online/rooms/:id/activity', async (req, reply) => {
+    const found = withSeat(req);
+    if (!found) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+    found.room.touch(found.seat);
     return reply.code(204).send();
   });
 

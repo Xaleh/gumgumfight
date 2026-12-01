@@ -28,6 +28,12 @@ export interface ServerOptions {
    */
   onlineLimits?: { maxRooms?: number; maxBotRooms?: number };
   /**
+   * TOURNAMENT_IDLE_SECONDS: nas partidas de torneio, segundos sem o jogador mexer em nada na própria vez até
+   * ele contar como ausente (o Judge e o organizador são chamados). Sem a variável, 5 minutos (`INACTIVE_MS`,
+   * em online/room.ts); "off" desliga (null).
+   */
+  tournamentIdleMs?: number | null;
+  /**
    * PUSH: notificações no celular (Web Push). "off" desliga: some a opção nas
    * configurações do app. As chaves VAPID são geradas na primeira vez e guardadas no
    * banco; VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY (base64url) fixam outras.
@@ -172,6 +178,7 @@ export const serverOptions: ServerOptions = {
   adminEmails: parseEmails(process.env.ADMIN_EMAILS),
   onlineBotRooms: !off(process.env.ONLINE_BOT_ROOMS),
   onlineLimits: { maxRooms: positiveInt(process.env.ONLINE_MAX_ROOMS), maxBotRooms: positiveInt(process.env.ONLINE_MAX_BOT_ROOMS) },
+  tournamentIdleMs: off(process.env.TOURNAMENT_IDLE_SECONDS) ? null : ((positiveInt(process.env.TOURNAMENT_IDLE_SECONDS) ?? 0) * 1000 || undefined),
   support: supportOptions(),
   push: !off(process.env.PUSH),
   vapidKeys: { publicKey: process.env.VAPID_PUBLIC_KEY?.trim() || null, privateKey: process.env.VAPID_PRIVATE_KEY?.trim() || null },

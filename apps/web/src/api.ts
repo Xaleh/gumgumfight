@@ -1349,7 +1349,8 @@ export const api = {
     beginRound: (id: string) => send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/rounds/begin`),
     ready: (id: string, matchId: number, ready: boolean) =>
       send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/ready`, { ready }),
-    lobby: (id: string) => get<TournamentLobby>(`/api/tournaments/${encodeURIComponent(id)}/lobby`),
+    /** `q` (Judge e organizador): busca os inscritos pelo e-mail ou pelo nome da conta, no servidor (`search`). */
+    lobby: (id: string, q?: string) => get<TournamentLobby>(`/api/tournaments/${encodeURIComponent(id)}/lobby${q ? `?${new URLSearchParams({ q })}` : ''}`),
     /** Chat do lobby: as últimas mensagens (sem novidade, o navegador reaproveita a resposta pelo ETag). */
     chat: (id: string) => get<LobbyChat>(`/api/tournaments/${encodeURIComponent(id)}/chat`),
     /** Manda uma mensagem (o servidor censura palavrões) e devolve a conversa já com ela. */
@@ -1384,6 +1385,20 @@ export const api = {
      */
     matchLoss: (id: string, matchId: number, userId: string, note: string) =>
       send<void>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/match-loss`, { userId, note }),
+    /**
+     * O Judge (ou o organizador) define o vencedor de uma partida pendente sem jogo, mesmo com um dos jogadores
+     * fora da sala. `noShow`: derrota por ausência (W.O.) de quem não entrou na sala (na segunda, sai do torneio).
+     */
+    decide: (id: string, matchId: number, winner: string, noShow: boolean, note?: string) =>
+      send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/decide`, { winner, noShow, ...(note ? { note } : {}) }),
+    /** W.O. de uma vez a todos os que ainda não entraram na sala nesta rodada (Judge ou organizador). */
+    noShowAll: (id: string) => send<{ tables: number; players: number; removed: number }>('POST', `/api/tournaments/${encodeURIComponent(id)}/rounds/noshow`),
+    /**
+     * Voltar à sala de uma partida decidida, para ver como a mesa terminou: quem jogou recebe o assento de volta
+     * (com o `token`); o Judge e o organizador, só a sala.
+     */
+    finalRoom: (id: string, matchId: number) =>
+      send<{ roomId: string; token?: string }>('POST', `/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/final`),
     /** O chamado aberto da partida, para o painel do Judge (null = nenhum). */
     callInfo: (id: string, matchId: number) => get<{ call: JudgeCall | null }>(`/api/tournaments/${encodeURIComponent(id)}/matches/${matchId}/call`),
     /** O Judge (ou o organizador) retoma a partida, com o desfecho do chamado e o relato ao organizador. */
@@ -1566,6 +1581,17 @@ export const api = {
         keepalive: true,
         headers: { 'content-type': 'application/json', 'x-deck-owner': ownerToken() },
         body: JSON.stringify({ t, visible }),
+      }).catch(() => undefined),
+    /**
+     * Sinal de vida do jogador (ele tocou na tela): numa partida de torneio, quem não dá sinal na própria vez
+     * por `inactiveMs` fica ausente por inatividade.
+     */
+    activity: (roomId: string, t: string) =>
+      fetch(`/api/online/rooms/${roomId}/activity`, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'content-type': 'application/json', 'x-deck-owner': ownerToken() },
+        body: JSON.stringify({ t }),
       }).catch(() => undefined),
     /** Lançamento do dado do sorteio (velocidade em larguras/alturas da mesa por segundo). */
     dice: (roomId: string, t: string, vx: number, vy: number) => send<void>('POST', `/api/online/rooms/${roomId}/dice`, { t, vx, vy }),
@@ -1752,7 +1778,14 @@ export interface OnlineRoomInfo {
     awayNoticeMs?: number;
     /** Derrota automática do desconectado, na própria vez, marcada pelo organizador (ms); null = só o Judge ou o organizador decide. */
     abandonMs?: number | null;
+    /** Tempo sem mexer em nada, na própria vez, até o jogador contar como ausente por inatividade (ms). */
+    inactiveMs?: number | null;
   } | null;
+  /**
+   * Partida de torneio: o jogador ausente por inatividade agora (o assento e há quanto tempo está sem mexer em
+   * nada, em ms). O Judge e o organizador foram chamados para decidir a derrota.
+   */
+  idle?: { seat: PlayerId; ms: number } | null;
   status: 'waiting' | 'playing' | 'finished';
   /** Seu assento; null = você está assistindo. */
   you: PlayerId | null;
@@ -2147,6 +2180,8 @@ export interface LobbyPlayer {
   checkedIn: boolean;
   dropped: boolean;
   warnings: { count: number; max: number | null; pending: boolean } | null;
+  /** Sala do Tempo: jogador virtual (o bot joga por ele). */
+  virtual?: boolean;
 }
 
 export interface LobbyTable {
@@ -2162,6 +2197,10 @@ export interface LobbyTable {
   room: 'waiting' | 'playing' | 'finished' | null;
   /** Sala pausada por um chamado de Judge. */
   paused: boolean;
+  /** A sala do último jogo da partida decidida ainda existe: quem a jogou (e o Judge) volta para ver como a mesa terminou. */
+  finalRoom?: boolean;
+  /** Só para o Judge e o organizador: o jogador ausente por inatividade agora (não mexe em nada, na própria vez) e desde quando. */
+  idle?: { userId: string | null; since: string } | null;
   p1: LobbyPlayer & LobbySide;
   p2: (LobbyPlayer & LobbySide) | null;
   /** Chamado de Judge aberto (`byName` só para o Judge e o organizador). */
@@ -2171,6 +2210,11 @@ export interface LobbyTable {
 export interface LobbySide {
   ready: boolean;
   present: boolean;
+  /**
+   * Só para o Judge e o organizador: a rodada começou e o jogador ainda não entrou na sala (o check-in da
+   * rodada 1 não conta aqui). É quem leva o W.O. dado à mão.
+   */
+  missing?: boolean;
   /** Só para o Judge e o organizador (null para os outros). */
   connected: boolean | null;
   remaining: number | null;
@@ -2204,6 +2248,14 @@ export interface TournamentLobby {
   tables: LobbyTable[];
   pendingTables: number;
   readyTables: number;
+  /** Derrotas por ausência (W.O.) que tiram o jogador do torneio. */
+  noShowLimit?: number;
+  /** Só para o Judge e o organizador: mesas e jogadores que levariam o W.O. dado de uma vez. */
+  missing?: { tables: number; players: number };
+  /** Mesas com um jogador ausente por inatividade, à espera da decisão do Judge ou do organizador (só eles recebem). */
+  idles?: Array<{ matchId: number; table: number; roomId: string | null; since: string; name: string; names: string[] }>;
+  /** A busca pedida (`q`): os inscritos achados pelo e-mail ou pelo nome da conta (o servidor não manda nenhum dos dois). */
+  search?: { q: string; userIds: string[] } | null;
   /** Salas pedindo a presença do Judge agora (só o Judge e o organizador). */
   calls: Array<{ matchId: number; table: number; roomId: string | null; openedAt: string; names: string[]; reason: CallReason | null }>;
 }
@@ -2307,9 +2359,11 @@ export interface TournamentIncidents {
     /**
      * `loss`: derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`); `game_loss`: derrota no
      * jogo por decisão do Judge (`payload`: `{ userId, name, opponent }`, o motivo em `note`); `match_loss`: o mesmo, na
-     * partida inteira (`payload` também com `wins`, o placar final da série na ordem p1, p2).
+     * partida inteira (`payload` também com `wins`, o placar final da série na ordem p1, p2). `walkover`: W.O. dado à
+     * mão a quem não entrou na sala (`payload`: `{ userId, name, opponent, removed }`); `winner`: vencedor definido
+     * sem jogo (`payload`: `{ userId, name, winner, wins }`, com `name` de quem perdeu).
      */
-    kind: 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss' | 'game_loss' | 'match_loss';
+    kind: 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss' | 'game_loss' | 'match_loss' | 'walkover' | 'winner';
     payload: unknown;
     removedCount: number;
     note: string | null;

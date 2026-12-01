@@ -26,6 +26,16 @@ interface Snapshot {
 
 export type Connection = 'connecting' | 'open' | 'lost' | 'gone';
 
+/**
+ * Por que a sala de torneio em espera fechou: a partida foi decidida sem jogo. `winner`: a conta que venceu
+ * (null = derrota dos dois); `reason`: W.O. por ausência, resultado lançado pelo Judge ou pelo organizador,
+ * ou o oponente saiu do torneio.
+ */
+export interface RoomEnded {
+  winner: string | null;
+  reason: 'noshow' | 'judge' | 'drop';
+}
+
 /** `awayMs` de cada assento (como veio do servidor) → o instante local em que ele saiu (null = conectado). */
 function awayFrom(ms: Array<number | null | undefined>): [number | null, number | null] {
   const now = performance.now();
@@ -70,6 +80,9 @@ function saveWatchMute(on: boolean) {
     /* vale só nesta partida */
   }
 }
+
+/** Intervalo mínimo entre dois sinais de vida do jogador (partida de torneio; ver `imHere`). */
+const ACTIVITY_EVERY_MS = 20_000;
 
 /** Quantas mensagens do chat ficam no histórico do painel. */
 const CHAT_HISTORY = 50;
@@ -150,6 +163,8 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
   const [rematch, setRematch] = useState<RematchTarget | null>(null);
   /** O servidor recusou mostrar as mãos (ex.: a conta joga esta partida): o espectador volta para a visão pública. */
   const [handsRefused, setHandsRefused] = useState(false);
+  /** A sala em espera fechou porque a partida de torneio foi decidida sem jogo (W.O., resultado lançado). */
+  const [ended, setEnded] = useState<RoomEnded | null>(null);
   /** Ações vistas desde que a conexão abriu (para o resumo do fim de jogo). */
   const [actions, setActions] = useState<Action[]>([]);
   const defs = useRef<Record<string, CardDef>>({});
@@ -242,9 +257,15 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
         const entry = JSON.parse((e as MessageEvent).data) as CoachEntry;
         setCoach((list) => (list.some((x) => x.index === entry.index) ? list : [...list, entry]));
       });
-      es.addEventListener('closed', () => {
+      es.addEventListener('closed', (e) => {
         stopped = true;
         es?.close();
+        try {
+          const data = JSON.parse((e as MessageEvent).data || '{}') as { ended?: RoomEnded };
+          if (data.ended) setEnded(data.ended);
+        } catch {
+          /* servidor antigo: sem o motivo */
+        }
         setConn('gone');
       });
       es.onerror = () => {
@@ -309,6 +330,33 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     document.addEventListener('visibilitychange', report);
     return () => document.removeEventListener('visibilitychange', report);
   }, [seat.roomId, seat.token, watching]);
+
+  // Partida de torneio: tocar na tela (ou no teclado) é sinal de vida. Quem não dá sinal na própria vez por
+  // `inactiveMs` fica ausente por inatividade; o aviso vai no máximo a cada ACTIVITY_EVERY_MS, e só de quem a
+  // mesa espera (ou de quem já está ausente, na hora, para desfazer a ausência).
+  const roomRef = useRef<OnlineRoomInfo | null>(null);
+  roomRef.current = room;
+  const lastPing = useRef(0);
+  const imHere = useCallback(() => {
+    lastPing.current = Date.now();
+    void api.online.activity(seat.roomId, seat.token);
+  }, [seat.roomId, seat.token]);
+  useEffect(() => {
+    if (watching) return;
+    const onInput = () => {
+      const r = roomRef.current;
+      if (!r || r.status !== 'playing' || r.you === null || !r.tournament?.inactiveMs) return;
+      const idle = r.idle?.seat === r.you;
+      if (!idle && (r.clock.running !== r.you || Date.now() - lastPing.current < ACTIVITY_EVERY_MS)) return;
+      imHere();
+    };
+    document.addEventListener('pointerdown', onInput, true);
+    document.addEventListener('keydown', onInput, true);
+    return () => {
+      document.removeEventListener('pointerdown', onInput, true);
+      document.removeEventListener('keydown', onInput, true);
+    };
+  }, [watching, imHere]);
 
   // Ações em fila: cada POST leva a versão da mesa em que a ação foi feita.
   const queue = useRef<Action[]>([]);
@@ -416,6 +464,8 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     actions,
     handsRefused,
     coach,
+    ended,
+    imHere,
     spectatorChat,
     spectatorChatFrom,
     sendSpectatorChat,

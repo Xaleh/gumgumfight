@@ -22,7 +22,7 @@ import { broadcastView, DEFAULT_SETTINGS, handsDelayFor } from '../src/online/br
 import type { ServerOptions } from '../src/config';
 import { type DB, getCards, getDeck, openDb, upsertCards } from '../src/db';
 import { LEADER_PICK_MS, Lobby, type SeatRequest } from '../src/online/lobby';
-import { ABANDON_MS, AWAY_NOTICE_MS, type Connection, HANDS_DELAY_MS, Room, TIME_BANK_MS } from '../src/online/room';
+import { ABANDON_MS, AWAY_NOTICE_MS, type Connection, HANDS_DELAY_MS, INACTIVE_MS, Room, type RoomEvent, TIME_BANK_MS } from '../src/online/room';
 import { seed } from '../src/seed';
 
 const ALICE = { 'x-deck-owner': 'alice-0123456789abcdef' };
@@ -1017,6 +1017,67 @@ describe('partidas online: relógio', () => {
     expect(room.state!.phase).toBe('gameover');
     expect(room.state!.winner).toBe(other);
     expect(room.state!.winReason).toContain('abandonou');
+    l.dispose();
+  });
+
+  it('partida de torneio: quem não mexe em nada por 5 minutos na própria vez fica ausente; um toque desfaz e o Judge pode aplicar a derrota', () => {
+    vi.useFakeTimers();
+    let t = 0;
+    const db = freshDb();
+    const notices: RoomEvent[] = [];
+    const l = new Lobby({
+      cards: (ids) => (db.prepare(`SELECT data FROM cards WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids) as Array<{ data: string }>).map((r) => JSON.parse(r.data)),
+      now: () => t,
+      onRoomEvent: (_room, e) => notices.push(e),
+    });
+    const r = l.createPrivate(seat('a', 'st01-luffy', db), { format: 'standard', spoilers: true });
+    if ('error' in r) throw new Error(r.error);
+    l.joinPrivate(r.room.data.code!, seat('b', 'st02-kid', db));
+    const room = r.room;
+    // Fora do torneio não há ausência por inatividade (o relógio e o abandono cuidam disso).
+    expect(room.inactiveMs).toBeNull();
+    room.data.queue = 'tournament';
+    room.data.tournament = { id: 't-1', name: 'Copa', round: 1, label: 'Rodada 1', matchId: 1, game: 1, bestOf: 1, wins: {} };
+    const first = actingPlayer(room.state!)!;
+    const other = (1 - first) as PlayerId;
+    const cs = [client(0), client(1)];
+    for (const c of cs) room.attach(c.conn);
+    const pass = (ms: number) => {
+      t += ms;
+      vi.advanceTimersByTime(ms);
+    };
+    const idles = () => notices.filter((e) => e.type === 'idle');
+    room.touch(first);
+    expect(cs[other].room.tournament).toMatchObject({ inactiveMs: INACTIVE_MS });
+    pass(INACTIVE_MS - 1_000);
+    expect(room.idle).toBeNull();
+    // Um toque na tela, mesmo sem jogada, é sinal de vida: a contagem recomeça.
+    room.touch(first);
+    pass(INACTIVE_MS - 1_000);
+    expect(room.idle).toBeNull();
+    // O toque de quem não está na vez não muda nada.
+    room.touch(other);
+    pass(1_100);
+    // 5 minutos sem mexer em nada: ausente. Os dois (e o Judge) veem na sala, e o aviso sai uma vez.
+    expect(room.idle).toMatchObject({ seat: first });
+    expect(idles()).toEqual([{ type: 'idle', seats: [first] }]);
+    for (const c of cs) expect(c.room.idle).toMatchObject({ seat: first });
+    expect(cs[other].room.idle.ms).toBeGreaterThanOrEqual(INACTIVE_MS);
+    pass(60_000);
+    expect(idles()).toHaveLength(1);
+    // A partida segue (o relógio dele corre) e qualquer toque dele desfaz a ausência.
+    expect(room.state!.phase).not.toBe('gameover');
+    room.touch(first);
+    expect(room.idle).toBeNull();
+    for (const c of cs) expect(c.room.idle).toBeNull();
+    // Ausente de novo: o Judge aplica a derrota neste jogo, mesmo com ele conectado (e só a ele).
+    pass(INACTIVE_MS + 100);
+    expect(room.idle).toMatchObject({ seat: first });
+    expect(idles()).toHaveLength(2);
+    expect(room.judgeLoss(other)).toMatchObject({ ok: false, errorCode: 'playerBackOnline' });
+    expect(room.judgeLoss(first).ok).toBe(true);
+    expect(room.state!.winner).toBe(other);
+    expect(cs[other].room.idle).toBeNull();
     l.dispose();
   });
 

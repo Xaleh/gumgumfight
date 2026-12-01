@@ -27,6 +27,9 @@ Object.assign(process.env, {
   // Sem imagens das cartas: os testes não dependem de sites de fora.
   CARD_IMAGES: 'off',
   PUSH: 'off',
+  // Ausência por inatividade nas partidas de torneio: desligada (os testes deixam a mesa parada enquanto conferem
+  // outras telas), a menos que o teste dela peça um tempo curto (E2E_IDLE_SECONDS; ver tournament-idle.spec.ts).
+  TOURNAMENT_IDLE_SECONDS: process.env.E2E_IDLE_SECONDS || 'off',
 });
 
 // Caminho em variável: o typecheck do e2e não percorre o servidor (que tem o seu próprio tsconfig).

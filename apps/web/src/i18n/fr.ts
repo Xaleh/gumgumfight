@@ -9,6 +9,7 @@ import team from './team/fr';
 import chamber from './chamber/fr';
 import tickets from './tickets/fr';
 import tourform from './tourform/fr';
+import tourops from './tourops/fr';
 import profile from './profile/fr';
 import sealed from './sealed/fr';
 import yonko from './yonko/fr';
@@ -1068,7 +1069,7 @@ export default {
   'tour.startsAtLabel': 'Début prévu',
   'tour.checkInOption': 'Check-in, démarrage automatique et défaite par absence',
   'tour.checkInHint':
-    'Le check-in ouvre 30 minutes avant le début pour les inscrits. À l’heure prévue, le tournoi démarre tout seul : la ronde 1 est tirée parmi tous les inscrits et le salon de chaque table est prêt pour les deux joueurs. À chaque ronde, chaque joueur dispose du délai ci-dessous pour rejoindre le salon : celui qui ne vient pas perd par absence et quitte le tournoi ; si aucun des deux ne vient, les deux perdent. À la ronde 1, le check-in compte déjà comme présence.',
+    'Le check-in ouvre 30 minutes avant le début pour les inscrits. À l’heure prévue, le tournoi démarre tout seul : la ronde 1 est tirée parmi tous les inscrits et le salon de chaque table est prêt pour les deux joueurs. À chaque ronde, chaque joueur dispose du délai ci-dessous pour rejoindre le salon : celui qui ne vient pas perd le match par absence et, à la deuxième absence, quitte le tournoi ; si aucun des deux ne vient, les deux perdent. À la ronde 1, le check-in compte déjà comme présence.',
   'tour.tolerance': 'Délai pour rejoindre le salon (minutes)',
   'tour.noStartHint': 'Avec une date de début, le tournoi peut avoir un check-in et démarrer tout seul à l’heure prévue.',
   'tour.roundsAutoHint': 'Rondes laissées vides : le nombre est calculé au début selon le total des inscrits.',
@@ -1084,7 +1085,7 @@ export default {
   'tour.autoStart': 'le tournoi démarre tout seul le {date}',
   'tour.checkedInCount': '{n}/{total} présents',
   'tour.toleranceInfo':
-    '⏳ À chaque ronde, chaque joueur a {tolerance} pour rejoindre le salon : celui qui ne vient pas perd par absence et quitte le tournoi ; si aucun des deux ne vient, les deux perdent.',
+    '⏳ À chaque ronde, chaque joueur a {tolerance} pour rejoindre le salon : celui qui ne vient pas perd le match par absence et, à la deuxième absence, quitte le tournoi ; si aucun des deux ne vient, les deux perdent.',
   'tour.elimLine': 'Élimination : {rules}.',
   'tour.elimBo3': 'BO3 à partir {phase}',
   'tour.elimBo5': 'BO5 à partir {phase}',
@@ -3230,6 +3231,7 @@ export default {
   ...chamber,
   ...tickets,
   ...tourform,
+  ...tourops,
   ...profile,
   ...sealed,
   ...yonko,

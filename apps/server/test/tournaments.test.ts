@@ -1,5 +1,5 @@
 import { type Action, actingPlayer, type Aliases, aliasRefs, type CardData, cardDef, HIDDEN_CARD, legalActions, type PlayerId } from '@gumgum/engine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { dataVersion } from '../src/cache';
 import { proxiedImageUrl } from '../src/card-images';
@@ -8,7 +8,7 @@ import { type DB, getCards, getDeck, openDb, upsertCards } from '../src/db';
 import { createCall, listFinished, registerPlayer, resolveCalls } from '../src/tournaments/store';
 import { listReports, matchReplay } from '../src/reports/store';
 import type { Lobby } from '../src/online/lobby';
-import type { Connection } from '../src/online/room';
+import { type Connection, INACTIVE_MS } from '../src/online/room';
 import { seed } from '../src/seed';
 import { renamePlayer } from '../src/stats/store';
 import { AUTO_START_GRACE_MS, CHECK_IN_MS, DEFAULT_TOLERANCE_MIN, type TickResult } from '../src/tournaments/clock';
@@ -706,14 +706,19 @@ describe('torneios: rotas', () => {
     // Dentro da tolerância, nada acontece.
     expect(tick(app)!.noShows).toEqual([]);
 
-    // 20:05: ps[2] não apareceu: o oponente vence por W.O., ps[2] sai do torneio e a sala em espera fecha.
+    // 20:05: ps[2] não apareceu: o oponente vence por W.O. e a sala em espera fecha, avisando quem esperava
+    // nela de que venceu. É a primeira ausência de ps[2]: ele perde a partida e segue no torneio.
+    const waiting = spectator(false);
+    lobby.get(seat.roomId)!.attach({ ...waiting.conn, seat: 0 });
     now = Date.parse('2026-10-10T20:05:00Z');
     const r = tick(app)!;
     expect(r.noShows.map((w) => w.matchId)).toContain(mA.id);
+    expect(r.noShows.find((w) => w.matchId === mA.id)!.removed).toEqual([]);
+    expect(waiting.events.find((e) => e.event === 'closed')!.data).toEqual({ ended: { winner: oppA, reason: 'noshow' } });
     view = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json();
     const decided = view.rounds[0].matches.find((m: any) => m.id === mA.id);
     expect(decided).toMatchObject({ result: mA.p1.userId === oppA ? 'p1' : 'p2', winner: oppA, reportedBy: 'noshow', room: null });
-    expect(view.players.find((p: any) => p.userId === ps[2].id).dropped).toBe(true);
+    expect(view.players.find((p: any) => p.userId === ps[2].id).dropped).toBe(false);
     expect(lobby.get(seat.roomId)).toBeNull();
     expect(view.deadline).toBeNull();
     // A outra mesa: quem fez check-in está presente; quem não fez (e não entrou na sala) perdeu por W.O.
@@ -751,9 +756,10 @@ describe('torneios: rotas', () => {
     expect(view.rounds[0].matches[0]).toMatchObject({ result: 'none', winner: null, reportedBy: 'noshow' });
     expect(view.rounds[0].matches[1]).toMatchObject({ result: 'p1', winner: s2.p1.userId, reportedBy: 'noshow' });
     expect(view.roundComplete).toBe(true);
-    // Os dois da semifinal 1 perderam e saíram; o vencedor da 2 vai para a final de bye e é o campeão.
+    // Os dois da semifinal 1 perderam (a primeira ausência não tira ninguém do torneio, mas na chave quem perde
+    // está fora); o vencedor da 2 vai para a final de bye e é o campeão.
     for (const id of [s1.p1.userId, s1.p2.userId]) {
-      expect(view.players.find((p: any) => p.userId === id).dropped).toBe(true);
+      expect(view.players.find((p: any) => p.userId === id).dropped).toBe(false);
       expect(view.standings.find((s: any) => s.userId === id)).toMatchObject({ losses: 1, wins: 0, alive: false });
     }
     view = (await req(app, 'POST', `/api/tournaments/${t.id}/next`, admin, { begin: true })).json();
@@ -1214,7 +1220,10 @@ describe('torneios: Judge, chamados, warnings e início das rodadas', () => {
     let now = Date.parse('2026-10-10T19:50:00Z');
     const { db, app } = setup(() => now);
     const startsAt = '2026-10-10T20:00:00.000Z';
-    const { org, ps, t, who } = await arena(app, db, { startsAt, checkIn: true });
+    // O início automático é o padrão de quem marca a hora; aqui o organizador o desligou.
+    const auto = (await req(app, 'POST', '/api/tournaments', login(db, 'organizer'), { name: 'Padrão', format: 'egb', structure: 'swiss', startsAt, checkIn: true })).json();
+    expect(auto).toMatchObject({ checkIn: true, autoStart: true, toleranceMs: TOLERANCE_MS_T });
+    const { org, ps, t, who } = await arena(app, db, { startsAt, checkIn: true, autoStart: false });
     expect(t).toMatchObject({ checkIn: true, autoStart: false });
     // Hora atingida: nada acontece sozinho.
     now = Date.parse('2026-10-10T20:01:00Z');
@@ -1262,6 +1271,242 @@ describe('torneios: Judge, chamados, warnings e início das rodadas', () => {
     for (const x of view.rounds[0].matches.filter((x: any) => !x.result)) await req(app, 'PUT', `/api/tournaments/${t.id}/matches/${x.id}/result`, org, { result: 'p1' });
     view = (await req(app, 'POST', `/api/tournaments/${t.id}/next`, org, { begin: true })).json();
     expect(view).toMatchObject({ round: 2, roundStartedAt: '2026-10-10T20:45:00.000Z' });
+  });
+
+  it('W.O. dado à mão: o Judge dá a derrota a quem não entrou na sala (a sala fecha e avisa quem esperava), todos os ausentes de uma vez, e a segunda ausência tira do torneio', async () => {
+    const { db, app } = setup();
+    const { org, ps, t, who, lobby } = await arena(app, db);
+    const judge = login(db);
+    await req(app, 'PUT', '/api/players/me', judge, { name: 'Robin' });
+    await req(app, 'PUT', `/api/tournaments/${t.id}/judges`, org, { player: 'Robin' });
+    const decide = (by: ReturnType<typeof login> | undefined, m: { id: number }, body: object) => req(app, 'POST', `/api/tournaments/${t.id}/matches/${m.id}/decide`, by, body);
+    const sweep = (by: ReturnType<typeof login>) => req(app, 'POST', `/api/tournaments/${t.id}/rounds/noshow`, by);
+    const lob = async (by: ReturnType<typeof login>) => (await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, by)).json();
+    let view = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org)).json();
+    const [m1, m2] = view.rounds[0].matches;
+    // Antes de a rodada começar ninguém está ausente: não há W.O.
+    expect((await lob(judge)).missing).toEqual({ tables: 0, players: 0 });
+    expect((await sweep(judge)).json()).toMatchObject({ errorCode: 'roundNotStarted' });
+    expect((await decide(judge, m1, { winner: m1.p1.userId, noShow: true })).json()).toMatchObject({ errorCode: 'roundNotStarted' });
+    await req(app, 'POST', `/api/tournaments/${t.id}/rounds/begin`, org);
+    // Rodada iniciada: quem ainda não entrou na sala aparece como ausente para o Judge (e só para ele).
+    const seat = (await play(app, t.id, who(m1.p1.userId), m1)).json();
+    let l = await lob(judge);
+    expect(l).toMatchObject({ noShowLimit: 2, missing: { tables: 2, players: 3 } });
+    expect(l.tables.find((x: any) => x.id === m1.id)).toMatchObject({ room: 'waiting', p1: { missing: false }, p2: { missing: true } });
+    expect((await lob(who(m1.p1.userId))).missing).toEqual({ tables: 0, players: 0 });
+    // Só o Judge ou o organizador; o W.O. é só para quem não está na sala.
+    expect((await decide(who(m1.p1.userId), m1, { winner: m1.p1.userId, noShow: true })).statusCode).toBe(403);
+    expect((await decide(undefined, m1, { winner: m1.p1.userId, noShow: true })).statusCode).toBe(401);
+    expect((await decide(judge, m1, { winner: 'ninguém', noShow: true })).json()).toMatchObject({ errorCode: 'playerNotInMatch' });
+    expect((await decide(judge, m1, { winner: m1.p2.userId, noShow: true })).json()).toMatchObject({ errorCode: 'walkoverPlayerPresent' });
+    // O Judge dá o W.O. ao ausente: a sala em espera fecha e quem esperava nela é avisado de que venceu.
+    const waiting = spectator(false);
+    lobby.get(seat.roomId)!.attach({ ...waiting.conn, seat: 0 });
+    view = (await decide(judge, m1, { winner: m1.p1.userId, noShow: true })).json();
+    expect(waiting.events.find((e) => e.event === 'closed')!.data).toEqual({ ended: { winner: m1.p1.userId, reason: 'noshow' } });
+    expect(lobby.get(seat.roomId)).toBeNull();
+    expect(view.rounds[0].matches.find((x: any) => x.id === m1.id)).toMatchObject({ result: 'p1', wins: [1, 0], winner: m1.p1.userId, reportedBy: 'noshow' });
+    // A primeira ausência só dá a derrota.
+    expect(view.players.find((p: any) => p.userId === m1.p2.userId).dropped).toBe(false);
+    expect((await decide(judge, m1, { winner: m1.p1.userId, noShow: true })).json()).toMatchObject({ errorCode: 'matchHasResult' });
+    // Todos os ausentes de uma vez: na mesa 2 só um entrou.
+    await play(app, t.id, who(m2.p2.userId), m2);
+    expect((await sweep(who(m2.p2.userId))).statusCode).toBe(403);
+    expect((await lob(judge)).missing).toEqual({ tables: 1, players: 1 });
+    expect((await sweep(judge)).json()).toEqual({ tables: 1, players: 1, removed: 0 });
+    view = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json();
+    expect(view.rounds[0].matches.find((x: any) => x.id === m2.id)).toMatchObject({ result: 'p2', winner: m2.p2.userId, reportedBy: 'noshow' });
+    expect(view.roundComplete).toBe(true);
+    // Fica na auditoria do torneio quem deu cada W.O.
+    const incidents = (await req(app, 'GET', `/api/tournaments/${t.id}/incidents`, org)).json();
+    expect(incidents.interventions.map((i: any) => [i.kind, i.role, i.payload.userId, i.payload.removed]).sort()).toEqual(
+      [
+        ['walkover', 'judge', m1.p2.userId, false],
+        ['walkover', 'judge', m2.p1.userId, false],
+      ].sort(),
+    );
+    // Rodada 2: ninguém entra em sala nenhuma. Os dois que já tinham uma ausência saem do torneio; os outros dois só perdem.
+    view = (await req(app, 'POST', `/api/tournaments/${t.id}/next`, org, { begin: true })).json();
+    expect((await sweep(org)).json()).toEqual({ tables: 2, players: 4, removed: 2 });
+    view = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json();
+    expect(view.rounds[1].matches.map((x: any) => x.result)).toEqual(['none', 'none']);
+    const out = view.players.filter((p: any) => p.dropped).map((p: any) => p.userId);
+    expect(out.sort()).toEqual([m1.p2.userId, m2.p1.userId].sort());
+    void ps;
+  });
+
+  it('vencedor definido pelo Judge sem jogo: vale com a sala vazia ou com um só jogador, não conta como ausência e não vale com o jogo em andamento', async () => {
+    const { db, app } = setup();
+    const { org, t, who, lobby } = await arena(app, db, { swissBestOf: 3 });
+    const judge = login(db);
+    await req(app, 'PUT', '/api/players/me', judge, { name: 'Robin' });
+    await req(app, 'PUT', `/api/tournaments/${t.id}/judges`, org, { player: 'Robin' });
+    const decide = (by: ReturnType<typeof login>, m: { id: number }, body: object) => req(app, 'POST', `/api/tournaments/${t.id}/matches/${m.id}/decide`, by, body);
+    let view = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
+    const [m1, m2] = view.rounds[0].matches;
+    // Mesa 1: só p2 está na sala e o Judge dá a vitória a p1 (que não está): p2 vê o fim da partida.
+    const seat = (await play(app, t.id, who(m1.p2.userId), m1)).json();
+    const waiting = spectator(false);
+    lobby.get(seat.roomId)!.attach({ ...waiting.conn, seat: 0 });
+    view = (await decide(judge, m1, { winner: m1.p1.userId, note: 'combinado na mesa' })).json();
+    expect(waiting.events.find((e) => e.event === 'closed')!.data).toEqual({ ended: { winner: m1.p1.userId, reason: 'judge' } });
+    // Melhor de 3: quem vence fica com os jogos que faltavam.
+    expect(view.rounds[0].matches.find((x: any) => x.id === m1.id)).toMatchObject({ result: 'p1', wins: [2, 0], winner: m1.p1.userId, reportedBy: 'organizer' });
+    expect(view.players.every((p: any) => !p.dropped)).toBe(true);
+    const incidents = (await req(app, 'GET', `/api/tournaments/${t.id}/incidents`, org)).json();
+    expect(incidents.interventions[0]).toMatchObject({ kind: 'winner', role: 'judge', note: 'combinado na mesa', payload: { userId: m1.p2.userId, wins: [2, 0] } });
+    // Mesa 2: com o jogo em andamento, a derrota é aplicada dentro da sala (painel do Judge).
+    await play(app, t.id, who(m2.p1.userId), m2);
+    await play(app, t.id, who(m2.p2.userId), m2);
+    expect((await decide(judge, m2, { winner: m2.p1.userId })).json()).toMatchObject({ errorCode: 'matchPlayingUseJudge' });
+    // O organizador lança o resultado de uma mesa com um só jogador na sala: ela fecha e avisa quem esperava.
+    view = (await req(app, 'POST', `/api/tournaments/${t.id}/next`, org)).json();
+    expect(view.errorCode).toBe('roundIncomplete');
+  });
+
+  it('mesa final: com a partida decidida, os dois jogadores (e o Judge) voltam à sala e veem a mão do oponente, a Vida e a próxima carta de cada deck', async () => {
+    let now = Date.parse('2026-10-10T20:00:00Z');
+    const { db, app } = setup(() => now);
+    const { org, ps, t, who, lobby } = await arena(app, db, { swissBestOf: 3 });
+    const view = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
+    const m = view.rounds[0].matches[0];
+    const a = who(m.p1.userId);
+    const b = who(m.p2.userId);
+    const outsider = ps.find((p) => p.id !== a.id && p.id !== b.id)!;
+    const final = (by: ReturnType<typeof login> | undefined) => req(app, 'POST', `/api/tournaments/${t.id}/matches/${m.id}/final`, by);
+    const table = async (by: ReturnType<typeof login>) => (await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, by)).json().tables.find((x: any) => x.id === m.id);
+    /** Um jogo da série: chega ao primeiro turno (mãos e Vida na mesa) e b desiste. Devolve a sala e o assento de a. */
+    const game = async () => {
+      const seatA = (await play(app, t.id, a, m)).json();
+      const seatB = (await play(app, t.id, b, m)).json();
+      const room = lobby.get(seatA.roomId)!;
+      while (room.state!.phase !== 'main') {
+        const p = actingPlayer(room.state!)!;
+        expect(room.act(p, room.state!.actionCount, legalActions(room.state!, p)[0]).ok).toBe(true);
+      }
+      const loser = room.seatOf(seatB.token)!;
+      expect(room.act(loser, room.state!.actionCount, { type: 'concede', player: loser }).ok).toBe(true);
+      expect(room.state!.players.every((ps) => ps.life.length > 0 && ps.hand.length > 0)).toBe(true);
+      return { room, seatA };
+    };
+    /** O que a conexão vê do lado `i`: a mão, a Vida, o topo do deck e a segunda carta do deck. */
+    const seen = (snap: any, i: number) => {
+      const known = (u: string | undefined) => u !== undefined && snap.view.cards[u].cardId !== HIDDEN_CARD;
+      const p = snap.view.players[i];
+      return { hand: p.hand.every(known), life: p.life.every(known), top: known(p.deck[0]), second: known(p.deck[1]) };
+    };
+    // Jogo 1 de uma melhor de 3: a série segue, a mesa continua fechada (a mão diria o que vem nos próximos jogos).
+    const g1 = await game();
+    const mid = spectator(false);
+    const seatOfA = g1.room.seatOf(g1.seatA.token)!;
+    g1.room.attach({ ...mid.conn, seat: seatOfA });
+    expect(seen(mid.snapshot, 1 - seatOfA)).toEqual({ hand: false, life: false, top: false, second: false });
+    expect((await table(a)).finalRoom).toBe(false);
+    expect((await final(a)).json()).toMatchObject({ errorCode: 'finalRoomGone' });
+    // Jogo 2: a série acaba (2 a 0). A sala do último jogo fica aberta para quem jogou e para o Judge.
+    const g2 = await game();
+    expect((await table(a)).finalRoom).toBe(true);
+    expect((await table(org)).finalRoom).toBe(true);
+    expect((await table(outsider)).finalRoom).toBe(false);
+    expect((await final(undefined)).statusCode).toBe(401);
+    expect((await final(outsider)).statusCode).toBe(403);
+    const back = (await final(a)).json();
+    expect(back).toEqual({ roomId: g2.room.id, token: g2.seatA.token });
+    // O organizador (Judge do torneio) recebe só a sala, e entra como Judge.
+    expect((await final(org)).json()).toEqual({ roomId: g2.room.id });
+    const seat = g2.room.seatOf(back.token)!;
+    const mine = spectator(false);
+    g2.room.attach({ ...mine.conn, seat });
+    // A mão do oponente, a Vida dos dois e a próxima carta de cada deck; o resto do deck continua fechado.
+    expect(seen(mine.snapshot, 1 - seat)).toEqual({ hand: true, life: true, top: true, second: false });
+    expect(seen(mine.snapshot, seat)).toMatchObject({ hand: true, life: true, top: true, second: false });
+    const asJudge = spectator(true);
+    const plain = spectator(false);
+    g2.room.attach(asJudge.conn);
+    g2.room.attach(plain.conn);
+    expect(seen(asJudge.snapshot, 0)).toEqual({ hand: true, life: true, top: true, second: false });
+    // Quem só assiste continua com a visão pública.
+    expect(seen(plain.snapshot, 0)).toMatchObject({ hand: false, top: false });
+    // A sala de torneio terminada dura mais que as outras, e depois fecha.
+    now += 30 * 60_000;
+    lobby.sweep();
+    now += 20 * 60_000;
+    lobby.sweep();
+    expect(lobby.get(g2.room.id)).not.toBeNull();
+    now += 45 * 60_000;
+    lobby.sweep();
+    expect(lobby.get(g2.room.id)).toBeNull();
+    expect((await table(a)).finalRoom).toBe(false);
+    expect((await final(a)).json()).toMatchObject({ errorCode: 'finalRoomGone' });
+  });
+
+  it('ausência por inatividade: a mesa de quem não mexe em nada por 5 minutos aparece para o Judge no lobby, o toque do jogador desfaz e o Judge aplica a derrota', async () => {
+    // Só o relógio da sala é de mentira: o resto do servidor segue com os temporizadores de verdade.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let now = Date.parse('2026-10-10T20:00:00Z');
+      const { db, app } = setup(() => now);
+      const { org, ps, t, who, lobby } = await arena(app, db);
+      const view = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
+      const m = view.rounds[0].matches[0];
+      const seats = [(await play(app, t.id, who(m.p1.userId), m)).json(), (await play(app, t.id, who(m.p2.userId), m)).json()];
+      const room = lobby.get(seats[0].roomId)!;
+      const acting = actingPlayer(room.state!)!;
+      const token = seats.find((x) => room.seatOf(x.token) === acting)!.token;
+      const idleUser = room.data.seats[acting].userId!;
+      const pass = (ms: number) => {
+        now += ms;
+        vi.advanceTimersByTime(ms);
+      };
+      const lob = async (by: ReturnType<typeof login>) => (await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, by)).json();
+      expect((await lob(org)).idles).toEqual([]);
+      pass(INACTIVE_MS + 100);
+      // O Judge (aqui, o organizador) vê a mesa no alto do lobby; os jogadores não recebem essa lista.
+      const l = await lob(org);
+      expect(l.idles).toMatchObject([{ matchId: m.id, table: m.table, roomId: room.id, name: room.data.seats[acting].name }]);
+      expect(l.tables.find((x: any) => x.id === m.id).idle).toMatchObject({ userId: idleUser });
+      const outsider = ps.find((p) => p.id !== m.p1.userId && p.id !== m.p2.userId)!;
+      expect((await lob(outsider)).idles).toEqual([]);
+      expect((await lob(outsider)).tables.find((x: any) => x.id === m.id).idle).toBeNull();
+      // O navegador do jogador avisa que ele tocou na tela: deixa de estar ausente.
+      expect((await app.inject({ method: 'POST', url: `/api/online/rooms/${room.id}/activity`, payload: { t: 'errado' } })).statusCode).toBe(404);
+      expect((await app.inject({ method: 'POST', url: `/api/online/rooms/${room.id}/activity`, payload: { t: token } })).statusCode).toBe(204);
+      expect((await lob(org)).idles).toEqual([]);
+      // Na mesa e conectado, a derrota sem motivo não vale...
+      const here = spectator(false);
+      room.attach({ ...here.conn, seat: acting });
+      const loss = () => req(app, 'POST', `/api/tournaments/${t.id}/matches/${m.id}/loss`, org, { userId: idleUser });
+      expect((await loss()).json()).toMatchObject({ errorCode: 'playerBackOnline' });
+      // ...até ele ficar ausente de novo: o Judge aplica a derrota neste jogo e fica nas ocorrências.
+      pass(INACTIVE_MS + 100);
+      expect((await lob(org)).idles).toHaveLength(1);
+      expect((await loss()).statusCode).toBe(204);
+      const after = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json().rounds[0].matches.find((x: any) => x.id === m.id);
+      expect(after.winner).toBe(room.data.seats[1 - acting].userId);
+      const incidents = (await req(app, 'GET', `/api/tournaments/${t.id}/incidents`, org)).json();
+      expect(incidents.interventions[0]).toMatchObject({ kind: 'loss', payload: { userId: idleUser, idle: true } });
+      expect((await lob(org)).idles).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lobby do Judge: busca pelo e-mail ou pelo nome da conta sem mandar nenhum dos dois para o navegador', async () => {
+    const { db, app } = setup();
+    const { org, ps, t } = await arena(app, db);
+    const email = getUser(db, ps[1].id)!.email!;
+    const lob = async (by: ReturnType<typeof login>, q: string) => (await req(app, 'GET', `/api/tournaments/${t.id}/lobby?q=${encodeURIComponent(q)}`, by)).json();
+    // O organizador acha pelo e-mail (inteiro ou parte, sem diferenciar maiúsculas) e pelo nome da conta Google.
+    expect((await lob(org, email.toUpperCase())).search).toEqual({ q: email, userIds: [ps[1].id] });
+    expect((await lob(org, 'example.com')).search.userIds.sort()).toEqual(ps.map((p) => p.id).sort());
+    expect((await lob(org, getUser(db, ps[2].id)!.name!)).search.userIds).toContain(ps[2].id);
+    expect((await lob(org, 'ninguem@nada')).search.userIds).toEqual([]);
+    // Uma letra só não busca; e a busca não existe para quem não é Judge nem organizador.
+    expect((await lob(org, 'u')).search).toBeNull();
+    expect((await lob(ps[0], email)).search).toBeNull();
+    // Nenhum e-mail sai na resposta.
+    expect(JSON.stringify(await lob(org, email)).replace(JSON.stringify(email), '')).not.toContain('@example.com');
   });
 
   it('Chamar o Judge: a sala pausa (relógio parado, jogadas recusadas, chat aberto, abandono não conta); só o Judge ou o organizador retoma; sobrevive a reinício', async () => {
