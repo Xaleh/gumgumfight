@@ -2711,6 +2711,7 @@ export default {
   'log.cancelAttachDon': '{player}は{card}へのドン!!の付与を取り消します。',
   'log.cancelAttack': '{player}は{card}のアタックを取り消します。',
   'log.cancelEndTurn': '{player}はターン終了を取り消します。',
+  'log.cancelEffect': '{player}は{card}の効果の使用を取り消します。',
   'log.cancelAction': '{player}はアクションを取り消します。',
   // ---- プレイ、発動、アタック ----
   'log.plays': '{player}は{card}を登場させます。',

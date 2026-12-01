@@ -2713,6 +2713,7 @@ export default {
   'log.cancelAttachDon': '{player} undoes the DON!! attached to {card}.',
   'log.cancelAttack': "{player} undoes {card}'s attack.",
   'log.cancelEndTurn': '{player} undoes ending the turn.',
+  'log.cancelEffect': "{player} undoes using {card}'s effect.",
   'log.cancelAction': '{player} undoes the action.',
   // ---- play, activate, attack ----
   'log.plays': '{player} plays {card}.',

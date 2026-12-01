@@ -2713,6 +2713,7 @@ export default {
   'log.cancelAttachDon': '{player} macht die an {card} angelegten DON!! rückgängig.',
   'log.cancelAttack': '{player} macht den Angriff von {card} rückgängig.',
   'log.cancelEndTurn': '{player} macht das Beenden des Zuges rückgängig.',
+  'log.cancelEffect': '{player} macht das Nutzen des Effekts von {card} rückgängig.',
   'log.cancelAction': '{player} macht die Aktion rückgängig.',
   // ---- spielen, aktivieren, angreifen ----
   'log.plays': '{player} spielt {card}.',
