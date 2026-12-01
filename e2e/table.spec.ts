@@ -155,9 +155,9 @@ test.describe('a mesa com o mouse e o teclado', () => {
 
   test('atalhos de teclado: marcar DON!!, escolher o Líder, anexar, abrir o descarte e encerrar o turno', async ({ page }) => {
     await startBotMatch(page);
-    // Os atalhos vêm desligados: liga nas configurações do menu da partida.
+    // Os atalhos vêm ligados: o menu da partida mostra a opção marcada.
     await page.getByRole('button', { name: label('game.menuLabel'), exact: true }).click();
-    await page.getByLabel(label('settings.shortcuts'), { exact: true }).check();
+    await expect(page.getByLabel(label('settings.shortcuts'), { exact: true })).toBeChecked();
     await page.keyboard.press('Escape');
     await expect(page.getByLabel(label('settings.shortcuts'), { exact: true })).toBeHidden();
 
