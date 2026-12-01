@@ -732,7 +732,7 @@ só troca pelo botão e nada pulsa.
   tempo aleatório, para a pressa não contar o que ele tinha.
 - **Embaralhamento:** as partidas online usam um RNG de 128 bits (sfc32) com seed do `crypto`. A seed de 32 bits das
   partidas locais poderia ser descoberta por força bruta a partir da mão inicial. Replays e estatísticas antigos não mudam.
-- **Relógio:** cada jogador tem **17:30** na partida inteira (nas partidas de torneio, o tempo que o organizador escolheu; 20 min por padrão). O tempo só corre quando a ação ou a decisão (incluindo
+- **Relógio:** cada jogador tem **17:30** na partida inteira (nas partidas de torneio também, por padrão; o organizador pode dar 18, 19 ou 20 min). O tempo só corre quando a ação ou a decisão (incluindo
   mulligan, Blocker, Counter e escolhas de efeitos) é daquele jogador. Sem tempo, ele perde. Se o jogador da vez ficar
   2 minutos desconectado, perde por abandono (nas partidas de torneio não: lá o Judge decide, veja
   **Oponente desconectado** em [Torneios](#torneios)).
@@ -1029,7 +1029,7 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   - Durante o torneio, a tela inicial mostra a sua partida da rodada (mesa, oponente e prazo) com o atalho para a
     sala, ou avisa que você espera a próxima rodada.
 - **Não há empate** (como no One Piece TCG): toda partida tem um vencedor.
-- **Tempo:** cada jogador tem 20 minutos por jogo (o organizador pode escolher de 5 a 60 minutos no formulário do
+- **Tempo:** cada jogador tem 17min30s por jogo (o organizador pode trocar por 18, 19 ou 20 minutos no formulário do
   torneio, em "Regras da mesa", e também no modelo do torneio da semana da liga), que só corre na vez dele, e quem
   zera o tempo perde. Cada jogo de uma melhor de N começa com o tempo cheio. Por isso as
   regras oficiais de tempo esgotado (turnos extras e o desempate por Vida, cartas no deck, Personagens e última

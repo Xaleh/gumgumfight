@@ -6,7 +6,7 @@
 // raiz do formulário recebe `anim-full` / `anim-soft` / `anim-off`, e com `anim-off` nada se move.
 
 import type { ReactNode } from 'react';
-import { useT } from '../i18n';
+import { type Translate, useT } from '../i18n';
 
 /** Seção do formulário: ícone, título, uma linha do que ela decide e os campos. */
 export function FormSection({ id, icon, title, hint, children }: { id: string; icon: string; title: string; hint?: string; children: ReactNode }) {
@@ -26,20 +26,29 @@ export function FormSection({ id, icon, title, hint, children }: { id: string; i
   );
 }
 
-/** Relógio de cada jogador por jogo que o organizador pode escolher (minutos) e o padrão do servidor. */
-const CLOCK_MINUTES = [5, 10, 15, 20, 25, 30, 40, 50, 60];
-export const DEFAULT_CLOCK_MIN = 20;
+/**
+ * Relógio de cada jogador por jogo que o organizador pode escolher (minutos; 17.5 = 17min30s) e o padrão do servidor
+ * (o mesmo das filas). Poucas opções, de propósito: ver `CLOCK_OPTIONS_MIN` em apps/server/src/tournaments/clock.ts.
+ */
+export const DEFAULT_CLOCK_MIN = 17.5;
+const CLOCK_MINUTES = [DEFAULT_CLOCK_MIN, 18, 19, 20];
+
+/** 1050000 → "17min30s"; 1080000 → "18min". */
+export const clock = (tr: Translate, ms: number) => {
+  const s = Math.round(ms / 1000);
+  return s % 60 ? tr('tour.clockMinSec', { m: Math.floor(s / 60), s: String(s % 60).padStart(2, '0') }) : tr('tour.clockMin', { m: Math.floor(s / 60) });
+};
 
 /** Escolha do relógio de cada jogador por jogo (torneio e modelo do torneio da semana da liga). */
 export function ClockSelect({ id, value, onChange }: { id: string; value: number; onChange: (minutes: number) => void }) {
   const tr = useT();
-  // Um valor fora da lista (gravado de outro jeito) continua aparecendo como escolhido.
+  // Um valor fora da lista (gravado quando a escolha era mais livre) continua aparecendo como escolhido.
   const options = [...new Set([...CLOCK_MINUTES, value])].sort((a, b) => a - b);
   return (
     <select id={id} className="admin-search" value={value} onChange={(e) => onChange(Number(e.target.value))}>
       {options.map((n) => (
         <option key={n} value={n}>
-          {tr(n === DEFAULT_CLOCK_MIN ? 'tour.clockDefault' : 'tour.clockOption', { n })}
+          {n === DEFAULT_CLOCK_MIN ? tr('tour.clockDefault', { clock: clock(tr, n * 60_000) }) : clock(tr, n * 60_000)}
         </option>
       ))}
     </select>
