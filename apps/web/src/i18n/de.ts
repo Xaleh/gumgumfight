@@ -1937,6 +1937,7 @@ export default {
   'game.opponentTurnTitle': 'Zug des Gegners',
   'game.turn': 'Zug',
   'game.endTurn': 'Zug\nbeenden',
+  'game.showResult': 'Ergebnis\nzeigen',
   'game.hideHands': 'Hände der Spieler verbergen',
   'game.showHands': 'Hände der Spieler zeigen',
   'game.watching': 'Du schaust zu',
@@ -2189,6 +2190,7 @@ export default {
   'result.rematch': 'Nochmal spielen',
   'result.exit': 'Zurück zum Menü',
   'result.review': 'Partie ansehen',
+  'result.backToTable': 'Zurück zum Tisch',
   'result.download': '⤓ Replay herunterladen',
   'result.reportBug': '⚑ Bug melden',
   // ==== /result ====

@@ -16092,37 +16092,6 @@ a.sponsor-card:hover {
 .match-ended.won h2 {
   color: var(--ok);
 }
-/* "Como a mesa terminou": as mãos, a Vida e a próxima carta de cada deck no fim da partida. */
-.final-table {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.final-table > p {
-  margin: 0;
-}
-.final-side {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 10px 12px;
-  background: var(--panel2);
-}
-.final-side h4 {
-  margin: 0 0 6px;
-  font-size: 15px;
-}
-.final-side h5 {
-  margin: 10px 0 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.final-side h5:first-of-type {
-  margin-top: 0;
-}
-.final-side p {
-  margin: 0;
-}
 .lobby-head p {
   margin: 6px 0 0;
 }
@@ -27310,7 +27279,4 @@ div.dk-tile-main {
   background: var(--danger-bg);
   color: var(--danger-text);
   border: 1px solid var(--danger-line);
-}
-.final-side .card-list {
-  justify-content: flex-start;
 }

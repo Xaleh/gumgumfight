@@ -1938,6 +1938,7 @@ const ptBR = {
   'game.opponentTurnTitle': 'Turno do oponente',
   'game.turn': 'Turno',
   'game.endTurn': 'Encerrar\nturno',
+  'game.showResult': 'Ver o\nresultado',
   'game.hideHands': 'Esconder as mãos dos jogadores',
   'game.showHands': 'Mostrar as mãos dos jogadores',
   'game.watching': 'Você está assistindo',
@@ -2191,6 +2192,7 @@ const ptBR = {
   'result.rematch': 'Jogar de novo',
   'result.exit': 'Voltar ao menu',
   'result.review': 'Rever a partida',
+  'result.backToTable': 'Voltar para a mesa',
   'result.download': '⤓ Baixar replay',
   'result.reportBug': '⚑ Relatar um bug',
   // ==== /result ====

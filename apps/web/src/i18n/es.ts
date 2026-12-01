@@ -1937,6 +1937,7 @@ export default {
   'game.opponentTurnTitle': 'Turno del rival',
   'game.turn': 'Turno',
   'game.endTurn': 'Terminar\nturno',
+  'game.showResult': 'Ver el\nresultado',
   'game.hideHands': 'Ocultar las manos de los jugadores',
   'game.showHands': 'Ver las manos de los jugadores',
   'game.watching': 'Estás viendo',
@@ -2189,6 +2190,7 @@ export default {
   'result.rematch': 'Jugar de nuevo',
   'result.exit': 'Volver al menú',
   'result.review': 'Revisar la partida',
+  'result.backToTable': 'Volver a la mesa',
   'result.download': '⤓ Descargar repetición',
   'result.reportBug': '⚑ Reportar un bug',
   // ==== /result ====

@@ -739,6 +739,9 @@ só troca pelo botão e nada pulsa.
 - **Sem desfazer, Auto ou pausa** no online. Chat da partida (mensagens curtas, com palavrões censurados no servidor, e
   emotes de uma lista fixa; em Configurações dá para esconder o que o oponente manda), revanche nas salas privadas e
   o replay completo para baixar no fim.
+- **Voltar para a mesa:** no resumo do fim de qualquer partida, o botão leva de volta à mesa como ela terminou, com a
+  mão do oponente, as cartas da Vida e a próxima carta de cada deck viradas para cima (quando a partida as revela);
+  tocar numa carta abre ela ampliada, e o botão **Ver o resultado** (no lugar do "Encerrar turno") reabre o resumo.
 - **Decklist do oponente:** no resumo do fim de qualquer partida (bot ou online; em replays e para quem assiste, um
   botão por jogador), um botão abre a lista completa do deck adversário como imagem (a mesma peça das decklists do kit de divulgação dos
   torneios, 1080×1350) para baixar e compartilhar, e em texto para copiar e importar no construtor de decks. **Nas partidas
@@ -1085,9 +1088,10 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   alto do lobby deles, que também são notificados. A partida não para (o relógio do ausente segue correndo): o Judge
   ou o organizador entra na sala e decide entre esperar e **aplicar a derrota** naquele jogo. O tempo é o de
   `TOURNAMENT_IDLE_SECONDS`.
-- **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge veem, no resumo do fim, a
-  mão do oponente, as cartas da Vida e a próxima carta que cada um compraria; o resto do deck e as listas continuam
-  fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora
+- **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge podem **voltar para a mesa**
+  pelo resumo do fim e ver, de frente, a mão do oponente, as cartas da Vida e a próxima carta que cada um compraria
+  (tocando numa carta, ela abre ampliada; o botão **Ver o resultado** reabre o resumo); o resto do deck e as listas
+  continuam fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora
   depois do fim da partida.
 - **Auditoria:** todo jogo disputado nas salas fica gravado com o replay. Em cada partida da aba Rodadas, **Jogos
   gravados** lista os jogos (inclusive os que não contaram no placar) e o organizador e os Judges podem

@@ -89,22 +89,27 @@ test('fim da partida de torneio: os jogadores voltam à sala pelo lobby e veem c
   const [winner, loser] = await playToFirstTurn(ana, bia);
   await concede(loser);
   await expectResult(winner, 'victory', 'game.backToTournament');
-  // No resumo do fim: a mesa final, com a mão do oponente de frente, a Vida e a próxima carta de cada deck.
+  // Do resumo do fim, de volta à mesa: a mão do oponente de frente, a Vida e a próxima carta de cada deck também,
+  // e as cartas abrem ampliadas no toque. O botão de sempre (o de "Encerrar turno") reabre o resumo.
   const openFinal = async (page: typeof winner) => {
-    await page.getByRole('button', { name: label('final.button'), exact: true }).click();
-    const sides = page.locator('.final-side');
-    await expect(sides).toHaveCount(2);
-    // O oponente vem primeiro: as 5 cartas da mão (quem começou comprou a sexta no próprio lado), todas de frente.
-    for (const side of [sides.nth(0), sides.nth(1)]) {
-      const hand = side.locator('.card-list').nth(0).locator('.card');
-      expect(await hand.count()).toBeGreaterThanOrEqual(5);
-      await expect(side.locator('.card-list').nth(0).locator('.card.back')).toHaveCount(0);
-      // A Vida inteira e a próxima carta do deck, também de frente.
-      await expect(side.locator('.card-list').nth(1).locator('.card.back')).toHaveCount(0);
-      await expect(side.locator('.card-list').nth(2).locator('.card')).toHaveCount(1);
-      await expect(side.locator('.card-list').nth(2).locator('.card.back')).toHaveCount(0);
-    }
-    await expect(page.getByText(label('final.sealedNote'), { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: label('result.backToTable'), exact: true }).click();
+    await expect(page.getByText(label('result.victory'), { exact: true })).toBeHidden();
+    await expect(page.getByText(label('result.defeat'), { exact: true })).toBeHidden();
+    // O oponente: as 5 cartas da mão (quem começou comprou a sexta no próprio lado), todas de frente.
+    const oppHand = page.locator('.hand.top');
+    expect(await oppHand.locator('.card').count()).toBeGreaterThanOrEqual(5);
+    await expect(oppHand.locator('.card.back')).toHaveCount(0);
+    // A Vida inteira e a próxima carta dos dois decks, também de frente.
+    expect(await page.locator('.life-card.face-up').count()).toBeGreaterThanOrEqual(8);
+    await expect(page.locator('.life-card:not(.face-up)')).toHaveCount(0);
+    await expect(page.locator('[data-anchor^="deck-"] .card:not(.back)')).toHaveCount(2);
+    // A carta da mão do oponente abre ampliada.
+    await oppHand.locator('.card').first().click();
+    await expect(page.locator('.zoom')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.zoom')).toBeHidden();
+    await page.locator('button.end-turn').click();
+    await expect(page.getByRole('button', { name: label('result.backToTable'), exact: true })).toBeVisible();
   };
   await openFinal(winner);
 

@@ -1935,6 +1935,7 @@ export default {
   'game.opponentTurnTitle': '相手のターン',
   'game.turn': 'ターン',
   'game.endTurn': 'ターン\n終了',
+  'game.showResult': '結果を\n見る',
   'game.hideHands': 'プレイヤーの手札を隠す',
   'game.showHands': 'プレイヤーの手札を表示',
   'game.watching': '観戦中',
@@ -2187,6 +2188,7 @@ export default {
   'result.rematch': 'もう一度プレイ',
   'result.exit': 'メニューに戻る',
   'result.review': '対戦を振り返る',
+  'result.backToTable': '盤面に戻る',
   'result.download': '⤓ リプレイをダウンロード',
   'result.reportBug': '⚑ 不具合を報告',
   // ==== /result ====
