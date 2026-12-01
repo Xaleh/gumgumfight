@@ -8785,6 +8785,115 @@ html.queue-pill-open #root::after {
     transform: scale(0.8);
   }
 }
+/*
+ * Faixa da primeira notificação (`PushIntroBanner.tsx`): presa embaixo da tela, leva às configurações para
+ * escolher os avisos. Com a pílula da fila embaixo, sobe acima dela. Animações: só a entrada curta, em
+ * `anim-full` e `anim-soft`; em `anim-off` nada se move.
+ */
+.push-intro {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  /* acima da barra do site (40), abaixo das janelas (50) */
+  z-index: 46;
+  display: flex;
+  align-items: stretch;
+  width: min(520px, calc(100vw - 32px));
+  border: 1px solid rgba(253, 245, 224, 0.28);
+  border-radius: 18px;
+  background: var(--navy);
+  color: var(--cream);
+  box-shadow: 0 8px 24px rgba(var(--shadow2-rgb), 0.35);
+  overflow: hidden;
+}
+html.queue-pill-open .push-intro {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+.push-intro.anim-full,
+.push-intro.anim-soft {
+  animation: queue-pill-in 0.22s ease-out;
+}
+.push-intro-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px 12px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.push-intro-ico {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--brand-red);
+  color: var(--cream);
+  display: grid;
+  place-items: center;
+}
+.push-intro-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.push-intro-text strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+.push-intro-text span {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  opacity: 0.82;
+}
+.push-intro-cta {
+  flex: none;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.push-intro-close {
+  flex: none;
+  width: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.push-intro-main:focus-visible,
+.push-intro-close:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: -4px;
+}
+@media (max-width: 420px) {
+  .push-intro-cta {
+    display: none;
+  }
+}
+/* Configurações abertas pela faixa: a linha das notificações em destaque. */
+.option-row.focused {
+  margin: 0 -10px;
+  padding-left: 10px;
+  padding-right: 10px;
+  border-radius: 12px;
+  background: var(--note-bg);
+}
 /* A pergunta "Sair da fila?" fica por cima de qualquer janela da tela aberta. */
 .modal-backdrop.queue-leave {
   z-index: 95;

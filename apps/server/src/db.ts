@@ -1141,7 +1141,8 @@ function migrateAuth(db: DB) {
 /**
  * Notificações (Web Push): uma linha por navegador inscrito. O dono é o navegador (hash do
  * código de dono) e, com login, também a conta; cada linha guarda o idioma e quais avisos
- * a pessoa quer. `server_keys` guarda o par de chaves VAPID gerado na primeira vez.
+ * a pessoa quer. `server_keys` guarda o par de chaves VAPID gerado na primeira vez (e a marca das
+ * migrações de dados que só rodam uma vez, como `push_defaults_v1`).
  */
 function migratePush(db: DB) {
   db.exec(`
@@ -1170,6 +1171,14 @@ function migratePush(db: DB) {
   if (!pushCols.includes('friends')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN friends INTEGER NOT NULL DEFAULT 1');
   // Liga por pontos (roadmap E5): começo, última semana, ultrapassagens e o resultado final.
   if (!pushCols.includes('league')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN league INTEGER NOT NULL DEFAULT 1');
+  // Notificações ligadas por padrão (dezembro de 2026): uma vez só, todo tipo de aviso volta a valer em todas as
+  // inscrições já gravadas. A marca fica em `server_keys` para não desfazer as escolhas feitas depois.
+  if (!db.prepare("SELECT 1 FROM server_keys WHERE name = 'push_defaults_v1'").get()) {
+    db.exec(`
+      UPDATE push_subscriptions SET matches = 1, tournaments = 1, friends = 1, league = 1;
+      INSERT INTO server_keys (name, value) VALUES ('push_defaults_v1', datetime('now'));
+    `);
+  }
 }
 
 /**

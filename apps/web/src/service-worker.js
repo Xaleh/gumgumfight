@@ -6,7 +6,7 @@
 //   e cai para a cópia guardada só sem conexão. A API (/api) nunca passa pelo cache.
 // - Notificações: mostra os avisos que o servidor manda (Web Push; ver
 //   apps/server/src/push/routes.ts), menos quando o app está aberto na tela, e ao tocar
-//   leva para a partida ou o torneio.
+//   leva para a partida ou o torneio (com `?notificacao=1`, ver `PUSH_OPEN_PARAM` em pwa.ts).
 
 const BUILD = __BUILD__;
 const PRECACHE = __PRECACHE__;
@@ -90,7 +90,10 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+  // Marca que a pessoa chegou por um aviso (`PUSH_OPEN_PARAM` em pwa.ts): na primeira vez, o app oferece escolher os avisos.
+  target.searchParams.set('notificacao', '1');
+  const url = target.href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       // App já aberto (em segundo plano): traz para a frente e pede para ir à partida ou ao torneio.
