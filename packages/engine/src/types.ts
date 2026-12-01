@@ -1657,6 +1657,11 @@ export interface CancelInfo {
   /** O jogador pagou um custo nesta ação (ativou uma habilidade ou respondeu "Pagar e usar"). */
   paid?: true;
   /**
+   * A ação é o "Pagar e usar" de um efeito fora de uma ação cancelável (ex.: disparado no turno do
+   * oponente): a carta do efeito. Cancelar volta à pergunta, e só enquanto as escolhas são desse efeito.
+   */
+  source?: string;
+  /**
    * A ação já terminou (nada mais a escolher), mas ainda pode ser desfeita até a próxima ação do
    * jogador: só quando ele pagou um custo e nada escondido apareceu (clicou para pagar sem querer).
    */

@@ -2717,6 +2717,7 @@ const ptBR = {
   'log.cancelAttachDon': '{player} cancela o DON!! anexado a {card}.',
   'log.cancelAttack': '{player} cancela o ataque de {card}.',
   'log.cancelEndTurn': '{player} cancela o fim do turno.',
+  'log.cancelEffect': '{player} cancela o uso do efeito de {card}.',
   'log.cancelAction': '{player} cancela a ação.',
   // ---- jogar, ativar, atacar ----
   'log.plays': '{player} joga {card}.',
