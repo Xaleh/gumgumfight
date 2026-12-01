@@ -13,7 +13,11 @@ const MODELS = [
 ] as const;
 
 const useStyle = (page: Page, boardStyle: string) =>
-  page.addInitScript((s) => localStorage.setItem('gumgum.settings', JSON.stringify({ boardStyle: s, animations: 'off' })), boardStyle);
+  page.addInitScript((s) => {
+    localStorage.setItem('gumgum.settings', JSON.stringify({ boardStyle: s, animations: 'off' }));
+    // Os padrões de dez/2026 já aplicados: senão o primeiro carregamento volta a mesa para a clássica.
+    localStorage.setItem('gumgum.playerDefaults', '2026-12');
+  }, boardStyle);
 
 /** O que saiu do lugar: zonas fora da tela, zonas fora da própria metade e metades uma por cima da outra. */
 function leaks(page: Page) {

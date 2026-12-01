@@ -97,7 +97,11 @@ test.describe('a tela vira como página', () => {
 
   for (const animations of ['soft', 'off'] as const) {
     test(`animações ${animations === 'soft' ? 'suaves' : 'desligadas'}: a tela troca na hora`, async ({ page }) => {
-      await page.addInitScript((a) => localStorage.setItem('gumgum.settings', JSON.stringify({ animations: a })), animations);
+      await page.addInitScript((a) => {
+        localStorage.setItem('gumgum.settings', JSON.stringify({ animations: a }));
+        // Os padrões de dez/2026 já aplicados: senão o primeiro carregamento volta as animações para `full`.
+        localStorage.setItem('gumgum.playerDefaults', '2026-12');
+      }, animations);
       await openHome(page);
       const turns = await countTurns(page);
       await page.getByRole('button', { name: label('menu.learnStart'), exact: true }).click();
