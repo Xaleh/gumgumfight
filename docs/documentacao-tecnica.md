@@ -913,8 +913,10 @@ Com o contexto suspenso os efeitos são descartados, para não tocarem todos jun
 novo da partida (como `Motion.tsx` faz com as animações), então valem para a partida contra o bot, online,
 espectador e replay (mudos nos pulos e no replay em 8×); `App.tsx` toca a música do menu fora da mesa e a mesa troca
 para a da partida. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a licença de cada um em
-`assets/audio/CREDITS.md`: efeitos CC0 do Kenney e do OpenGameArt e duas músicas originais ("Brisa do Leste" no menu,
-"Valsa do Mar" na partida) geradas em MIDI por `scripts/audio/compose.py` e renderizadas com FluidSynth;
+`assets/audio/CREDITS.md`: efeitos CC0 do Kenney e do OpenGameArt, duas músicas ("Maré Mansa" no menu,
+"Vento em Popa" na partida) geradas com o Eleven Music e cortadas em loop sem emenda por `scripts/audio/loop.py`
+(acha o ponto de loop, funde a cauda, confere a emenda e grava o MP3 com o número exato de amostras), e as vinhetas do
+resultado, escritas em MIDI por `scripts/audio/compose.py` e renderizadas com FluidSynth;
 `scripts/audio/sfx.py` refaz a conversão dos efeitos.
 
 ### PWA: instalação, tela acesa e notificações

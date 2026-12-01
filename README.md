@@ -2039,8 +2039,8 @@ carregar, sem piscar o tema claro. As cores das cartas, dos DON!! e dos dados n�
 
 ### Som
 
-O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e duas músicas originais:
-"Brisa do Leste" no menu e "Valsa do Mar" na partida. Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
+O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e duas músicas instrumentais, com banda acústica:
+"Maré Mansa" no menu e "Vento em Popa" na partida. Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
 com botão de mudo, guardados no navegador. Os dois começam em **20%** (quem já tinha as configurações salvas fica com o
 volume que estava). O som só começa depois do primeiro toque na página (regra dos
 navegadores) e, no iPhone, respeita a chave de silencioso. Os efeitos são CC0 (Kenney e OpenGameArt) e a música foi

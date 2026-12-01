@@ -1,18 +1,43 @@
 # Áudio do GumGum Fight: origem e licenças
 
-Todos os arquivos desta pasta são livres para uso pessoal e comercial, sem crédito obrigatório
-(CC0 ou produzidos para o projeto). Nenhum som ou música oficial de One Piece é usado.
+Os efeitos são CC0 (uso pessoal e comercial, sem crédito obrigatório). As músicas foram geradas para o
+projeto com o Eleven Music e as vinhetas foram compostas para o projeto. Nenhum som ou música oficial de
+One Piece é usado.
 
 ## Música (`music/`)
 
-Duas composições originais para o GumGum Fight, escritas em MIDI por `scripts/audio/compose.py` e
-renderizadas com FluidSynth e o soundfont FluidR3 GM (MIT). Licença: a mesma do projeto.
+### Faixas de fundo
+
+Duas faixas instrumentais geradas para o GumGum Fight com o **Eleven Music** (ElevenLabs, modelo
+`eleven_music_v2`) a partir das descrições abaixo, cortadas em loop sem emenda por `scripts/audio/loop.py`.
+Uso conforme os [Music Terms da ElevenLabs](https://elevenlabs.io/music-terms) para o plano da conta que
+as gerou (no plano gratuito a atribuição ao Eleven Music é obrigatória; esta página a registra).
 
 | Arquivo | Peça | Uso |
 |---|---|---|
-| `menu.mp3` | **"Brisa do Leste"**: 6/8 tranquilo em Sol maior, violão dedilhado, flauta, cordas e glockenspiel (84 bpm, 57,1 s em loop) | Menu e telas fora da mesa |
-| `battle.mp3` | **"Valsa do Mar"**: valsa de taverna em 3/4, acordeão, rabeca, violão, baixo e percussão (138 bpm, 41,7 s em loop) | Partida, online e espectador |
-| `win.mp3`, `lose.mp3`, `draw.mp3` | Vinhetas na paleta da valsa | Vitória, derrota e empate |
+| `menu.mp3` | **"Maré Mansa"**: violão de nylon dedilhado, piano, violoncelo e shaker, calma, em Sol maior (84 bpm, 24 compassos, 68,6 s em loop) | Menu e telas fora da mesa |
+| `battle.mp3` | **"Vento em Popa"**: folk de marinheiro com banda acústica, violão, rabeca, bandolim, baixo acústico e percussão de mão, em Ré maior (112 bpm, 32 compassos, 68,6 s em loop) | Partida, online e espectador |
+
+Descrição enviada ao gerador (a letra foi `[Instrumental]`):
+
+- `menu.mp3`: "Instrumental calm seaside acoustic, fingerpicked nylon guitar, soft felt piano, warm cello,
+  light shaker, gentle and nostalgic, G major, 84 bpm, relaxed steady feel, no vocals"
+- `battle.mp3`: "Instrumental seafaring folk, live acoustic band, fingerpicked guitar, fiddle lead, mandolin,
+  upright bass, hand percussion, bright and hopeful, D major, 112 bpm, steady energy, no vocals"
+
+Cada geração dura 3 minutos; o loop é um trecho dela, escolhido e cortado assim:
+
+```bash
+python3 scripts/audio/loop.py achar  menu-gerada.mp3 55 100 8
+python3 scripts/audio/loop.py cortar menu-gerada.mp3   apps/web/src/assets/audio/music/menu.mp3   67.199 96  84  -16
+python3 scripts/audio/loop.py cortar battle-gerada.mp3 apps/web/src/assets/audio/music/battle.mp3 80.689 128 112 -15.5
+```
+
+### Vinhetas
+
+`win.mp3`, `lose.mp3` e `draw.mp3` (vitória, derrota e empate) são composições originais, escritas em MIDI
+por `scripts/audio/compose.py` e renderizadas com FluidSynth e o soundfont FluidR3 GM (MIT). Licença: a
+mesma do projeto.
 
 ## Efeitos (`sfx/`)
 
