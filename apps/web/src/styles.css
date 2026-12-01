@@ -13493,6 +13493,38 @@ button.funnel-row[aria-expanded='true'] {
 .tour-prize-photo.empty {
   font-size: 32px;
 }
+button.tour-prize-photo {
+  padding: 0;
+  cursor: zoom-in;
+  font: inherit;
+  color: inherit;
+}
+.tour-prize-view {
+  width: min(560px, 100%);
+}
+.tour-prize-view .sheet-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tour-prize-view .tour-badge {
+  margin-left: 0;
+}
+.tour-prize-view .sheet-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.tour-prize-view .sheet-body img {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #fff;
+}
 .tour-prize-body {
   display: flex;
   flex-direction: column;

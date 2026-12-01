@@ -2549,6 +2549,8 @@ function Prizes({
   const tr = useT();
   /** Item em edição (`new` = cadastrando um novo). */
   const [editing, setEditing] = useState<number | 'new' | null>(null);
+  /** Foto aberta em tamanho grande (dentro do app: no app instalado, abrir a imagem numa aba prendia o jogador nela). */
+  const [viewing, setViewing] = useState<TournamentPrize | null>(null);
   const prizes = t.prizes ?? [];
   if (!prizes.length && !t.canManage) return null;
   const max = t.maxPrizes ?? 10;
@@ -2589,9 +2591,9 @@ function Prizes({
             ) : (
               <li key={p.id} className="tour-prize-item">
                 {p.imageUrl ? (
-                  <a className="tour-prize-photo" href={p.url ?? p.imageUrl} target="_blank" rel="noopener noreferrer">
-                    <img src={p.imageUrl} alt={p.title} loading="lazy" />
-                  </a>
+                  <button type="button" className="tour-prize-photo" onClick={() => setViewing(p)} aria-label={`${tr('tour.prizePhoto')}: ${p.title}`}>
+                    <img src={p.imageUrl} alt="" loading="lazy" />
+                  </button>
                 ) : (
                   <span className="tour-prize-photo empty" aria-hidden="true">
                     🏆
@@ -2627,7 +2629,41 @@ function Prizes({
       )}
       {editing === 'new' && form()}
       {t.canManage && prizes.length >= max && <p className="muted small">{tr('tour.prizesLimit', { n: max })}</p>}
+      {viewing?.imageUrl && <PrizePhotoView prize={viewing} onClose={() => setViewing(null)} />}
     </section>
+  );
+}
+
+/** Foto do prêmio ampliada, com o botão de fechar (e Esc, ou um toque fora da foto). */
+function PrizePhotoView({ prize, onClose }: { prize: TournamentPrize; onClose: () => void }) {
+  const tr = useT();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="modal-backdrop sheet-backdrop page-sheet centered" onClick={onClose}>
+      <div className="sheet tour-prize-view" role="dialog" aria-modal="true" aria-label={prize.title} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <h3>
+            {prize.place && <span className="tour-badge gold">{prize.place}</span>}
+            {prize.title}
+          </h3>
+          <button className="zoom-close static" onClick={onClose} aria-label={tr('common.close')} autoFocus>
+            ✕
+          </button>
+        </div>
+        <div className="sheet-body">
+          <img src={prize.imageUrl!} alt={prize.title} />
+          {prize.url && (
+            <a className="text-link" href={prize.url} target="_blank" rel="noopener noreferrer">
+              {tr('tour.prizeLink')} ↗
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
