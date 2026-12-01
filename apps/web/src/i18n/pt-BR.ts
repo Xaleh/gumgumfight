@@ -893,9 +893,11 @@ const ptBR = {
   'admin.roleHelp.organizer': 'Tudo do Streamer, e cria torneios e gerencia os que criou (inscrições, rodadas e resultados).',
   'admin.roleHelp.admin': 'Tudo do Streamer e do Organizador, gerencia qualquer torneio e muda os perfis das contas.',
   'admin.roleHelp.dev': 'Tudo do Admin e as funções de desenvolvimento: ferramentas manuais na partida, cobertura das cartas e opções de teste.',
-  'admin.searchPlaceholder': 'Buscar por nome ou e-mail',
+  'admin.searchPlaceholder': 'Buscar por nome, e-mail ou apelido',
   'admin.noAccounts': 'Nenhuma conta encontrada.',
   'admin.googleAccount': 'Conta Google',
+  'admin.nickname': 'Apelido:',
+  'admin.noNickname': 'ainda sem apelido',
   'admin.role': 'Perfil',
   'admin.selfRoleTitle': 'Você só pode mudar o seu próprio perfil para Dev',
   // ---- cobertura das cartas ----

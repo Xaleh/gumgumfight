@@ -706,6 +706,8 @@ export interface SupporterPayment {
 export interface AdminUser extends User {
   createdAt: string;
   lastLoginAt: string;
+  /** Apelido no jogo (null: a conta ainda não tem perfil de jogador, que nasce na primeira partida). */
+  nickname: string | null;
   supporterTier: SupporterTier | null;
   supporterUntil: string | null;
   supporterSource: 'manual' | 'apoiase' | 'kofi' | null;

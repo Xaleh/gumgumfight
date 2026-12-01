@@ -892,9 +892,11 @@ export default {
   'admin.roleHelp.organizer': 'Streamerの権限すべてに加え、大会を作成し、自分が作成した大会（参加登録、ラウンド、結果）を管理します。',
   'admin.roleHelp.admin': '配信者と主催者ができることすべてに加え、すべての大会を管理し、アカウントの権限を変更できます。',
   'admin.roleHelp.dev': '管理者ができることすべてに加え、開発用の機能（対戦中の手動ツール、カード対応状況、テストオプション）を使えます。',
-  'admin.searchPlaceholder': '名前またはメールアドレスで検索',
+  'admin.searchPlaceholder': '名前・メールアドレス・ニックネームで検索',
   'admin.noAccounts': 'アカウントが見つかりません。',
   'admin.googleAccount': 'Googleアカウント',
+  'admin.nickname': 'ニックネーム:',
+  'admin.noNickname': 'ニックネーム未設定',
   'admin.role': '権限',
   'admin.selfRoleTitle': '自分の権限は開発者にしか変更できません',
   // ---- カード対応状況 ----
