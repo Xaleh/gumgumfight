@@ -14,6 +14,7 @@ import {
 import { type ReactNode } from 'react';
 import { type Translate, useT, useTryT } from '../../i18n';
 import { CardView } from '../CardView';
+import { counterOutlook, counterStepKey } from '../../game/counterStep';
 import { orderText, promptText } from './shared';
 import { useSkipGuard } from './Prompt';
 
@@ -129,18 +130,20 @@ export function DecisionButton({
 }) {
   const t = useT();
   const tryT = useTryT();
-  const skip = useSkipGuard(pending);
+  // Na etapa de Counter a espera recomeça a cada mudança nela (um Counter usado, uma carta comprada), não só
+  // quando a pergunta troca: é a volta do último pedido de um Evento [Counter] que traz o toque duplo.
+  const skip = useSkipGuard(pending.kind === 'counter' ? counterStepKey(state, pending.options) : pending);
   const base =
     pending.kind === 'selectTargets' ? targetsDecision(t, promptText(tryT, pending), pending, picked) : defenseDecision(t, state, pending, picked);
   if (!base) return null;
-  // "Não escolher" com cartas à escolha: armado, o botão pede o segundo toque (useSkipGuard).
-  const d: Decision = base.skip && skip.armed ? { ...base, label: t('game.skipChoiceArmed'), sub: t('game.skipChoiceArmedSub') } : base;
+  // Com o segundo toque pedido (useSkipGuard): armado, o botão diz o que o próximo toque confirma.
+  const d: Decision = base.skip && skip.armed ? { ...base, ...(base.armed ?? { label: t('game.skipChoiceArmed'), sub: t('game.skipChoiceArmedSub') }) } : base;
   const act = () => {
     const run = () => {
       for (const a of [d.action(human)].flat()) onDispatch(a);
     };
     if (d.skip) skip.press(run);
-    else run();
+    else if (!d.settle || skip.settled()) run();
   };
   return (
     <div className={['defense-slot', sheet ? 'in-sheet' : ''].join(' ')}>
@@ -174,13 +177,23 @@ interface Decision {
   disabled?: boolean;
   /** Várias ações saem em sequência (os Counters marcados e o fim da etapa). */
   action: (player: PlayerId) => Action | Action[];
-  /** "Não escolher" com cartas à escolha: protegido contra o toque sem querer (useSkipGuard). */
+  /**
+   * Protegido contra o toque sem querer (useSkipGuard): inerte nos primeiros instantes e só confirma no segundo
+   * toque. "Não escolher" com cartas à escolha e o fim da etapa de Counter quando a mão ainda segura o ataque.
+   */
   skip?: true;
+  /** O que o botão diz armado (sem isto: "Seguir sem escolher?"). */
+  armed?: { label: string; sub: string };
+  /** Só a espera dos primeiros instantes, sem o segundo toque (o toque que vem do pedido anterior não conta). */
+  settle?: true;
 }
 
 /**
  * Blocker/Counter: rótulo com o resultado previsto do ataque. Com Counters marcados, o botão usa todos
- * (o valor vai para o atacado) e já encerra a etapa, mostrando o resultado com eles somados.
+ * (o valor vai para o atacado), mostrando o resultado com eles somados; só encerra a etapa junto se eles
+ * seguram o ataque (senão a etapa continua aberta para somar mais). Encerrar a etapa com o ataque passando
+ * e Counter bastante na mão, sendo o golpe letal ou já tendo havido Counter nesta batalha, pede o segundo
+ * toque ("Perder a partida?", quando o golpe é o último).
  */
 function defenseDecision(
   t: Translate,
@@ -199,17 +212,29 @@ function defenseDecision(
   if (marked.length) {
     const amount = marked.reduce((sum, u) => sum + counterValue(state, u), 0);
     const total = def + amount;
-    const result = atk >= total ? t('game.attackPasses') : t('game.defended');
+    if (atk >= total) {
+      // Os marcados não bastam: usa e continua na etapa. Antes encerrava junto, e o ataque passava com mais
+      // Counter na mão.
+      return {
+        label: t('game.useCounters', { amount }),
+        sub: t('game.useCountersShortSub', { atk, def: total, need: atk - total + 1000 }),
+        title: t('game.useCountersKeepTitle', { n: marked.length, atk, def: total }),
+        pulse: false,
+        action: (player) => marked.map((uid): Action => ({ type: 'counter', player, uid })),
+      };
+    }
+    const result = t('game.defended');
     return {
       label: t('game.useCounters', { amount }),
       sub: t('game.resultSub', { result, atk, def: total }),
       title: t('game.useCountersTitle', { n: marked.length, result, atk, def: total }),
-      pulse: atk < total,
+      pulse: true,
       action: (player) => [...marked.map((uid): Action => ({ type: 'counter', player, uid })), { type: 'pass', player }],
     };
   }
-  // Já houve Counter nesta batalha: o alvo carrega um bônus de poder "até o fim da batalha".
-  const used = counter && state.modifiers.some((m) => m.uid === b.target && m.kind === 'power' && m.duration === 'battle');
+  const outlook = counter ? counterOutlook(state, pending.options) : null;
+  // Já houve Counter nesta batalha.
+  const used = Boolean(outlook?.countered);
   // Nada na mão muda o resultado: o ataque já falha, ou os Counters somados não chegam ao que falta
   // (eventos [Counter] podem ter efeitos além do valor, então contam como úteis).
   let useless = !hits;
@@ -228,7 +253,20 @@ function defenseDecision(
         ? t('game.noMoreCounter')
         : t('game.noCounter');
   const result = hits ? t('game.attackPasses') : t('game.defended');
+  // O golpe acaba a partida, ou a defesa parou no meio, e a mão ainda segura: segundo toque, dizendo o que se perde.
+  const guard = outlook?.confirmPass
+    ? {
+        skip: true as const,
+        armed: {
+          label: outlook.lethal ? t('game.passLethalArmed') : t('game.passHoldableArmed'),
+          sub: t('game.passArmedSub', { amount: outlook.inHand }),
+        },
+      }
+    : counter
+      ? { settle: true as const }
+      : {};
   return {
+    ...guard,
     label,
     sub: none && hits && !used ? t('game.noCounterInHandSub', { atk, def }) : t('game.resultSub', { result, atk, def }),
     title: !counter ? t('game.noBlockTitle', { result, atk, def }) : t('game.endCounterTitle', { result, atk, def }),

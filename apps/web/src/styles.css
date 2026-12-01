@@ -22057,6 +22057,13 @@ div.dk-tile-main {
 .yk-btn.primary:active:not(:disabled) {
   box-shadow: 0 1px 0 #8a5a12;
 }
+/* "Passar" armado com Counter bastante na mão: pede o segundo toque. */
+.yk-btn.danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-line);
+  color: var(--danger-text);
+  font-weight: 900;
+}
 .yk-btn.ghost {
   min-width: 38px;
   padding: 0 9px;
