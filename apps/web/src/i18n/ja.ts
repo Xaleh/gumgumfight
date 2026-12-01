@@ -168,6 +168,7 @@ export default {
   'settings.boardLayout': '卓のレイアウト',
   'settings.boardLayoutHint': 'PCでは、4種類の卓レイアウトから選べます。スマホでは今までの卓のままです。',
   'settings.boardLayoutBtn': '選ぶ',
+  'settings.boardLayoutMobile': 'PCのみ：スマホでは今までの卓のままです。',
   'game.layoutBtn': '卓のレイアウト',
   'layout.title': '卓のレイアウト',
   'layout.models': '卓のレイアウト',
