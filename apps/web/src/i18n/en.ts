@@ -3249,6 +3249,8 @@ export default {
   'status.effectUsed': "Effect used: {name}'s [On Play] effects are negated",
   'status.activateMainUsed': '[Activate: Main] already used this turn',
   'status.activateMainUsedSome': '{n} of {total} [Activate: Main] effects already used this turn',
+  'status.oncePerTurnUsed': '[Once Per Turn] effect already used this turn',
+  'status.oncePerTurnUsedSome': '{n} of {total} [Once Per Turn] effects already used this turn',
   'status.gainedKeyword': 'Gained [{keyword}]',
   'status.gainedAttribute': 'Gained the "{attribute}" attribute',
   'status.cannotBeKO': "Cannot be K.O.'d",

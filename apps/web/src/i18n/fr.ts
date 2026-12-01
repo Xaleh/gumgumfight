@@ -3249,6 +3249,8 @@ export default {
   'status.effectUsed': 'Effet utilisé : les effets [On Play] de {name} sont annulés',
   'status.activateMainUsed': '[Activate: Main] déjà utilisé ce tour-ci',
   'status.activateMainUsedSome': '{n} effets [Activate: Main] sur {total} déjà utilisés ce tour-ci',
+  'status.oncePerTurnUsed': 'Effet [Once Per Turn] déjà utilisé ce tour-ci',
+  'status.oncePerTurnUsedSome': '{n} effets [Once Per Turn] sur {total} déjà utilisés ce tour-ci',
   'status.gainedKeyword': 'A gagné [{keyword}]',
   'status.gainedAttribute': 'A gagné l’attribut « {attribute} »',
   'status.cannotBeKO': 'Ne peut pas être mis K.O.',

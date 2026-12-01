@@ -3254,6 +3254,8 @@ const ptBR = {
   'status.effectUsed': 'Efeito usado: os [Ao Jogar] de {name} estão anulados',
   'status.activateMainUsed': '[Ativar: Principal] já usado neste turno',
   'status.activateMainUsedSome': '{n} de {total} [Ativar: Principal] já usados neste turno',
+  'status.oncePerTurnUsed': 'Efeito [Uma Vez por Turno] já usado neste turno',
+  'status.oncePerTurnUsedSome': '{n} de {total} efeitos [Uma Vez por Turno] já usados neste turno',
   'status.gainedKeyword': 'Ganhou [{keyword}]',
   'status.gainedAttribute': 'Ganhou o atributo "{attribute}"',
   'status.cannotBeKO': 'Não pode ser nocauteada',
