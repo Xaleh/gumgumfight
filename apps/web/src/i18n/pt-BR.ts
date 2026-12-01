@@ -812,7 +812,7 @@ const ptBR = {
   'online.delayTitle': 'Com as mãos à mostra, a mesa chega atrasada: assim a partida pode ir para uma live sem entregar as cartas ao oponente.',
   'online.handsSharedHint': 'Quem criou a sala liberou as mãos para transmissão: um streamer assistindo pode mostrar as mãos dos dois jogadores na live, com atraso.',
   'online.handsShared': '📡 Mãos liberadas',
-  'online.watchChat': 'Chat',
+  'online.watchChat': 'Balões',
   'online.watchChatTitle': 'Mostra ou esconde as mensagens e emotes dos jogadores (só para você)',
   // ==== /online ====
 
@@ -1634,6 +1634,14 @@ const ptBR = {
   'lobbyChat.newMessages': 'Novas mensagens ↓',
   'lobbyChat.open': 'Abrir o chat do torneio',
   'lobbyChat.unread': '{n|# mensagem nova|# mensagens novas}',
+  'spectatorChat.tab': 'Chat',
+  'spectatorChat.title': 'Chat dos espectadores',
+  'spectatorChat.btn': '💬 Chat dos espectadores',
+  'spectatorChat.note': 'Só quem assiste vê esta conversa. Os jogadores não.',
+  'spectatorChat.empty': 'Ninguém escreveu ainda. Comente a partida!',
+  'spectatorChat.placeholder': 'Mensagem para quem assiste…',
+  'spectatorChat.messageLabel': 'Mensagem para o chat dos espectadores',
+  'spectatorChat.unread': '{n|# mensagem nova|# mensagens novas}',
   // ---- torneios: painel do meta ----
   'tmeta.tabList': 'Torneios',
   'tmeta.tabMeta': 'Meta',
@@ -3070,6 +3078,7 @@ const ptBR = {
   'errors.emptyChatMessage': 'Mensagem vazia.',
   'errors.chatMessageTooLong': 'A mensagem pode ter no máximo {max} caracteres.',
   'errors.chatTooFast': 'Espere um pouco antes de mandar outra mensagem.',
+  'errors.spectatorChatOwnMatch': 'Você está jogando esta partida: o chat de quem assiste é só dos espectadores.',
   'errors.lobbyChatOff': 'Este torneio não tem chat.',
   'errors.lobbyChatClosed': 'O chat deste torneio já foi encerrado.',
   'errors.lobbyChatParticipantsOnly': 'Só os inscritos, os Judges e o organizador escrevem no chat do torneio.',

@@ -113,6 +113,7 @@ const PATHS = {
     </>
   ),
   /** Histórico da partida: folha com linhas de texto. */
+  chat: <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />,
   history: (
     <>
       <path d="M6 3h9l4 4v14H6z" />

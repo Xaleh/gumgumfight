@@ -811,7 +811,7 @@ export default {
   'online.delayTitle': 'With hands shown, the table arrives delayed: the match can go on a live stream without giving the cards away to the opponent.',
   'online.handsSharedHint': 'The room creator allowed hands on stream: a streamer watching can show both players\' hands on the broadcast, delayed.',
   'online.handsShared': '📡 Hands allowed',
-  'online.watchChat': 'Chat',
+  'online.watchChat': 'Bubbles',
   'online.watchChatTitle': 'Show or hide the players\' messages and emotes (just for you)',
   // ==== /online ====
 
@@ -1633,6 +1633,14 @@ export default {
   'lobbyChat.newMessages': 'New messages ↓',
   'lobbyChat.open': 'Open the tournament chat',
   'lobbyChat.unread': '{n|# new message|# new messages}',
+  'spectatorChat.tab': 'Chat',
+  'spectatorChat.title': 'Spectator chat',
+  'spectatorChat.btn': '💬 Spectator chat',
+  'spectatorChat.note': 'Only people watching see this conversation. The players don’t.',
+  'spectatorChat.empty': 'No one has written yet. Comment on the match!',
+  'spectatorChat.placeholder': 'Message to the spectators…',
+  'spectatorChat.messageLabel': 'Message to the spectator chat',
+  'spectatorChat.unread': '{n|# new message|# new messages}',
   // ---- tournaments: meta dashboard ----
   'tmeta.tabList': 'Tournaments',
   'tmeta.tabMeta': 'Meta',
@@ -3065,6 +3073,7 @@ export default {
   'errors.emptyChatMessage': 'Empty message.',
   'errors.chatMessageTooLong': 'Messages can have at most {max} characters.',
   'errors.chatTooFast': 'Wait a moment before sending another message.',
+  'errors.spectatorChatOwnMatch': 'You’re playing this match: the spectator chat is for spectators only.',
   'errors.lobbyChatOff': 'This tournament has no chat.',
   'errors.lobbyChatClosed': 'This tournament’s chat is already closed.',
   'errors.lobbyChatParticipantsOnly': 'Only registered players, Judges and the organizer write in the tournament chat.',

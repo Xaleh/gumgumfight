@@ -1555,6 +1555,8 @@ export const api = {
     emote: (roomId: string, t: string, emote: string) => send<void>('POST', `/api/online/rooms/${roomId}/emote`, { t, emote }),
     /** Mensagem do chat da partida (o servidor censura palavrões antes de repassar). */
     chat: (roomId: string, t: string, text: string) => send<void>('POST', `/api/online/rooms/${roomId}/chat`, { t, text }),
+    /** Mensagem do chat de quem assiste (exige login; quem joga a partida não escreve). Devolve a mensagem como ficou. */
+    spectatorChat: (roomId: string, text: string) => send<SpectatorMessage>('POST', `/api/online/rooms/${roomId}/spectator-chat`, { text }),
     /** O app saiu da tela ou voltou (decide se a vez que chega vira notificação). Vai mesmo com a página fechando. */
     focus: (roomId: string, t: string, visible: boolean) =>
       fetch(`/api/online/rooms/${roomId}/focus`, {
@@ -1623,6 +1625,18 @@ export interface WatchTarget {
   key?: string;
   /** Judge do torneio (ou organizador): entra na sala vendo as duas mãos ao vivo, retoma a partida pausada e dá warnings. */
   judge?: boolean;
+}
+
+/** Mensagem do chat de quem assiste (apps/server/src/online/room.ts: `SpectatorMessage`), já censurada pelo servidor. */
+export interface SpectatorMessage {
+  /** Único e crescente na sala: junta o que chega duas vezes e põe a conversa em ordem. */
+  id: number;
+  userId: string;
+  name: string;
+  crew: CrewBadge | null;
+  text: string;
+  /** Quando foi escrita (ms, relógio do servidor). */
+  at: number;
 }
 
 export type RoomQueue = 'private' | QueueKind | 'bot' | 'tournament';

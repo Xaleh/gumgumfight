@@ -811,7 +811,7 @@ export default {
   'online.delayTitle': 'Avec les mains visibles, la table arrive en différé : la partie peut passer en live sans révéler les cartes à l\'adversaire.',
   'online.handsSharedHint': 'Le créateur de la salle a autorisé les mains en diffusion : un streamer qui regarde peut montrer les mains des deux joueurs en live, en différé.',
   'online.handsShared': '📡 Mains autorisées',
-  'online.watchChat': 'Chat',
+  'online.watchChat': 'Bulles',
   'online.watchChatTitle': 'Affiche ou masque les messages et emotes des joueurs (pour vous seulement)',
   // ==== /online ====
 
@@ -1633,6 +1633,14 @@ export default {
   'lobbyChat.newMessages': 'Nouveaux messages ↓',
   'lobbyChat.open': 'Ouvrir le chat du tournoi',
   'lobbyChat.unread': '{n|# nouveau message|# nouveaux messages}',
+  'spectatorChat.tab': 'Chat',
+  'spectatorChat.title': 'Chat des spectateurs',
+  'spectatorChat.btn': '💬 Chat des spectateurs',
+  'spectatorChat.note': 'Seuls les spectateurs voient cette conversation. Pas les joueurs.',
+  'spectatorChat.empty': 'Personne n’a encore écrit. Commentez la partie !',
+  'spectatorChat.placeholder': 'Message aux spectateurs…',
+  'spectatorChat.messageLabel': 'Message pour le chat des spectateurs',
+  'spectatorChat.unread': '{n|# nouveau message|# nouveaux messages}',
   // ---- tournois : tableau du méta ----
   'tmeta.tabList': 'Tournois',
   'tmeta.tabMeta': 'Méta',
@@ -3065,6 +3073,7 @@ export default {
   'errors.emptyChatMessage': 'Message vide.',
   'errors.chatMessageTooLong': 'Les messages peuvent contenir au plus {max} caractères.',
   'errors.chatTooFast': 'Patientez un instant avant d’envoyer un autre message.',
+  'errors.spectatorChatOwnMatch': 'Vous jouez cette partie : le chat des spectateurs est réservé aux spectateurs.',
   'errors.lobbyChatOff': 'Ce tournoi n’a pas de chat.',
   'errors.lobbyChatClosed': 'Le chat de ce tournoi est déjà fermé.',
   'errors.lobbyChatParticipantsOnly': 'Seuls les inscrits, les Judges et l’organisateur écrivent dans le chat du tournoi.',

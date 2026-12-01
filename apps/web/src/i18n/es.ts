@@ -811,7 +811,7 @@ export default {
   'online.delayTitle': 'Con las manos a la vista, la mesa llega con retraso: así la partida puede ir a un directo sin revelarle las cartas al rival.',
   'online.handsSharedHint': 'Quien creó la sala permitió las manos en la transmisión: un streamer que la vea puede mostrar las manos de los dos jugadores en el directo, con retraso.',
   'online.handsShared': '📡 Manos permitidas',
-  'online.watchChat': 'Chat',
+  'online.watchChat': 'Globos',
   'online.watchChatTitle': 'Muestra u oculta los mensajes y emotes de los jugadores (solo para ti)',
   // ==== /online ====
 
@@ -1633,6 +1633,14 @@ export default {
   'lobbyChat.newMessages': 'Mensajes nuevos ↓',
   'lobbyChat.open': 'Abrir el chat del torneo',
   'lobbyChat.unread': '{n|# mensaje nuevo|# mensajes nuevos}',
+  'spectatorChat.tab': 'Chat',
+  'spectatorChat.title': 'Chat de espectadores',
+  'spectatorChat.btn': '💬 Chat de espectadores',
+  'spectatorChat.note': 'Solo quienes miran ven esta conversación. Los jugadores no.',
+  'spectatorChat.empty': 'Nadie ha escrito todavía. ¡Comenta la partida!',
+  'spectatorChat.placeholder': 'Mensaje para los espectadores…',
+  'spectatorChat.messageLabel': 'Mensaje para el chat de espectadores',
+  'spectatorChat.unread': '{n|# mensaje nuevo|# mensajes nuevos}',
   // ---- torneos: panel del meta ----
   'tmeta.tabList': 'Torneos',
   'tmeta.tabMeta': 'Meta',
@@ -3065,6 +3073,7 @@ export default {
   'errors.emptyChatMessage': 'Mensaje vacío.',
   'errors.chatMessageTooLong': 'Los mensajes pueden tener como máximo {max} caracteres.',
   'errors.chatTooFast': 'Espera un momento antes de enviar otro mensaje.',
+  'errors.spectatorChatOwnMatch': 'Estás jugando esta partida: el chat de espectadores es solo para quienes miran.',
   'errors.lobbyChatOff': 'Este torneo no tiene chat.',
   'errors.lobbyChatClosed': 'El chat de este torneo ya está cerrado.',
   'errors.lobbyChatParticipantsOnly': 'Solo los inscritos, los Judges y el organizador escriben en el chat del torneo.',

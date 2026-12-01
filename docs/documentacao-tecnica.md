@@ -626,7 +626,8 @@ de todas as rotas e o `SseMetrics` que vai para as rotas online e do Yonko; ver 
   assento). O chat (`Room.chat`) limpa o texto (sem controle/quebras, até 120 caracteres) e censura palavrões em PT/EN
   (`online/profanity.ts`: palavra inteira, sem acentos, com trocas de letra por número/símbolo, repetição e soletrado) antes
   de repassar; nada fica gravado. As regras do texto e do ritmo ficam em `online/chat-rules.ts` (`chatText`, `chatPace`)
-  e valem também para o chat do lobby do torneio (até 240 caracteres, por conta e por torneio; ver "Chat do lobby").
+  e valem também para o chat do lobby do torneio (até 240 caracteres, por conta e por torneio; ver "Chat do lobby") e
+  para o chat de quem assiste (até 200 caracteres, por conta e por sala; ver "Chat de quem assiste").
 - **Tetos de salas** (`online/lobby.ts`, `DEFAULT_LIMITS`, conferidos em `lobby.admit` antes de criar sala, entrar numa,
   entrar na fila ou abrir treino contra o bot): 400 salas ativas no servidor (`ONLINE_MAX_ROOMS`, 503 acima), 100 salas de
   bot (`ONLINE_MAX_BOT_ROOMS`, 503; o menu cai para o treino no navegador), 16 salas ou lugares na fila por IP ao mesmo tempo (429) e 60 criações por IP a cada
@@ -1531,6 +1532,8 @@ Plano e fases em [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md).
 | `presence` | `{connected: [bool, bool], spectators}` | alguém conecta/desconecta |
 | `emote` | `{seat, emote}` | emote de um jogador (lista fixa de 8) |
 | `chat` | `{seat, text}` | mensagem do chat já censurada (todas as conexões, espectadores também) |
+| `spectatorChat` | `{id, userId, name, crew, text, at}` | mensagem do chat de quem assiste (só espectadores; nunca os assentos) |
+| `spectatorChatLog` | lista de mensagens | ao conectar como espectador: as últimas mensagens do chat de quem assiste |
 | `dice` | `{seat, vx, vy}` | lançamento do dado do sorteio (só animação) |
 | `rematch` | `{roomId, token?}` | revanche aceita (espectador recebe só o `roomId`) |
 | `closed` | `{}` | sala cancelada/expirada (não reconectar) |
@@ -1577,7 +1580,7 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
   (`lates`: estado + quantas ações aplicadas + fila de eventos + timer), criada quando chega o primeiro espectador com
   aquele atraso (`createGame` + as ações com instante ≤ agora − atraso) e descartada quando sai o último. Um
   `setTimeout` aplica cada ação quando ela completa o atraso, e cada uma vira um `state` (as animações acompanham).
-  Emotes, chat, dados do sorteio e o aviso de revanche ficam em `recentEvents` (últimos 10 min, só em memória) e na
+  Emotes, chat (o da partida e o de quem assiste), dados do sorteio e o aviso de revanche ficam em `recentEvents` (últimos 10 min, só em memória) e na
   fila de cada mesa, e saem com o mesmo atraso, depois das ações que vieram antes deles. No `room` dessa conexão,
   `status`, `result`, `rematch` e o relógio (`lateClock`, refeito da `timeline`) são os daquele momento, e `delay` é
   o atraso (0 ao vivo). As mãos dos dois só saem da mesa atrasada. Sala gravada sem `timeline` (de antes do campo, ou
@@ -1604,8 +1607,23 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
   pelos primeiros bytes). A logo é da conta e **só aparece na tela dela**: `User.playmatLogo` vem em `/api/auth/me`
   (null sem logo ou sem o perfil; a imagem fica guardada se o perfil voltar) e a `Table` põe a classe `custom-logo`
   e a variável `--lat-logo` na mesa lateral. Os outros espectadores e o replay embutido seguem com a padrão.
-- **Espectador no app**: amplia cartas à vista, abre o descarte e o histórico; o botão **Chat** da faixa do espectador
+- **Espectador no app**: amplia cartas à vista, abre o descarte e o histórico; o botão **Balões** da faixa do espectador
   silencia o chat dos jogadores só para ele (`localStorage.gumgum.watchChatOff`).
+- **Chat de quem assiste** (`Room.spectatorSay`, `POST /api/online/rooms/:id/spectator-chat { text }` → 201 com a
+  mensagem): uma conversa só entre os espectadores da sala. Ler é de qualquer espectador, pelo canal `/watch`; escrever
+  pede a conta (401 `loginRequired`), e o nome é o do perfil público (`ensurePlayer`), com a mini logo do bando da hora.
+  **Os assentos nunca recebem** os eventos `spectatorChat*` (`Room.hears`), nem a conexão de espectador da conta que
+  joga a sala ou a tela de transmissão (`Connection.noSpectatorChat`, marcado na rota `/watch`); a conta que joga
+  também não escreve (403 `spectatorChatOwnMatch`). Motivo: quem assiste vendo as mãos comentaria a mão de um para o
+  outro. O texto e o ritmo são os de `online/chat-rules.ts` (até `SPECTATOR_CHAT_MAX_LENGTH` = 200, por conta e por
+  sala). A sala guarda as últimas `SPECTATOR_CHAT_HISTORY` (50) mensagens em memória (`spectatorLog`, nada no banco) e
+  as manda a quem chega (`spectatorChatLog`); o `id` é único e crescente (parte do instante da mensagem), então o
+  navegador junta o que chega duas vezes (`mergeSpectatorChat`, em `useOnlineGame.ts`). As mensagens passam por
+  `emit`, como o chat da partida: ao vivo na hora e, na mesa atrasada, depois do atraso dela (quem chega atrasado
+  recebe em `spectatorChatLog` só o que a mesa dele já mostrou); quem escreveu vê a própria mensagem na hora, pela
+  resposta do envio. No web: `components/table/SpectatorChat.tsx` (a conversa e `useSpectatorChatUnread`, a conta das
+  mensagens novas), a aba `chat` do painel de quem assiste (`TableSidePanels.tsx`, `Panel` em `table/shared.ts`) e, na
+  tela estreita, a folha `chat` (`Sheet`). A conversa é por sala: na revanche e no jogo seguinte de uma série, recomeça.
 - Limite **100 espectadores por sala** (429 acima). Espectadores não se identificam: entram só como número.
 - Na revanche de sala privada, os espectadores seguem para a sala nova automaticamente.
 - Cada espectador recebe o **mesmo volume** de dados que um jogador (um `state` completo por ação, ~9,5 KB), mas o
@@ -2523,6 +2541,7 @@ Quem chama, na coluna da direita:
 | POST | `/api/online/bot` | Treino contra o bot transmitido (`{ deckId, botDeckId \| random, format, first?, level?, personality? }`) | Sessão |
 | GET | `/api/online/rooms/:id/events?t=` | Canal SSE do jogador | Assento |
 | POST | `/api/online/rooms/:id/{action,dice,emote,chat,focus,rematch,leave}` | Ação, dado, emote, chat (censurado), presença, revanche, sair | Assento |
+| POST | `/api/online/rooms/:id/spectator-chat` | Mensagem no chat de quem assiste (`{ text }`, censurado; os jogadores da sala não escrevem nem leem) | Sessão |
 | GET | `/api/online/rooms/:id/replay` | Replay completo da sala (depois do fim; nunca de torneio) | Pública |
 | GET | `/api/online/live` · `/api/online/watch/:code` · `/api/online/rooms/:id` | Partidas para assistir; sala privada pelo código; resumo de uma sala | Pública |
 | GET | `/api/online/rooms/:id/watch?hands=1` · `?k=` · `?judge=1` | Canal SSE do espectador (`hands`: mesa atrasada com as mãos; `k`: tela de transmissão; `judge`: o Judge vê as mãos ao vivo) | Pública; `hands`: Streamer; `k`: chave; `judge`: Judge |
