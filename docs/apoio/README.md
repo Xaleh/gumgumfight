@@ -88,15 +88,23 @@ sem patrocínio fechado, o torneio acontece com prêmio simbólico (destaque no 
 Nunca anuncie uma box sem o patrocínio confirmado. A inscrição antecipada de 48 horas dos Almirantes acabou: todos se
 inscrevem ao mesmo tempo.
 
-### Torneio mensal dos Almirantes (a implementar)
+### Torneio mensal dos Almirantes
 
-Regras combinadas para o torneio premiado com o pote dos apoiadores:
+O torneio premiado com o pote dos apoiadores (código em `apps/server/src/support/pot.ts`; tela pública no "Apoiar o
+projeto"; painel do admin em Administração → Apoios recebidos):
 
 - **Pote do mês:** R$ 10 × apoiadores ativos do plano Almirante. O pote fica separado do caixa do app, e a tela de
   apoio mostra, por mês, quanto entrou (bruto e líquido), quanto foi pago e quanto acumulou.
 - **Premiação pelo número de inscritos:** menos de 8, ninguém é premiado e o pote acumula para o mês seguinte; de 8 a
   15, 1º e 2º lugares (60% / 40%); 16 ou mais, do 1º ao 4º lugar (50% / 30% / 15% / 5%).
-- **Quem entra:** Almirante ativo até o fim da inscrição; pagamentos que compensarem depois contam para o mês seguinte.
+- **Quem entra:** o admin liga um torneio ao mês (Administração → Apoios recebidos → Pote do torneio mensal); a inscrição
+  desse torneio passa a ser só de Almirantes ativos (e admins). O que entra no pote vem dos apoios Almirante registrados
+  em `supporter_payments` (um por conta e mês, por mês de Brasília); plano dado à mão não põe dinheiro no pote.
+- **Pagamento:** com o torneio terminado, o admin escolhe quem ficou em cada colocação e registra o prêmio pago por Pix.
+  O valor vem do plano do pote, não de digitação; só dá para pagar o que está no pote, e o que sobra (inclusive os
+  centavos) acumula. A taxa de 13% é calculada só sobre os apoios da Apoia.se.
+- **Ainda em aberto:** não há limite de meses de acúmulo (a ideia de pagar o 3º mês seguido com no mínimo 4 inscritos
+  não foi decidida).
 - **Atenção (jurídico e fiscal):** este torneio tem pagamento ligado ao prêmio, que é justamente o caso que a Lei 5.768/71
   cita para exigir autorização. Antes do primeiro pagamento, consultar um advogado (enquadramento e termos da Apoia.se
   sobre repasse) e um contador (tributação do prêmio).

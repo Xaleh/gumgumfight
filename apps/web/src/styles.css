@@ -27308,3 +27308,20 @@ div.dk-tile-main {
 .final-side .card-list {
   justify-content: flex-start;
 }
+
+.support-pot-now {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.support-pot-now strong {
+  font-size: 22px;
+}
+.support-pot-list {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.support-pot-history table {
+  width: 100%;
+  margin-top: 6px;
+}

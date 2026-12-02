@@ -3,7 +3,7 @@
 // Pix e os links vêm do servidor (variáveis SUPPORT_*).
 
 import { useEffect, useState } from 'react';
-import { api, ApiError, type SupportInfo, type SupporterTier, TIER_LABEL } from '../api';
+import { api, ApiError, type PotInfo, type SupportInfo, type SupporterTier, TIER_LABEL } from '../api';
 import { GoogleButton, useAuth } from '../auth';
 import { type MessageKey, useLocale, useT } from '../i18n';
 import { fmtDate } from '../i18n/format';
@@ -193,6 +193,90 @@ function Plans({ info, current }: { info: SupportInfo; current: SupporterTier | 
   );
 }
 
+/** O pote do torneio mensal: o que entrou, a taxa, o que fica para o app, o que acumulou e os prêmios pagos. */
+function PotCard({ tiers }: { tiers: SupportInfo['tiers'] }) {
+  const t = useT();
+  const brl = useBrl();
+  const locale = useLocale();
+  const [pot, setPot] = useState<PotInfo | null>(null);
+  useEffect(() => {
+    api.support
+      .pot()
+      .then(setPot)
+      .catch(() => setPot(null));
+  }, []);
+  const price = tiers.find((x) => x.id === 'almirante')?.price;
+  if (!pot || !price) return null;
+  const { ledger, tournament, plan, payouts, rules } = pot;
+  const feeEach = Math.round(price * 0.13 * 100) / 100;
+  const appEach = Math.round((price - feeEach - rules.perSupport) * 100) / 100;
+  return (
+    <section className="support-block support-pot">
+      <h4>{t('support.potTitle')}</h4>
+      <p className="muted small">{t('support.potIntro', { pot: rules.perSupport })}</p>
+      <p className="muted small">{t('support.potSplit', { price, pot: brl(rules.perSupport), fee: brl(feeEach), app: brl(appEach) })}</p>
+      <div className="support-pot-now">
+        <span className="muted small">{t('support.potNow')}</span>
+        <strong>{brl(ledger.available)}</strong>
+      </div>
+      <ul className="support-pot-list small">
+        <li>{t('support.potEntered', { value: brl(ledger.pot), n: ledger.payments })}</li>
+        {ledger.carryIn > 0 && <li>{t('support.potCarry', { value: brl(ledger.carryIn) })}</li>}
+        <li>{tournament ? t('support.potTournament', { name: tournament.name, n: tournament.players }) : t('support.potNoTournament')}</li>
+      </ul>
+      {tournament && (
+        <p className="small">
+          {plan.length
+            ? [t('support.potPlanNow'), ...plan.map((v, i) => t('support.potPlace', { n: i + 1, value: brl(v) }))].join(' · ')
+            : t('support.potPlanNone', { min: rules.minPlayers })}
+        </p>
+      )}
+      <p className="muted small">{t('support.potRules', { min: rules.minPlayers, mid: rules.top4From - 1, top4: rules.top4From })}</p>
+      {payouts.length > 0 && (
+        <div>
+          <span className="muted small">{t('support.potPaidTitle')}</span>
+          <ul className="support-pot-list small">
+            {payouts.map((p) => (
+              <li key={p.place}>
+                {t('support.potPlace', { n: p.place, value: brl(p.amount) })} · {p.name} ({fmtDate(p.paidAt, locale)})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <details className="support-pot-history">
+        <summary className="muted small">{t('support.potHistory')}</summary>
+        <table className="stats-table small">
+          <thead>
+            <tr>
+              <th>{t('support.potColMonth')}</th>
+              <th className="num">{t('support.potColSupports')}</th>
+              <th className="num">{t('support.potColPot')}</th>
+              <th className="num">{t('support.potColPaid')}</th>
+              <th className="num">{t('support.potColLeft')}</th>
+              <th className="num">{t('support.potColFee')}</th>
+              <th className="num">{t('support.potColApp')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pot.months.map((m) => (
+              <tr key={m.month}>
+                <td>{m.month}</td>
+                <td className="num">{m.payments}</td>
+                <td className="num">{brl(m.pot)}</td>
+                <td className="num">{brl(m.paidOut)}</td>
+                <td className="num">{brl(Math.max(0, m.available - m.paidOut))}</td>
+                <td className="num">{brl(m.fee)}</td>
+                <td className="num">{brl(m.app)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </section>
+  );
+}
+
 function MyPlan({ info }: { info: SupportInfo }) {
   const t = useT();
   const locale = useLocale();
@@ -289,6 +373,7 @@ export function SupportModal({ onClose }: { onClose: () => void }) {
                 </a>
               )}
               <Plans info={info} current={info.me?.tier ?? null} />
+              <PotCard tiers={info.tiers} />
               <p className="support-fair muted small">
                 <Icon name="check" size={16} /> {t('support.fair')}
               </p>

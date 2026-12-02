@@ -1633,7 +1633,9 @@ function MyArea({
             )}
           </div>
         )}
-        {full ? (
+        {t.potOnly && !t.me && !t.canRegister ? (
+          <p className="muted">{tr('errors.potAlmiranteOnly')}</p>
+        ) : full ? (
           <p className="muted">{tr('tour.full')}</p>
         ) : t.me ? (
           <>

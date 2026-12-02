@@ -6,6 +6,7 @@ import {
   type AdminSponsor,
   type AdminUser,
   api,
+  type PotAdminView,
   type SponsorInput,
   SUPPORTER_TIERS,
   type SupporterPayment,
@@ -303,6 +304,101 @@ export function SponsorsPanel() {
       ))}
       <h3>{t('admin.sponsorNew')}</h3>
       <SponsorForm onSaved={replace} />
+    </div>
+  );
+}
+
+/** Pote do torneio mensal: liga o torneio ao mês e registra o prêmio pago (Pix) de cada colocação. */
+export function PotPanel() {
+  const t = useT();
+  const locale = useLocale();
+  const [month, setMonth] = useState(() => new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 7));
+  const [view, setView] = useState<PotAdminView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tournamentId, setTournamentId] = useState('');
+  const [place, setPlace] = useState(1);
+  const [userId, setUserId] = useState('');
+  const brl = (n: number) => n.toLocaleString(locale, { style: 'currency', currency: 'BRL' });
+  const apply = (p: Promise<PotAdminView>) =>
+    p.then((v) => {
+      setView(v);
+      setError(null);
+      setTournamentId(v.tournament?.id ?? '');
+    }).catch((e) => setError(errorText(e)));
+  useEffect(() => {
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) void apply(api.admin.pot(month));
+  }, [month]);
+  const paid = new Set(view?.payouts.map((p) => p.place));
+  return (
+    <div className="admin-pot">
+      <h3>{t('admin.potTitle')}</h3>
+      <p className="muted small">{t('admin.potHelp')}</p>
+      <div className="row">
+        <label>
+          {t('admin.potMonth')} <input value={month} onChange={(e) => setMonth(e.target.value.trim())} size={8} />
+        </label>
+        <label>
+          {t('admin.potTournament')} <input value={tournamentId} onChange={(e) => setTournamentId(e.target.value.trim())} size={22} />
+        </label>
+        <button className="btn small" disabled={!tournamentId} onClick={() => void apply(api.admin.potTournament(month, tournamentId))}>
+          {t('admin.potLink')}
+        </button>
+        <button className="btn small" disabled={!view?.tournament} onClick={() => void apply(api.admin.potTournament(month, null))}>
+          {t('admin.potUnlink')}
+        </button>
+      </div>
+      {error && <div className="error">{error}</div>}
+      {view && (
+        <>
+          <p className="small">
+            {t('support.potNow')}: <b>{brl(view.ledger.available)}</b> · {t('support.potPaidTitle')}: {brl(view.ledger.paidOut)}
+          </p>
+          {view.tournament && (
+            <p className="small">{t('admin.potLinked', { name: view.tournament.name, status: view.tournament.status, n: view.tournament.players })}</p>
+          )}
+          {view.tournament && !view.plan.length && <p className="muted small">{t('admin.potNoPlan')}</p>}
+          {view.plan.length > 0 && (
+            <div className="row">
+              <label>
+                {t('admin.potPlace')}{' '}
+                <select value={place} onChange={(e) => setPlace(Number(e.target.value))}>
+                  {view.plan.map((v, i) => (
+                    <option key={i} value={i + 1} disabled={paid.has(i + 1)}>
+                      {t('support.potPlace', { n: i + 1, value: brl(v) })}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('admin.potPlayer')}{' '}
+                <select value={userId} onChange={(e) => setUserId(e.target.value)}>
+                  <option value="" />
+                  {view.candidates.map((c) => (
+                    <option key={c.userId} value={c.userId}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="btn small primary" disabled={!userId || paid.has(place)} onClick={() => void apply(api.admin.potPay(month, place, userId))}>
+                {t('admin.potPay')}
+              </button>
+            </div>
+          )}
+          {view.payouts.length > 0 && (
+            <ul className="small">
+              {view.payouts.map((p) => (
+                <li key={p.place}>
+                  {t('support.potPlace', { n: p.place, value: brl(p.amount) })} · {p.name} ({fmtDate(p.paidAt, locale)}){' '}
+                  <button className="btn small" onClick={() => void apply(api.admin.potUndo(month, p.place))}>
+                    {t('admin.potUndo')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }

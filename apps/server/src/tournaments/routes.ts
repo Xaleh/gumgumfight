@@ -40,6 +40,8 @@ import { accountOwnerKey, createsTournaments, isAdmin, isTeam, supporterTiers, t
 import { dataVersion, ResponseCache } from '../cache';
 import { type DB, getCards, getDeck } from '../db';
 import { crewBadgeOf } from '../crews/store';
+import { isPotTournament } from '../support/pot';
+import { atLeast } from '../support/tiers';
 import { leaguesOfTournament } from '../leagues/store';
 import { fail, isPlayerError, type PlayerError } from '../errors';
 import type { Lobby } from '../online/lobby';
@@ -735,7 +737,9 @@ export function registerTournamentRoutes(
     return sp && sp.active ? publicSponsor(sp) : null;
   };
 
-  const canRegisterNow = (t: Tournament, u: User | null) => Boolean(u) && t.status === 'registration';
+  /** Torneio do pote mensal: só Almirantes (e admins) se inscrevem; os outros planos e quem não apoia só assistem. */
+  const potAllows = (t: Tournament, u: User | null) => !isPotTournament(db, t.id) || Boolean(u && (isAdmin(u.role) || atLeast(u.supporterTier, 'almirante')));
+  const canRegisterNow = (t: Tournament, u: User | null) => Boolean(u) && t.status === 'registration' && potAllows(t, u);
 
   /** Torneio que a conta logada gerencia, ou responde 401/403/404. */
   const managed = (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): { t: Tournament; me: User } | null => {
@@ -1214,6 +1218,8 @@ export function registerTournamentRoutes(
       /** Premiação apresentada pelo organizador (colocação, prêmio, link do produto e foto). */
       prizes: listPrizes(db, t.id).map((p) => publicPrize(t.id, p)),
       maxPrizes: MAX_PRIZES,
+      /** Torneio do pote mensal: só Almirantes se inscrevem. */
+      potOnly: isPotTournament(db, t.id),
       /** Torneio com ingresso: o produto na loja do organizador (null = torneio sem ingresso). */
       ticket: publicTicket(db, t),
       /** Para quem gerencia: a loja e o produto do ingresso, como estão no formulário. */
@@ -2794,6 +2800,10 @@ export function registerTournamentRoutes(
     // Inscrição atrasada (liberada pelo organizador na rodada 1 do suíço): entra com uma derrota.
     const late = t.status === 'running' && !already && lateAllowed(t, me);
     if (t.status !== 'registration' && !late) return reply.code(409).send(fail('registrationClosed', 'As inscrições deste torneio já fecharam.'));
+    // Torneio do pote mensal: só quem tem o plano Almirante entra (quem já está inscrito pode trocar de deck).
+    if (!already && !potAllows(t, me)) {
+      return reply.code(403).send(fail('potAlmiranteOnly', 'Este é o torneio mensal dos apoiadores Almirante (R$ 15/mês).'));
+    }
     if (!already && t.maxPlayers !== null && countPlayers(db, t.id) >= t.maxPlayers) {
       return reply.code(409).send(fail('tourFull', 'O torneio está lotado.'));
     }

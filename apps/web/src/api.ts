@@ -674,6 +674,47 @@ export interface TierInfo {
   perks: string[];
 }
 
+/** Contabilidade do pote do torneio mensal dos Almirantes, de um mês (valores em reais). */
+export interface PotLedger {
+  month: string;
+  payments: number;
+  gross: number;
+  fee: number;
+  pot: number;
+  app: number;
+  carryIn: number;
+  available: number;
+  paidOut: number;
+}
+
+export interface PotTournament {
+  id: string;
+  name: string;
+  status: 'registration' | 'running' | 'finished';
+  players: number;
+}
+
+/** O pote que o modal de apoio mostra: regras, mês atual, prêmios pagos e os últimos meses. */
+export interface PotInfo {
+  rules: { perSupport: number; minPlayers: number; top4From: number };
+  month: string;
+  ledger: PotLedger;
+  tournament: PotTournament | null;
+  /** Reais de cada colocação com os inscritos de agora; vazio = o pote acumula. */
+  plan: number[];
+  payouts: Array<{ place: number; name: string; amount: number; paidAt: string }>;
+  months: PotLedger[];
+}
+
+/** O mesmo mês para o admin: com o id das contas, para registrar quem recebeu. */
+export interface PotAdminView {
+  ledger: PotLedger;
+  tournament: PotTournament | null;
+  plan: number[];
+  payouts: Array<{ place: number; userId: string | null; name: string; amount: number; paidAt: string }>;
+  candidates: Array<{ userId: string; name: string }>;
+}
+
 export interface SupportInfo {
   enabled: boolean;
   pix: { key: string; name: string; city: string; codes: Array<{ amount: number | null; code: string }> } | null;
@@ -1299,6 +1340,11 @@ export const api = {
         until,
       }),
     payments: () => get<SupporterPayment[]>('/api/admin/support/payments'),
+    pot: (month: string) => get<PotAdminView>(`/api/admin/support/pot/${month}`),
+    potTournament: (month: string, tournamentId: string | null) =>
+      send<PotAdminView>('PUT', `/api/admin/support/pot/${month}/tournament`, { tournamentId }),
+    potPay: (month: string, place: number, userId: string) => send<PotAdminView>('POST', `/api/admin/support/pot/${month}/payouts`, { place, userId }),
+    potUndo: (month: string, place: number) => send<PotAdminView>('DELETE', `/api/admin/support/pot/${month}/payouts/${place}`),
     sponsors: () => get<AdminSponsor[]>('/api/admin/sponsors'),
     createSponsor: (s: SponsorInput) => send<AdminSponsor>('POST', '/api/admin/sponsors', s),
     updateSponsor: (id: string, s: SponsorInput) => send<AdminSponsor>('PUT', `/api/admin/sponsors/${encodeURIComponent(id)}`, s),
@@ -1318,6 +1364,7 @@ export const api = {
   support: {
     info: () => get<SupportInfo>('/api/support'),
     supporters: () => get<Array<{ name: string; tier: SupporterTier }>>('/api/support/supporters'),
+    pot: () => get<PotInfo>('/api/support/pot'),
     setPublic: (visible: boolean) => send<{ public: boolean }>('PUT', '/api/support/me', { public: visible }),
     /** Consulta agora, na Apoia.se, o apoio do e-mail da conta. */
     verifyApoiase: () =>
@@ -2707,6 +2754,8 @@ export interface TournamentDetail {
   prizes?: TournamentPrize[];
   /** Itens da premiação que o organizador pode cadastrar. */
   maxPrizes?: number;
+  /** Torneio do pote mensal: só Almirantes se inscrevem. */
+  potOnly: boolean;
   /** Limite de jogadores que quem pede pode escolher ao editar. */
   maxPlayersCap: number;
   canManage: boolean;
