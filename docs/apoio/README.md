@@ -95,16 +95,18 @@ projeto"; painel do admin em Administração → Apoios recebidos):
 
 - **Pote do mês:** R$ 10 × apoiadores ativos do plano Almirante. O pote fica separado do caixa do app, e a tela de
   apoio mostra, por mês, quanto entrou (bruto e líquido), quanto foi pago e quanto acumulou.
-- **Premiação pelo número de inscritos:** menos de 8, ninguém é premiado e o pote acumula para o mês seguinte; de 8 a
-  15, 1º e 2º lugares (60% / 40%); 16 ou mais, do 1º ao 4º lugar (50% / 30% / 15% / 5%).
+- **Premiação pelo número de inscritos:** de 8 a 15, 1º e 2º lugares (60% / 40%); 16 ou mais, do 1º ao 4º lugar
+  (50% / 30% / 15% / 5%).
+- **Acúmulo limitado:** com menos de 8 inscritos o pote acumula, por um prazo que depende do torneio que começou o
+  acúmulo: de 4 a 7 inscritos, acumula 1 mês e sai no mês seguinte; com menos de 4, acumula 2 meses e sai no terceiro.
+  No mês do pagamento obrigatório, o pote sai com quem se inscrever (1º e 2º, 60% / 40%; com 1 inscrito, tudo para
+  ele; sem inscritos, segue acumulando). Meses sem torneio ligado não contam no prazo.
 - **Quem entra:** o admin liga um torneio ao mês (Administração → Apoios recebidos → Pote do torneio mensal); a inscrição
   desse torneio passa a ser só de Almirantes ativos (e admins). O que entra no pote vem dos apoios Almirante registrados
   em `supporter_payments` (um por conta e mês, por mês de Brasília); plano dado à mão não põe dinheiro no pote.
 - **Pagamento:** com o torneio terminado, o admin escolhe quem ficou em cada colocação e registra o prêmio pago por Pix.
   O valor vem do plano do pote, não de digitação; só dá para pagar o que está no pote, e o que sobra (inclusive os
   centavos) acumula. A taxa de 13% é calculada só sobre os apoios da Apoia.se.
-- **Ainda em aberto:** não há limite de meses de acúmulo (a ideia de pagar o 3º mês seguido com no mínimo 4 inscritos
-  não foi decidida).
 - **Atenção (jurídico e fiscal):** este torneio tem pagamento ligado ao prêmio, que é justamente o caso que a Lei 5.768/71
   cita para exigir autorização. Antes do primeiro pagamento, consultar um advogado (enquadramento e termos da Apoia.se
   sobre repasse) e um contador (tributação do prêmio).

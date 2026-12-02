@@ -19,7 +19,7 @@ import { fail, isPlayerError, type PlayerError } from '../errors';
 import { type ApoiaseOptions, apoiaseAccounts, syncApoiase } from './apoiase';
 import { getTournament, listPlayers } from '../tournaments/store';
 import { pixPayload } from './pix';
-import { isPotMonth, potLedger, potLedgers, potMonth, potTournamentId, payoutPlan, POT_MIN_PLAYERS, POT_TOP4_FROM, type PotLedger } from './pot';
+import { isPotMonth, payoutPlan, POT_LOW_PLAYERS, POT_MIN_PLAYERS, POT_TOP4_FROM, type PotLedger, potLedger, potLedgers, potMonth, potRollover, potTournamentId } from './pot';
 import {
   createSponsor,
   deleteSponsor,
@@ -412,7 +412,8 @@ export function registerSupportRoutes(app: FastifyInstance, { db, user, options,
     const tid = potTournamentId(db, month);
     const t = tid ? getTournament(db, tid) : null;
     const players = t ? listPlayers(db, t.id) : [];
-    const plan = payoutPlan(ledger.available, players.length);
+    const rollover = potRollover(db, month);
+    const plan = payoutPlan(ledger.available, players.length, rollover.forced);
     const payouts = (db.prepare('SELECT place, user_id AS userId, name, amount, paid_at AS paidAt FROM pot_payouts WHERE month = ? ORDER BY place').all(month) as Array<{
       place: number;
       userId: string | null;
@@ -423,6 +424,8 @@ export function registerSupportRoutes(app: FastifyInstance, { db, user, options,
     return {
       ledger,
       tournament: t ? { id: t.id, name: t.name, status: t.status, players: players.length } : null,
+      /** Meses que o pote já acumulou e se este é o mês do pagamento obrigatório. */
+      rollover,
       /** Reais de cada colocação (1º, 2º…) com os inscritos de agora; vazio = o pote acumula. */
       plan,
       payouts,
@@ -436,10 +439,11 @@ export function registerSupportRoutes(app: FastifyInstance, { db, user, options,
     const view = potMonthView(month);
     const months: PotLedger[] = potLedgers(db, month).slice(-6).reverse();
     return {
-      rules: { perSupport: POT_PER_ALMIRANTE, minPlayers: POT_MIN_PLAYERS, top4From: POT_TOP4_FROM },
+      rules: { perSupport: POT_PER_ALMIRANTE, minPlayers: POT_MIN_PLAYERS, lowPlayers: POT_LOW_PLAYERS, top4From: POT_TOP4_FROM },
       month,
       ledger: view.ledger,
       tournament: view.tournament,
+      rollover: view.rollover,
       plan: view.plan,
       payouts: view.payouts.map(({ place, name, amount, paidAt }) => ({ place, name, amount, paidAt })),
       months,

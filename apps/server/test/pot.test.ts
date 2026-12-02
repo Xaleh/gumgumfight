@@ -3,7 +3,7 @@ import { buildApp } from '../src/app';
 import { createSession, type Role, setSupporter, setUserRole, upsertGoogleUser } from '../src/auth/store';
 import { type DB, openDb } from '../src/db';
 import { seed } from '../src/seed';
-import { payoutPlan, potLedgers, potMonth } from '../src/support/pot';
+import { payoutPlan, potLedgers, potMonth, potRollover } from '../src/support/pot';
 import type { SupporterTier } from '../src/support/tiers';
 
 // 2026-10-20 12:00 em Brasília.
@@ -49,6 +49,13 @@ describe('pote: regras de premiação', () => {
     expect(payoutPlan(160, 16)).toEqual([80, 48, 24, 8]);
     // Reais inteiros: os centavos que sobram ficam no pote.
     expect(payoutPlan(105, 20)).toEqual([52, 31, 15, 5]);
+  });
+
+  it('no mês do pagamento obrigatório o pote sai com quem se inscrever', () => {
+    expect(payoutPlan(100, 3, true)).toEqual([60, 40]);
+    expect(payoutPlan(100, 1, true)).toEqual([100]);
+    expect(payoutPlan(100, 0, true)).toEqual([]);
+    expect(payoutPlan(100, 16, true)).toEqual([50, 30, 15, 5]);
   });
 
   it('mês civil de Brasília', () => {
@@ -149,5 +156,48 @@ describe('pote: torneio mensal dos Almirantes', () => {
     expect((await req(app, 'POST', '/api/admin/support/pot/2026-10/payouts', admin, { place: 1, userId: first.userId })).statusCode).toBe(409);
     // Novembro começa com os R$ 50 de outubro.
     expect(potLedgers(db, '2026-11').at(-1)).toMatchObject({ month: '2026-11', carryIn: 50, available: 50 });
+  });
+
+  /** Liga ao mês um torneio com `k` Almirantes inscritos, já terminado. */
+  async function monthWith(db: DB, app: App, admin: { headers: Record<string, string> }, month: string, k: number) {
+    const t = (await req(app, 'POST', '/api/tournaments', admin, { name: `Torneio ${month}`, format: 'egb', structure: 'swiss' })).json();
+    await req(app, 'PUT', `/api/admin/support/pot/${month}/tournament`, admin, { tournamentId: t.id });
+    for (let i = 0; i < k; i++) {
+      const a = login(db, { tier: 'almirante' });
+      await req(app, 'POST', `/api/tournaments/${t.id}/register`, a, { deckId: 'st01-luffy' });
+    }
+    db.prepare("UPDATE tournaments SET status = 'finished' WHERE id = ?").run(t.id);
+    return (await req(app, 'GET', `/api/admin/support/pot/${month}`, admin)).json();
+  }
+
+  it('de 4 a 7 inscritos o pote acumula 1 mês e sai no seguinte, com quem se inscrever', async () => {
+    const { db, app } = setup();
+    const admin = login(db, { role: 'admin' });
+    pay(db, 6, '2026-09-02T15:00:00Z');
+    const sep = await monthWith(db, app, admin, '2026-09', 5);
+    expect(sep).toMatchObject({ plan: [], rollover: { months: 0, forced: false } });
+    expect(potRollover(db, '2026-10')).toEqual({ months: 1, limit: 1, forced: true });
+    // Outubro: só 3 inscritos, mas é o mês obrigatório: R$ 60 de setembro, 60% / 40%.
+    const oct = await monthWith(db, app, admin, '2026-10', 3);
+    expect(oct).toMatchObject({ plan: [36, 24], rollover: { forced: true } });
+    await req(app, 'POST', '/api/admin/support/pot/2026-10/payouts', admin, { place: 1, userId: oct.candidates[0].userId });
+    // Pagou: o acúmulo zera.
+    expect(potRollover(db, '2026-11')).toEqual({ months: 0, limit: 0, forced: false });
+  });
+
+  it('com menos de 4 inscritos o pote acumula 2 meses e sai no terceiro; mês sem torneio não conta', async () => {
+    const { db, app } = setup();
+    const admin = login(db, { role: 'admin' });
+    pay(db, 3, '2026-08-02T15:00:00Z');
+    expect((await monthWith(db, app, admin, '2026-08', 2)).plan).toEqual([]);
+    // Setembro sem torneio ligado: não conta.
+    expect(potRollover(db, '2026-10')).toEqual({ months: 1, limit: 2, forced: false });
+    // Outubro com 6 inscritos: o acúmulo começou com menos de 4, então ainda acumula.
+    expect((await monthWith(db, app, admin, '2026-10', 6)).plan).toEqual([]);
+    expect(potRollover(db, '2026-11')).toEqual({ months: 2, limit: 2, forced: true });
+    const nov = await monthWith(db, app, admin, '2026-11', 1);
+    expect(nov.plan).toEqual([30]);
+    // O pote público mostra o mês obrigatório.
+    expect((await req(app, 'GET', '/api/support/pot')).json()).toMatchObject({ rules: { lowPlayers: 4 } });
   });
 });

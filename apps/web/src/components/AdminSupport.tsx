@@ -356,6 +356,7 @@ export function PotPanel() {
           {view.tournament && (
             <p className="small">{t('admin.potLinked', { name: view.tournament.name, status: view.tournament.status, n: view.tournament.players })}</p>
           )}
+          {view.rollover.forced && <p className="small">{t('support.potForced')}</p>}
           {view.tournament && !view.plan.length && <p className="muted small">{t('admin.potNoPlan')}</p>}
           {view.plan.length > 0 && (
             <div className="row">

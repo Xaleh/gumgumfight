@@ -687,6 +687,13 @@ export interface PotLedger {
   paidOut: number;
 }
 
+/** Acúmulo do pote: meses seguidos sem prêmio, o limite e se este mês o pote sai com quem se inscrever. */
+export interface PotRollover {
+  months: number;
+  limit: number;
+  forced: boolean;
+}
+
 export interface PotTournament {
   id: string;
   name: string;
@@ -696,10 +703,11 @@ export interface PotTournament {
 
 /** O pote que o modal de apoio mostra: regras, mês atual, prêmios pagos e os últimos meses. */
 export interface PotInfo {
-  rules: { perSupport: number; minPlayers: number; top4From: number };
+  rules: { perSupport: number; minPlayers: number; lowPlayers: number; top4From: number };
   month: string;
   ledger: PotLedger;
   tournament: PotTournament | null;
+  rollover: PotRollover;
   /** Reais de cada colocação com os inscritos de agora; vazio = o pote acumula. */
   plan: number[];
   payouts: Array<{ place: number; name: string; amount: number; paidAt: string }>;
@@ -710,6 +718,7 @@ export interface PotInfo {
 export interface PotAdminView {
   ledger: PotLedger;
   tournament: PotTournament | null;
+  rollover: PotRollover;
   plan: number[];
   payouts: Array<{ place: number; userId: string | null; name: string; amount: number; paidAt: string }>;
   candidates: Array<{ userId: string; name: string }>;

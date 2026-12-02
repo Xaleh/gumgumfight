@@ -207,7 +207,7 @@ function PotCard({ tiers }: { tiers: SupportInfo['tiers'] }) {
   }, []);
   const price = tiers.find((x) => x.id === 'almirante')?.price;
   if (!pot || !price) return null;
-  const { ledger, tournament, plan, payouts, rules } = pot;
+  const { ledger, tournament, plan, payouts, rules, rollover } = pot;
   const feeEach = Math.round(price * 0.13 * 100) / 100;
   const appEach = Math.round((price - feeEach - rules.perSupport) * 100) / 100;
   return (
@@ -224,6 +224,7 @@ function PotCard({ tiers }: { tiers: SupportInfo['tiers'] }) {
         {ledger.carryIn > 0 && <li>{t('support.potCarry', { value: brl(ledger.carryIn) })}</li>}
         <li>{tournament ? t('support.potTournament', { name: tournament.name, n: tournament.players }) : t('support.potNoTournament')}</li>
       </ul>
+      {rollover.forced && <p className="small support-ok">{t('support.potForced')}</p>}
       {tournament && (
         <p className="small">
           {plan.length
@@ -231,7 +232,7 @@ function PotCard({ tiers }: { tiers: SupportInfo['tiers'] }) {
             : t('support.potPlanNone', { min: rules.minPlayers })}
         </p>
       )}
-      <p className="muted small">{t('support.potRules', { min: rules.minPlayers, mid: rules.top4From - 1, top4: rules.top4From })}</p>
+      <p className="muted small">{t('support.potRules', { min: rules.minPlayers, mid: rules.top4From - 1, top4: rules.top4From, low: rules.lowPlayers, lowMax: rules.minPlayers - 1 })}</p>
       {payouts.length > 0 && (
         <div>
           <span className="muted small">{t('support.potPaidTitle')}</span>
