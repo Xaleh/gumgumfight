@@ -577,7 +577,23 @@ function migrateSupport(db: DB) {
     );
     CREATE INDEX IF NOT EXISTS supporter_payments_email ON supporter_payments(email, paid_at);
 
-    -- Torneios criados pela cota de apoiador (Capitão e Almirante: 5 por mês). Apagar um
+    -- Pote do torneio mensal dos Almirantes: o torneio ligado a cada mês (inscrição só de Almirantes) e os
+    -- prêmios já pagos. O que entra no pote vem de supporter_payments (R$ 10 por apoio Almirante pago).
+    CREATE TABLE IF NOT EXISTS pot_tournaments (
+      month         TEXT PRIMARY KEY,           -- AAAA-MM (Brasília)
+      tournament_id TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS pot_payouts (
+      month    TEXT NOT NULL,                   -- mês do torneio
+      place    INTEGER NOT NULL,                -- colocação (1 a 4)
+      user_id  TEXT,
+      name     TEXT NOT NULL,                   -- nome público na hora do pagamento
+      amount   REAL NOT NULL,                   -- reais pagos (Pix)
+      paid_at  TEXT NOT NULL,
+      PRIMARY KEY (month, place)
+    );
+
+    -- Torneios criados pela cota de apoiador (legado: a cota acabou com os planos antigos). Apagar um
     -- torneio que não começou devolve a vaga; um que já começou continua contando.
     CREATE TABLE IF NOT EXISTS tournament_quota (
       tournament_id TEXT PRIMARY KEY,

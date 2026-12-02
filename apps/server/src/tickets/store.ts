@@ -21,16 +21,14 @@
 // do que a loja vende não é guardado.
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { atLeast } from '../support/tiers';
 import { createsTournaments, type User } from '../auth/store';
 import { dataVersion } from '../cache';
 import { type DB, transaction } from '../db';
 import type { Tournament } from '../tournaments/store';
 import type { PaidOrder, Refund } from './shopify';
 
-/** Quem pode ter lojas de ingressos: quem organiza torneios (perfil Organizador/Admin ou plano Capitão para cima). */
-export const canOrganize = (u: Pick<User, 'role' | 'supporterTier'> | null | undefined): boolean =>
-  Boolean(u && (createsTournaments(u.role) || atLeast(u.supporterTier, 'capitao')));
+/** Quem pode ter lojas de ingressos: quem organiza torneios (perfil Organizador ou Admin). */
+export const canOrganize = (u: Pick<User, 'role'> | null | undefined): boolean => Boolean(u && createsTournaments(u.role));
 
 export const MAX_STORES_PER_OWNER = 10;
 export const MAX_GUESTS = 500;

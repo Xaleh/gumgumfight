@@ -1010,7 +1010,7 @@ export default {
   'tour.create': '+ 大会を作成',
   'tour.signInToRegister': '大会に参加登録するには、メニューからGoogleアカウントでログインしてください。',
   'tour.emptyCreate': 'まだ大会はありません。最初の大会を作りましょう！',
-  'tour.emptyOrganizer': 'まだ大会はありません。大会は主催者と、Capitão・Almirante のサポーターが作成できます。',
+  'tour.emptyOrganizer': 'まだ大会はありません。大会は主催者が作成します。',
   'tour.playersCount': '{n|#人}',
   'tour.playersOfMax': '{n}/{max}人',
   'tour.youRegistered': '✔ 参加登録済み',

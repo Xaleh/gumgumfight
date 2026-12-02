@@ -1,7 +1,7 @@
 # Textos para a campanha na Apoia.se
 
 Prontos para colar. A campanha precisa ser **recorrente** (apoio mensal). O site reconhece o plano pelo **valor** do
-apoio do mês, então os valores mínimos das recompensas precisam ser exatamente R$ 5, R$ 30 e R$ 50.
+apoio do mês, então os valores mínimos das recompensas precisam ser exatamente R$ 5, R$ 10 e R$ 15.
 
 ## Título e chamada
 
@@ -29,22 +29,23 @@ apoio do mês, então os valores mínimos das recompensas precisam ser exatament
 
 ### Grumete — a partir de R$ 5/mês
 
-> Obrigado por embarcar! Seu apelido entra na lista de Apoiadores do site (se você quiser) e você ganha o badge de
-> apoiador no Discord.
+> Obrigado por embarcar! Você ganha:
+> - **Cartas de arte alternativa (AA)** liberadas nos seus decks.
+> - Seu apelido na lista de Apoiadores do site (se você quiser) e o badge de apoiador no Discord.
 
-### Capitão — a partir de R$ 30/mês
+### Capitão — a partir de R$ 10/mês
 
 > Tudo do Grumete, mais:
 > - **Estatísticas Pro**: o meta da ranqueada e dos torneios, filtro por faixa de recompensa (veja o que funciona
 >   entre os melhores), tendência semanal e desempenho carta a carta.
-> - **Voto no roadmap**: ajude a decidir o que vem a seguir.
-> - **Organize seus torneios**: até 5 por mês, de até 64 jogadores, com suíço, top cut e melhor de 3 ou de 5.
-> - Seu nome nos créditos do projeto.
+> - **Detalhamento dos decks**.
 
-### Almirante — a partir de R$ 50/mês
+### Almirante — a partir de R$ 15/mês
 
 > Tudo do Capitão, mais:
-> - Destaque na lista de Apoiadores.
+> - **Torneio mensal com premiação em dinheiro**: R$ 10 de cada apoio do plano Almirante vão para o pote do mês
+>   (R$ 3,05 mantêm o app e R$ 1,95 é a taxa da Apoia.se). Premiação do 1º ao 4º lugar com 16 ou mais inscritos; de 8 a 15,
+>   1º e 2º. Com menos de 8, o pote acumula por no máximo 2 meses e depois sai para quem jogar.
 
 ## Mensagem de agradecimento
 

@@ -20,7 +20,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { existsSync } from 'node:fs';
 import { type GoogleKeys, googleKeyStore } from './auth/google';
 import { registerAuth } from './auth/routes';
-import { accountOwnerKey, isAdmin, type User } from './auth/store';
+import { accountOwnerKey, hasSupporterPerk, isAdmin, type User } from './auth/store';
 import { type ServerOptions, serverOptions } from './config';
 import { fail, isPlayerError, type PlayerError } from './errors';
 import {
@@ -58,6 +58,7 @@ import { registerLeagueRoutes } from './leagues/routes';
 import { type PushSender, registerPushRoutes } from './push/routes';
 import { vapidKeys } from './push/store';
 import { deckHash } from './stats/derive';
+import { deckDetails } from './decks/details';
 import { deckVersions } from './decks/versions';
 import { registerStatsRoutes } from './stats/routes';
 import { registerReportRoutes } from './reports/routes';
@@ -352,6 +353,20 @@ export function buildApp(
     return deckVersions(db, deck);
   });
 
+  /**
+   * Detalhamento do deck (taxa de vitória por carta e contra cada Líder): benefício do plano Capitão para cima
+   * quando o apoio está ligado. Mesma regra de leitura das versões.
+   */
+  app.get<{ Params: { id: string } }>('/api/decks/:id/details', { config: { scope: 'decks:read' } }, async (req, reply) => {
+    const deck = getDeck(db, req.params.id);
+    if (!deck) return reply.code(404).send(fail('deckNotFound', 'Deck não encontrado'));
+    if (req.apiAuth && deck.kind === 'user' && !isMine(deck, viewerHash(req))) return reply.code(403).send(fail('deckNotMine', 'Este deck pertence a outro jogador.'));
+    if (supportEnabled(server.support) && !hasSupporterPerk(auth.viewer(req), 'capitao')) {
+      return reply.code(403).send(fail('deckDetailsNeedsPlan', 'O detalhamento dos decks é do plano Capitão (R$ 10/mês) para cima.'));
+    }
+    return deckDetails(db, deck.id);
+  });
+
   type DeckBody = { name?: unknown; leader?: unknown; cards?: unknown; arts?: unknown; expectedUpdatedAt?: unknown; checkDuplicate?: unknown };
   const parseDeckBody = (b: DeckBody | undefined): Omit<DeckList, 'id'> | PlayerError => {
     if (!b || typeof b !== 'object') return fail('invalidBody', 'Corpo inválido.');
@@ -377,6 +392,17 @@ export function buildApp(
     return { name, leader, cards, ...(arts ? { arts } : {}) };
   };
 
+  /**
+   * Artes alternativas (AA) são do plano Grumete para cima (com o apoio ligado). Sem o plano, o deck salvo
+   * só guarda as artes que já tinha (`kept`, o deck de antes): as novas, e as de um deck copiado, ficam de fora.
+   */
+  const allowedArts = (req: FastifyRequest, deck: Omit<DeckList, 'id'>, kept?: DeckList['arts']): Omit<DeckList, 'id'> => {
+    if (!deck.arts || !supportEnabled(server.support) || hasSupporterPerk(auth.viewer(req), 'grumete')) return deck;
+    const arts = Object.fromEntries(Object.entries(deck.arts).filter(([id, art]) => kept?.[id] === art));
+    const { arts: _drop, ...rest } = deck;
+    return Object.keys(arts).length ? { ...rest, arts } : rest;
+  };
+
   // Decks incompletos podem ser salvos (rascunho); só decks válidos aparecem para jogar.
   app.post<{ Body: DeckBody }>('/api/decks', { config: { scope: 'decks:write' } }, async (req, reply) => {
     const owner = viewerHash(req);
@@ -395,7 +421,7 @@ export function buildApp(
         });
       }
     }
-    const deck = { id: `u-${randomUUID().slice(0, 8)}`, ...parsed };
+    const deck = { id: `u-${randomUUID().slice(0, 8)}`, ...allowedArts(req, parsed) };
     upsertDeck(db, deck, 'user', owner);
     const stored = getDeck(db, deck.id)!;
     return reply.code(201).send(summarize(stored, cardsFor([stored]), owner));
@@ -428,7 +454,7 @@ export function buildApp(
     }
     const parsed = parseDeckBody(req.body);
     if (isPlayerError(parsed)) return reply.code(400).send(parsed);
-    upsertDeck(db, { id: existing.id, ...parsed }, 'user');
+    upsertDeck(db, { id: existing.id, ...allowedArts(req, parsed, existing.arts) }, 'user');
     const stored = getDeck(db, existing.id)!;
     return summarize(stored, cardsFor([stored]), viewer);
   });

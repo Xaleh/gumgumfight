@@ -1010,7 +1010,7 @@ export default {
   'tour.create': '+ Créer un tournoi',
   'tour.signInToRegister': 'Pour vous inscrire à un tournoi, connectez-vous avec votre compte Google depuis le menu.',
   'tour.emptyCreate': 'Aucun tournoi pour l’instant. Créez le premier !',
-  'tour.emptyOrganizer': 'Aucun tournoi pour l’instant. Les tournois sont créés par les Organisateurs et par les soutiens Capitão ou Almirante.',
+  'tour.emptyOrganizer': 'Aucun tournoi pour l’instant. Les tournois sont créés par les Organisateurs.',
   'tour.playersCount': '{n|# joueur|# joueurs}',
   'tour.playersOfMax': '{n}/{max} {n|joueur|joueurs}',
   'tour.youRegistered': '✔ Vous êtes inscrit',

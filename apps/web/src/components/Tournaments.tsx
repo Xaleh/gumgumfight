@@ -49,7 +49,6 @@ import { Icon } from './Icons';
 import { PlaysSheet } from './JudgePlays';
 import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
-import { SupportModal } from './Support';
 import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
 import { ChoiceCards, clock, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
@@ -401,14 +400,12 @@ function TournamentList({
   /** Abre o formulário da Sala do Tempo (só quem é do Time vê o botão). */
   onChamber: () => void;
 }) {
-  const { user, config } = useAuth();
+  const { user } = useAuth();
   const tr = useT();
   const locale = useLocale();
   const [data, setData] = useState<{ tournaments: TournamentSummary[]; canCreate: boolean; organize: OrganizeLimits | null; canChamber?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showSupport, setShowSupport] = useState(false);
   const [view, setView] = useState<'list' | 'meta'>('list');
-  const quota = data?.organize?.kind === 'supporter' ? data.organize : null;
 
   useEffect(() => {
     let stop = false;
@@ -457,18 +454,6 @@ function TournamentList({
           <>
             {error && <div className="error">{error}</div>}
             {!user && <p className="muted small">{tr('tour.signInToRegister')}</p>}
-            {quota && (
-              <p className="muted small tour-quota">{tr('tour.quota', { used: quota.used, perMonth: quota.perMonth, max: quota.maxPlayers })}</p>
-            )}
-            {data && !data.organize && config?.support && (
-              <p className="small tour-quota">
-                {tr('tour.quotaInvite', { n: 5 })}{' '}
-                <button className="text-link" onClick={() => setShowSupport(true)}>
-                  {tr('tour.quotaInviteLink')}
-                </button>
-              </p>
-            )}
-            {showSupport && <SupportModal onClose={() => setShowSupport(false)} />}
             <SponsorsStrip placement="tournaments" />
             {data === null && !error && <p className="muted">{tr('common.loading')}</p>}
             {data?.tournaments.length === 0 && <p className="muted">{tr(data.canCreate ? 'tour.emptyCreate' : 'tour.emptyOrganizer')}</p>}
@@ -1703,7 +1688,9 @@ function MyArea({
             )}
           </div>
         )}
-        {full ? (
+        {t.potOnly && !t.me && !t.canRegister ? (
+          <p className="muted">{tr('errors.potAlmiranteOnly')}</p>
+        ) : full ? (
           <p className="muted">{tr('tour.full')}</p>
         ) : t.me ? (
           <>

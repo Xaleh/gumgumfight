@@ -1010,7 +1010,7 @@ export default {
   'tour.create': '+ Turnier erstellen',
   'tour.signInToRegister': 'Um dich für ein Turnier anzumelden, logge dich im Menü mit deinem Google-Konto ein.',
   'tour.emptyCreate': 'Noch keine Turniere. Erstelle das erste!',
-  'tour.emptyOrganizer': 'Noch keine Turniere. Turniere werden von Veranstaltern und von Unterstützern der Stufen Capitão oder Almirante erstellt.',
+  'tour.emptyOrganizer': 'Noch keine Turniere. Turniere werden von Veranstaltern erstellt.',
   'tour.playersCount': '{n|# Spieler|# Spieler}',
   'tour.playersOfMax': '{n}/{max} {n|Spieler|Spieler}',
   'tour.youRegistered': '✔ Du bist angemeldet',
