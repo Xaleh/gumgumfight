@@ -5,8 +5,7 @@ A Apoia.se não tem integração com o Discord. Há dois caminhos, do mais simpl
 ## 1. Começo: cargos à mão (sem código)
 
 1. No servidor do Discord, crie os cargos `Grumete`, `Capitão`, `Almirante` e `Campeão do mês`.
-2. Crie o canal de enquetes do roadmap visível só para `Capitão` e `Almirante`.
-3. Uma vez por semana, confira Administração → Apoios recebidos e ajuste os cargos.
+2. Uma vez por semana, confira Administração → Apoios recebidos e ajuste os cargos.
 
 Serve enquanto houver poucos apoiadores.
 

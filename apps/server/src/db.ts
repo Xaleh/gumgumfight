@@ -577,7 +577,7 @@ function migrateSupport(db: DB) {
     );
     CREATE INDEX IF NOT EXISTS supporter_payments_email ON supporter_payments(email, paid_at);
 
-    -- Torneios criados pela cota de apoiador (Capitão e Almirante: 5 por mês). Apagar um
+    -- Torneios criados pela cota de apoiador (legado: a cota acabou com os planos antigos). Apagar um
     -- torneio que não começou devolve a vaga; um que já começou continua contando.
     CREATE TABLE IF NOT EXISTS tournament_quota (
       tournament_id TEXT PRIMARY KEY,
@@ -613,7 +613,7 @@ function migrateSupport(db: DB) {
   if (!tCols.includes('prize')) db.exec('ALTER TABLE tournaments ADD COLUMN prize TEXT');
   // sponsor_id: loja patrocinadora (sponsors.id).
   if (!tCols.includes('sponsor_id')) db.exec('ALTER TABLE tournaments ADD COLUMN sponsor_id TEXT');
-  // priority_until: até quando só Almirantes se inscrevem (inscrição antecipada).
+  // priority_until: legado (a inscrição antecipada dos Almirantes acabou); o servidor grava sempre null.
   if (!tCols.includes('priority_until')) db.exec('ALTER TABLE tournaments ADD COLUMN priority_until TEXT');
   // quota: criado pela cota de apoiador (o criador gerencia mesmo sem o perfil Organizador).
   if (!tCols.includes('quota')) db.exec('ALTER TABLE tournaments ADD COLUMN quota INTEGER NOT NULL DEFAULT 0');

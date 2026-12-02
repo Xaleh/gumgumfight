@@ -48,7 +48,6 @@ import { Icon } from './Icons';
 import { PlaysSheet } from './JudgePlays';
 import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
-import { SupportModal } from './Support';
 import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
 import { ChoiceCards, clock, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
@@ -302,25 +301,22 @@ function ShareTournament({ text, created }: { text: string; created?: boolean })
 
 // ------------------------------------------------------------------ torneio do time e lojas parceiras
 
-/** Selos do torneio: do time, prêmio, loja e inscrição antecipada. */
+/** Selos do torneio: do time, prêmio e loja. */
 function OfficialBadges({
   t,
   hideSponsor,
 }: {
-  t: Pick<TournamentSummary, 'official' | 'prize' | 'sponsor' | 'priorityUntil' | 'status'>;
+  t: Pick<TournamentSummary, 'official' | 'prize' | 'sponsor'>;
   /** Na página do torneio a loja aparece com o logo logo abaixo. */
   hideSponsor?: boolean;
 }) {
   const tr = useT();
-  const locale = useLocale();
   if (!t.official && !t.prize && !t.sponsor) return null;
-  const early = t.priorityUntil && Date.parse(t.priorityUntil) > Date.now() && t.status === 'registration';
   return (
     <span className="tour-official-line">
       {t.official && <span className="tour-badge official">{tr('tour.officialBadge')}</span>}
       {t.prize && <span className="tour-prize">🏆 {t.prize}</span>}
       {t.sponsor && !hideSponsor && <span className="muted small">{tr('tour.sponsoredBy', { name: t.sponsor.name })}</span>}
-      {early && <span className="muted small">{tr('tour.priorityUntil', { date: dateTime(t.priorityUntil, locale) })}</span>}
     </span>
   );
 }
@@ -394,14 +390,12 @@ function TournamentList({
   /** Abre o formulário da Sala do Tempo (só quem é do Time vê o botão). */
   onChamber: () => void;
 }) {
-  const { user, config } = useAuth();
+  const { user } = useAuth();
   const tr = useT();
   const locale = useLocale();
   const [data, setData] = useState<{ tournaments: TournamentSummary[]; canCreate: boolean; organize: OrganizeLimits | null; canChamber?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showSupport, setShowSupport] = useState(false);
   const [view, setView] = useState<'list' | 'meta'>('list');
-  const quota = data?.organize?.kind === 'supporter' ? data.organize : null;
 
   useEffect(() => {
     let stop = false;
@@ -450,18 +444,6 @@ function TournamentList({
           <>
             {error && <div className="error">{error}</div>}
             {!user && <p className="muted small">{tr('tour.signInToRegister')}</p>}
-            {quota && (
-              <p className="muted small tour-quota">{tr('tour.quota', { used: quota.used, perMonth: quota.perMonth, max: quota.maxPlayers })}</p>
-            )}
-            {data && !data.organize && config?.support && (
-              <p className="small tour-quota">
-                {tr('tour.quotaInvite', { n: 5 })}{' '}
-                <button className="text-link" onClick={() => setShowSupport(true)}>
-                  {tr('tour.quotaInviteLink')}
-                </button>
-              </p>
-            )}
-            {showSupport && <SupportModal onClose={() => setShowSupport(false)} />}
             <SponsorsStrip placement="tournaments" />
             {data === null && !error && <p className="muted">{tr('common.loading')}</p>}
             {data?.tournaments.length === 0 && <p className="muted">{tr(data.canCreate ? 'tour.emptyCreate' : 'tour.emptyOrganizer')}</p>}
@@ -556,7 +538,6 @@ function TournamentForm({
     official: initial?.official ?? false,
     prize: initial?.prize ?? null,
     sponsorId: initial?.sponsor?.id ?? null,
-    priority: Boolean(initial?.priorityUntil),
     ticketed: Boolean(initial?.ticket),
     ticketStoreId: initial?.ticketStoreId ?? null,
     ticketProduct: initial?.ticketProduct ?? '',
@@ -827,7 +808,6 @@ function TournamentForm({
                     </select>
                   </Field>
                 </div>
-                <ToggleRow nested id="tour-priority" label={tr('tour.priorityCheck')} checked={Boolean(form.priority)} onChange={(on) => set('priority', on)} />
               </ToggleRow>
             </FormSection>
           )}
@@ -1653,9 +1633,7 @@ function MyArea({
             )}
           </div>
         )}
-        {!late && !t.me && t.priorityOpen && !t.canRegister ? (
-          <p className="muted">{tr('tour.priorityNotice', { date: dateTime(t.priorityUntil, locale) })}</p>
-        ) : full ? (
+        {full ? (
           <p className="muted">{tr('tour.full')}</p>
         ) : t.me ? (
           <>

@@ -12,12 +12,12 @@ import { Icon } from './Icons';
 
 /** Benefícios de cada plano (os textos ficam no dicionário; o servidor manda o id e o preço). */
 const PERKS: Record<SupporterTier, MessageKey[]> = {
-  grumete: ['support.perk.grumete.1', 'support.perk.grumete.2'],
-  capitao: ['support.perk.capitao.1', 'support.perk.capitao.2', 'support.perk.capitao.3', 'support.perk.capitao.4', 'support.perk.capitao.5'],
-  almirante: ['support.perk.almirante.1', 'support.perk.almirante.2', 'support.perk.almirante.3'],
+  grumete: ['support.perk.grumete.1', 'support.perk.grumete.2', 'support.perk.grumete.3'],
+  capitao: ['support.perk.capitao.1', 'support.perk.capitao.2', 'support.perk.capitao.3'],
+  almirante: ['support.perk.almirante.1', 'support.perk.almirante.2'],
 };
-/** Torneios por mês e jogadores por torneio dos planos que organizam (iguais aos do servidor). */
-const ORGANIZE = { n: 5, max: 64 };
+/** Parte de cada apoio do plano Almirante que vai para o pote do torneio mensal (igual à do servidor). */
+const POT = { pot: 10 };
 
 function useBrl() {
   const locale = useLocale();
@@ -174,7 +174,7 @@ function Plans({ info, current }: { info: SupportInfo; current: SupporterTier | 
             </header>
             <ul>
               {PERKS[tier.id].map((k) => (
-                <li key={k}>{t(k, ORGANIZE)}</li>
+                <li key={k}>{t(k, POT)}</li>
               ))}
             </ul>
             {current === tier.id && <span className="support-plan-badge">{t('support.yourPlan')}</span>}

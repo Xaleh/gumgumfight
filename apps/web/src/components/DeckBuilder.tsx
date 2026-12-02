@@ -24,7 +24,7 @@ import {
   YONKO_DECK_SIZE,
 } from '@gumgum/engine';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type ApiCard, ApiError, canPlay, type DeckDuplicate, type DeckSummary, isAdmin, modeLabel, spoilerText, whyNotPlayable } from '../api';
+import { api, type ApiCard, ApiError, canPlay, type DeckDuplicate, type DeckSummary, hasPerk, isAdmin, modeLabel, spoilerText, whyNotPlayable } from '../api';
 import { useAuth } from '../auth';
 import { matchesCardQuery, parseCardQuery } from '../cardSearch';
 import { deckNumbers } from '../deckLibrary';
@@ -41,6 +41,7 @@ import { DeckSuggestionsPanel } from './DeckSuggestions';
 import { DeckVersionsPanel } from './DeckVersions';
 import { HandTestPanel } from './HandTest';
 import { Icon } from './Icons';
+import { SupportModal } from './Support';
 import { PageMenu } from './AppShell';
 import { type PendingTour, setPendingDeck } from '../tourPending';
 
@@ -158,6 +159,10 @@ export function DeckBuilder({
   const [textModal, setTextModal] = useState<null | 'import' | 'export'>(null);
   /** Carta com o seletor de arte alternativa aberto. */
   const [artPicker, setArtPicker] = useState<CardData | null>(null);
+  /** Artes alternativas (AA) são do plano Grumete (R$ 5) para cima; sem ele, o clique abre o convite para apoiar. */
+  const canAltArt = hasPerk(auth.user, 'grumete');
+  const [aaLocked, setAaLocked] = useState(false);
+  const openArtPicker = (card: CardData) => (canAltArt ? setArtPicker(card) : setAaLocked(true));
   /** Carta aberta em modal (toque longo). */
   const [zoom, setZoom] = useState<CardData | null>(null);
   const closeZoom = useCallback(() => setZoom(null), []);
@@ -621,6 +626,10 @@ export function DeckBuilder({
       setNotice(t('deck.artsRemoved'));
       return;
     }
+    if (!canAltArt) {
+      setAaLocked(true);
+      return;
+    }
     const arts = applyFirstArts(deckList, byId);
     edit((d) => ({ ...d, arts: new Map(Object.entries(arts)) }));
     setNotice(t('deck.artsApplied', { n: Object.keys(arts).length }));
@@ -924,7 +933,7 @@ export function DeckBuilder({
                       {t('deck.changeLeader')}
                     </button>
                     {leader.arts?.length ? (
-                      <button className="btn small" onClick={() => setArtPicker(leader)} title={t('deck.artChooseTitle')}>
+                      <button className="btn small" onClick={() => openArtPicker(leader)} title={t('deck.artChooseTitle')}>
                         <Icon name="palette" size={16} /> {t('deck.artChoose')}
                       </button>
                     ) : null}
@@ -1094,7 +1103,7 @@ export function DeckBuilder({
                     {e.card?.arts?.length ? (
                       <button
                         className={['art-btn', draft.arts.has(e.id) ? 'on' : ''].join(' ')}
-                        onClick={() => e.card && setArtPicker(e.card)}
+                        onClick={() => e.card && openArtPicker(e.card)}
                         title={t('deck.artChooseTitle')}
                         aria-label={t('deck.artChooseTitle')}
                       >
@@ -1172,6 +1181,7 @@ export function DeckBuilder({
 
       {canHover && hovered && !textModal && !zoom && !artPicker && <CardHoverPreview card={hovered.card} anchor={hovered.anchor} />}
       {zoom && <StaticCardZoom card={zoom} onClose={closeZoom} />}
+      {aaLocked && <AltArtLockedModal onClose={() => setAaLocked(false)} />}
       {artPicker && (
         <ArtPicker
           card={artPicker}
@@ -1261,6 +1271,37 @@ function LegalityBadge({ id }: { id: string }) {
     <span className="legality-badge rotated" title={t('deck.rotatedTitle')}>
       ①
     </span>
+  );
+}
+
+/** Convite para quem tenta usar uma arte alternativa (AA) sem o plano Grumete ou acima. */
+function AltArtLockedModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const { config } = useAuth();
+  const [support, setSupport] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  if (support) return <SupportModal onClose={onClose} />;
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" role="dialog" aria-label={t('support.aaLockedTitle')} onClick={(e) => e.stopPropagation()}>
+        <h3>{t('support.aaLockedTitle')}</h3>
+        <p>{t('support.aaLockedBody')}</p>
+        <div className="btn-row">
+          {config?.support && (
+            <button className="btn primary" onClick={() => setSupport(true)}>
+              {t('support.aaLockedCta')}
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>
+            {t('common.close')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

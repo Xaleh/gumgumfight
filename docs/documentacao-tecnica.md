@@ -1012,7 +1012,7 @@ baixadas quando tocam) + `public/`.
 | `tournament_virtuals` | `(tournament_id, id)` | Sala do Tempo: `name`, `leader`, `deck_id`, `skill`, `seed` dos jogadores virtuais (`id` = `v:17`, usado em `tournament_matches`) | início da Sala do Tempo |
 
 | `supporter_payments` | `id` (`apoiase:<conta>:<mês>` ou transação do Ko-fi) | `email`, `kind`, `tier`, `amount`, `currency`, `paid_at`, `user_id` | consulta à Apoia.se, webhook do Ko-fi |
-| `tournament_quota` | `tournament_id` | `organizer_id`, `created_at`: torneios criados pela cota de apoiador | criação de torneio |
+| `tournament_quota` | `tournament_id` | `organizer_id`, `created_at`: torneios criados pela cota de apoiador (legado; a cota acabou) | criação de torneio |
 | `sponsors` | `id` (`sp-` + 8 hex) | `name`, `url`, `offer`, `placements`, `starts_at`, `ends_at`, `sort`, `logo` (BLOB), `logo_type` | admin |
 | `tournament_matches` | `id` autoincrement | `round`, `stage` (`swiss`/`elim`), `table_no`, `p1`, `p2` (null = bye), `best_of`, `wins1`, `wins2`, `result`, `next_first`, `room_id`, `match_id`, `reported_by` | avanço de rodada, fim de jogo online, organizador |
 | `api_tokens` | `id` (`tk-` + 12 hex) | `token_hash` (sha256, único), `user_id`, `client_id` (null = pessoal), `kind` (`personal/access/refresh`), `name`, `scopes`, `parent_id` (access → refresh), `expires_at`, `last_used_at`, `revoked_at`. Índice por conta. | `/api/tokens`, `/api/oauth/token`, revogações |
@@ -1300,10 +1300,13 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   servidor consulta `GET https://api.apoia.se/backers/charges/<e-mail>` no login, em `POST /api/support/apoiase/sync`
   e a cada 6 h para quem tem plano de lá; o plano sai do valor pago no mês e vale até o dia 10 do mês seguinte. Também
   pode vir do webhook do Ko-fi (opcional, `POST /api/support/kofi`) ou ser dado à mão pelo admin.
-  O que cada plano libera: Capitão e Almirante,
-  Estatísticas Pro (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e
-  5 torneios por mês de até 64 jogadores (`tournament_quota`); Almirante, inscrição antecipada de 48 h nos torneios
-  do time (`tournaments.priority_until`).
+  O que cada plano libera (cada um inclui os de baixo): Grumete (R$ 5), o uso de cartas de arte alternativa (AA) no
+  construtor de decks (só na interface; o servidor não recusa decks com artes); Capitão (R$ 10), Estatísticas Pro
+  (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e detalhamento dos decks; Almirante (R$ 15),
+  o torneio mensal premiado pelo pote (R$ 10 de cada apoio; as regras do pote ainda não estão no código, ver
+  `docs/apoio/README.md`). A cota de torneios dos apoiadores e a inscrição antecipada dos Almirantes foram
+  removidas: `tournament_quota` e `tournaments.priority_until` ficam só como legado (torneios antigos da cota seguem
+  geridos por quem os criou; ninguém mais cria torneio pelo plano).
   Admins têm todos os benefícios. Sem nenhuma variável `SUPPORT_*`, nada disso é exigido (estatísticas abertas).
 - **Lojas parceiras** (`sponsors`, logo em BLOB validado pelos bytes, só PNG/JPEG/WebP): `GET /api/sponsors`,
   cadastro em `/api/admin/sponsors`. O torneio do time (`tournaments.official`, `prize`, `sponsor_id`) é marcado só
@@ -2427,7 +2430,7 @@ Quem chama, na coluna da direita:
 - **Sessão**: login com Google (cookie `gg_session`); 401 sem ele.
 - **Assento**: o token `t` do assento da sala (`{ roomId, token }` devolvido ao criar/entrar).
 - **Jogou**: uma das contas da partida (replay de torneio só depois que ele termina).
-- **Organizador**: organizador do torneio (perfil Organizador ou cota de apoiador) ou Admin.
+- **Organizador**: organizador do torneio (perfil Organizador; torneios antigos da cota de apoiador seguem com quem os criou) ou Admin.
 - **Judge**: Judge do torneio, o organizador ou Admin.
 - **Streamer**: perfil Streamer, Organizador ou Admin (`seesHands`: o Organizador tem tudo o que o Streamer tem).
 - **Admin**: perfis Admin e Dev.
@@ -2582,13 +2585,13 @@ Quem chama, na coluna da direita:
 | GET | `/api/tournaments` · `/api/tournaments/:id` · `/api/tournaments/:id/lobby` | Torneios, detalhe e lobby (o que quem pede pode fazer vem na resposta) | Pública |
 | GET | `/api/tournaments/me` | Torneios em que a conta está em jogo agora | Sessão |
 | GET · POST · DELETE | `/api/tournaments/:id/chat` · `/chat/:messageId` | Chat do lobby: lê (qualquer pessoa; no torneio com ingresso, quem abre o lobby); escreve `{ text }` (inscrito, Judge ou organizador); apaga (o autor, um Judge ou o organizador) | Pública · Sessão |
-| GET · POST · PUT · DELETE | `/api/ticket-stores` · `/api/ticket-stores/:id` | Lojas de ingressos de quem organiza (`{ name, domain, secret }`; o segredo nunca volta) | Organizador ou apoiador Capitão/Almirante |
+| GET · POST · PUT · DELETE | `/api/ticket-stores` · `/api/ticket-stores/:id` | Lojas de ingressos de quem organiza (`{ name, domain, secret }`; o segredo nunca volta) | Organizador ou Admin |
 | POST | `/api/tickets/shopify/:storeId` | Aviso da loja (webhook do Shopify): pedido pago, cancelado ou reembolsado | Assinatura HMAC da loja |
 | GET | `/api/tournaments/:id/ticket` | O ingresso do torneio e o de quem pede (`{ ticket, myTicket }`) | Pública |
 | POST | `/api/tournaments/:id/ticket/redeem` | Resgata um ingresso por código (`{ code }`) | Sessão |
 | GET | `/api/tournaments/:id/tickets` | Ingressos vendidos e lista de convidados | Organizador |
 | PUT · DELETE | `/api/tournaments/:id/guests` | Inclui (`{ emails }`) ou tira (`?email=`) convidados | Organizador |
-| POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou apoiador Capitão/Almirante (cota) |
+| POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou Admin |
 | PUT · DELETE | `/api/tournaments/:id` | Edita (só com inscrições abertas) / apaga | Organizador |
 | POST · DELETE | `/api/tournaments/:id/register` · POST `/checkin` | Inscreve ou troca o deck (`{ deckId }`); cancela ou desiste; check-in | Sessão |
 | PUT | `/api/tournaments/:id/matches/:m/ready` · POST `/play` | "Estou pronto"; abre ou entra na sala do jogo atual | Sessão (jogador da mesa) |

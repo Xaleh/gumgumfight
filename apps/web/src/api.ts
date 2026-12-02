@@ -1884,11 +1884,10 @@ export interface TournamentInput {
   toleranceMin: number;
   /** Relógio de cada jogador em cada jogo, em minutos (5 a 60; padrão 20). */
   clockMin?: number;
-  /** Só admin: torneio do time (Torneio da Tripulação), prêmio, loja patrocinadora e inscrição antecipada de 48 h para Almirantes. */
+  /** Só admin: torneio do time (Torneio da Tripulação), prêmio e loja patrocinadora. */
   official?: boolean;
   prize?: string | null;
   sponsorId?: string | null;
-  priority?: boolean;
   /** A inscrição e o lobby são só para quem tem ingresso ou está na lista de convidados. */
   ticketed?: boolean;
   /** Loja de ingressos do organizador (null = só a lista de convidados). */
@@ -1992,8 +1991,6 @@ export interface TournamentSummary {
   official: boolean;
   prize: string | null;
   sponsor: PublicSponsor | null;
-  /** Até quando só Almirantes se inscrevem. */
-  priorityUntil: string | null;
   /** Sala do Tempo (torneio simulado do Time) e o tamanho do evento simulado. */
   chamber?: boolean;
   chamberSize?: number | null;
@@ -2096,11 +2093,9 @@ export interface TournamentMeta {
   cards: Record<string, CardInfo>;
 }
 
-/** Limites de quem organiza: Organizador/Admin sem cota; apoiador Capitão ou Almirante com cota mensal. */
+/** Limites de quem organiza: só Organizador e Admin criam torneios (sem cota). */
 export interface OrganizeLimits {
-  kind: 'role' | 'supporter';
-  perMonth: number | null;
-  used: number;
+  kind: 'role';
   maxPlayers: number;
 }
 
@@ -2712,9 +2707,6 @@ export interface TournamentDetail {
   prizes?: TournamentPrize[];
   /** Itens da premiação que o organizador pode cadastrar. */
   maxPrizes?: number;
-  /** Inscrição antecipada: até esta hora só Almirantes se inscrevem. */
-  priorityUntil: string | null;
-  priorityOpen: boolean;
   /** Limite de jogadores que quem pede pode escolher ao editar. */
   maxPlayersCap: number;
   canManage: boolean;

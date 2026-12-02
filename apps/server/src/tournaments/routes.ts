@@ -37,7 +37,6 @@ import { createHash } from 'node:crypto';
 import { artImage, type CardData, type DeckList, type FormatIssue, formatIssues, playMode, playModeLabel, spoilerRule } from '@gumgum/engine';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { accountOwnerKey, createsTournaments, isAdmin, isTeam, supporterTiers, type User } from '../auth/store';
-import { atLeast, DEFAULT_PRIORITY_HOURS, SUPPORTER_MAX_PLAYERS, SUPPORTER_TOURNAMENTS_PER_MONTH } from '../support/tiers';
 import { dataVersion, ResponseCache } from '../cache';
 import { type DB, getCards, getDeck } from '../db';
 import { crewBadgeOf } from '../crews/store';
@@ -139,7 +138,6 @@ import {
   playerAccounts,
   type PrizeInput,
   prizeImage,
-  quotaUsed,
   registerPlayer,
   reinstatePlayer,
   releaseQuota,
@@ -392,16 +390,12 @@ export function monthStart(ms: number): string {
   return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) + 3 * 3_600_000).toISOString();
 }
 
-/**
- * Quem pode criar torneios e com que limites: Organizador e Admin sem limite; apoiador
- * Capitão ou Almirante pela cota mensal; os demais não criam.
- */
+/** Torneios criados pela cota de apoiador (plano que não existe mais) seguem com este limite de jogadores. */
+const LEGACY_QUOTA_MAX_PLAYERS = 64;
+
+/** Quem pode criar torneios: só Organizador e Admin, sem limite de torneios (os demais não criam). */
 export interface OrganizeLimits {
-  kind: 'role' | 'supporter';
-  /** Torneios por mês (null = sem limite). */
-  perMonth: number | null;
-  /** Criados neste mês pela cota. */
-  used: number;
+  kind: 'role';
   maxPlayers: number;
 }
 
@@ -710,41 +704,25 @@ export function registerTournamentRoutes(
 
   const organizeLimits = (u: User | null): OrganizeLimits | null => {
     if (!u) return null;
-    if (createsTournaments(u.role)) return { kind: 'role', perMonth: null, used: 0, maxPlayers: MAX_PLAYERS };
-    if (atLeast(u.supporterTier, 'capitao')) {
-      return {
-        kind: 'supporter',
-        perMonth: SUPPORTER_TOURNAMENTS_PER_MONTH,
-        used: quotaUsed(db, u.id, monthStart(now())),
-        maxPlayers: SUPPORTER_MAX_PLAYERS,
-      };
-    }
-    return null;
+    return createsTournaments(u.role) ? { kind: 'role', maxPlayers: MAX_PLAYERS } : null;
   };
 
-  /**
-   * Campos do torneio do time (oficial, prêmio, loja, inscrição antecipada): só o admin
-   * muda; para os outros, ficam como estavam.
-   */
-  const officialFields = ({ priority, ...input }: ParsedInput, me: User, existing: Tournament | null): TournamentInput | PlayerError => {
+  /** Campos do torneio do time (oficial, prêmio, loja): só o admin muda; para os outros, ficam como estavam. */
+  const officialFields = ({ priority: _priority, ...input }: ParsedInput, me: User, existing: Tournament | null): TournamentInput | PlayerError => {
     if (!isAdmin(me.role)) {
       return {
         ...input,
         official: existing?.official ?? false,
         prize: existing?.prize ?? null,
         sponsorId: existing?.sponsorId ?? null,
-        priorityUntil: existing?.priorityUntil ?? null,
+        priorityUntil: null,
       };
     }
     if (input.sponsorId && !getSponsor(db, input.sponsorId)) return fail('sponsorNotFound', 'Loja patrocinadora não encontrada.');
-    const keep = existing?.priorityUntil && existing.official ? existing.priorityUntil : null;
-    return {
-      ...input,
-      priorityUntil: priority ? (keep ?? new Date(now() + DEFAULT_PRIORITY_HOURS * 3_600_000).toISOString()) : null,
-    };
+    return { ...input, priorityUntil: null };
   };
 
-  /** Torneios da cota de apoiador: no máximo `max` jogadores (sem limite informado = o máximo). */
+  /** Torneios antigos da cota de apoiador: no máximo `max` jogadores (sem limite informado = o máximo). */
   const capPlayers = (input: TournamentInput, max: number): PlayerError | null => {
     if (max >= MAX_PLAYERS) return null;
     if (input.maxPlayers === null) input.maxPlayers = max;
@@ -757,10 +735,7 @@ export function registerTournamentRoutes(
     return sp && sp.active ? publicSponsor(sp) : null;
   };
 
-  /** Inscrição antecipada aberta agora (só Almirantes e admins se inscrevem). */
-  const priorityOpen = (t: Tournament) => Boolean(t.priorityUntil && Date.parse(t.priorityUntil) > now());
-  const canRegisterNow = (t: Tournament, u: User | null) =>
-    Boolean(u) && t.status === 'registration' && (!priorityOpen(t) || atLeast(u!.supporterTier, 'almirante') || isAdmin(u!.role));
+  const canRegisterNow = (t: Tournament, u: User | null) => Boolean(u) && t.status === 'registration';
 
   /** Torneio que a conta logada gerencia, ou responde 401/403/404. */
   const managed = (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): { t: Tournament; me: User } | null => {
@@ -827,7 +802,6 @@ export function registerTournamentRoutes(
       official: t.official,
       prize: t.prize,
       sponsor: sponsorOf(t.sponsorId),
-      priorityUntil: t.priorityUntil,
       /** Sala do Tempo (torneio simulado do Time): o tamanho do evento simulado. */
       chamber: t.chamber !== null,
       chamberSize: t.chamberSize,
@@ -844,8 +818,8 @@ export function registerTournamentRoutes(
       tournaments: listTournaments(db)
         .filter((t) => team || t.chamber === null)
         .map((t) => summary(t, mine)),
-      canCreate: Boolean(limits && (limits.perMonth === null || limits.used < limits.perMonth)),
-      /** Limites de quem pede (null = não organiza): a tela mostra "3 de 5 este mês". */
+      canCreate: Boolean(limits),
+      /** Limites de quem pede (null = não organiza). */
       organize: limits,
       /** Quem é do Time abre a Sala do Tempo (com o treino contra o bot do servidor ligado). */
       canChamber: team && botRooms,
@@ -1074,7 +1048,7 @@ export function registerTournamentRoutes(
     const current = me && t.status === 'running' ? matches.find((m) => m.round === t.round && (m.p1 === me.userId || m.p2 === me.userId)) : undefined;
     return {
       /** Limite de jogadores dos torneios da cota de apoiador (para o formulário de edição). */
-      maxPlayersCap: t.quota && !isAdmin(u?.role) && !createsTournaments(u?.role) ? SUPPORTER_MAX_PLAYERS : MAX_PLAYERS,
+      maxPlayersCap: t.quota && !isAdmin(u?.role) && !createsTournaments(u?.role) ? LEGACY_QUOTA_MAX_PLAYERS : MAX_PLAYERS,
       canRegister: canRegisterNow(t, u) || Boolean(u && t.status === 'registration' && players.some((p) => p.userId === u.id) && !judges.some((j) => j.userId === u.id)),
       /** Inscrição atrasada liberada para quem pede (entra na rodada 2 com uma derrota). */
       canLateRegister: !me && lateAllowed(t, u),
@@ -1240,9 +1214,6 @@ export function registerTournamentRoutes(
       /** Premiação apresentada pelo organizador (colocação, prêmio, link do produto e foto). */
       prizes: listPrizes(db, t.id).map((p) => publicPrize(t.id, p)),
       maxPrizes: MAX_PRIZES,
-      /** Inscrição antecipada: até esta hora só Almirantes se inscrevem. */
-      priorityUntil: t.priorityUntil,
-      priorityOpen: priorityOpen(t),
       /** Torneio com ingresso: o produto na loja do organizador (null = torneio sem ingresso). */
       ticket: publicTicket(db, t),
       /** Para quem gerencia: a loja e o produto do ingresso, como estão no formulário. */
@@ -1713,12 +1684,7 @@ export function registerTournamentRoutes(
     if (!limits) {
       return reply
         .code(403)
-        .send(fail('tourCreateNeedsPlan', 'Organizar torneios é um benefício dos planos Capitão e Almirante (ou do perfil Organizador).'));
-    }
-    if (limits.perMonth !== null && limits.used >= limits.perMonth) {
-      return reply
-        .code(403)
-        .send(fail('tourQuotaReached', `Você já criou ${limits.perMonth} torneios este mês. A cota renova no dia 1º.`, { n: limits.perMonth }));
+        .send(fail('tourCreateNeedsPlan', 'Só quem tem o perfil Organizador cria torneios.'));
     }
     const parsed = parseInput(req.body);
     if (isPlayerError(parsed)) return reply.code(400).send(parsed);
@@ -1730,7 +1696,7 @@ export function registerTournamentRoutes(
     if (isPlayerError(ticket)) return reply.code(400).send(ticket);
     // O nome público do organizador vem do perfil de estatísticas.
     ensurePlayer(db, accountOwnerKey(me.id));
-    const t = createTournament(db, input, me.id, limits.kind === 'supporter' ? { at: nowIso() } : null);
+    const t = createTournament(db, input, me.id);
     if (ticket.ticketed) setTournamentTicket(db, t.id, ticket);
     return reply.code(201).send(detail(getTournament(db, t.id)!, me));
   });
@@ -1827,7 +1793,7 @@ export function registerTournamentRoutes(
     const input = officialFields(parsed, found.me, found.t);
     if (isPlayerError(input)) return reply.code(400).send(input);
     if (found.t.quota && !isAdmin(found.me.role) && !createsTournaments(found.me.role)) {
-      const cap = capPlayers(input, SUPPORTER_MAX_PLAYERS);
+      const cap = capPlayers(input, LEGACY_QUOTA_MAX_PLAYERS);
       if (cap) return reply.code(400).send(cap);
     }
     if (input.maxPlayers !== null && input.maxPlayers < countPlayers(db, found.t.id)) {
@@ -2828,13 +2794,6 @@ export function registerTournamentRoutes(
     // Inscrição atrasada (liberada pelo organizador na rodada 1 do suíço): entra com uma derrota.
     const late = t.status === 'running' && !already && lateAllowed(t, me);
     if (t.status !== 'registration' && !late) return reply.code(409).send(fail('registrationClosed', 'As inscrições deste torneio já fecharam.'));
-    // Inscrição antecipada: só barra inscrições novas (quem já está inscrito pode trocar de deck).
-    if (!already && !late && !canRegisterNow(t, me)) {
-      const opens = new Date(t.priorityUntil!).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
-      return reply
-        .code(403)
-        .send(fail('tourPriorityWindow', `Inscrição antecipada para apoiadores Almirante: abre para todos em ${opens}.`, { date: opens }));
-    }
     if (!already && t.maxPlayers !== null && countPlayers(db, t.id) >= t.maxPlayers) {
       return reply.code(409).send(fail('tourFull', 'O torneio está lotado.'));
     }

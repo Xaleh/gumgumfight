@@ -1030,7 +1030,7 @@ export default {
   'tour.create': '+ Create tournament',
   'tour.signInToRegister': 'To register for a tournament, sign in with your Google account in the menu.',
   'tour.emptyCreate': 'No tournaments yet. Create the first one!',
-  'tour.emptyOrganizer': 'No tournaments yet. Tournaments are created by Organizers and by Capitão or Almirante supporters.',
+  'tour.emptyOrganizer': 'No tournaments yet. Tournaments are created by Organizers.',
   'tour.playersCount': '{n|# player|# players}',
   'tour.playersOfMax': '{n}/{max} {n|player|players}',
   'tour.youRegistered': '✔ You are registered',

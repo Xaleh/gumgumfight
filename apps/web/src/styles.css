@@ -13593,12 +13593,6 @@ button.funnel-row[aria-expanded='true'] {
   font-weight: 700;
   font-size: 13px;
 }
-.tour-quota {
-  margin: 0;
-}
-.tour-quota .text-link {
-  padding: 0;
-}
 .tour-sponsor {
   display: flex;
   flex-direction: column;

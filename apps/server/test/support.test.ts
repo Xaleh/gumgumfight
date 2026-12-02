@@ -88,10 +88,11 @@ describe('apoio: planos', () => {
   it('reconhece o plano pelo nome (com ou sem acento) ou pelo valor em reais', () => {
     expect(tierFromPayment('Capitão', 0, 'USD')).toBe('capitao');
     expect(tierFromPayment('ALMIRANTE da frota', 0, 'BRL')).toBe('almirante');
-    // R$ 15 era o Tripulante (plano extinto): pelo valor, fica no Grumete, mesmo com o nome antigo.
-    expect(tierFromPayment('Apoio', 15, 'BRL')).toBe('grumete');
-    expect(tierFromPayment('Tripulante', 15, 'BRL')).toBe('grumete');
-    expect(tierFromPayment(null, 49.99, 'BRL')).toBe('capitao');
+    // Sem o nome do plano, vale o valor: R$ 5 Grumete, R$ 10 Capitão, R$ 15 ou mais Almirante.
+    expect(tierFromPayment('Apoio', 15, 'BRL')).toBe('almirante');
+    expect(tierFromPayment('Tripulante', 10, 'BRL')).toBe('capitao');
+    expect(tierFromPayment(null, 9.99, 'BRL')).toBe('grumete');
+    expect(tierFromPayment(null, 30, 'BRL')).toBe('almirante');
     expect(tierFromPayment(null, 3, 'BRL')).toBeNull();
     expect(tierFromPayment(null, 50, 'USD')).toBeNull();
   });
@@ -123,8 +124,8 @@ describe('apoio: planos', () => {
     expect(s.pix.codes.map((c: { amount: number | null }) => c.amount)).toEqual([null, 5, 10, 25]);
     expect(s.tiers.map((t: { id: string; price: number }) => [t.id, t.price])).toEqual([
       ['grumete', 5],
-      ['capitao', 30],
-      ['almirante', 50],
+      ['capitao', 10],
+      ['almirante', 15],
     ]);
     expect((await get(app, '/api/config')).json()).toMatchObject({ support: true });
     const off = setup({ support: {} }).app;
@@ -143,7 +144,7 @@ describe('apoio: planos', () => {
     expect((await put(admin, { tier: 'capitao', until: '2099-12-31' })).json()).toMatchObject({ supporterTier: 'capitao', supporterSource: 'manual' });
     expect((await get(app, '/api/auth/me', fan)).json().user.supporter).toMatchObject({ tier: 'capitao', source: 'manual' });
     const s = (await get(app, '/api/support', fan)).json();
-    expect(s).toMatchObject({ covered: 30, supporters: 1, me: { tier: 'capitao' } });
+    expect(s).toMatchObject({ covered: 10, supporters: 1, me: { tier: 'capitao' } });
     // Vencido ontem: sem plano.
     await put(admin, { tier: 'capitao', until: '2020-01-01' });
     expect((await get(app, '/api/auth/me', fan)).json().user.supporter).toBeNull();

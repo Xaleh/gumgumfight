@@ -1,6 +1,6 @@
 # Apoio ao projeto
 
-O GumGum Fight aceita doação avulsa pelo Pix ("Doe um Cafezim") e apoio mensal na **Apoia.se**, em quatro planos.
+O GumGum Fight aceita doação avulsa pelo Pix ("Doe um Cafezim") e apoio mensal na **Apoia.se**, em três planos (cada um inclui os de baixo).
 Nenhum plano dá vantagem dentro da partida: jogar, montar decks e entrar em torneios continua grátis para todo mundo.
 Nada da Bandai, da Toei ou da Shueisha aparece em recompensas, banners ou divulgação.
 
@@ -12,9 +12,24 @@ português. O Ko-fi continua no código, desligado, para quando houver público 
 
 | Plano | Valor | O que libera |
 |---|---|---|
-| Grumete | R$ 5/mês | Nome na lista de Apoiadores (se a pessoa quiser) e badge no Discord |
-| Capitão | R$ 30/mês | Tudo do Grumete, Estatísticas Pro (ranqueada, torneios e filtro por faixa de recompensa), voto no roadmap, organizar até 5 torneios por mês de até 64 jogadores e nome nos créditos |
-| Almirante | R$ 50/mês | Tudo do Capitão, prioridade de inscrição nos torneios premiados do time e destaque na lista de Apoiadores |
+| Grumete | R$ 5/mês | Libera o uso de cartas de arte alternativa (AA) nos decks; nome na lista de Apoiadores (se a pessoa quiser) e badge no Discord |
+| Capitão | R$ 10/mês | Tudo do Grumete, Estatísticas Pro (ranqueada, torneios e filtro por faixa de recompensa) e detalhamento dos decks |
+| Almirante | R$ 15/mês | Tudo do Capitão e participação no torneio mensal, premiado com o pote dos apoiadores (R$ 10 de cada apoio) |
+
+Os planos antigos de R$ 30 (Capitão) e R$ 50 (Almirante) deixaram de existir, com os benefícios deles (organizar torneios
+pela cota de apoiador, voto no roadmap, nome nos créditos, prioridade de inscrição e destaque na lista). Os ids dos planos
+continuam os mesmos no banco; só o preço e o que cada um libera mudaram. Quem já tinha plano mantém o nível até o
+vencimento e, na renovação, o plano passa a ser o do valor pago.
+
+### Para onde vai o dinheiro de cada plano (taxa da Apoia.se: 13%)
+
+| Plano | Líquido | Pote do torneio | Fica para o app |
+|---|---|---|---|
+| Grumete (R$ 5) | R$ 4,35 | – | R$ 4,35 |
+| Capitão (R$ 10) | R$ 8,70 | – | R$ 8,70 |
+| Almirante (R$ 15) | R$ 13,05 | R$ 10,00 | R$ 3,05 |
+
+A tela de apoio deve mostrar essa divisão. O servidor e o domínio saem principalmente dos planos de R$ 5 e R$ 10.
 
 Os valores ficam em `apps/server/src/support/tiers.ts`; os textos da tela, em `apps/web/src/i18n/support/`.
 
@@ -32,7 +47,7 @@ Authorization: Bearer <APOIASE_API_SECRET>
 
 - **Quando o site pergunta:** no login, quando a pessoa toca em "Já apoio: verificar" no "Apoiar o projeto" (no
   máximo uma vez a cada 30 segundos) e, a cada 6 horas, para quem já tem plano da Apoia.se (`APOIASE_SYNC`).
-- **Qual plano:** o do valor pago no mês (R$ 5 Grumete, R$ 30 Capitão, R$ 50 Almirante; valores
+- **Qual plano:** o do valor pago no mês (R$ 5 Grumete, R$ 10 Capitão, R$ 15 Almirante; valores
   acima de um plano contam como esse plano).
 - **Até quando:** até o dia 10 do mês seguinte, às 23:59 de Brasília. A folga cobre o cartão, que é cobrado no 1º
   dia útil, e o boleto, que leva até 3 dias para compensar. No começo do mês a API pode responder "não pago" sem que o
@@ -44,7 +59,7 @@ Authorization: Bearer <APOIASE_API_SECRET>
 
 ## Arquivos desta pasta
 
-- [`textos-apoiase.md`](textos-apoiase.md): texto da campanha na Apoia.se, as 4 recompensas e a mensagem de agradecimento.
+- [`textos-apoiase.md`](textos-apoiase.md): texto da campanha na Apoia.se, as 3 recompensas e a mensagem de agradecimento.
 - [`regulamento-torneio-da-tripulacao.md`](regulamento-torneio-da-tripulacao.md): modelo do regulamento do torneio do time.
 - [`proposta-lojas.md`](proposta-lojas.md): proposta para lojas patrocinadoras, com as regras dos banners.
 - [`discord.md`](discord.md): como os planos viram cargos no Discord.
@@ -52,7 +67,7 @@ Authorization: Bearer <APOIASE_API_SECRET>
 ## Passo a passo (o que é feito à mão)
 
 1. Criar uma **chave Pix aleatória** no banco (não use CPF nem telefone: a chave fica pública no site).
-2. Criar a campanha **recorrente** na Apoia.se com as 4 recompensas de [`textos-apoiase.md`](textos-apoiase.md).
+2. Criar a campanha **recorrente** na Apoia.se com as 3 recompensas de [`textos-apoiase.md`](textos-apoiase.md).
 3. Pedir a **chave da API** na Central de Ajuda da Apoia.se (artigo "API Pública da APOIA.se"). Ela chega no e-mail
    principal da campanha: `APOIASE_API_KEY` e `APOIASE_API_SECRET`.
 4. Preencher o `deploy.env` da produção e recarregar o pm2: seção 7 de
@@ -68,8 +83,21 @@ Authorization: Bearer <APOIASE_API_SECRET>
 
 ## Torneios do time
 
-O Torneio da Tripulação é aberto e gratuito para todos e decidido por habilidade. Os Almirantes só têm prioridade:
-nas primeiras 48 horas, só eles se inscrevem, e quem se inscreve tem a vaga garantida. Isso mantém o torneio fora da
-exigência de autorização da Lei 5.768/71, que vale quando há pagamento para concorrer ao prêmio. O prêmio vem da loja
-patrocinadora; sem patrocínio fechado, o torneio acontece com prêmio simbólico (destaque no site e cargo "Campeão do
-mês" no Discord). Nunca anuncie uma box sem o patrocínio confirmado.
+O Torneio da Tripulação é aberto e gratuito para todos e decidido por habilidade. O prêmio vem da loja patrocinadora;
+sem patrocínio fechado, o torneio acontece com prêmio simbólico (destaque no site e cargo "Campeão do mês" no Discord).
+Nunca anuncie uma box sem o patrocínio confirmado. A inscrição antecipada de 48 horas dos Almirantes acabou: todos se
+inscrevem ao mesmo tempo.
+
+### Torneio mensal dos Almirantes (a implementar)
+
+Regras combinadas para o torneio premiado com o pote dos apoiadores:
+
+- **Pote do mês:** R$ 10 × apoiadores ativos do plano Almirante. O pote fica separado do caixa do app, e a tela de
+  apoio mostra, por mês, quanto entrou (bruto e líquido), quanto foi pago e quanto acumulou.
+- **Premiação pelo número de inscritos:** menos de 8, ninguém é premiado e o pote acumula para o mês seguinte; de 8 a
+  15, 1º e 2º lugares (60% / 40%); 16 ou mais, do 1º ao 4º lugar (50% / 30% / 15% / 5%).
+- **Quem entra:** Almirante ativo até o fim da inscrição; pagamentos que compensarem depois contam para o mês seguinte.
+- **Atenção (jurídico e fiscal):** este torneio tem pagamento ligado ao prêmio, que é justamente o caso que a Lei 5.768/71
+  cita para exigir autorização. Antes do primeiro pagamento, consultar um advogado (enquadramento e termos da Apoia.se
+  sobre repasse) e um contador (tributação do prêmio).
+

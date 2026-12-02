@@ -6,8 +6,7 @@ Modelo para colar na descrição do torneio do time. Troque o que está entre `<
 
 **Torneio da Tripulação de `<mês>`**
 
-**Inscrição:** gratuita e aberta a todos, com conta Google no GumGum Fight. Nas primeiras 48 horas depois do anúncio,
-só apoiadores Almirante se inscrevem (prioridade); depois, as inscrições abrem para todos até lotar ou até
+**Inscrição:** gratuita e aberta a todos, com conta Google no GumGum Fight. As inscrições ficam abertas para todos até lotar ou até
 `<data e hora>`. Quem já está inscrito tem a vaga garantida.
 
 **Formato:** `<Standard, Extra Grand Battle, Standard + <coleção>, Extra Grand Battle + <coleção> ou Livre (vale tudo)>` (sem "+ <coleção>", só cartas já lançadas; com "+ <coleção>", também os spoilers da próxima coleção a ser lançada, ex.: EB05; no Livre vale até carta banida e spoiler de qualquer coleção), suíço de `<N>` rodadas em melhor de `<1 ou 3>`, com top `<8>` em
