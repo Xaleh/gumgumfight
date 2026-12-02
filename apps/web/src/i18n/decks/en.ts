@@ -240,4 +240,6 @@ export default {
   'decks.details.colDrawn': 'Drawn',
   'decks.details.colNotDrawn': 'Not drawn',
   'decks.details.colPlayed': 'Played',
+  'decks.details.smallSample': '* Fewer than {n} games: the rate can still swing a lot.',
+  'decks.details.rateTitle': '{n|# game|# games}',
 } satisfies DecksMessages;

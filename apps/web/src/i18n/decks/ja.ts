@@ -240,4 +240,6 @@ export default {
   'decks.details.colDrawn': '引いた',
   'decks.details.colNotDrawn': '引かない',
   'decks.details.colPlayed': 'プレイ',
+  'decks.details.smallSample': '* {n} 試合未満：試合数が少なく、勝率はまだ大きく変わります。',
+  'decks.details.rateTitle': '{n} 試合',
 } satisfies DecksMessages;

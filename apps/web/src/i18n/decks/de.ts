@@ -240,4 +240,6 @@ export default {
   'decks.details.colDrawn': 'Gezogen',
   'decks.details.colNotDrawn': 'Nicht gezogen',
   'decks.details.colPlayed': 'Gespielt',
+  'decks.details.smallSample': '* Weniger als {n} Partien: Die Quote kann noch stark schwanken.',
+  'decks.details.rateTitle': '{n|# Partie|# Partien}',
 } satisfies DecksMessages;

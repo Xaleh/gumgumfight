@@ -240,6 +240,8 @@ const decksPtBR = {
   'decks.details.colDrawn': 'Comprada',
   'decks.details.colNotDrawn': 'Não comprada',
   'decks.details.colPlayed': 'Jogada',
+  'decks.details.smallSample': '* Menos de {n} partidas: a taxa ainda muda muito com poucos jogos.',
+  'decks.details.rateTitle': '{n|# partida|# partidas}',
 } as const;
 
 export type DecksKey = keyof typeof decksPtBR;

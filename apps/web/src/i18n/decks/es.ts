@@ -240,4 +240,6 @@ export default {
   'decks.details.colDrawn': 'Robada',
   'decks.details.colNotDrawn': 'No robada',
   'decks.details.colPlayed': 'Jugada',
+  'decks.details.smallSample': '* Menos de {n} partidas: la tasa todavía cambia mucho con pocos juegos.',
+  'decks.details.rateTitle': '{n|# partida|# partidas}',
 } satisfies DecksMessages;

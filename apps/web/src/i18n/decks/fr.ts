@@ -240,4 +240,6 @@ export default {
   'decks.details.colDrawn': 'Piochée',
   'decks.details.colNotDrawn': 'Non piochée',
   'decks.details.colPlayed': 'Jouée',
+  'decks.details.smallSample': '* Moins de {n} parties : le taux peut encore beaucoup varier.',
+  'decks.details.rateTitle': '{n|# partie|# parties}',
 } satisfies DecksMessages;
