@@ -200,8 +200,9 @@ Na barra do topo (ou no menu ☰, no celular), **Montar decks** abre o construto
 1. **Novo deck** → escolha o Líder (o catálogo mostra só Líderes até você escolher um). Os decks salvos (seus,
    da comunidade e prontos) ficam no menu suspenso do cabeçalho, com busca por nome ou Líder.
 2. Clique nas cartas para adicionar e use o botão direito (ou os botões −/+ na lista) para remover. Por padrão
-   aparecem só cartas com a cor do Líder. Dá para filtrar por nome/texto, cor, tipo, custo e coleção (no
-   celular, atrás do botão **Filtros**; a busca e os filtros ficam presos no topo enquanto o catálogo rola).
+   aparecem só cartas com a cor do Líder. Dá para filtrar por nome/texto, cor, tipo, custo, raridade (Comum, Incomum,
+   Rara, Super Rara, Secreta e Promo) e coleção (no celular, atrás do botão **Filtros**; a busca e os filtros ficam
+   presos no topo enquanto o catálogo rola).
    A busca também aceita atalhos, que se combinam: `c3` (custo 3), `c2000` (Counter +2000), `p5000` (poder),
    `c3+`/`c2-4` (faixas), `red`/`azul` (cor), `blocker`, `onplay`, `-blocker` (exclui), `"straw hat"` (frase
    exata), `n:luffy` (só no nome) e outros; o botão **?** ao lado da busca lista todos.
@@ -339,9 +340,9 @@ boosters que o jogador abre na hora.
    deck jogável (curva de custo, Counters e alguns Eventos). O deck é salvo sozinho enquanto você monta. Para achar
    carta entre as que saíram, a montagem tem **a mesma busca e os mesmos filtros do construtor de decks**: o texto com
    os atalhos (`c3`, `c2000`, `blocker`, `-indeck`…) e o painel "?" que os explica, as cores (mais de uma ao mesmo
-   tempo), o tipo de carta, o custo e, quando há mais de uma coleção (Pack Rush, Cubo), a coleção. A barra fica presa
-   no topo enquanto as cartas rolam e, no celular, os filtros ficam atrás do botão "Filtros". Vale também para os decks
-   de Draft e de Draft Cubo, que usam a mesma tela.
+   tempo), o tipo de carta, o custo, a raridade e, quando há mais de uma coleção (Pack Rush, Cubo), a coleção. A
+   barra fica presa no topo enquanto as cartas rolam e, no celular, os filtros ficam atrás do botão "Filtros". Vale
+   também para os decks de Draft e de Draft Cubo, que usam a mesma tela.
 3. **Jogue:** contra o bot (ele abre os próprios 6 boosters da mesma coleção e monta sozinho; a partida roda no
    navegador) ou numa **sala privada** de Selado. Quem entra na sala precisa de um deck aberto **da mesma coleção**;
    quem chega pelo convite com um deck construído recebe o aviso de montar um deck selado antes.

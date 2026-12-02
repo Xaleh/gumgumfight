@@ -409,8 +409,10 @@ coleção, o Líder é um dos que saíram ou o de 6 cores, que vale em todos.
 
 A busca e os filtros de cartas são um componente só (`apps/web/src/components/CardFilterBar.tsx`), usado no construtor
 de decks e na montagem do Selado: `CardFilterBar` (a barra, com o painel de atalhos), `CardFilters` (o estado, guardado
-por quem usa), `matchesCardFilters` (cores, categoria, custo, coleção e a busca de `cardSearch.ts`) e `useSearchAliases`
-(nomes de cores e categorias no idioma em vigor). O construtor acrescenta as caixas dele como `children`.
+por quem usa), `matchesCardFilters` (cores, categoria, custo, raridade, coleção e a busca de `cardSearch.ts`) e `useSearchAliases`
+(nomes de cores e categorias no idioma em vigor). A raridade é comparada pelo código curto do motor (`rarityCode`:
+"PR" e "P" são promo); o seletor mostra só as raridades que existem entre as cartas (`cardRarities`), sem o Líder,
+e some quando há menos de duas (na escolha do Líder do construtor, por exemplo). O construtor acrescenta as caixas dele como `children`.
 
 ### Draft (`draft.ts`)
 
