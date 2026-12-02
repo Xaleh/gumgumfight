@@ -1305,7 +1305,7 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   O que cada plano libera (cada um inclui os de baixo): Grumete (R$ 5), o uso de cartas de arte alternativa (AA) no
   construtor de decks; ao salvar (`POST`/`PUT /api/decks`), o servidor tira as artes novas de quem não tem o plano,
   mas mantém as que o deck já tinha (copiar um deck não leva as artes); com o apoio desligado, as artes ficam livres; Capitão (R$ 10), Estatísticas Pro
-  (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e detalhamento dos decks; Almirante (R$ 15),
+  (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e detalhamento dos decks (`/api/decks/:id/details`, `decks/details.ts`); Almirante (R$ 15),
   o torneio mensal premiado pelo pote (R$ 10 de cada apoio; ver `support/pot.ts` e `docs/apoio/README.md`). A cota de torneios dos apoiadores e a inscrição antecipada dos Almirantes foram
   removidas: `tournament_quota` e `tournaments.priority_until` ficam só como legado (torneios antigos da cota seguem
   geridos por quem os criou; ninguém mais cria torneio pelo plano).
@@ -2487,6 +2487,7 @@ Quem chama, na coluna da direita:
 | POST · DELETE | `/api/admin/monitor/errors/:id/resolve` · `/api/admin/monitor/errors?all=1` | Marca um erro como resolvido; apaga os resolvidos (ou todos) | Admin |
 | GET · POST · PUT · DELETE | `/api/admin/sponsors`, `/api/admin/sponsors/:id`, `/api/admin/sponsors/:id/logo` | Lojas parceiras | Admin |
 | GET | `/api/admin/support/payments` | Pagamentos recebidos (Apoia.se, Ko-fi) | Admin |
+| GET | `/api/decks/:id/details` | Detalhamento do deck: partidas, taxa de vitória por carta (comprada, não comprada, jogada) e contra cada Líder (começando e em segundo) | Plano Capitão ou acima (com o apoio ligado) |
 | GET | `/api/support/pot` | Pote do torneio mensal: regras, mês atual, plano de prêmios, prêmios pagos (nomes públicos) e últimos meses | Público |
 | GET · PUT · POST · DELETE | `/api/admin/support/pot/:month` · `/tournament` · `/payouts` · `/payouts/:place` | Vê o mês; liga ou desliga o torneio; registra o prêmio pago de uma colocação (valor do plano do pote); desfaz | Admin |
 | GET | `/api/decks?mine=1` | Lista decks com validação (os de quem pede trazem `cards`); `mine=1`: só os de quem pede | Pública; Token (`decks:read`) |

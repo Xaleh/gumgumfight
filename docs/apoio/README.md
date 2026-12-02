@@ -13,7 +13,7 @@ português. O Ko-fi continua no código, desligado, para quando houver público 
 | Plano | Valor | O que libera |
 |---|---|---|
 | Grumete | R$ 5/mês | Libera o uso de cartas de arte alternativa (AA) nos decks; nome na lista de Apoiadores (se a pessoa quiser) e badge no Discord |
-| Capitão | R$ 10/mês | Tudo do Grumete, Estatísticas Pro (ranqueada, torneios e filtro por faixa de recompensa) e detalhamento dos decks |
+| Capitão | R$ 10/mês | Tudo do Grumete, Estatísticas Pro (ranqueada, torneios e filtro por faixa de recompensa) e detalhamento dos decks (taxa de vitória por carta e contra cada Líder, no modo "Detalhes" do construtor; a curva de custo continua livre) |
 | Almirante | R$ 15/mês | Tudo do Capitão e participação no torneio mensal, premiado com o pote dos apoiadores (R$ 10 de cada apoio) |
 
 Os planos antigos de R$ 30 (Capitão) e R$ 50 (Almirante) deixaram de existir, com os benefícios deles (organizar torneios

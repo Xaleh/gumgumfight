@@ -58,6 +58,7 @@ import { registerLeagueRoutes } from './leagues/routes';
 import { type PushSender, registerPushRoutes } from './push/routes';
 import { vapidKeys } from './push/store';
 import { deckHash } from './stats/derive';
+import { deckDetails } from './decks/details';
 import { deckVersions } from './decks/versions';
 import { registerStatsRoutes } from './stats/routes';
 import { registerReportRoutes } from './reports/routes';
@@ -347,6 +348,20 @@ export function buildApp(
     if (!deck) return reply.code(404).send(fail('deckNotFound', 'Deck não encontrado'));
     if (req.apiAuth && deck.kind === 'user' && !isMine(deck, viewerHash(req))) return reply.code(403).send(fail('deckNotMine', 'Este deck pertence a outro jogador.'));
     return deckVersions(db, deck);
+  });
+
+  /**
+   * Detalhamento do deck (taxa de vitória por carta e contra cada Líder): benefício do plano Capitão para cima
+   * quando o apoio está ligado. Mesma regra de leitura das versões.
+   */
+  app.get<{ Params: { id: string } }>('/api/decks/:id/details', { config: { scope: 'decks:read' } }, async (req, reply) => {
+    const deck = getDeck(db, req.params.id);
+    if (!deck) return reply.code(404).send(fail('deckNotFound', 'Deck não encontrado'));
+    if (req.apiAuth && deck.kind === 'user' && !isMine(deck, viewerHash(req))) return reply.code(403).send(fail('deckNotMine', 'Este deck pertence a outro jogador.'));
+    if (supportEnabled(server.support) && !hasSupporterPerk(auth.viewer(req), 'capitao')) {
+      return reply.code(403).send(fail('deckDetailsNeedsPlan', 'O detalhamento dos decks é do plano Capitão (R$ 10/mês) para cima.'));
+    }
+    return deckDetails(db, deck.id);
   });
 
   type DeckBody = { name?: unknown; leader?: unknown; cards?: unknown; arts?: unknown; expectedUpdatedAt?: unknown; checkDuplicate?: unknown };

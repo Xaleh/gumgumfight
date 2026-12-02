@@ -30,6 +30,18 @@ import {
 
 export type { FormatId, PlayFormat, PlayMode };
 
+/** Detalhamento do deck (`GET /api/decks/:id/details`, plano Capitão): taxa de vitória por carta e contra cada Líder. */
+export interface DeckDetails {
+  deckId: string;
+  games: number;
+  wins: number;
+  draws: number;
+  /** Por carta: partidas com ela na lista, em que passou pela mão (`drawn`) e em que foi jogada (`played`). */
+  cards: Array<{ id: string; games: number; wins: number; drawn: number; drawnWins: number; played: number; playedWins: number }>;
+  /** Contra cada Líder, do mais enfrentado para o menos. */
+  leaders: Array<{ leader: string; games: number; wins: number; draws: number; first: number; firstWins: number }>;
+}
+
 /** Uma versão do deck (`GET /api/decks/:id/versions`): a lista, o que mudou desde a anterior e os números dela. */
 export interface DeckVersion {
   hash: string;
@@ -1216,6 +1228,7 @@ export const api = {
       `/api/decks/${encodeURIComponent(id)}`,
     ),
   /** Versões do deck, da mais nova para a mais antiga (roadmap C2). */
+  deckDetails: (id: string) => get<DeckDetails>(`/api/decks/${encodeURIComponent(id)}/details`),
   deckVersions: (id: string) => get<{ deckId: string; total: number; versions: DeckVersion[] }>(`/api/decks/${encodeURIComponent(id)}/versions`),
   cards: () => get<ApiCard[]>('/api/cards'),
   /** Spoilers que chegaram nos últimos `days` dias, do mais novo para o mais antigo (cartão de dicas da espera). */

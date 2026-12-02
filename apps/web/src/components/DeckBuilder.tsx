@@ -38,6 +38,7 @@ import { DeckLibrary } from './DeckLibrary';
 import { CostCurve, useFavoriteToggle } from './DeckTile';
 import { DeckViewer } from './DeckViewer';
 import { DeckSuggestionsPanel } from './DeckSuggestions';
+import { DeckDetailsPanel } from './DeckDetails';
 import { DeckVersionsPanel } from './DeckVersions';
 import { HandTestPanel } from './HandTest';
 import { Icon } from './Icons';
@@ -136,7 +137,7 @@ export function DeckBuilder({
   /** Aviso rápido da última mudança, com "Desfazer". */
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
   /** O deck atual em lista, grade ou curva. */
-  const [mode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions'>('list');
+  const [mode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions' | 'details'>('list');
   /** Tela estreita: catálogo ou deck (abas no pé da tela). */
   const [mobileTab, setMobileTab] = useState<'catalog' | 'deck'>('catalog');
   /** Deck salvo com a mesma lista (aviso antes de criar uma cópia sem mudança). */
@@ -219,7 +220,7 @@ export function DeckBuilder({
   const byId = useMemo(() => new Map(allCards.map((c) => [c.id, c])), [allCards]);
   // Versões só existem para deck salvo: um deck novo (ou a cópia de um pronto) volta para a lista.
   useEffect(() => {
-    if (mode === 'versions' && !draft.id) setMode('list');
+    if ((mode === 'versions' || mode === 'details') && !draft.id) setMode('list');
   }, [mode, draft.id]);
   const leader = draft.leader ? byId.get(draft.leader) : undefined;
   /** Prévia do Importar lista, refeita a cada tecla: o Líder, quantas cartas e as linhas que ficariam de fora. */
@@ -982,9 +983,9 @@ export function DeckBuilder({
           )}
 
           <div className="seg small dk-modes" role="group" aria-label={t('decks.builder.modeLabel')}>
-            {(['list', 'grid', 'curve', 'hand', 'tips', ...(draft.id ? (['versions'] as const) : [])] as const).map((m) => (
+            {(['list', 'grid', 'curve', 'hand', 'tips', ...(draft.id ? (['versions', 'details'] as const) : [])] as const).map((m) => (
               <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>
-                <Icon name={m === 'list' ? 'list' : m === 'grid' ? 'grid' : m === 'curve' ? 'bars' : m === 'hand' ? 'flask' : m === 'tips' ? 'bulb' : 'history'} size={14} />{' '}
+                <Icon name={m === 'list' ? 'list' : m === 'grid' ? 'grid' : m === 'curve' ? 'bars' : m === 'hand' ? 'flask' : m === 'tips' ? 'bulb' : m === 'details' ? 'chart' : 'history'} size={14} />{' '}
                 {t(`decks.builder.mode.${m}`)}
               </button>
             ))}
@@ -1019,6 +1020,8 @@ export function DeckBuilder({
               )}
             </div>
           )}
+
+          {mode === 'details' && draft.id && <DeckDetailsPanel deckId={draft.id} refreshKey={`${draft.id}:${dirty}`} byId={byId} />}
 
           {mode === 'versions' && draft.id && (
             <DeckVersionsPanel
