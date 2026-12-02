@@ -1303,7 +1303,8 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   e a cada 6 h para quem tem plano de lá; o plano sai do valor pago no mês e vale até o dia 10 do mês seguinte. Também
   pode vir do webhook do Ko-fi (opcional, `POST /api/support/kofi`) ou ser dado à mão pelo admin.
   O que cada plano libera (cada um inclui os de baixo): Grumete (R$ 5), o uso de cartas de arte alternativa (AA) no
-  construtor de decks (só na interface; o servidor não recusa decks com artes); Capitão (R$ 10), Estatísticas Pro
+  construtor de decks; ao salvar (`POST`/`PUT /api/decks`), o servidor tira as artes novas de quem não tem o plano,
+  mas mantém as que o deck já tinha (copiar um deck não leva as artes); com o apoio desligado, as artes ficam livres; Capitão (R$ 10), Estatísticas Pro
   (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e detalhamento dos decks; Almirante (R$ 15),
   o torneio mensal premiado pelo pote (R$ 10 de cada apoio; ver `support/pot.ts` e `docs/apoio/README.md`). A cota de torneios dos apoiadores e a inscrição antecipada dos Almirantes foram
   removidas: `tournament_quota` e `tournaments.priority_until` ficam só como legado (torneios antigos da cota seguem

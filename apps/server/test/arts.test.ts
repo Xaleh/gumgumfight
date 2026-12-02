@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { type CardData, cleanArts } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { createSession, setSupporter, setUserRole, upsertGoogleUser } from '../src/auth/store';
 import { importBodies } from '../src/card-import';
 import { getCards, openDb, syncSpoilerArts, upsertCards } from '../src/db';
 import { playableDeck } from '../src/online/routes';
@@ -342,6 +343,43 @@ describe('artes nos decks', () => {
     const cleared = await a.inject({ method: 'PUT', url: `/api/decks/${created.json().id}`, headers: ALICE, payload: { name: 'Com artes', leader: 'ST01-001', cards: luffy.cards } });
     expect(cleared.json().leaderImage).toBe(`${IMG}/ST01-001.jpg`);
     expect((await a.inject(`/api/decks/${created.json().id}`)).json().deck.arts).toBeUndefined();
+  });
+
+  it('com o apoio ligado, só o plano Grumete para cima grava artes novas; sem ele, o deck guarda só as que já tinha', async () => {
+    const db = withArts();
+    const a = buildApp(db, { server: { cardImages: true, support: { coffeeUrl: 'https://ko-fi.com/x' } } });
+    let n = 0;
+    const account = (tier: 'grumete' | null, role?: 'admin') => {
+      n++;
+      const u = upsertGoogleUser(db, { sub: `aa-${n}`, email: `aa${n}@example.com`, emailVerified: true, name: `AA${n}`, picture: null });
+      if (tier) setSupporter(db, u.id, tier, null);
+      if (role) setUserRole(db, u.id, role);
+      return { id: u.id, headers: { cookie: `gg_session=${createSession(db, u.id)}`, 'x-deck-owner': `browser-aa${n}-0123456789abcdef` } };
+    };
+    const arts = { 'ST01-001': 'ST01-001_p2', 'ST01-012': 'ST01-012_p1' };
+    const save = (who: { headers: Record<string, string> }, body: object, id?: string) =>
+      a.inject({ method: id ? 'PUT' : 'POST', url: id ? `/api/decks/${id}` : '/api/decks', headers: who.headers, payload: { name: 'AA', leader: 'ST01-001', cards: luffy.cards, ...body } });
+    const artsOf = async (id: string) => (await a.inject(`/api/decks/${id}`)).json().deck.arts;
+
+    // Sem plano (logado ou não): o deck é salvo, sem as artes.
+    const fan = account(null);
+    const plain = (await save(fan, { arts })).json();
+    expect(await artsOf(plain.id)).toBeUndefined();
+    const anon = await a.inject({ method: 'POST', url: '/api/decks', headers: ALICE, payload: { name: 'X', leader: 'ST01-001', cards: luffy.cards, arts } });
+    expect(await artsOf(anon.json().id)).toBeUndefined();
+
+    // Grumete grava; admin também.
+    const grumete = account('grumete');
+    const withAa = (await save(grumete, { arts })).json();
+    expect(await artsOf(withAa.id)).toEqual(arts);
+    expect(await artsOf((await save(account(null, 'admin'), { arts })).json().id)).toEqual(arts);
+
+    // O plano venceu: o deck mantém as artes que já tinha, mas não ganha nem troca nenhuma.
+    setSupporter(db, grumete.id, null, null);
+    await save(grumete, { arts: { 'ST01-001': 'ST01-001_p1', 'ST01-012': 'ST01-012_p1' } }, withAa.id);
+    expect(await artsOf(withAa.id)).toEqual({ 'ST01-012': 'ST01-012_p1' });
+    await save(grumete, { arts: { 'ST01-012': 'ST01-012_p1' } }, withAa.id);
+    expect(await artsOf(withAa.id)).toEqual({ 'ST01-012': 'ST01-012_p1' });
   });
 
   it('com as imagens desligadas, as artes também somem', async () => {

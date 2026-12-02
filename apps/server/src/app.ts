@@ -20,7 +20,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { existsSync } from 'node:fs';
 import { type GoogleKeys, googleKeyStore } from './auth/google';
 import { registerAuth } from './auth/routes';
-import { accountOwnerKey, isAdmin, type User } from './auth/store';
+import { accountOwnerKey, hasSupporterPerk, isAdmin, type User } from './auth/store';
 import { type ServerOptions, serverOptions } from './config';
 import { fail, isPlayerError, type PlayerError } from './errors';
 import {
@@ -374,6 +374,17 @@ export function buildApp(
     return { name, leader, cards, ...(arts ? { arts } : {}) };
   };
 
+  /**
+   * Artes alternativas (AA) são do plano Grumete para cima (com o apoio ligado). Sem o plano, o deck salvo
+   * só guarda as artes que já tinha (`kept`, o deck de antes): as novas, e as de um deck copiado, ficam de fora.
+   */
+  const allowedArts = (req: FastifyRequest, deck: Omit<DeckList, 'id'>, kept?: DeckList['arts']): Omit<DeckList, 'id'> => {
+    if (!deck.arts || !supportEnabled(server.support) || hasSupporterPerk(auth.viewer(req), 'grumete')) return deck;
+    const arts = Object.fromEntries(Object.entries(deck.arts).filter(([id, art]) => kept?.[id] === art));
+    const { arts: _drop, ...rest } = deck;
+    return Object.keys(arts).length ? { ...rest, arts } : rest;
+  };
+
   // Decks incompletos podem ser salvos (rascunho); só decks válidos aparecem para jogar.
   app.post<{ Body: DeckBody }>('/api/decks', { config: { scope: 'decks:write' } }, async (req, reply) => {
     const owner = viewerHash(req);
@@ -392,7 +403,7 @@ export function buildApp(
         });
       }
     }
-    const deck = { id: `u-${randomUUID().slice(0, 8)}`, ...parsed };
+    const deck = { id: `u-${randomUUID().slice(0, 8)}`, ...allowedArts(req, parsed) };
     upsertDeck(db, deck, 'user', owner);
     const stored = getDeck(db, deck.id)!;
     return reply.code(201).send(summarize(stored, cardsFor([stored]), owner));
@@ -425,7 +436,7 @@ export function buildApp(
     }
     const parsed = parseDeckBody(req.body);
     if (isPlayerError(parsed)) return reply.code(400).send(parsed);
-    upsertDeck(db, { id: existing.id, ...parsed }, 'user');
+    upsertDeck(db, { id: existing.id, ...allowedArts(req, parsed, existing.arts) }, 'user');
     const stored = getDeck(db, existing.id)!;
     return summarize(stored, cardsFor([stored]), viewer);
   });

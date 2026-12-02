@@ -159,8 +159,11 @@ export function DeckBuilder({
   const [textModal, setTextModal] = useState<null | 'import' | 'export'>(null);
   /** Carta com o seletor de arte alternativa aberto. */
   const [artPicker, setArtPicker] = useState<CardData | null>(null);
-  /** Artes alternativas (AA) são do plano Grumete (R$ 5) para cima; sem ele, o clique abre o convite para apoiar. */
-  const canAltArt = hasPerk(auth.user, 'grumete');
+  /**
+   * Artes alternativas (AA) são do plano Grumete (R$ 5) para cima; sem ele, o clique abre o convite para apoiar.
+   * Com o apoio desligado no servidor, ficam livres para todos (como as Estatísticas Pro).
+   */
+  const canAltArt = !auth.config?.support || hasPerk(auth.user, 'grumete');
   const [aaLocked, setAaLocked] = useState(false);
   const openArtPicker = (card: CardData) => (canAltArt ? setArtPicker(card) : setAaLocked(true));
   /** Carta aberta em modal (toque longo). */
@@ -602,7 +605,7 @@ export function DeckBuilder({
   };
 
   const duplicate = () => {
-    setDraft((d) => ({ ...d, id: null, kind: 'user', name: t('deck.copyName', { name: d.name }), cards: new Map(d.cards), arts: new Map(d.arts) }));
+    setDraft((d) => ({ ...d, id: null, kind: 'user', name: t('deck.copyName', { name: d.name }), cards: new Map(d.cards), arts: canAltArt ? new Map(d.arts) : new Map() }));
     setDirty(true);
     setNotice(t('deck.copyCreated'));
   };
