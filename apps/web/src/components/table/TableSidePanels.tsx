@@ -1,4 +1,4 @@
-// Os painéis ao lado da mesa no desktop: o treinador da lição, o histórico da transmissão, o painel do Streamer
+// Os painéis ao lado da mesa no desktop: o treinador da lição, o painel do Streamer
 // (histórico, chat de quem assiste, partidas, decklist) e o de quem joga (histórico, a própria decklist, o treinador do bot).
 
 import type { CardData, CardDef } from '@gumgum/engine';
@@ -20,7 +20,6 @@ export function TableSidePanels({
   kind,
   wide,
   tutorial,
-  broadcast,
   streamer,
   playerPanel,
   panel,
@@ -49,7 +48,6 @@ export function TableSidePanels({
   kind: TableKind;
   wide: boolean;
   tutorial?: TableTutorial;
-  broadcast: boolean;
   /** Visão do Streamer; `playerPanel`: quem joga no desktop. */
   streamer: boolean;
   playerPanel: boolean;
@@ -99,11 +97,6 @@ export function TableSidePanels({
           </div>
           {tutorial.coach}
           <CardDetail state={state} uid={detailUid} />
-        </aside>
-      )}
-      {wide && broadcast && (
-        <aside className="side-panel">
-          <LogPanel state={state} />
         </aside>
       )}
       {streamer && panel && (

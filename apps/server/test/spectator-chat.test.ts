@@ -85,7 +85,7 @@ describe('chat de quem assiste', () => {
     // Os jogadores não recebem a conversa de quem assiste.
     for (const p of players) expect(p.events.some((e) => e.event.startsWith('spectatorChat'))).toBe(false);
 
-    // Quem chega no meio recebe a conversa até ali; quem joga a partida (em outra aba) e a tela de transmissão, não.
+    // Quem chega no meio recebe a conversa até ali; quem joga a partida (em outra aba), não.
     const late = client(null);
     const own = client(null, { noSpectatorChat: true });
     room.attach(late.conn);

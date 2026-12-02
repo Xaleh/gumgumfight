@@ -31,7 +31,7 @@ function clipTexts(t: Translate): ClipTexts {
     turn: (n) => t('clip.turn', { n }),
     turnOf: (name) => t('clip.turnOf', { name }),
     mulligan: t('replay.mulligan'),
-    highlight: (kind, name) => t(kind === 'play' ? 'broadcast.played' : kind === 'counter' ? 'broadcast.countered' : 'broadcast.activated', { name }),
+    highlight: (kind, name) => t(kind === 'play' ? 'clip.played' : kind === 'counter' ? 'clip.countered' : 'clip.activated', { name }),
     won: (name) => t('clip.won', { name }),
     attacks: t('clip.attacks'),
     life: t('clip.life'),

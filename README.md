@@ -820,11 +820,12 @@ espectadores seguem para a partida nova.
   verso viram para a frente pelo botão **Ver mão** de cada jogador, ou clicando no leque. Assim um streamer
   combina uma partida entre dois amigos e transmite com as mãos. Os dois jogadores veem o aviso "📡 Mãos liberadas" na
   mesa, e a revanche mantém a escolha. Fora disso, ninguém vê a mão do oponente. O servidor confere o perfil da conta,
-  a partida e recusa para quem está jogando a própria partida. Com as mãos, a mesa chega **atrasada** (ações, relógio, chat, emotes e resultado): o atraso escolhido nas
-  opções do modo transmissão (padrão 3 min, **nunca menos de 1 min**), para a partida poder ir para uma live sem o
+  a partida e recusa para quem está jogando a própria partida. Com as mãos, a mesa chega **atrasada** (ações, relógio, chat, emotes e resultado): o atraso é o que a conta escolhe em
+  **Atraso das mãos**, logo abaixo da caixa **Ver as mãos** em **Assistir partidas** (1, 2, 3, 5 ou 10 min; padrão 3 min,
+  **nunca menos de 1 min**; a troca vale para as partidas abertas dali em diante), para a partida poder ir para uma live sem o
   oponente ver a mão do outro pela transmissão; a mesa mostra o aviso "⏱ N min de atraso". Sem as mãos, ao vivo.
   Exceção: o organizador (ou um admin) pode marcar no torneio **Mãos ao vivo na transmissão**; nas partidas desse
-  torneio vale o atraso escolhido pelo streamer, até nenhum (as mãos saem ao vivo). A decisão é do organizador: serve
+  torneio vale o atraso escolhido pelo streamer, até **Sem atraso** (as mãos saem ao vivo). A decisão é do organizador: serve
   para eventos em que os jogadores não assistem à live durante a partida. Salas privadas continuam com o mínimo de 1 min.
 - **Interagir assistindo:** quem assiste toca numa carta à vista para ampliá-la e ler o efeito (no computador, passar
   o mouse mostra a carta no painel lateral), abre o descarte dos dois jogadores e o histórico, e o botão **Balões** da
@@ -836,23 +837,6 @@ espectadores seguem para a partida nova.
   para ninguém comentar a mão de um para o outro. As mensagens têm até 200 caracteres, com palavrões censurados e o
   mesmo ritmo do chat da partida; quem chega no meio recebe as 50 últimas, e na mesa atrasada (com as mãos) a conversa
   chega com o mesmo atraso da mesa. Nada fica gravado: a conversa é de cada partida e some com a sala.
-- **Modo transmissão (OBS, Streamer, Organizador e Admin):** em **Assistir partidas**, o painel **Modo transmissão** cria um link
-  secreto (`/?transmissao=<chave>`) para colocar no OBS como **Fonte de navegador** (1920 × 1080). A fonte do OBS não
-  tem o login do Google: a chave faz esse papel, só para assistir. Cada partida da lista ganha o botão **📡 Transmitir**,
-  e o campo do código de sala privada também (essas salas não aparecem na lista): a tela de transmissão
-  troca para a partida escolhida sozinha (consulta a escolha a cada 3 s). Opções do painel:
-  - **Atraso** (sem atraso, 1, 2, 3, 5 ou 10 min);
-  - **mãos dos jogadores** nas partidas de torneio e salas privadas liberadas que ele assiste (sempre com pelo menos
-    1 min de atraso, salvo nos torneios com **Mãos ao vivo na transmissão**, em que vale o atraso escolhido, até
-    nenhum; nas outras partidas, a mão do oponente nunca aparece);
-  - **a própria mão** nas partidas que ele joga (a do oponente nunca aparece; vale o atraso escolhido, até nenhum);
-  - **atraso nas partidas de torneio** mesmo sem as mãos (sem essa opção, sem mãos é ao vivo);
-  - **chat dos jogadores** na live.
-
-  A tela não tem menus nem botões, mostra o tipo de partida (ou o torneio), o atraso e quantos assistem, e põe em
-  destaque, grande e por alguns segundos, a carta que acabou de ser jogada, usada no Counter ou que ativou um efeito.
-  Mudar a partida ou uma opção reconecta a tela; na revanche de uma sala privada, ela segue para a partida nova.
-  **Gerar novo link** invalida o anterior; a conta que perde o perfil perde o link.
 - **Transmitir o treino contra o bot:** em **Contra o bot**, quem entrou com o Google pode marcar **Transmitir esta
   partida**. A partida roda no servidor, que joga pelo bot (decidindo só com a visão do bot), e aparece na lista para
   assistir. "Quem começa" e o [estilo do bot](#estilos-do-bot) valem como no treino local; a seed e o desfazer ficam só no treino no navegador. Entra nas
@@ -862,7 +846,7 @@ espectadores seguem para a partida nova.
 ### Perfis (Player, Streamer, Organizador, Admin, Dev)
 
 Cada conta Google tem um perfil (coluna `users.role`): **Player** (padrão: joga e assiste sem ver as mãos),
-**Streamer** (assiste vendo as mãos, com atraso, usa o modo transmissão e troca a logo do playmat), **Organizador** (tudo do Streamer, e cria torneios e gerencia os que criou), **Admin** (tudo
+**Streamer** (assiste vendo as mãos, com atraso, e troca a logo do playmat), **Organizador** (tudo do Streamer, e cria torneios e gerencia os que criou), **Admin** (tudo
 isso, gerencia qualquer torneio, muda os perfis e vê os relatos de partidas em **Administração**, no menu) ou **Dev** (tudo do Admin e as
 funções de desenvolvimento). Sem login, a pessoa assiste como Player.
 
@@ -1766,7 +1750,7 @@ a linha errada contra o servidor), mas só com cartas que existem no repositóri
   navegador grava, como o Safari e o Chrome recente; WebM no Firefox) em tempo real, então a aba precisa ficar aberta;
   **Baixar GIF** sai em 360 × 640, em poucos segundos. Cada ação vira um quadro: a mesa vista por quem assiste
   (Líder, Personagens, Stage, poder, DON!!, Vida, mão e deck em quantidade, topo do descarte), a seta do ataque e a
-  carta jogada, o Counter e o efeito ativado ampliados no meio, como o destaque da tela de transmissão; a carta em
+  carta jogada, o Counter e o efeito ativado ampliados no meio; a carta em
   destaque fica mais tempo na tela. **Nada escondido sai:** os quadros vêm do motor (`clipFrames`, em
   `packages/engine/src/clip.ts`) com a visão de espectador, sem revelar nada nem no fim de jogo (o `.json` do replay
   tem as duas mãos e os dois decks; o vídeo não). Ações que não mudam nada à vista não geram quadro, e o trecho para

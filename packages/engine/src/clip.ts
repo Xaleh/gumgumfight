@@ -3,7 +3,7 @@
 // O trecho sai para as redes, então cada quadro só leva o que um espectador vê: a visão de
 // espectador (`viewFor(…, null)`) com `revealEnd: false`, até no fim de jogo (o replay tem as
 // duas mãos e os dois decks; o vídeo não). Da mão, do deck e da Vida virada para baixo só vão as
-// quantidades. A carta em destaque segue a regra da tela de transmissão (`highlightedCard`).
+// quantidades. A carta em destaque é a de `highlightedCard`.
 
 import { cardImage } from './art';
 import { applyAction, cardDef, getPower } from './engine';
@@ -14,7 +14,7 @@ import { HIDDEN_CARD, identityAliases, viewFor } from './view';
 export type HighlightKind = 'play' | 'counter' | 'activate';
 
 /**
- * A carta que a ação pôs em evidência na tela de transmissão: a que entrou em jogo, foi usada no
+ * A carta que a ação pôs em evidência (o destaque do trecho): a que entrou em jogo, foi usada no
  * Counter ou ativou um efeito. Null se a ação não mostra carta ou se a carta não está à vista em `state`
  * (o estado depois da ação, já na visão de quem assiste).
  */

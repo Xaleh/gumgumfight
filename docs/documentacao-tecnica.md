@@ -164,7 +164,7 @@ gumgumfight/
 │   ├── src/oauth-client-cli.ts  cadastro dos clientes OAuth (npm run oauth:client)
 │   ├── src/decisions/           extrator de decisões dos replays (extract.ts), ajuste de pesos por imitação (tune.ts);
 │   │                            CLIs decisions-cli.ts e decisions-tune-cli.ts (npm run decisions, decisions:tune)
-│   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), broadcast.ts (modo transmissão)
+│   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), hands-delay.ts (atraso de quem vê as mãos)
 │   ├── src/stats/               catalog.ts (tiers, Elo), derive.ts (refaz replay), store.ts (SQL), routes.ts,
 │   │                            global.ts e global-routes.ts (meta global: TCG Matchmaking pela OPTCG Logpose API)
 │   │                            handguess.ts (o deck provável de cada Líder para o bot deduzir a mão do oponente, D2)
@@ -817,7 +817,7 @@ configuração `replayCues` ("Cliques no replay", em `settings.tsx`; também na 
 
 No PC (`wide`, ≥ 1000 px) quem joga escolhe a mesa em Configurações › Layout da mesa, entre **quatro modelos prontos**
 (`boardStyle`, em `settings.tsx`; tipos e medidas em `game/boardLayout.ts`). Não há ajustes por bloco: cada modelo tem
-proporções fixas, conferidas para nenhuma zona sair da tela nem da própria área. Celular, tutorial, transmissão,
+proporções fixas, conferidas para nenhuma zona sair da tela nem da própria área. Celular, tutorial,
 replay embutido e visão do Streamer ficam sempre com a `Board.tsx`.
 
 1. **Clássica** (`classic`, o padrão e a identidade do app): a `Board.tsx` deitada (`[data-landscape]`), cada lado
@@ -874,7 +874,7 @@ O estado da fila mora na raiz do app, não na tela inicial: `MainApp` (`App.tsx`
   Trocar de tela minimiza. Nas telas de mesa (`queueChipInTable`: assistir e replay) não há pílula solta, que
   encostaria nos controles da partida: a busca minimizada é a etiqueta `QueueChip`, dentro do canto da própria mesa
   (na barra do espectador, onde a etiqueta "Assistindo · N" encolhe para "👁 N", ou sob o botão do menu no replay).
-  Como a mesa também é usada fora do app principal (transmissão, replay embutido), a etiqueta lê o contexto sem
+  Como a mesa também é usada fora do app principal (replay embutido), a etiqueta lê o contexto sem
   exigir o provedor. A forma da busca (`view`) mora no `MainApp` e vai no mesmo contexto.
 - **Quais telas mantêm a fila** (`queueScreens.ts`, `queuePolicy`): `keep` nas telas de navegar (`menu`, `stats`,
   `profile`, `learn`, `tournaments`, `watch-list`, `watch` e `game` em modo replay); `leave` em `online` e
@@ -1016,9 +1016,8 @@ baixadas quando tocam) + `public/`.
 | `card_official_images`, `card_official_checks` | `(card_id, variant, region)`, `(region, series)` | Impressões vistas nas listas oficiais da Bandai (`image_url`, `lang`, `label`) e quando cada série foi consultada | `fillOfficialImages` (`card-cdn/official.ts`) |
 | `card_local_images` | `object_key` | Imagens que vieram por fora (`--images-from`): `card_id`, `art_id`, `lang`, `hash`, `main` (1 = impressão base), `label`, `content_type`, `bytes`. Reaplicadas nas cartas em toda rodada da CDN | `importLocalImages` / `applyLocalImages` (`card-cdn/local.ts`) |
 | `decks` | `id` (`st01-luffy`, `u-xxxxxxxx`) | `name`, `leader`, **`cards` (JSON `[{id,count}]`)**, `kind` (`builtin`/`user`), `owner_hash`, `updated_at` | seed (builtin), `POST/PUT /api/decks` |
-| `users` | `id` (`u-` + 12 hex) | `google_sub` (único), `email`, `name`, `picture`, `role` (`player/streamer/organizer/admin/dev`), `playmat_logo` + `playmat_logo_type` + `playmat_logo_at` (logo de quem transmite no playmat; a versão em ms entra no endereço), `created_at`, `last_login_at` | login Google, admin |
+| `users` | `id` (`u-` + 12 hex) | `google_sub` (único), `email`, `name`, `picture`, `role` (`player/streamer/organizer/admin/dev`), `playmat_logo` + `playmat_logo_type` + `playmat_logo_at` (logo de quem transmite no playmat; a versão em ms entra no endereço), `hands_delay_s` (atraso de quem vê as mãos, 0–600; null = 3 min), `created_at`, `last_login_at` | login Google, admin |
 | `sessions` | `token_hash` | `user_id`, `created_at`, `expires_at` (60 dias) | login/logout |
-| `broadcasts` | `user_id` | `key` (único: segredo do link do OBS, guardado como está para o streamer copiar de novo), `room_id` (partida na transmissão), opções `delay_s` (0–600), `hands_players`, `hands_own`, `delay_tournaments`, `chat` (0/1), `rev` (sobe a cada troca), `updated_at` | `/api/broadcast/*` |
 | `players` | `id` (`p-` + 12 hex) | `owner_hash` (único: `sha256(navegador)` ou `user:<id>`), `name` (público, "Pirata XXXX"), `bounty` (Beries), `ranked_games` | primeira partida/consulta, ranqueada, `PUT /api/players/me` |
 | `player_profiles` | `player_id` (FK `players`, `ON DELETE CASCADE`) | Perfil público: `visible`, `leaders`, `matches`, `replays` (0/1), `decks` (JSON com até 6 ids de decks do próprio jogador), `updated_at`. Sem linha = os padrões (visível, com Líderes e partidas, sem replays e sem decks) | `PUT /api/players/me/profile` |
 | `deck_lists` | `hash` (16 hex) | `leader`, `cards` (JSON) — lista **exata** e imutável usada numa partida ou salva como versão de um deck | gravação de partida, `upsertDeck` |
@@ -1324,7 +1323,7 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   desconhecido) e confere assinatura, `iss`, `aud = GOOGLE_CLIENT_ID`, `exp`/`iat` (tolerância 60 s), `sub`.
 - **Sessão**: cookie `gg_session` (`HttpOnly; SameSite=Lax; Path=/; Secure` em HTTPS), 60 dias; no banco só
   `sha256(token)`. Login apaga a sessão anterior e as expiradas.
-- **Perfis** (`users.role`): `player`, `streamer` (vê mãos ao assistir, com atraso, usa o modo transmissão e troca a logo do playmat), `organizer` (tudo do `streamer`, e cria/gerencia torneios), `admin`
+- **Perfis** (`users.role`): `player`, `streamer` (vê mãos ao assistir, com atraso, e troca a logo do playmat), `organizer` (tudo do `streamer`, e cria/gerencia torneios), `admin`
   (gerencia tudo, muda perfis), `dev` (admin + telas de desenvolvimento). `ADMIN_EMAILS` promove a admin no login com
   e-mail verificado. **Judge** não é perfil da conta: é um papel por torneio (`tournament_judges`, seção 12).
 - **Migração do navegador para a conta** (`claimBrowserData`): no primeiro login, decks `user` do `owner_hash` do
@@ -1620,9 +1619,9 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
   ou sala privada com `RoomData.showHands`, marcado por quem criou em `POST /api/online/rooms {showHands}` e mantido na
   revanche): `extra` = as duas mãos + a carta da Vida sendo olhada. Recusado (403) fora disso (`handsTournamentOnly`) e
   para quem joga a própria partida. A `Room` também garante a regra: sem `handsAllowed`, `hands` é ignorado ao
-  conectar e nunca entra no `extra`. `room.handsAllowed` (e `handsAllowed` na lista) avisa jogadores e espectadores. Decks e Vida virada continuam escondidos. O atraso é o `delay_s` da conta (padrão 3 min),
+  conectar e nunca entra no `extra`. `room.handsAllowed` (e `handsAllowed` na lista) avisa jogadores e espectadores. Decks e Vida virada continuam escondidos. O atraso é o `hands_delay_s` da conta (padrão 3 min),
   nunca abaixo de `Room.minHandsDelay` (1 min; 0 em torneio com `live_hands`, ver abaixo).
-- **Mesa atrasada** (`Connection.delay`, ms; `lateDelay` aplica as regras: jogadores sempre ao vivo, quem vê as duas
+- **Mesa atrasada** (`Connection.delay`, ms; `lateDelay` aplica as regras: jogadores e quem assiste sem as mãos sempre ao vivo, quem vê as duas
   mãos nunca abaixo de `MIN_HANDS_DELAY_MS` = 1 min, teto `MAX_DELAY_MS` = 10 min): a partida pode estar numa live, e
   o oponente não pode ver a mão do outro pela transmissão. **Mãos ao vivo** (`tournaments.live_hands`, opção do
   organizador no formulário do torneio, copiada para `RoomTournament.liveHands` ao abrir cada sala; `Room.handsLive`
@@ -1639,19 +1638,11 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
   o atraso (0 ao vivo). As mãos dos dois só saem da mesa atrasada. Sala gravada sem `timeline` (de antes do campo, ou
   com as ações refeitas por uma versão nova do motor): as ações contam como feitas na hora em que a sala foi refeita,
   então a mesa atrasada nunca mostra o presente antes da hora.
-- **Visão do streamer que joga** (`Connection.as`): a conexão de espectador recebe `viewFor` do assento dele (a mão
-  dele, nunca a do oponente) e `room.pov` = esse assento, para a mesa pôr a mão dele embaixo.
-- **Modo transmissão** (`online/broadcast.ts`, tabela `broadcasts`): `POST /api/broadcast/key` gera a chave
-  (24 bytes, base64url); `PUT /api/broadcast/room` escolhe a partida (a lista "Assistir");
-  `PUT /api/broadcast/settings` grava as opções. A tela `/?transmissao=<chave>` (componente `Broadcast`) consulta
-  `GET /api/broadcast/:key` a cada 3 s e abre o canal com `k=<chave>`; o servidor decide o que a conexão vê
-  (`broadcastView`): partida de outros com `handsAllowed` → as duas mãos (`handsPlayers`, atraso ≥ 1 min, ou o
-  escolhido, até 0, em torneio com `handsLive`) ou a pública; outras partidas de outros → sempre a pública; partida dele →
-  `as` (`handsOwn`, o atraso escolhido, até 0) ou a pública; sem mãos, ao vivo, exceto torneio com
-  `delayTournaments`. A tela só reconecta quando `rev` muda (outra partida ou outra opção), então segue a revanche no
-  ritmo da mesa atrasada sem voltar para a sala velha. O perfil do dono é conferido a cada pedido. A mesa em modo
-  transmissão (`Table` com `broadcast`) esconde menus, botões e avisos de erro, esconde o chat se `chat` estiver
-  desligado e mostra `PlayHighlight`: a carta de `playCard`, `counter` ou `activate`, grande, por 2,8 s.
+- **Atraso das mãos** (`online/hands-delay.ts`, `users.hands_delay_s`): quem vê as mãos escolhe o atraso da própria
+  mesa na tela "Assistir" (`GET`/`PUT /api/online/hands-delay { delayS }`, de 0 a 600 s; sem escolha, 3 min). A rota
+  `/watch?hands=1` lê o valor ao abrir o canal (`handsDelayFor`), então a troca vale para as mesas abertas dali em
+  diante. O modo transmissão (um link secreto com a mesa pronta para a fonte de navegador do OBS) foi aposentado: quem
+  transmite compartilha a tela do app. A migração leva o `delay_s` da tabela `broadcasts` para a conta e apaga a tabela.
 - **Logo de quem transmite no playmat** (mesa lateral da visão do Streamer): o centro do playmat mostra a logo do
   Uai Uai no Mi (`.lat-center::before`). Os perfis Streamer, Organizador, Admin e Dev trocam por uma logo própria no menu da
   partida (Playmat → Logo no playmat, `PlaymatLogoField` em `table/TableMenu.tsx`): o navegador reduz a imagem
@@ -1666,7 +1657,7 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
   mensagem): uma conversa só entre os espectadores da sala. Ler é de qualquer espectador, pelo canal `/watch`; escrever
   pede a conta (401 `loginRequired`), e o nome é o do perfil público (`ensurePlayer`), com a mini logo do bando da hora.
   **Os assentos nunca recebem** os eventos `spectatorChat*` (`Room.hears`), nem a conexão de espectador da conta que
-  joga a sala ou a tela de transmissão (`Connection.noSpectatorChat`, marcado na rota `/watch`); a conta que joga
+  joga a sala (`Connection.noSpectatorChat`, marcado na rota `/watch`); a conta que joga
   também não escreve (403 `spectatorChatOwnMatch`). Motivo: quem assiste vendo as mãos comentaria a mão de um para o
   outro. O texto e o ritmo são os de `online/chat-rules.ts` (até `SPECTATOR_CHAT_MAX_LENGTH` = 200, por conta e por
   sala). A sala guarda as últimas `SPECTATOR_CHAT_HISTORY` (50) mensagens em memória (`spectatorLog`, nada no banco) e
@@ -1780,8 +1771,7 @@ Qualquer um que cria torneios (Organizador, Admin ou apoiador pela cota) pode ma
   confere o código (comparação em tempo constante). Rota nova de torneio já nasce fechada.
 - **Onde ele não aparece**: `GET /api/tournaments` (só para quem o vê), o painel do meta (`listFinished`/`listOpen`),
   a lista "Assistir" (`RoomTournament.private` tira a sala de `lobby.live`), as rotas de espectador pelo id da sala
-  (`mayWatch`, em `online/routes.ts`: resumo, SSE, decks, chat de quem assiste e a tela de transmissão, que vale pela
-  conta de quem transmite), as estatísticas (as partidas são gravadas com `match_seats.listed = 0`, como as do Livre)
+  (`mayWatch`, em `online/routes.ts`: resumo, SSE, decks e chat de quem assiste), as estatísticas (as partidas são gravadas com `match_seats.listed = 0`, como as do Livre)
   e o perfil público dos jogadores (`NOT_LIVE_TOURNAMENT`, em `profiles/store.ts`). Quem tem o convite assiste às mesas
   pela página do torneio.
 - **Ligas**: são públicas, então um torneio privado não entra em liga (`leaguePrivateTournament`), um torneio de liga
@@ -2649,10 +2639,9 @@ Quem chama, na coluna da direita:
 | POST | `/api/online/rooms/:id/spectator-chat` | Mensagem no chat de quem assiste (`{ text }`, censurado; os jogadores da sala não escrevem nem leem) | Sessão |
 | GET | `/api/online/rooms/:id/replay` | Replay completo da sala (depois do fim; nunca de torneio) | Pública |
 | GET | `/api/online/live` · `/api/online/watch/:code` · `/api/online/rooms/:id` | Partidas para assistir; sala privada pelo código; resumo de uma sala | Pública |
-| GET | `/api/online/rooms/:id/watch?hands=1` · `?k=` · `?judge=1` | Canal SSE do espectador (`hands`: mesa atrasada com as mãos; `k`: tela de transmissão; `judge`: o Judge vê as mãos ao vivo) | Pública; `hands`: Streamer; `k`: chave; `judge`: Judge |
+| GET | `/api/online/rooms/:id/watch?hands=1` · `?judge=1` | Canal SSE do espectador (`hands`: mesa atrasada com as mãos; `judge`: o Judge vê as mãos ao vivo) | Pública; `hands`: Streamer; `judge`: Judge |
 | GET | `/api/online/rooms/:id/decks` | Decks dos jogadores de uma sala (painel de quem transmite) | Streamer |
-| GET · POST · PUT | `/api/broadcast`, `/api/broadcast/key`, `/api/broadcast/room`, `/api/broadcast/settings` | Modo transmissão: link do OBS, partida escolhida e opções | Streamer |
-| GET | `/api/broadcast/:key` | O que a tela de transmissão mostra (a chave faz as vezes do login) | Chave |
+| GET · PUT | `/api/online/hands-delay` | Atraso com que a conta assiste vendo as mãos (`{ delayS }`, 0–600 s) | Streamer |
 | GET | `/api/tournaments` · `/api/tournaments/:id` · `/api/tournaments/:id/lobby` | Torneios, detalhe e lobby (o que quem pede pode fazer vem na resposta) | Pública |
 | GET | `/api/tournaments/me` | Torneios em que a conta está em jogo agora | Sessão |
 | GET · POST · DELETE | `/api/tournaments/:id/chat` · `/chat/:messageId` | Chat do lobby: lê (qualquer pessoa; no torneio com ingresso, quem abre o lobby); escreve `{ text }` (inscrito, Judge ou organizador); apaga (o autor, um Judge ou o organizador) | Pública · Sessão |

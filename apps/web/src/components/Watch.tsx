@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type BroadcastInfo, type BroadcastSettings, broadcastUrl, type LiveRoom, modeLabel, ROLE_LABEL, type WatchTarget } from '../api';
+import { api, type HandsDelay, type LiveRoom, modeLabel, ROLE_LABEL, type WatchTarget } from '../api';
 import { useAuth } from '../auth';
 import { useT } from '../i18n';
 import { poll } from '../poll';
@@ -8,6 +8,8 @@ import { QUEUE_LABEL, tierName } from './Online';
 import { PageMenu } from './AppShell';
 
 const HANDS_PREF = 'gumgum.watchHands';
+/** Atrasos oferecidos a quem vê as mãos (s); 0 = ao vivo, só onde o organizador liberou as mãos ao vivo. */
+const DELAYS = [0, 60, 120, 180, 300, 600];
 
 function savedHands(): boolean {
   try {
@@ -26,8 +28,8 @@ export function Watch({ onExit, onWatch }: { onExit: () => void; onWatch: (t: Wa
   const [hands, setHands] = useState(savedHands);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  /** Modo transmissão (quem vê as mãos): o link do OBS e a partida na live. */
-  const [broadcast, setBroadcast] = useState<BroadcastInfo | null>(null);
+  /** Atraso da mesa de quem vê as mãos (só para quem tem o perfil). */
+  const [delay, setDelay] = useState<HandsDelay | null>(null);
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
   // A lista muda sozinha (partidas começam e terminam): atualiza a cada 5 s (ver `poll`).
@@ -54,8 +56,8 @@ export function Watch({ onExit, onWatch }: { onExit: () => void; onWatch: (t: Wa
     };
   }, [user?.id]);
   useEffect(() => {
-    if (!canHands) return setBroadcast(null);
-    api.broadcast.mine().then(setBroadcast, fail);
+    if (!canHands) return setDelay(null);
+    api.online.handsDelay().then(setDelay, fail);
   }, [canHands, user?.id]);
 
   const toggleHands = (on: boolean) => {
@@ -68,20 +70,18 @@ export function Watch({ onExit, onWatch }: { onExit: () => void; onWatch: (t: Wa
   };
   // As mãos só aparecem no torneio e nas salas privadas liberadas, e nunca na própria partida.
   const watch = (r: Pick<LiveRoom, 'id' | 'mine' | 'handsAllowed'>) => onWatch({ roomId: r.id, hands: canHands && hands && !r.mine && Boolean(r.handsAllowed) });
-  /** Manda a partida para a tela de transmissão (o que ela mostra sai das opções do painel). */
-  const transmit = (r: LiveRoom | null) => {
+  const chooseDelay = (delayS: number) => {
     setError(null);
-    api.broadcast.choose(r?.id ?? null).then(setBroadcast, fail);
+    setDelay((d) => (d ? { ...d, delayS } : d));
+    api.online.setHandsDelay(delayS).then(setDelay, fail);
   };
-  const onAir = broadcast?.key ? broadcast.roomId : null;
+  const minutes = (sec: number) => Math.round((sec / 60) * 10) / 10;
 
-  /** Sala privada pelo código: assistir ou mandar para a transmissão. */
-  const byCode = async (send = false) => {
+  /** Sala privada pelo código. */
+  const byCode = async () => {
     setError(null);
     try {
-      const room = await api.online.byCode(code);
-      if (send) transmit(room);
-      else watch(room);
+      watch(await api.online.byCode(code));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -108,38 +108,27 @@ export function Watch({ onExit, onWatch }: { onExit: () => void; onWatch: (t: Wa
           <p className="muted small">{t('watch.noHandsHint')}</p>
         )}
 
-        {broadcast && (
-          <BroadcastPanel
-            info={broadcast}
-            onAir={rooms?.find((r) => r.id === onAir) ?? null}
-            onNewKey={() => {
-              if (broadcast.key && !window.confirm(t('broadcast.newKeyConfirm'))) return;
-              api.broadcast.newKey().then(setBroadcast, fail);
-            }}
-            onClear={() => transmit(null)}
-            onSettings={(s) => {
-              setBroadcast({ ...broadcast, ...s });
-              api.broadcast.settings(s).then(setBroadcast, fail);
-            }}
-          />
+        {delay && (
+          <label className="watch-delay">
+            {t('watch.handsDelay')}{' '}
+            <select value={delay.delayS} onChange={(e) => chooseDelay(Number(e.target.value))}>
+              {[...new Set([...DELAYS, delay.delayS])]
+                .sort((a, b) => a - b)
+                .map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec ? t('watch.delayMin', { n: minutes(sec) }) : t('watch.delayNone')}
+                  </option>
+                ))}
+            </select>
+            <span className="muted small"> {t('watch.handsDelayHint', { n: minutes(delay.minDelayS) })}</span>
+          </label>
         )}
 
         <div className="watch-list">
           {rooms === null && !error && <p className="muted">{t('common.loading')}</p>}
           {rooms?.length === 0 && <p className="muted">{t('watch.empty')}</p>}
           {rooms?.map((r) => (
-            <div key={r.id} className={['watch-room-row', onAir === r.id ? 'on-air' : ''].join(' ')}>
-              <LiveRoomRow room={r} onClick={() => watch(r)} />
-              {broadcast?.key && (
-                <button
-                  className={['btn', 'small', 'broadcast-btn', onAir === r.id ? 'primary' : ''].join(' ')}
-                  onClick={() => transmit(onAir === r.id ? null : r)}
-                  title={onAir === r.id ? t('broadcast.onAirTitle') : t('broadcast.transmitTitle')}
-                >
-                  {onAir === r.id ? t('broadcast.onAir') : t('broadcast.transmit')}
-                </button>
-              )}
-            </div>
+            <LiveRoomRow key={r.id} room={r} onClick={() => watch(r)} />
           ))}
         </div>
 
@@ -157,11 +146,6 @@ export function Watch({ onExit, onWatch }: { onExit: () => void; onWatch: (t: Wa
             <button className="btn" disabled={code.length !== 6} onClick={() => void byCode()}>
               {t('watch.watch')}
             </button>
-            {broadcast?.key && (
-              <button className="btn" disabled={code.length !== 6} onClick={() => void byCode(true)} title={t('broadcast.transmitTitle')}>
-                {t('broadcast.transmit')}
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -210,117 +194,3 @@ export function LiveRoomRow({ room: r, onClick, short, current }: { room: LiveRo
   );
 }
 
-/** Atrasos oferecidos (s); 0 = ao vivo onde o atraso não é obrigatório. */
-const DELAYS = [0, 60, 120, 180, 300, 600];
-
-/** O que a live mostra numa partida (como o servidor decide em `broadcastView`) e com quanto atraso (s). */
-export function broadcastShows(s: BroadcastInfo, room: Pick<LiveRoom, 'mine' | 'queue' | 'handsAllowed' | 'handsLive'>): { what: 'players' | 'own' | 'none'; delayS: number } {
-  const plain = room.queue === 'tournament' && s.delayTournaments ? s.delayS : 0;
-  if (room.mine) return s.handsOwn ? { what: 'own', delayS: s.delayS } : { what: 'none', delayS: plain };
-  // Torneio com mãos ao vivo: vale o atraso escolhido, até nenhum; fora disso, nunca abaixo do mínimo.
-  if (s.handsPlayers && room.handsAllowed) return { what: 'players', delayS: room.handsLive ? s.delayS : Math.max(s.minHandsDelayS, s.delayS) };
-  return { what: 'none', delayS: plain };
-}
-
-const SHOWS_LABEL = { players: 'broadcast.showsPlayers', own: 'broadcast.showsOwn', none: 'broadcast.showsNone' } as const;
-
-/** Painel do modo transmissão: o link para a fonte de navegador do OBS, a partida na live e as opções. */
-function BroadcastPanel({
-  info,
-  onAir,
-  onNewKey,
-  onClear,
-  onSettings,
-}: {
-  info: BroadcastInfo;
-  /** A partida na transmissão, se ainda está na lista. */
-  onAir: LiveRoom | null;
-  onNewKey: () => void;
-  onClear: () => void;
-  onSettings: (s: Partial<BroadcastSettings>) => void;
-}) {
-  const t = useT();
-  const [copied, setCopied] = useState(false);
-  const url = info.key ? broadcastUrl(info.key) : '';
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* sem acesso à área de transferência: o campo fica selecionado para copiar à mão */
-    }
-  };
-  const delayText = (sec: number) => (sec ? t('broadcast.delayMin', { n: Math.round((sec / 60) * 10) / 10 }) : t('broadcast.delayLive'));
-  const shows = onAir ? broadcastShows(info, onAir) : null;
-  const flag = (key: 'handsPlayers' | 'handsOwn' | 'delayTournaments' | 'chat', label: string, hint?: string) => (
-    <label className="check">
-      <input type="checkbox" checked={info[key]} onChange={(e) => onSettings({ [key]: e.target.checked })} /> {label}
-      {hint && <span className="muted small"> {hint}</span>}
-    </label>
-  );
-  return (
-    <section className="broadcast-panel">
-      <h3>{t('broadcast.title')}</h3>
-      {!info.key ? (
-        <>
-          <p className="muted small">{t('broadcast.intro')}</p>
-          <button className="btn primary" onClick={onNewKey}>
-            {t('broadcast.createLink')}
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="muted small">{t('broadcast.obsHint')}</p>
-          <div className="join-row">
-            <input className="broadcast-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t('broadcast.linkLabel')} />
-            <button className="btn" onClick={copy}>
-              {copied ? t('broadcast.copied') : t('broadcast.copy')}
-            </button>
-          </div>
-          <p className="small">
-            {info.roomId ? (
-              <>
-                <b>{t('broadcast.nowOnAir')}</b>{' '}
-                {onAir ? onAir.players.map((p) => p.name).join(` ${t('watch.vs')} `) : t('broadcast.onAirEnded')}
-                {shows && ` · ${t(SHOWS_LABEL[shows.what])} · ${delayText(shows.delayS)}`}
-              </>
-            ) : (
-              <span className="muted">{t('broadcast.nothingOnAir')}</span>
-            )}
-          </p>
-
-          <div className="broadcast-settings">
-            <label className="broadcast-delay">
-              {t('broadcast.delay')}{' '}
-              <select value={info.delayS} onChange={(e) => onSettings({ delayS: Number(e.target.value) })}>
-                {[...new Set([...DELAYS, info.delayS])]
-                  .sort((a, b) => a - b)
-                  .map((sec) => (
-                    <option key={sec} value={sec}>
-                      {sec ? t('broadcast.delayMin', { n: Math.round((sec / 60) * 10) / 10 }) : t('broadcast.delayNone')}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            {flag('handsPlayers', t('broadcast.handsPlayers'), t('broadcast.handsPlayersHint', { n: Math.round(info.minHandsDelayS / 60) }))}
-            {flag('handsOwn', t('broadcast.handsOwn'), t('broadcast.handsOwnHint'))}
-            {flag('delayTournaments', t('broadcast.delayTournaments'))}
-            {flag('chat', t('broadcast.chat'))}
-          </div>
-
-          <div className="btn-row">
-            {info.roomId && (
-              <button className="btn small" onClick={onClear}>
-                {t('broadcast.clear')}
-              </button>
-            )}
-            <button className="btn small" onClick={onNewKey}>
-              {t('broadcast.newKey')}
-            </button>
-          </div>
-        </>
-      )}
-    </section>
-  );
-}

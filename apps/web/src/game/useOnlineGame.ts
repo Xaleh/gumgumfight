@@ -117,7 +117,6 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
   const seat = { roomId: target.roomId, token: 'token' in target ? target.token : '' };
   const watching = !('token' in target);
   const hands = 'hands' in target && target.hands;
-  const key = 'key' in target ? target.key : undefined;
   /** Judge do torneio: vê as duas mãos ao vivo e tem o painel de Judge. */
   const judge = 'judge' in target && Boolean(target.judge);
   const [state, setState] = useState<GameState | null>(null);
@@ -185,7 +184,7 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
       if (stopped) return;
       es?.close();
       seen();
-      es = new EventSource(watching ? api.online.watchUrl(seat.roomId, hands, key, judge) : api.online.eventsUrl(seat.roomId, seat.token));
+      es = new EventSource(watching ? api.online.watchUrl(seat.roomId, hands, judge) : api.online.eventsUrl(seat.roomId, seat.token));
       es.onopen = () => {
         seen();
         setConn('open');
@@ -283,7 +282,7 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
               await api.online.room(seat.roomId);
               // A sala existe: o canal pode ter sido recusado (sem permissão para ver as mãos, lotado).
               const ctrl = new AbortController();
-              const res = await fetch(api.online.watchUrl(seat.roomId, hands, key, judge), { signal: ctrl.signal });
+              const res = await fetch(api.online.watchUrl(seat.roomId, hands, judge), { signal: ctrl.signal });
               const refused = res.ok ? null : ((await res.json().catch(() => null)) as { error?: string; errorCode?: string } | null);
               ctrl.abort();
               if (refused && (res.status === 403 || res.status === 429)) {
@@ -321,7 +320,7 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
       clearInterval(watchdog);
       es?.close();
     };
-  }, [seat.roomId, seat.token, watching, hands, key, judge]);
+  }, [seat.roomId, seat.token, watching, hands, judge]);
 
   // App fora da tela (outro app, tela bloqueada): a sala passa a avisar a vez por notificação.
   useEffect(() => {

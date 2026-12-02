@@ -174,10 +174,10 @@ describe('torneio privado', () => {
     }
     expect((await req(app, 'GET', `/api/online/rooms/${room.id}`, guest)).statusCode).toBe(200);
     expect((await req(app, 'POST', `/api/online/rooms/${room.id}/spectator-chat`, guest, { text: 'boa partida' })).statusCode).toBe(201);
-    // Quem transmite sem convite não põe a mesa na tela de transmissão.
+    // Quem transmite sem convite não assiste à mesa, nem pedindo as mãos.
     const streamer = login(db, { role: 'streamer' });
-    await req(app, 'POST', '/api/broadcast/key', streamer);
-    expect((await req(app, 'PUT', '/api/broadcast/room', streamer, { roomId: room.id })).statusCode).toBe(404);
+    expect((await req(app, 'GET', `/api/online/rooms/${room.id}/watch?hands=1`, streamer)).statusCode).toBe(404);
+    expect((await req(app, 'GET', `/api/online/rooms/${room.id}/decks`, streamer)).statusCode).toBe(404);
 
     // Com o torneio em andamento, quem está jogando não sai pela lista de convidados (sai pela desistência).
     const playing = await req(app, 'DELETE', `/api/tournaments/${t.id}/invites/${a.id}`, org);

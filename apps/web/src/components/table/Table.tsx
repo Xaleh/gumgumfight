@@ -1,5 +1,5 @@
 // A mesa da partida: o componente `Table`, que as telas de entrada (../GameScreen.tsx) abrem para a partida contra o
-// bot, online, o replay, quem assiste, a transmissão e as lições do tutorial.
+// bot, online, o replay, quem assiste e as lições do tutorial.
 
 import type { CrewBadge as CrewBadgeInfo } from '../../api';
 import { TableCrews } from '../CrewBadge';
@@ -48,11 +48,9 @@ import { GameResult } from '../GameResult';
 import { Icon } from '../Icons';
 import { useBoardMotion } from '../Motion';
 import { ReplayBar } from '../ReplayBar';
-import { PlayHighlight } from '../PlayHighlight';
 import { ReplayCue } from '../ReplayCue';
 import { ReportModal } from '../ReportModal';
 import {
-  BroadcastTag,
   ChatBar,
   ChatBubbles,
   HandsSharedTag,
@@ -80,7 +78,7 @@ import { useOpenHands } from './useOpenHands';
 import { useTableGestures } from './useTableGestures';
 import { useTableNotices } from './useTableNotices';
 import { useTableShortcuts } from './useTableShortcuts';
-import type { TableBroadcast, TableEmbed, TableGame, TableKind, TableTutorial } from '../GameScreen';
+import type { TableEmbed, TableGame, TableKind, TableTutorial } from '../GameScreen';
 
 /** Decklist de um jogador no fim da partida: desenhada em canvas, fora do bundle principal (junto com o kit de divulgação). */
 const MatchDeck = lazy(() => import('../MatchDeck'));
@@ -97,7 +95,6 @@ export function Table({
   onRematch,
   rematchLabel,
   spectator,
-  broadcast,
   startNotice,
   tutorial,
   matchId,
@@ -129,8 +126,6 @@ export function Table({
     roomId?: string;
     onSwitchRoom?: (room: LiveRoom) => void;
   };
-  /** Tela de transmissão (fonte do OBS): sem menus nem botões, com o destaque da carta jogada. */
-  broadcast?: TableBroadcast;
   /** Aviso na mesa ao começar (some sozinho em 10 s). */
   startNotice?: string;
   /** Lição do tutorial: treinador, destaques e menos controles (sem Auto, desfazer, replay). */
@@ -152,7 +147,7 @@ export function Table({
   const { state, dispatch, human } = game;
   const t = useT();
   const tryT = useTryT();
-  const { notice, setNotice, reveals, setReveals } = useTableNotices({ game, tryT, startNotice, tutorial: Boolean(tutorial), broadcast: Boolean(broadcast), spectator });
+  const { notice, setNotice, reveals, setReveals } = useTableNotices({ game, tryT, startNotice, tutorial: Boolean(tutorial), spectator });
   const isOnline = kind === 'online';
   const watching = Boolean(spectator);
   // Partida de torneio: "voltar" leva para a página do torneio.
@@ -174,7 +169,7 @@ export function Table({
    * lateral, o histórico junto do menu e as mãos em leques de verso, viradas só por quem pode vê-las.
    */
   // O replay embutido com `layout=` usa a mesma visão (em pé ou lateral, conforme o link).
-  const streamer = (watching || Boolean(embed?.layout)) && !broadcast && wide;
+  const streamer = (watching || Boolean(embed?.layout)) && wide;
   const { quickCounter: quickCounterOn, confirmActions, donQuickPick, shortcuts, animations, replayCues, coachTips, locale, streamerLayout, streamerPlaymat, sidePanel, showImages, boardStyle, update: updateSettings } = useSettings();
   /**
    * "Confirmar ações" desligado: a escolha de alvos sai assim que estiver completa (sem o botão "Confirmar") e o
@@ -182,8 +177,8 @@ export function Table({
    */
   const quickChoice = !confirmActions && !tutorial;
   const quickCounter = quickCounterOn || quickChoice;
-  /** Atalhos de teclado (ver `onShortcut`). No tutorial as lições descrevem os toques; na transmissão ninguém joga. */
-  const shortcutsOn = shortcuts && !tutorial && !broadcast;
+  /** Atalhos de teclado (ver `onShortcut`). No tutorial as lições descrevem os toques. */
+  const shortcutsOn = shortcuts && !tutorial;
   /** Visão do Streamer: a mesa lateral (jogadores à esquerda e à direita, vista de cima) é o padrão; o menu troca para a mesa em pé. */
   const lateral = streamer && (embed?.layout ? embed.layout === 'lateral' : streamerLayout === 'lateral');
   /** Visão do Streamer: quem assiste pode pedir as mãos ao servidor ("Ver mãos"), ou elas já vêm (no replay, as duas). */
@@ -193,9 +188,9 @@ export function Table({
   const bare = Boolean(embed?.bare);
   /**
    * Quem joga no desktop escolhe a mesa em Configurações › Layout da mesa: a padrão ou um dos três modelos da
-   * mesa em pé (`upright`). Streamer, transmissão, tutorial e replay embutido ficam sempre com a padrão.
+   * mesa em pé (`upright`). Streamer, tutorial e replay embutido ficam sempre com a padrão.
    */
-  const layoutChoice = wide && !streamer && !broadcast && !tutorial && !embed;
+  const layoutChoice = wide && !streamer && !tutorial && !embed;
   const upright = layoutChoice ? uprightModel(boardStyle) : null;
   // Só a opção do app decide: muitos celulares ligam "reduzir movimento" sozinhos
   // (economia de bateria) e as animações e os dados sumiriam sem o jogador saber por quê.
@@ -257,7 +252,7 @@ export function Table({
    * Quem joga, no desktop: o painel lateral com o histórico e a própria decklist, que dá para esconder
    * para jogar com a mesa na tela toda (a escolha vale para as próximas partidas).
    */
-  const playerPanel = wide && !tutorial && !broadcast && !streamer;
+  const playerPanel = wide && !tutorial && !streamer;
   /** O deck de quem joga, para a decklist do painel: online vem da sala (pelo token); no navegador, da configuração. */
   const loadOwnDeck = human === null || tutorial ? undefined : online ? (watching ? undefined : online.loadMyDeck) : ownDeck;
   /**
@@ -290,7 +285,7 @@ export function Table({
   /** Decklist aberta no resumo do fim (o jogador cujo deck aparece). */
   const [deckOf, setDeckOf] = useState<PlayerId | null>(null);
   const recorded = isOnline ? (online?.room?.result?.matchId ?? null) : (matchId ?? null);
-  const reportMatch = human !== null && !watching && !tutorial && !broadcast && kind !== 'replay' && !sandbox ? recorded : null;
+  const reportMatch = human !== null && !watching && !tutorial && kind !== 'replay' && !sandbox ? recorded : null;
   // Bot do Time: a nota e as marcações, para quem é do Time, numa partida contra o bot (no navegador ou na sala do servidor).
   const botMatch = kind === 'bot' || online?.room?.queue === 'bot';
   const effectiveBotLevel: BotLevel | undefined = isOnline ? online?.room?.botLevel : botLevel;
@@ -318,10 +313,10 @@ export function Table({
   }, [sheet, shownPanel, state.log.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const logNew = sheet === 'log' || shownPanel === 'log' ? 0 : Math.max(0, state.log.length - logSeen);
   /**
-   * Chat de quem assiste (fora da tela de transmissão): uma aba do painel lateral no desktop e uma folha no celular,
+   * Chat de quem assiste: uma aba do painel lateral no desktop e uma folha no celular,
    * com a conta das mensagens que chegaram com ele fechado.
    */
-  const spectatorChat = watching && !broadcast ? online : undefined;
+  const spectatorChat = watching ? online : undefined;
   const chatNew = useSpectatorChatUnread(spectatorChat, sheet === 'chat' || shownPanel === 'chat');
   const chatBadge = chatNew > 0 && (
     <span className="corner-badge" aria-label={t('spectatorChat.unread', { n: chatNew })}>
@@ -354,7 +349,7 @@ export function Table({
     human !== null && !game.auto && !pending && state.activePlayer === human && state.phase === 'main' && !state.stack.length;
   const acting = actingPlayer(state);
   // Espectador com a visão de um jogador (o streamer que transmite a própria partida): a mão dele embaixo.
-  const bottom: PlayerId = human ?? online?.room?.pov ?? 0;
+  const bottom: PlayerId = human ?? 0;
   // Trecho do replay em vídeo/GIF (F2): não no replay embutido nem no tutorial.
   const noClip = Boolean(embed) || Boolean(tutorial);
   const clipInitial = replay?.initial;
@@ -798,9 +793,7 @@ export function Table({
       p === human && drag?.kind === 'hand' && drag.uid !== null && (canPlay(drag.uid) || canCounter(drag.uid)),
   };
 
-  const corner = broadcast && online ? (
-    <BroadcastTag online={online} />
-  ) : (
+  const corner = (
     <>
       <div className="corner-row">
         {!bare && (
@@ -855,7 +848,7 @@ export function Table({
 
   // Histórico e chat ficam ao lado do seu deck e lixo, perto de onde o olho repousa.
   const sideTools =
-    !broadcast && (!wide || (online && !watching) || coachOn) ? (
+    !wide || (online && !watching) || coachOn ? (
       <>
         {!wide && (
           <button className="round-btn log-btn" onClick={() => setSheet('log')} aria-label={t('game.logLabel')} title={t('game.log')}>
@@ -958,7 +951,6 @@ export function Table({
         replay ? 'replaying' : '',
         tutorial ? 'lesson' : '',
         reserveCoach ? 'coach-reserve' : '',
-        broadcast ? 'broadcast' : '',
         streamer ? 'streamer' : '',
         lateral ? `lateral playmat-${streamerPlaymat}` : '',
         playmatLogo ? 'custom-logo' : '',
@@ -1061,8 +1053,6 @@ export function Table({
 
         {motion.layer}
 
-        {broadcast && <PlayHighlight state={state} lastAction={allActions[allActions.length - 1]} bottom={bottom} />}
-
         {replay && cue && game.speed < 8 && !showResult && (
           <ReplayCue
             cue={cue}
@@ -1075,19 +1065,18 @@ export function Table({
           />
         )}
 
-        {online && (!broadcast || broadcast.chat) && <ChatBubbles online={online} bottom={bottom} />}
+        {online && <ChatBubbles online={online} bottom={bottom} />}
         {online && <OnlineStatus online={online} />}
-        {online && !broadcast && <PauseBanner online={online} />}
+        {online && <PauseBanner online={online} />}
         {online && spectator?.judge && <JudgePanel online={online} />}
         {online && calling && !online.room?.pause && <CallJudgeSheet online={online} onClose={() => setCalling(false)} />}
 
-        {/* Na transmissão ninguém clica para fechar o aviso: os erros ficam fora da tela. */}
-        {game.error && !broadcast && (
+        {game.error && (
           <div className="toast error" onClick={() => game.setError(null)}>
             {game.error}
           </div>
         )}
-        {notice && (!game.error || broadcast) && (
+        {notice && !game.error && (
           <div className="toast notice" role="status" onClick={() => setNotice(null)}>
             {notice}
           </div>
@@ -1347,7 +1336,6 @@ export function Table({
         kind={kind}
         wide={wide}
         tutorial={tutorial}
-        broadcast={Boolean(broadcast)}
         streamer={streamer}
         playerPanel={playerPanel}
         panel={panel}

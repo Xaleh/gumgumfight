@@ -13,7 +13,7 @@ import { JudgeWaiting } from './DecideMatch';
 import { DeckConfirm } from './DeckConfirm';
 import { ErrorBoundary } from './ErrorBoundary';
 import { type ReplayControls } from './ReplayBar';
-import { BroadcastIdle, OnlineWaiting, seriesAfter } from './Online';
+import { OnlineWaiting, seriesAfter } from './Online';
 import { type ExitTo, Table } from './table/Table';
 
 /** O que a mesa precisa de uma partida, local (useGame) ou online (useOnlineGame). */
@@ -255,25 +255,22 @@ const onlineTable = {
 /**
  * Modo espectador: a mesa de uma partida online vista de fora (sem as mãos, ou com
  * as duas mãos para streamer e admin, na mesa atrasada). Ninguém age; na revanche, segue
- * para a sala nova. `broadcast`: tela de transmissão (fonte do OBS), sem menus nem botões.
+ * para a sala nova.
  */
 export function WatchGameScreen({
   target,
   canHands,
-  broadcast,
   onExit,
   onSwitch,
   exitTo,
 }: {
   target: WatchTarget;
   canHands: boolean;
-  broadcast?: TableBroadcast;
   onExit: () => void;
   /** Para onde "Sair" leva (o texto do botão); padrão: o torneio da sala, ou o menu. */
   exitTo?: ExitTo;
   onSwitch: (t: WatchTarget) => void;
 }) {
-  const t = useT();
   const online = useOnlineGame(target);
   const { state, room } = online;
   const userId = useAuth().user?.id;
@@ -282,7 +279,7 @@ export function WatchGameScreen({
   const tourId = room?.tournament?.id ?? null;
   const [judgeOf, setJudgeOf] = useState<string | null>(null);
   useEffect(() => {
-    if (!tourId || target.judge || !userId || broadcast) return;
+    if (!tourId || target.judge || !userId) return;
     let live = true;
     api.tournaments
       .get(tourId)
@@ -291,7 +288,7 @@ export function WatchGameScreen({
     return () => {
       live = false;
     };
-  }, [tourId, target.judge, userId, broadcast]);
+  }, [tourId, target.judge, userId]);
   useEffect(() => {
     if (online.rematch) onSwitch({ ...target, roomId: online.rematch.roomId });
   }, [online.rematch, onSwitch, target]);
@@ -299,9 +296,6 @@ export function WatchGameScreen({
   useEffect(() => {
     if (online.handsRefused && target.hands) onSwitch({ ...target, hands: false });
   }, [online.handsRefused, onSwitch, target]);
-  if ((!state || !room) && broadcast) {
-    return online.conn === 'gone' ? <BroadcastIdle title={t('broadcast.matchOver')} text={t('broadcast.waitingHint')} /> : <BroadcastIdle title={t('common.loading')} />;
-  }
   if (!state || !room) {
     // O Judge (ou o organizador) entrou numa sala que ainda espera um dos jogadores: dá o W.O. ou define o vencedor daqui.
     const waiting = target.judge && room?.status === 'waiting' && room.tournament && online.conn !== 'gone' ? room : null;
@@ -340,14 +334,8 @@ export function WatchGameScreen({
         // Painel "Partidas": troca de sala mantendo "Ver mãos" onde ele vale (a mesma regra da tela "Assistir").
         onSwitchRoom: (r) => onSwitch({ roomId: r.id, hands: target.hands && canHands && !r.mine && Boolean(r.handsAllowed) }),
       }}
-      broadcast={broadcast}
     />
   );
-}
-
-/** Tela de transmissão: `chat` = as mensagens e emotes dos jogadores aparecem na live. */
-export interface TableBroadcast {
-  chat: boolean;
 }
 
 /** A mesa, protegida: um erro ao desenhar não apaga a página (o jogo continua por fora). */

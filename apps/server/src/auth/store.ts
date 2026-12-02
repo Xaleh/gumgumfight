@@ -17,8 +17,7 @@ export const SESSION_DAYS = 60;
 
 /**
  * Perfil da conta. player: joga e assiste às partidas sem ver as mãos; streamer:
- * pode assistir vendo as mãos dos dois jogadores, usa o modo transmissão e troca a
- * logo do playmat; organizer: tudo do streamer, e cria e gerencia torneios; admin:
+ * pode assistir vendo as mãos dos dois jogadores e troca a logo do playmat; organizer: tudo do streamer, e cria e gerencia torneios; admin:
  * tudo isso, gerencia qualquer torneio e muda os perfis; dev: tudo
  * do admin e as funções de desenvolvimento (ferramentas manuais, cobertura, testes).
  */
@@ -33,7 +32,7 @@ export const isAdmin = (role: Role | undefined) => role === 'admin' || role === 
  */
 export const isDev = (role: Role | undefined) => role === 'dev';
 /**
- * Quem transmite: assiste às partidas vendo as mãos, usa o modo transmissão e troca a logo do playmat.
+ * Quem transmite: assiste às partidas vendo as mãos e troca a logo do playmat.
  * O Organizador tem tudo o que o Streamer tem (e cria torneios).
  */
 export const seesHands = (role: Role | undefined) => role === 'streamer' || role === 'organizer' || isAdmin(role);
