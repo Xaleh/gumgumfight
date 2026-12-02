@@ -719,6 +719,14 @@ lista o começo de cada turno (`replayTurnStarts`) e põe o turno escolhido no e
 sendo o primeiro jogador do arquivo. A Vida exata fica no editor como `lifeCards` (a de cima primeiro), com
 "Sortear do deck" para voltar a só a quantidade.
 
+O editor é desenhado como a mesa (`.sandbox-table`, sobre o tapete `--mat-*`): o lado B em cima, a faixa do turno no
+meio e o lado A embaixo. Cada lado (`.sandbox-side.p0` / `.p1`) tem o painel de quem joga (`.sandbox-rail`: Líder,
+Vida e DON!!, com os DON!! mostrados um a um, de `donDeckOf` no motor), o campo numa linha (`.sandbox-top`: as cinco
+vagas de Personagem e o Stage; a vaga livre com "+" adiciona) e as pilhas em bandejas (`.sandbox-piles`). O que impede a
+mesa e os botões ficam numa barra presa embaixo (`.sandbox-dock`). Até 760 px aparece um lado de cada vez (as abas
+`.sandbox-tabs`; o outro lado continua no DOM, só escondido). A raiz leva `anim-full` / `anim-soft` / `anim-off`, e com
+`anim-off` nada no editor faz transição.
+
 ### Dados no navegador
 
 | Chave | Conteúdo |

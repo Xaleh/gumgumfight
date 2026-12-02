@@ -18,6 +18,8 @@ const sandboxPtBR = {
   'sandbox.rested': 'Virado',
   'sandbox.fresh': 'Jogado neste turno',
   'sandbox.freshHint': 'Sem [Rush], não pode atacar neste turno.',
+  'sandbox.freshShort': 'Jogado agora',
+  'sandbox.sideTabs': 'Lado em edição',
   'sandbox.donOnCard': 'DON!! dados',
   'sandbox.donActive': 'DON!! ativos',
   'sandbox.donRested': 'DON!! virados',
