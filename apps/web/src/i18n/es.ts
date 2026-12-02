@@ -817,8 +817,6 @@ export default {
   'broadcast.played': '{name} jugó',
   'broadcast.countered': '{name} usó Counter',
   'broadcast.activated': '{name} activó',
-  'broadcast.sendThis': '📡 Transmitir esta partida',
-  'broadcast.sent': 'Partida enviada a la transmisión.',
   'broadcast.delay': 'Retraso:',
   'broadcast.delayMin': '{n} min',
   'broadcast.delayNone': 'Sin retraso',

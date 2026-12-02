@@ -1642,7 +1642,7 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
 - **Visão do streamer que joga** (`Connection.as`): a conexão de espectador recebe `viewFor` do assento dele (a mão
   dele, nunca a do oponente) e `room.pov` = esse assento, para a mesa pôr a mão dele embaixo.
 - **Modo transmissão** (`online/broadcast.ts`, tabela `broadcasts`): `POST /api/broadcast/key` gera a chave
-  (24 bytes, base64url); `PUT /api/broadcast/room` escolhe a partida (a lista "Assistir" e o menu da partida);
+  (24 bytes, base64url); `PUT /api/broadcast/room` escolhe a partida (a lista "Assistir");
   `PUT /api/broadcast/settings` grava as opções. A tela `/?transmissao=<chave>` (componente `Broadcast`) consulta
   `GET /api/broadcast/:key` a cada 3 s e abre o canal com `k=<chave>`; o servidor decide o que a conexão vê
   (`broadcastView`): partida de outros com `handsAllowed` → as duas mãos (`handsPlayers`, atraso ≥ 1 min, ou o

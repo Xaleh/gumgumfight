@@ -817,8 +817,6 @@ export default {
   'broadcast.played': '{name}がプレイ',
   'broadcast.countered': '{name}がカウンター',
   'broadcast.activated': '{name}が起動',
-  'broadcast.sendThis': '📡 この対戦を配信する',
-  'broadcast.sent': '対戦を配信に送りました。',
   'broadcast.delay': '遅延:',
   'broadcast.delayMin': '{n}分',
   'broadcast.delayNone': '遅延なし',

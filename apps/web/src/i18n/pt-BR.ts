@@ -818,8 +818,6 @@ const ptBR = {
   'broadcast.played': '{name} jogou',
   'broadcast.countered': '{name} usou Counter',
   'broadcast.activated': '{name} ativou',
-  'broadcast.sendThis': '📡 Transmitir esta partida',
-  'broadcast.sent': 'Partida enviada para a transmissão.',
   'broadcast.delay': 'Atraso:',
   'broadcast.delayMin': '{n} min',
   'broadcast.delayNone': 'Sem atraso',

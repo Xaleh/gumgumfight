@@ -21,7 +21,7 @@ import {
   zoneOf,
 } from '@gumgum/engine';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { api, isAdmin, isTeam, type LiveRoom, type RoomDecks, seesHands } from '../../api';
+import { isAdmin, isTeam, type LiveRoom, type RoomDecks } from '../../api';
 import { BotReport } from '../BotFeedback';
 import { CoachPanel } from '../CoachPanel';
 import { useAuth } from '../../auth';
@@ -374,18 +374,6 @@ export function Table({
   const { marks, toggleMark, updateMark, coachEntries, buildBotReport, coachReport } = useBotCoach({
     game, t, locale, isOnline, online, botDeckId, botDeckName, reportMatch, effectiveBotLevel, coachOn,
   });
-  /** Streamer, Organizador e Admin mandam a partida aberta para a tela de transmissão (menu da partida). */
-  const canBroadcast = Boolean(online?.room && !broadcast && !tutorial && user && seesHands(user.role));
-  const sendToBroadcast = () =>
-    api.broadcast.choose(online!.room!.id).then(
-      () => {
-        const msg = t('broadcast.sent');
-        setSheet(null);
-        setNotice(msg);
-        setTimeout(() => setNotice((n) => (n === msg ? null : n)), 4000);
-      },
-      (e: unknown) => game.setError(e instanceof Error ? e.message : String(e)),
-    );
 
   // As mãos ficam viradas até o vencedor do sorteio escolher quem começa: ver a mão pesaria na escolha.
   const handsSecret = state.pending?.kind === 'chooseFirst';
@@ -1198,8 +1186,6 @@ export function Table({
             layoutChoice={layoutChoice}
             hasOwnDeck={Boolean(loadOwnDeck)}
             spectatorChat={Boolean(spectatorChat)}
-            canBroadcast={canBroadcast}
-            sendToBroadcast={sendToBroadcast}
             callJudge={callJudge}
             showBotHand={showBotHand}
             setShowBotHand={setShowBotHand}

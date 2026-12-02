@@ -817,8 +817,6 @@ export default {
   'broadcast.played': '{name} played',
   'broadcast.countered': '{name} used Counter',
   'broadcast.activated': '{name} activated',
-  'broadcast.sendThis': '📡 Broadcast this match',
-  'broadcast.sent': 'Match sent to the broadcast.',
   'broadcast.delay': 'Delay:',
   'broadcast.delayMin': '{n} min',
   'broadcast.delayNone': 'No delay',

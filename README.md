@@ -839,9 +839,8 @@ espectadores seguem para a partida nova.
 - **Modo transmissão (OBS, Streamer, Organizador e Admin):** em **Assistir partidas**, o painel **Modo transmissão** cria um link
   secreto (`/?transmissao=<chave>`) para colocar no OBS como **Fonte de navegador** (1920 × 1080). A fonte do OBS não
   tem o login do Google: a chave faz esse papel, só para assistir. Cada partida da lista ganha o botão **📡 Transmitir**,
-  o campo do código de sala privada também (essas salas não aparecem na lista), e o menu de qualquer partida aberta
-  (jogando ou assistindo) tem **📡 Transmitir esta partida**: a tela de transmissão
-  troca para ela sozinha (consulta a escolha a cada 3 s). Opções do painel:
+  e o campo do código de sala privada também (essas salas não aparecem na lista): a tela de transmissão
+  troca para a partida escolhida sozinha (consulta a escolha a cada 3 s). Opções do painel:
   - **Atraso** (sem atraso, 1, 2, 3, 5 ou 10 min);
   - **mãos dos jogadores** nas partidas de torneio e salas privadas liberadas que ele assiste (sempre com pelo menos
     1 min de atraso, salvo nos torneios com **Mãos ao vivo na transmissão**, em que vale o atraso escolhido, até
