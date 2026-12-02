@@ -18,6 +18,8 @@ const sandbox = {
   'sandbox.rested': 'レスト',
   'sandbox.fresh': 'このターンに登場',
   'sandbox.freshHint': '[Rush]がなければ、このターンはアタックできません。',
+  'sandbox.freshShort': 'このターン登場',
+  'sandbox.sideTabs': '編集中のサイド',
   'sandbox.donOnCard': '付与DON!!',
   'sandbox.donActive': 'アクティブのDON!!',
   'sandbox.donRested': 'レストのDON!!',

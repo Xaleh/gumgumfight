@@ -18,6 +18,8 @@ const sandbox = {
   'sandbox.rested': 'Inclinée',
   'sandbox.fresh': 'Jouée ce tour-ci',
   'sandbox.freshHint': 'Sans [Rush], elle ne peut pas attaquer ce tour-ci.',
+  'sandbox.freshShort': 'Jouée ce tour',
+  'sandbox.sideTabs': 'Camp en cours d’édition',
   'sandbox.donOnCard': 'DON!! donnés',
   'sandbox.donActive': 'DON!! actives',
   'sandbox.donRested': 'DON!! inclinées',

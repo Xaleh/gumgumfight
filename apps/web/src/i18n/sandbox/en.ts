@@ -18,6 +18,8 @@ const sandbox = {
   'sandbox.rested': 'Rested',
   'sandbox.fresh': 'Played this turn',
   'sandbox.freshHint': 'Without [Rush], it cannot attack this turn.',
+  'sandbox.freshShort': 'Just played',
+  'sandbox.sideTabs': 'Side being edited',
   'sandbox.donOnCard': 'DON!! given',
   'sandbox.donActive': 'Active DON!!',
   'sandbox.donRested': 'Rested DON!!',

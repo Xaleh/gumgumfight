@@ -73,7 +73,7 @@ export function sandboxCards(side: SandboxSide): string[] {
 }
 
 /** Tamanho do deck de DON!! do Líder (10, salvo regra própria do Líder). */
-function donDeckOf(leader: CardData | undefined): number {
+export function donDeckOf(leader: CardData | undefined): number {
   if (!leader) return DON_DECK_SIZE;
   const rule = buildCardDef(leader).abilities.find((a) => a.rule?.kind === 'donDeck')?.rule as { size: number } | undefined;
   return rule?.size ?? DON_DECK_SIZE;

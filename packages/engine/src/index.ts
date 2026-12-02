@@ -107,6 +107,7 @@ export { applySourceFixes, SOURCE_FIXES, SOURCE_TEXT_FIXES, type SourceFix } fro
 export { freshTrigger, MOTION_SPOT_MS, motionHoldMs, type TriggerHit } from './motion';
 export {
   createSandbox,
+  donDeckOf,
   parseSandboxSpec,
   replayTurnStarts,
   type ReplayTurnStart,

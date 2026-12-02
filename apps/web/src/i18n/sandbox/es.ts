@@ -18,6 +18,8 @@ const sandbox = {
   'sandbox.rested': 'Girado',
   'sandbox.fresh': 'Jugado este turno',
   'sandbox.freshHint': 'Sin [Rush], no puede atacar este turno.',
+  'sandbox.freshShort': 'Recién jugado',
+  'sandbox.sideTabs': 'Lado en edición',
   'sandbox.donOnCard': 'DON!! dados',
   'sandbox.donActive': 'DON!! activos',
   'sandbox.donRested': 'DON!! girados',

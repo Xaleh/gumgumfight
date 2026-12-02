@@ -25091,6 +25091,9 @@ div.dk-tile-main {
 }
 
 /* ------------------------------------------------------------------ Sandbox de regras */
+/* O editor é desenhado como a mesa de jogo: o lado B em cima, a faixa do turno no meio e o lado A
+   embaixo, sobre o mesmo tapete (`--mat-*`). Cada lado tem uma coluna de contadores (Vida e DON!!),
+   o campo numa linha e as pilhas em bandejas; os botões de jogar ficam presos embaixo da tela. */
 .sandbox {
   min-height: 100%;
   display: flex;
@@ -25098,16 +25101,23 @@ div.dk-tile-main {
   background: var(--bg);
 }
 .sandbox-wrap {
-  width: min(1100px, 100%);
+  flex: 1;
+  width: min(1360px, 100%);
   margin: 0 auto;
-  padding: 12px 16px 40px;
+  padding: 12px 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  --cw: clamp(58px, 15vw, 82px);
+  gap: 12px;
+  --cw: clamp(58px, 15vw, 78px);
+}
+.sandbox-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
 }
 .sandbox-intro p {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--muted);
 }
 .sandbox-intro .hero-kicker {
@@ -25121,105 +25131,278 @@ div.dk-tile-main {
   margin: 0;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--panel2);
-  border: 1px solid var(--line);
+  background: var(--note-bg);
+  border: 1px solid var(--note-line);
   font-weight: 700;
+}
+
+/* A mesa: os dois lados e a faixa do turno entre eles. */
+.sandbox-table {
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--mat-1) 0%, var(--mat-2) 50%, var(--mat-3) 100%);
+  box-shadow: 0 10px 30px rgba(var(--shadow-rgb), 0.12);
+  overflow: hidden;
+  overflow: clip;
+}
+/* Abas dos lados: só em tela estreita (lá aparece um lado de cada vez). */
+.sandbox-tabs {
+  display: none;
+}
+.sandbox-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .sandbox-global {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
+  justify-content: center;
   align-items: center;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  gap: 8px 28px;
+  padding: 8px 14px;
+  background: var(--slot-bg);
+  border-block: 1px solid var(--mat-line2);
 }
 .sandbox-field {
   display: flex;
   align-items: center;
   gap: 10px;
   font-weight: 800;
-  font-size: 14px;
+  font-size: 13px;
 }
+
+/* Contador de − e +. */
 .sandbox-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--slot-line);
+  background: var(--slot-bg);
 }
-.sandbox-stepper .btn.small {
-  min-width: 30px;
-  padding: 4px 8px;
+.sandbox-stepper button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.25);
+  transition: background 0.15s;
+}
+.sandbox-stepper button:hover:not(:disabled) {
+  background: var(--panel2);
+}
+.sandbox-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  box-shadow: none;
 }
 .sandbox-stepper-value {
-  min-width: 2ch;
+  min-width: 2.4ch;
   text-align: center;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
+
+/* Um lado: o painel de quem joga (Líder, Vida e DON!!) à esquerda, o campo e as pilhas à direita. */
 .sandbox-side {
-  padding: 12px 14px 14px;
-  border-radius: 16px;
-  background: var(--panel);
-  border: 2px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
 }
-.sandbox-side.active {
-  border-color: var(--accent);
+.sandbox-rail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 10px 14px;
+  padding: 12px 14px 14px;
+  border-right: 1px solid var(--mat-line2);
+}
+.sandbox-rail h3 {
+  grid-column: 1 / -1;
+}
+.sandbox-side.p1 .sandbox-rail {
+  background: var(--mat-top);
+}
+.sandbox-side.p0 .sandbox-rail {
+  background: var(--mat-bottom);
 }
 .sandbox-side h3 {
   margin: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
+  font-family: Bangers, Impact, sans-serif;
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: 1.5px;
+  color: var(--heading);
 }
 .sandbox-turn-tag {
-  font-size: 11px;
+  font-family: var(--font);
+  font-size: 10px;
   font-weight: 900;
+  line-height: 1.5;
   text-transform: uppercase;
   letter-spacing: 1px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
+  background: var(--brand-yellow);
+  color: var(--brown);
+  white-space: nowrap;
 }
-.sandbox-top {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
+/* O lado que joga agora: o mesmo contorno amarelo de quem tem a vez na mesa. */
+.sandbox-side.active {
+  box-shadow: inset 0 0 0 2px var(--brand-yellow);
 }
+/* Vida e DON!!: o nome em cima, o contador embaixo. */
 .sandbox-counts {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  justify-content: center;
+  padding-top: 2px;
 }
 .sandbox-counts .sandbox-field {
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.sandbox-counts .sandbox-field > span:first-child {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sandbox-counts .sandbox-field > .sandbox-stepper-value {
+  min-width: 0;
+  font-size: 20px;
+  line-height: 28px;
+}
+.sandbox-hearts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 13px;
+  margin-top: -3px;
+  color: var(--danger);
+}
+/* Os DON!! do lado, um a um: ativos (cheios), virados (apagados), dados a cartas (só o contorno). */
+.sandbox-don-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -2px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sandbox-don-meter.over b {
+  color: var(--danger);
+}
+.sandbox-don-pips {
+  display: flex;
+  gap: 2px;
+}
+.sandbox-don-pips i {
+  width: 8px;
+  height: 13px;
+  border-radius: 2px;
+  border: 1.5px solid var(--slot-line);
+}
+.sandbox-don-pips i.active {
+  background: linear-gradient(180deg, #ffe58a, #e3a10f);
+  border-color: #e3a10f;
+}
+.sandbox-don-pips i.rested {
+  background: #e3a10f;
+  border-color: #e3a10f;
+  opacity: 0.45;
+}
+.sandbox-don-pips i.given {
+  border-color: #e3a10f;
+}
+
+.sandbox-board {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+}
+.sandbox-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 18px;
+}
+.zone-characters {
+  flex: 1 1 0;
+  min-width: min(280px, 100%);
 }
 .sandbox-zone h4 {
   margin: 0;
-  font-size: 14px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
 }
-.sandbox-zone p {
-  margin: 4px 0;
+.sandbox-count {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 .sandbox-zone-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 26px;
   margin-bottom: 6px;
+}
+.sandbox-zone-head .btn.small {
+  padding: 4px 10px;
+  font-size: 11px;
+  box-shadow: none;
+}
+.sandbox-zone-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.sandbox-hint {
+  margin: 0 0 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.sandbox-hint:last-child {
+  margin-bottom: 0;
 }
 .sandbox-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
+
+/* Uma carta do editor: a carta, o nome e, no campo, os controles dela. */
 .sandbox-mini {
-  width: calc(var(--cw) + 46px);
+  width: max(calc(var(--cw) + 50px), 132px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -25233,6 +25416,14 @@ div.dk-tile-main {
 .sandbox-mini.rested .sandbox-mini-card .card {
   transform: rotate(90deg) scale(0.72);
 }
+.sandbox.anim-off .sandbox-mini-card .card,
+.sandbox.anim-off .sandbox-stepper button,
+.sandbox.anim-off .sandbox-chip,
+.sandbox.anim-off .sandbox-slot,
+.sandbox.anim-off .sandbox-add,
+.sandbox.anim-off .sandbox-remove {
+  transition: none;
+}
 .sandbox-missing {
   display: grid;
   place-items: center;
@@ -25241,18 +25432,39 @@ div.dk-tile-main {
 }
 .sandbox-remove {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: -7px;
+  right: -7px;
   z-index: 4;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border-radius: 50%;
-  border: 0;
+  border: 1.5px solid var(--surface);
   display: grid;
   place-items: center;
-  background: var(--danger);
+  background: var(--slate);
   color: #fff;
   cursor: pointer;
+  transition: background 0.15s;
+}
+.sandbox-remove:hover,
+.sandbox-remove:focus-visible {
+  background: var(--danger);
+}
+/* DON!! dados à carta: a mesma ficha amarela da mesa. */
+.sandbox-don-badge {
+  position: absolute;
+  right: -8px;
+  bottom: -4px;
+  z-index: 3;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
+  background: radial-gradient(circle at 35% 30%, #fff6c4 0 12%, #ffd75a 45%, #e3a10f 100%);
+  color: #4a3200;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
 }
 .sandbox-mini-name {
   width: 100%;
@@ -25267,39 +25479,349 @@ div.dk-tile-main {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 5px;
   width: 100%;
 }
-.sandbox-mini-controls .check {
-  font-size: 11px;
+.sandbox-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.sandbox-chip {
+  position: relative;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.sandbox-chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sandbox-chip:hover {
+  color: var(--text);
+}
+.sandbox-chip.on {
+  background: var(--brand-yellow);
+  border-color: var(--brown);
+  color: var(--brown);
+}
+.sandbox-chip:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
 }
 .sandbox-mini-field {
   display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sandbox-mini-field .sandbox-stepper button {
+  width: 20px;
+  height: 20px;
+}
+.sandbox-mini-field .sandbox-stepper-value {
+  min-width: 2ch;
+  font-size: 12px;
+  color: var(--text);
+}
+
+/* Vaga livre do campo, como os espaços vazios da mesa: a que tem o "+" adiciona uma carta. */
+.sandbox-slot {
+  width: var(--cw);
+  height: calc(var(--cw) * 1.396);
+  margin: 0 calc((max(calc(var(--cw) + 50px), 132px) - var(--cw)) / 2);
+  padding: 0;
+  display: flex;
   flex-direction: column;
   align-items: center;
-  font-size: 11px;
-  font-weight: 700;
+  justify-content: center;
+  gap: 4px;
+  border-radius: calc(var(--cw) * 0.09);
+  border: 2px dashed var(--slot-line);
+  background: var(--slot-bg);
   color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.sandbox-slot:hover:not(.ghost),
+.sandbox-slot:focus-visible {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.sandbox-slot.ghost {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* As pilhas (Vida exata, mão, descarte, topo do deck): bandejas com cartas menores. */
+.sandbox-piles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  --cw: clamp(44px, 11vw, 54px);
+}
+/* A largura acompanha as cartas da pilha (a mão cheia pede mais que o descarte vazio). */
+.sandbox-pile {
+  flex: 1 1 auto;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding: 6px 10px 10px;
+  border-radius: 14px;
+  background: var(--slot-bg);
+  border: 1px solid var(--mat-line2);
+}
+.sandbox-pile.pile-hand {
+  flex-grow: 2;
+}
+/* O texto de ajuda não alarga a bandeja: quebra na largura que ela tiver. */
+.sandbox-pile .sandbox-hint {
+  width: 0;
+  min-width: 100%;
+}
+.sandbox-pile .sandbox-zone-head {
+  margin-bottom: 4px;
+}
+.sandbox-pile .sandbox-row {
+  gap: 8px 4px;
+  padding-top: 6px;
+}
+.sandbox-pile .sandbox-mini {
+  width: calc(var(--cw) + 10px);
+  gap: 2px;
+}
+.sandbox-pile .sandbox-mini-name {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.sandbox-pile .sandbox-remove {
+  width: 18px;
+  height: 18px;
+  top: -6px;
+  right: -6px;
+}
+.sandbox-add {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.sandbox-add:hover:not(:disabled) {
+  background: var(--panel2);
+}
+.sandbox-add:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Barra de baixo: o que falta acertar na mesa e os botões, sempre à vista. */
+.sandbox-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid var(--line);
+}
+.sandbox-dock-in {
+  width: min(1328px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .sandbox-issues {
   margin: 0;
-  padding: 10px 14px 10px 30px;
+  padding: 8px 14px 8px 30px;
+  max-height: 22dvh;
+  overflow-y: auto;
   border-radius: 12px;
-  border: 1px solid var(--danger);
-  color: var(--danger);
+  border: 1px solid var(--danger-line);
+  background: var(--danger-bg);
+  color: var(--danger-text);
   font-weight: 700;
 }
 .sandbox-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
 }
 .sandbox-actions .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
 }
+.sandbox-actions .sandbox-clear {
+  margin-left: auto;
+}
+
+/* Tela média (tablet deitado, janela estreita): o painel do lado fica numa coluna só (o Líder em cima
+   dos contadores) e as cartas um pouco menores, para os cinco Personagens e o Stage caberem numa linha. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .sandbox-wrap {
+    --cw: 72px;
+  }
+  .sandbox-side {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+  .sandbox-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sandbox-top {
+    gap: 10px 12px;
+  }
+  .sandbox-top .sandbox-row {
+    gap: 8px 6px;
+  }
+  .sandbox-mini {
+    width: 126px;
+  }
+  .sandbox-slot {
+    margin: 0 27px;
+  }
+}
+
+@media (max-width: 760px) {
+  .sandbox-wrap {
+    padding: 10px 10px 14px;
+    gap: 10px;
+  }
+  .sandbox-tabs {
+    display: flex;
+  }
+  .sandbox-table.show-0 .sandbox-side.p1,
+  .sandbox-table.show-1 .sandbox-side.p0 {
+    display: none;
+  }
+  .sandbox-global {
+    order: -1;
+    justify-content: space-between;
+    border-top: 0;
+  }
+  .sandbox-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A aba já diz qual é o lado e de quem é a vez. */
+  .sandbox-side h3 {
+    display: none;
+  }
+  .sandbox-side.active {
+    box-shadow: none;
+  }
+  .sandbox-rail {
+    padding: 10px 12px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--mat-line2);
+  }
+  /* Com a largura toda, o contador volta para o lado do nome. */
+  .sandbox-counts .sandbox-field {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sandbox-board {
+    padding: 10px 12px 12px;
+  }
+  .sandbox-top {
+    gap: 12px 10px;
+  }
+  /* Dedo no lugar do mouse: botões maiores. */
+  .sandbox-stepper button {
+    width: 30px;
+    height: 30px;
+  }
+  .sandbox-mini-field .sandbox-stepper button {
+    width: 26px;
+    height: 26px;
+  }
+  .sandbox-chip {
+    padding: 4px 9px;
+  }
+  .sandbox-add {
+    width: 32px;
+    height: 32px;
+  }
+  .sandbox-mini {
+    width: calc(var(--cw) + 44px);
+  }
+  .sandbox-mini-field {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sandbox-slot {
+    margin: 0 22px;
+  }
+  /* As vagas que só mostram espaço ficam para a tela larga. */
+  .sandbox-slot.ghost {
+    display: none;
+  }
+  .sandbox-dock {
+    padding-inline: 10px;
+  }
+  /* Uma linha só: "Jogar" grande e os outros como ícone com o nome embaixo. */
+  .sandbox-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .sandbox-actions .btn.primary {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: 4px;
+    padding-inline: 12px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .sandbox-actions .btn:not(.primary) {
+    flex: 0 1 58px;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+  .sandbox-actions .sandbox-clear {
+    margin-left: 0;
+  }
+}
+
 .sandbox-picker {
   width: min(760px, 100%);
   max-height: calc(100dvh - 32px);
@@ -25358,12 +25880,6 @@ div.dk-tile-main {
   color: var(--muted);
 }
 
-.sandbox-zone-tools {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
 /* Começar de um turno de um replay (janela sobre o editor). */
 .sandbox-replay-turns {
   list-style: none;

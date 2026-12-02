@@ -18,6 +18,8 @@ const sandbox = {
   'sandbox.rested': 'Erschöpft',
   'sandbox.fresh': 'In diesem Zug gespielt',
   'sandbox.freshHint': 'Ohne [Rush] kann sie in diesem Zug nicht angreifen.',
+  'sandbox.freshShort': 'Neu gespielt',
+  'sandbox.sideTabs': 'Bearbeitete Seite',
   'sandbox.donOnCard': 'Gegebene DON!!',
   'sandbox.donActive': 'Aktive DON!!',
   'sandbox.donRested': 'Erschöpfte DON!!',
