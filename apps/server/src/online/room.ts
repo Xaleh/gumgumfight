@@ -17,15 +17,13 @@
 // dois jogadores (as cartas das mãos entram como "extra" na visão pública); decks e
 // Vida virada continuam escondidos.
 //
-// Mesa atrasada: um espectador pode assistir com atraso (`Connection.delay`). As mãos dos dois
+// Mesa atrasada: as mãos dos dois
 // jogadores só aparecem nas partidas de torneio e nas salas privadas em que quem criou liberou
 // as mãos (`RoomData.showHands`, para um streamer transmitir o jogo de dois amigos); fora disso,
-// ninguém vê a mão do oponente. Quem as vê sempre assiste atrasado (no mínimo MIN_HANDS_DELAY_MS): a partida pode estar
-// numa live, e o oponente não pode abrir a transmissão para ver a mão do outro. Cada atraso
+// ninguém vê a mão do oponente. Quem as vê sempre assiste atrasado (`Connection.delay`, no mínimo MIN_HANDS_DELAY_MS): a
+// partida pode estar numa live, e o oponente não pode abrir a transmissão para ver a mão do outro. Cada atraso
 // em uso tem a sua mesa, refeita a partir das ações gravadas e avançada no mesmo ritmo em que
 // elas aconteceram; emotes, chat, dados e o aviso de revanche chegam com o mesmo atraso.
-// O modo transmissão também pode mostrar a mesa do ponto de vista do streamer que joga a
-// partida (`Connection.as`: a mão dele, nunca a do oponente).
 //
 // Chat de quem assiste (`spectatorSay`): uma conversa só entre os espectadores, com o nome da conta de
 // quem escreve. Os jogadores não a recebem: quem assiste vendo as mãos comentaria a mão de um para o outro.
@@ -324,17 +322,14 @@ export interface Connection {
   seat: PlayerId | null;
   /** Espectador vendo as mãos dos dois jogadores (streamer ou admin), na mesa atrasada (ao vivo só com `Room.handsLive`). */
   hands?: boolean;
-  /** Espectador que vê a mesa como este jogador (o streamer transmitindo a própria partida). */
-  as?: PlayerId;
-  /** Atraso da mesa deste espectador (ms); 0 ou ausente = ao vivo. Ver `lateDelay`. */
+  /** Atraso que quem vê as mãos escolheu (ms); ausente = o padrão. Ver `lateDelay`. */
   delay?: number;
   /** Judge do torneio (ou organizador): vê as duas mãos ao vivo, sem atraso, só nas salas de torneio. */
   judge?: boolean;
   /** Bot do Time: o jogador (do Time) recebe a explicação de cada jogada do bot (`coach`). */
   coach?: boolean;
   /**
-   * Espectador que não recebe o chat de quem assiste: a conta que joga esta partida (aberta em outra aba)
-   * e a tela de transmissão, que não o mostra.
+   * Espectador que não recebe o chat de quem assiste: a conta que joga esta partida (aberta em outra aba).
    */
   noSpectatorChat?: boolean;
   send: (event: string, data: unknown) => void;
@@ -510,13 +505,12 @@ function pendingRefs(p: Pending | null | undefined): string[] {
 }
 
 /**
- * Atraso da mesa de uma conexão: jogadores, ao vivo; quem vê as mãos, nunca abaixo de `minHands`
- * (MIN_HANDS_DELAY_MS, ou 0 onde o organizador liberou as mãos ao vivo; ver `Room.handsLive`).
+ * Atraso da mesa de uma conexão: só quem vê as mãos assiste atrasado, com o atraso que escolheu (ou o padrão) e
+ * nunca abaixo de `minHands` (MIN_HANDS_DELAY_MS, ou 0 onde o organizador liberou as mãos ao vivo; ver `Room.handsLive`).
  */
 export function lateDelay(c: Pick<Connection, 'seat' | 'hands' | 'delay' | 'judge'>, minHands = MIN_HANDS_DELAY_MS): number {
-  if (c.seat !== null || c.judge) return 0;
-  const delay = Math.min(MAX_DELAY_MS, Math.max(0, c.delay ?? 0));
-  return c.hands ? Math.max(minHands, c.delay === undefined ? HANDS_DELAY_MS : delay) : delay;
+  if (c.seat !== null || c.judge || !c.hands) return 0;
+  return Math.max(minHands, c.delay === undefined ? HANDS_DELAY_MS : Math.min(MAX_DELAY_MS, Math.max(0, c.delay)));
 }
 
 /**
@@ -1380,7 +1374,7 @@ export class Room {
       // Quem já assistia atrasado recebe o que venceu antes de quem chega agora.
       this.advanceLate();
       // Sem a mesa atrasada (não deu para refazê-la), assiste ao vivo, só com a visão pública.
-      if (!this.ensureLate(this.delayOf(conn))) Object.assign(conn, { hands: false, as: undefined, delay: 0 });
+      if (!this.ensureLate(this.delayOf(conn))) Object.assign(conn, { hands: false, delay: 0 });
     }
     const late = this.lateOf(conn);
     // O painel do treinador é só do jogador do Time no treino contra o Bot do Time.
@@ -1581,9 +1575,9 @@ export class Room {
 
   /**
    * Resumo da sala (sem o jogo) para a conexão `seat` (null = espectador); com `late`, como estava
-   * na mesa atrasada. `pov`: o jogador de quem é a visão (o próprio assento, ou o streamer que joga).
+   * na mesa atrasada.
    */
-  info(seat: PlayerId | null, late: LateTable | null = null, pov: PlayerId | null = seat) {
+  info(seat: PlayerId | null, late: LateTable | null = null) {
     const over = late ? late.state.phase === 'gameover' : this.status === 'finished';
     const away = this.awayMs();
     return {
@@ -1621,7 +1615,6 @@ export class Room {
         : null,
       status: late ? (over ? 'finished' : 'playing') : this.status,
       you: seat,
-      pov,
       players: this.data.seats.map((s, i) => ({
         name: s.name,
         /** Conta do jogador (para o Judge dar warning); null sem login ou bot. */
@@ -1663,19 +1656,17 @@ export class Room {
   }
 
   /**
-   * O que entra no `state` de uma conexão: a mesa (ao vivo ou atrasada), o ponto de vista e as
+   * O que entra no `state` de uma conexão: a mesa (ao vivo ou atrasada) e as
    * cartas a mais (as mãos). Conexões com a mesma `key` recebem a mesma visão.
    */
   private viewOf(conn: Connection) {
     const late = this.lateOf(conn);
-    // A visão de um jogador sem a mesa atrasada que ela exige seria o presente: fica a pública.
-    const pov = conn.seat ?? (late || !this.isLate(conn) ? (conn.as ?? null) : null);
     // As mãos dos dois só saem da mesa atrasada (ou ao vivo para o Judge e, no torneio com mãos ao vivo,
     // para quem as vê sem atraso), onde são permitidas: fora disso, nada a mais.
     const hands = this.handsAllowed && Boolean((late && conn.hands) || (!late && (conn.judge || (conn.hands && this.handsLive))));
     // Partida de torneio decidida: os dois jogadores e o Judge veem como a mesa terminou (ver `finalCardsOf`).
     const final = this.sealed && !late && (conn.seat !== null || Boolean(conn.judge)) && this.seriesOver;
-    return { late, pov, hands, final, key: `${late?.delay ?? 0}:${conn.seat}:${pov}:${hands ? 1 : 0}:${final ? 1 : 0}` };
+    return { late, hands, final, key: `${late?.delay ?? 0}:${conn.seat}:${hands ? 1 : 0}:${final ? 1 : 0}` };
   }
 
   /**
@@ -1687,17 +1678,17 @@ export class Room {
   private sharedState(conn: Connection, v: ReturnType<Room['viewOf']>): SharedState {
     const state = v.late ? v.late.state : this.state;
     const lastAction = v.late ? v.late.lastAction : this.lastAction;
-    const room = JSON.stringify(this.info(conn.seat, v.late, v.pov));
+    const room = JSON.stringify(this.info(conn.seat, v.late));
     if (!state || !this.aliases) return { room, view: 'null', defs: {}, log: [], lastAction: 'null' };
     const extra = [...(v.hands ? handsOf(state) : []), ...(v.final ? finalCardsOf(state) : [])];
     const opts = { revealEnd: !this.sealed };
-    const { defs, log, ...view } = viewFor(state, v.pov, this.aliases, extra, opts);
+    const { defs, log, ...view } = viewFor(state, conn.seat, this.aliases, extra, opts);
     return {
       room,
       view: JSON.stringify(view),
       defs,
       log,
-      lastAction: lastAction ? JSON.stringify(aliasRefs(state, v.pov, this.aliases, lastAction, extra, opts)) : 'null',
+      lastAction: lastAction ? JSON.stringify(aliasRefs(state, conn.seat, this.aliases, lastAction, extra, opts)) : 'null',
     };
   }
 

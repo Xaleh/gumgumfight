@@ -28,8 +28,6 @@ export function TableMenu({
   layoutChoice,
   hasOwnDeck,
   spectatorChat,
-  canBroadcast,
-  sendToBroadcast,
   callJudge,
   showBotHand,
   setShowBotHand,
@@ -57,8 +55,6 @@ export function TableMenu({
   hasOwnDeck: boolean;
   /** Quem assiste tem o chat dos espectadores (aba do painel no desktop, folha no celular). */
   spectatorChat: boolean;
-  canBroadcast: boolean;
-  sendToBroadcast: () => void;
   callJudge?: () => void;
   showBotHand: boolean;
   setShowBotHand: (show: boolean) => void;
@@ -117,11 +113,6 @@ export function TableMenu({
         {streamer && spectator?.roomId && (
           <button className="btn" onClick={() => openPanel('deck')}>
             {t('game.decklistBtn')}
-          </button>
-        )}
-        {canBroadcast && (
-          <button className="btn" onClick={sendToBroadcast}>
-            {t('broadcast.sendThis')}
           </button>
         )}
         {sandbox && onRematch && (

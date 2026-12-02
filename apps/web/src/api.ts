@@ -626,7 +626,7 @@ export const ROLE_LABEL: Record<Role, MessageKey> = {
 /** Poderes de administrador (o Dev é um Admin com as ferramentas de desenvolvimento). */
 export const isAdmin = (role: Role | undefined) => role === 'admin' || role === 'dev';
 /**
- * Quem transmite: assiste vendo as mãos, usa o modo transmissão e troca a logo do playmat. O Organizador
+ * Quem transmite: assiste vendo as mãos e troca a logo do playmat. O Organizador
  * tem tudo o que o Streamer tem (igual a `seesHands` em apps/server/src/auth/store.ts).
  */
 export const seesHands = (role: Role | undefined) => role === 'streamer' || role === 'organizer' || isAdmin(role);
@@ -1632,9 +1632,10 @@ export const api = {
     /** O deck de quem joga (só o do próprio assento, pelo token): painel de decklist da mesa. */
     myDeck: (roomId: string, token: string) =>
       get<RoomDecks>(`/api/online/rooms/${encodeURIComponent(roomId)}/my-deck?t=${encodeURIComponent(token)}`),
-    /** `key`: tela de transmissão (fonte do OBS); a chave faz as vezes do login e as opções do streamer decidem o que ela vê. */
-    watchUrl: (roomId: string, hands: boolean, key?: string, judge = false) =>
-      `/api/online/rooms/${roomId}/watch${judge ? '?judge=1' : key ? `?k=${encodeURIComponent(key)}` : hands ? '?hands=1' : ''}`,
+    watchUrl: (roomId: string, hands: boolean, judge = false) => `/api/online/rooms/${roomId}/watch${judge ? '?judge=1' : hands ? '?hands=1' : ''}`,
+    /** Atraso com que a conta assiste vendo as mãos (perfil Streamer, Organizador ou Admin). */
+    handsDelay: () => get<HandsDelay>('/api/online/hands-delay'),
+    setHandsDelay: (delayS: number) => send<HandsDelay>('PUT', '/api/online/hands-delay', { delayS }),
     /** `showHands`: libera as mãos dos jogadores para quem transmite (streamer, com atraso). */
     createRoom: (deckId: string, mode: PlayMode, showHands = false) =>
       send<{ roomId: string; code: string; token: string }>('POST', '/api/online/rooms', { deckId, ...mode, ...(showHands ? { showHands } : {}) }),
@@ -1683,40 +1684,15 @@ export const api = {
     replay: (roomId: string) => get<Record<string, unknown>>(`/api/online/rooms/${roomId}/replay`),
     eventsUrl: (roomId: string, t: string) => `/api/online/rooms/${roomId}/events?t=${encodeURIComponent(t)}`,
   },
-  /** Modo transmissão (perfil Streamer, Organizador ou Admin): o link da fonte do OBS e a partida da live. */
-  broadcast: {
-    mine: () => get<BroadcastInfo>('/api/broadcast'),
-    newKey: () => send<BroadcastInfo>('POST', '/api/broadcast/key'),
-    choose: (roomId: string | null) => send<BroadcastInfo>('PUT', '/api/broadcast/room', { roomId }),
-    settings: (s: Partial<BroadcastSettings>) => send<BroadcastInfo>('PUT', '/api/broadcast/settings', s),
-    /** O que a fonte do OBS mostra agora (sem login: a chave é o segredo); `rev` muda a cada troca. */
-    byKey: (key: string) => get<{ roomId: string | null; chat: boolean; rev: number }>(`/api/broadcast/${encodeURIComponent(key)}`),
-  },
 };
 
-/** Opções da transmissão do streamer (ver apps/server/src/online/broadcast.ts). */
-export interface BroadcastSettings {
-  /** Atraso em segundos (0 a 600). */
+/** Atraso de quem assiste vendo as mãos (ver apps/server/src/online/hands-delay.ts). */
+export interface HandsDelay {
+  /** Atraso escolhido, em segundos (0 a 600). */
   delayS: number;
-  /** Mãos dos dois jogadores nas partidas que ele assiste (com pelo menos `minHandsDelayS` de atraso). */
-  handsPlayers: boolean;
-  /** A mão dele nas partidas que ele joga. */
-  handsOwn: boolean;
-  /** Atraso nas partidas de torneio mesmo sem as mãos. */
-  delayTournaments: boolean;
-  /** Chat dos jogadores na tela de transmissão. */
-  chat: boolean;
+  /** Mínimo que vale fora dos torneios com mãos ao vivo (s). */
+  minDelayS: number;
 }
-
-/** Transmissão da conta: o link (null antes de criar), a partida escolhida e as opções. */
-export interface BroadcastInfo extends BroadcastSettings {
-  key: string | null;
-  roomId: string | null;
-  minHandsDelayS: number;
-}
-
-/** Endereço da tela de transmissão (fonte do OBS) de uma chave. */
-export const broadcastUrl = (key: string) => `${location.origin}/?transmissao=${encodeURIComponent(key)}`;
 
 // ------------------------------------------------------------------ online
 
@@ -1731,8 +1707,6 @@ export interface OnlineSeat {
 export interface WatchTarget {
   roomId: string;
   hands: boolean;
-  /** Tela de transmissão: a chave do link faz as vezes do login para ver as mãos. */
-  key?: string;
   /** Judge do torneio (ou organizador): entra na sala vendo as duas mãos ao vivo, retoma a partida pausada e dá warnings. */
   judge?: boolean;
 }
@@ -1871,8 +1845,6 @@ export interface OnlineRoomInfo {
   status: 'waiting' | 'playing' | 'finished';
   /** Seu assento; null = você está assistindo. */
   you: PlayerId | null;
-  /** De quem é a visão: o seu assento, ou o do streamer que transmite a própria partida (null = pública). */
-  pov?: PlayerId | null;
   /** `awayMs`: há quanto tempo o jogador está sem conexão (ms, na hora em que o estado saiu do servidor); null ou ausente = conectado. */
   players: Array<{
     name: string;

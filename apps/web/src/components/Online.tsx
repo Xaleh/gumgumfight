@@ -27,7 +27,7 @@ export function tierName(t: Translate, tier: string): string {
   return key ? t(key) : tier;
 }
 
-/** Nome de cada tipo de sala na lista "Assistir" e na tela de transmissão. */
+/** Nome de cada tipo de sala na lista "Assistir". */
 export const QUEUE_LABEL: Record<RoomQueue, MessageKey> = {
   ranked: 'watch.queue.ranked',
   casual: 'watch.queue.casual',
@@ -643,37 +643,5 @@ function DelayTag({ ms }: { ms: number }) {
     <span className="delay-tag" title={t('online.delayTitle')}>
       {t('online.delay', { n: Math.max(1, Math.round(ms / 60_000)) })}
     </span>
-  );
-}
-
-/** Canto da tela de transmissão: o tipo de partida (ou o torneio), o atraso da mesa e quantos assistem. */
-export function BroadcastTag({ online }: { online: OnlineGame }) {
-  const t = useT();
-  const room = online.room;
-  if (!room) return null;
-  const tour = room.tournament;
-  return (
-    <div className="broadcast-tag">
-      <span className="broadcast-match">
-        {tour
-          ? `${t('watch.tourLine', { name: tour.name, label: tour.label })}${tour.bestOf > 1 ? t('watch.tourGame', { n: tour.game }) : ''}`
-          : t(QUEUE_LABEL[room.queue])}
-      </span>
-      {room.delay ? <DelayTag ms={room.delay} /> : null}
-      {room.spectators > 0 && <span className="spectator-count">👁 {room.spectators}</span>}
-    </div>
-  );
-}
-
-/** Tela de transmissão sem partida na mesa (esperando a escolha no app, carregando ou link inválido). */
-export function BroadcastIdle({ title, text }: { title: string; text?: string }) {
-  return (
-    <div className="broadcast-idle">
-      <div className="broadcast-idle-box">
-        <h1>GumGum Fight</h1>
-        <h2>{title}</h2>
-        {text && <p className="muted">{text}</p>}
-      </div>
-    </div>
   );
 }

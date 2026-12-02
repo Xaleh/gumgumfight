@@ -9,7 +9,6 @@ import { setupFromReplay } from '../game/setup';
 import type { GameSetup, ReplayFile } from '../game/useGame';
 import { useT } from '../i18n';
 import { GameScreen } from './GameScreen';
-import { BroadcastIdle } from './Online';
 
 export function ReplayEmbed() {
   const t = useT();
@@ -32,13 +31,26 @@ export function ReplayEmbed() {
     };
   }, [link]);
 
-  if (error || !link) return <BroadcastIdle title={t('replay.embedFailed')} text={error ?? undefined} />;
-  if (!loaded) return <BroadcastIdle title={t('common.loading')} />;
+  if (error || !link) return <EmbedIdle title={t('replay.embedFailed')} text={error ?? undefined} />;
+  if (!loaded) return <EmbedIdle title={t('common.loading')} />;
   return (
     <GameScreen
       setup={loaded.setup}
       onExit={() => location.assign('/')}
       embed={{ bare: link.embed, layout: link.layout, origins: loaded.origins }}
     />
+  );
+}
+
+/** A página sem a mesa: carregando o replay, ou o link não vale. */
+function EmbedIdle({ title, text }: { title: string; text?: string }) {
+  return (
+    <div className="embed-idle">
+      <div className="embed-idle-box">
+        <h1>GumGum Fight</h1>
+        <h2>{title}</h2>
+        {text && <p className="muted">{text}</p>}
+      </div>
+    </div>
   );
 }

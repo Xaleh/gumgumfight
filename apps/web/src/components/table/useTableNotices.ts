@@ -36,16 +36,14 @@ export function useTableNotices({
   tryT,
   startNotice,
   tutorial,
-  broadcast,
   spectator,
 }: {
   game: TableGame;
   tryT: TryT;
   /** Aviso na mesa ao começar (some sozinho em 10 s). */
   startNotice?: string;
-  /** Lição do tutorial e tela de transmissão: sem as cartas reveladas. */
+  /** Lição do tutorial: sem as cartas reveladas. */
   tutorial: boolean;
-  broadcast: boolean;
   /** Quem assiste (o objeto do modo espectador, como a mesa o recebe): vê as revelações dos dois lados. */
   spectator: object | undefined;
 }) {
@@ -89,8 +87,7 @@ export function useTableNotices({
    * Cartas que o oponente revelou (busca no deck, carta da mão, topo do deck…): aparecem na mesa até o
    * jogador fechar. Sem isso só o histórico dizia qual carta foi, e a carta some na mão do oponente.
    * O [Trigger] do oponente também aparece aqui quando as animações estão desligadas.
-   * Não aparece para quem escolheu a carta (já a viu), no tutorial, no replay nem na tela de transmissão
-   * (ninguém fecha). Para quem assiste (o streamer) aparecem as revelações dos dois lados, e somem
+   * Não aparece para quem escolheu a carta (já a viu), no tutorial nem no replay. Para quem assiste (o streamer) aparecem as revelações dos dois lados, e somem
    * sozinhas depois de um tempo.
    */
   const [reveals, setReveals] = useState<RevealLine[]>([]);
@@ -103,7 +100,7 @@ export function useTableNotices({
     }
     const fresh = state.log.slice(revealSeen.current);
     revealSeen.current = state.log.length;
-    if (game.jumped || tutorial || broadcast || (human === null && !spectator)) return;
+    if (game.jumped || tutorial || (human === null && !spectator)) return;
     const lines = fresh.flatMap((e): RevealLine[] => {
       if (!e.revealed?.length || e.revealedBy === human) return [];
       // [Trigger] do oponente: com as animações completas a carta já aparece no centro da mesa.

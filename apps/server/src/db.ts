@@ -1160,21 +1160,17 @@ function migrateAuth(db: DB) {
       ALTER TABLE users ADD COLUMN playmat_logo_at INTEGER;
     `);
   }
-  // Modo transmissão (streamer): o link secreto da fonte do OBS e a partida escolhida para a live.
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS broadcasts (
-      user_id           TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      key               TEXT NOT NULL UNIQUE,          -- segredo do link (o streamer copia de novo quando quiser)
-      room_id           TEXT,                          -- partida na transmissão (null = nenhuma)
-      delay_s           INTEGER NOT NULL DEFAULT 180,  -- atraso escolhido (0 a 600 s)
-      hands_players     INTEGER NOT NULL DEFAULT 1,    -- mãos dos dois jogadores nas partidas que assiste
-      hands_own         INTEGER NOT NULL DEFAULT 0,    -- a própria mão nas partidas que joga
-      delay_tournaments INTEGER NOT NULL DEFAULT 0,    -- atraso nas partidas de torneio mesmo sem mãos
-      chat              INTEGER NOT NULL DEFAULT 1,    -- chat dos jogadores na tela de transmissão
-      rev               INTEGER NOT NULL DEFAULT 0,    -- muda a cada troca de partida ou de opção
-      updated_at        TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
+  // Atraso das mãos: com quanto atraso a mesa chega para quem assiste vendo as mãos (null = o padrão; ver
+  // online/hands-delay.ts). Era uma opção do modo transmissão (a tela para o OBS, aposentada): o atraso
+  // escolhido lá vem para a conta, e a tabela dele, com as chaves dos links, sai.
+  if (!userCols.includes('hands_delay_s')) db.exec('ALTER TABLE users ADD COLUMN hands_delay_s INTEGER');
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'broadcasts'").get()) {
+    db.exec(`
+      UPDATE users SET hands_delay_s = (SELECT delay_s FROM broadcasts WHERE user_id = users.id)
+        WHERE id IN (SELECT user_id FROM broadcasts);
+      DROP TABLE broadcasts;
+    `);
+  }
 }
 
 /**

@@ -4,7 +4,6 @@ import { audio } from './audio';
 import { useAuth } from './auth';
 import { Admin } from './components/Admin';
 import { type NavItem, PageNavContext } from './components/AppShell';
-import { Broadcast } from './components/Broadcast';
 import { Coverage } from './components/Coverage';
 import { Crews } from './components/Crews';
 import { DeckBuilder } from './components/DeckBuilder';
@@ -84,20 +83,16 @@ const navIndex = (state: unknown): number | null => {
   return typeof i === 'number' && Number.isInteger(i) && i >= 0 ? i : null;
 };
 
-/** Tela de transmissão (fonte do OBS): `/?transmissao=<chave do streamer>`. */
-const BROADCAST_PARAM = 'transmissao';
-
 /** Tela de consentimento do OAuth dos apps parceiros (o servidor responde o index.html neste caminho). */
 const OAUTH_PATH = '/oauth/authorize';
 
 export function App() {
-  const [broadcastKey] = useState(() => new URL(location.href).searchParams.get(BROADCAST_PARAM));
   const [oauthQuery] = useState(() => (location.pathname === OAUTH_PATH ? location.search.replace(/^\?/, '') : null));
   const [replayPage] = useState(() => isReplayPath(location.pathname));
   if (oauthQuery !== null) return <OAuthConsent query={oauthQuery} />;
   // Replay embutido em apps parceiros (`/replay/<id>?t=`): só a mesa, em modo replay.
   if (replayPage) return <ReplayEmbed />;
-  return broadcastKey ? <Broadcast broadcastKey={broadcastKey} /> : <MainApp />;
+  return <MainApp />;
 }
 
 /** Partida encontrada com o jogador em outra tela (ou outra aba): um toque e, no celular, uma vibração. */
