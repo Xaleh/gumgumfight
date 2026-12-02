@@ -1321,6 +1321,7 @@ export const api = {
     /** `brief`: sem a mesa (o cartão da home). */
     today: (brief = false) => get<DailyToday>(`/api/daily${brief ? '?brief=1' : ''}`),
     play: (day: string, actions: Action[]) => send<DailyPlay>('POST', '/api/daily/play', { day, actions }),
+    hint: (day: string) => send<DailyHint>('POST', '/api/daily/hint', { day }),
   },
   tutorial: {
     progress: () => get<TutorialProgressDto>('/api/tutorial/progress'),
@@ -1339,6 +1340,11 @@ export const api = {
       remove: (id: string) => send<void>('DELETE', `/api/admin/daily/challenges/${encodeURIComponent(id)}`),
       /** Fixa (ou solta, com null) a data em que o desafio sai. */
       pin: (id: string, day: string | null) => send<{ id: string; day: string | null }>('PUT', `/api/admin/daily/challenges/${encodeURIComponent(id)}/pin`, { day }),
+      /** Corrige o nível (`null` = o do desafio) e tira ou devolve da fila automática. */
+      meta: (id: string, patch: { level?: 1 | 2 | 3 | null; retired?: boolean | null }) =>
+        send<{ id: string; level: 1 | 2 | 3; baseLevel: 1 | 2 | 3; retired: boolean }>('PUT', `/api/admin/daily/challenges/${encodeURIComponent(id)}/meta`, patch),
+      /** Mede a dificuldade com o analisador do motor (pode levar alguns segundos). */
+      measure: (spec: Omit<ChallengeSpec, 'id'>) => send<AdminDailyMeasure>('POST', '/api/admin/daily/measure', { spec }),
       /** Ordem manual dos que ainda não saíram. */
       order: (order: string[]) => send<{ queue: string[] }>('PUT', '/api/admin/daily/queue', { order }),
     },
@@ -1401,6 +1407,13 @@ export const api = {
     meta: (q: { format?: FormatId; days?: number } = {}) =>
       get<TournamentMeta>(`/api/tournaments/meta?${new URLSearchParams({ ...(q.format ? { format: q.format } : {}), ...(q.days ? { days: String(q.days) } : {}) })}`),
     get: (id: string) => get<TournamentDetail>(`/api/tournaments/${encodeURIComponent(id)}`),
+    /** Torneio privado: aceita o convite do link (a conta passa a ver o torneio e pode se inscrever). */
+    acceptInvite: (id: string, code: string) => send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/invite/accept`, { code }),
+    /** Torneio privado (quem gerencia): gera um link de convite novo; o antigo para de valer. */
+    regenerateInvite: (id: string) => send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/invite/regenerate`),
+    /** Torneio privado (quem gerencia): tira a pessoa do torneio (o acesso e, antes do início, a inscrição). */
+    removeInvite: (id: string, userId: string) =>
+      send<TournamentDetail>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/invites/${encodeURIComponent(userId)}`),
     create: (t: TournamentInput) => send<TournamentDetail>('POST', '/api/tournaments', t),
     update: (id: string, t: TournamentInput) => send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}`, t),
     remove: (id: string) => send<void>('DELETE', `/api/tournaments/${encodeURIComponent(id)}`),
@@ -1953,8 +1966,9 @@ export interface TournamentInput {
   toleranceMin: number;
   /** Relógio de cada jogador em cada jogo, em minutos (5 a 60; padrão 20). */
   clockMin?: number;
-  /** Só admin: torneio do time (Torneio da Tripulação), prêmio e loja patrocinadora. */
-  official?: boolean;
+  /** Torneio privado: fora das listas; só vê e entra quem aceitou o convite (o link que o organizador copia). */
+  private?: boolean;
+  /** Só admin: prêmio anunciado e loja patrocinadora. */
   prize?: string | null;
   sponsorId?: string | null;
   /** A inscrição e o lobby são só para quem tem ingresso ou está na lista de convidados. */
@@ -2056,10 +2070,12 @@ export interface TournamentSummary {
   registered: boolean;
   /** A inscrição e o lobby são só para quem tem ingresso (servidores antigos não mandam). */
   ticketed?: boolean;
-  /** Torneio do time (Torneio da Tripulação). */
+  /** Selo do antigo torneio do time (Torneio da Tripulação): só os torneios de antes o têm. */
   official: boolean;
   prize: string | null;
   sponsor: PublicSponsor | null;
+  /** Torneio privado: só aparece na lista de quem pode vê-lo (servidores antigos não mandam). */
+  private?: boolean;
   /** Sala do Tempo (torneio simulado do Time) e o tamanho do evento simulado. */
   chamber?: boolean;
   chamberSize?: number | null;
@@ -2706,6 +2722,15 @@ export interface PrizeInput {
   image?: string | null;
 }
 
+/** Quem aceitou o convite de um torneio privado (para o organizador). */
+export interface TournamentGuest {
+  userId: string;
+  name: string;
+  acceptedAt: string;
+  /** Já se inscreveu. */
+  registered: boolean;
+}
+
 export interface TournamentDetail {
   id: string;
   name: string;
@@ -2778,6 +2803,10 @@ export interface TournamentDetail {
   maxPrizes?: number;
   /** Torneio do pote mensal: só Almirantes se inscrevem. */
   potOnly: boolean;
+  /** Torneio privado: fora das listas; só o vê quem aceitou o convite, os inscritos, os Judges e o organizador. */
+  private?: boolean;
+  /** Para quem gerencia o torneio privado: o código do link de convite e quem já o aceitou. */
+  invite?: { code: string | null; guests: TournamentGuest[] } | null;
   /** Limite de jogadores que quem pede pode escolher ao editar. */
   maxPlayersCap: number;
   canManage: boolean;
@@ -3201,7 +3230,11 @@ export interface DailyDefense {
 export interface DailyResult {
   attempts: number;
   solved: boolean;
+  /** Pediu a dica antes de resolver. */
+  hinted: boolean;
 }
+/** Um texto do desafio por idioma da interface (`pt-BR` é a base). */
+export type DailyText = Partial<Record<string, string>>;
 export interface DailyStreak {
   current: number;
   best: number;
@@ -3215,15 +3248,23 @@ export interface DailyToday {
     goal: 'lethal' | 'survive';
     level: 1 | 2 | 3;
     revealHand: boolean;
+    /** A Vida de quem apanha neste turno está virada para cima (a do oponente no letal, a sua no "sobreviva"). */
+    revealLife: boolean;
     /** "Sobreviva": a ordem dos ataques do oponente (número da carta ou 'leader'). */
     attacks: Array<{ attacker: string; target: string }>;
     /** "Ache o letal": o que o oponente faz na defesa além de bloquear e usar o Counter dos Personagens. */
     defense: DailyDefense;
     /** Enunciado livre por idioma (null = nenhum). */
-    intro: Partial<Record<string, string>> | null;
+    intro: DailyText | null;
+    /** Tem dica para pedir depois da primeira tentativa. */
+    hasHint: boolean;
   };
   /** A mesa no começo, como o jogador a vê (sem `brief`). */
   view?: GameState;
+  /** A dica, para quem já a pediu ou já resolveu (sem `brief`). */
+  hint?: DailyText | null;
+  /** Por que a linha certa funciona: só para quem já resolveu (sem `brief`). */
+  explain?: DailyText | null;
   stats: DailyDayStats;
   result: DailyResult;
   streak: DailyStreak;
@@ -3237,6 +3278,13 @@ export interface DailyPlay {
   view: GameState;
   result: DailyResult;
   streak: DailyStreak;
+  hint: DailyText | null;
+  explain: DailyText | null;
+}
+export interface DailyHint {
+  day: string;
+  hint: DailyText;
+  result: DailyResult;
 }
 
 /** Números de um dia do desafio: abriram, tentaram, resolveram e a média de tentativas de quem resolveu. */
@@ -3260,12 +3308,55 @@ export interface AdminDailyChallenge {
   days: string[];
   next: number;
   pinnedDay: string | null;
+  /** Nível com que foi escrito (difere de `level` quando a Administração corrigiu). */
+  baseLevel: 1 | 2 | 3;
+  /** Fora da fila automática: só sai com data fixa. */
+  retired: boolean;
+  hasHint: boolean;
+  hasExplain: boolean;
+  /** Números de quem jogou, somando os dias em que saiu (null = ainda não saiu). */
+  stats: AdminDailyStats | null;
+}
+
+/** Números de um desafio e o que eles dizem do nível (`measured` null = gente de menos para dizer). */
+export interface AdminDailyStats {
+  days: number;
+  opened: number;
+  players: number;
+  solvers: number;
+  firstTry: number;
+  hinted: number;
+  avgAttempts: number | null;
+  measured: 1 | 2 | 3 | null;
+  verdict: 'tooEasy' | 'tooHard' | null;
+}
+
+/** A medida do analisador do motor para um desafio do editor. */
+export interface AdminDailyMeasure {
+  complete: boolean;
+  states: number;
+  solvable: boolean;
+  steps: number;
+  lines: number;
+  winningLines: number;
+  luck: number;
+  traps: number;
+  plans: number;
+  firstMoves: number;
+  goodFirstMoves: number;
+  level: 1 | 2 | 3 | null;
 }
 
 export interface AdminDailyQueue {
   today: string;
-  /** Fila automática (ids), do próximo a sair em diante. */
+  /** Fila automática (ids), na ordem de base: os que ainda não saíram e depois os que saíram há mais tempo. */
   queue: string[];
+  /** Os próximos dias, com o desafio previsto para cada um pelo ritmo da semana. */
+  upcoming: Array<{ day: string; id: string; pinned: boolean }>;
+  /** Nível de cada dia da semana (0 = domingo). */
+  weekLevels: Array<1 | 2 | 3>;
+  /** A partir de quantos jogadores os números de um desafio dizem alguma coisa. */
+  statsMinPlayers: number;
   /** Datas fixas por vir. */
   pinned: Array<{ day: string; challengeId: string }>;
   /** Últimos dias publicados, com os números. */

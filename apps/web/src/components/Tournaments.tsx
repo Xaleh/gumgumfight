@@ -3,6 +3,7 @@ import { Fragment, lazy, type ReactNode, Suspense, useCallback, useEffect, useSt
 import {
   type AdminSponsor,
   api,
+  ApiError,
   APP_OUTCOMES,
   canPlay,
   currentSpoilerSet,
@@ -31,7 +32,7 @@ import {
   whyNotPlayable,
 } from '../api';
 import { useDeckSync } from '../deckSync';
-import { useAuth } from '../auth';
+import { GoogleButton, useAuth } from '../auth';
 import { playsFromSetup } from '../game/judgePlays';
 import { setupFromReplay } from '../game/setup';
 import type { GameSetup } from '../game/useGame';
@@ -53,6 +54,7 @@ import { ChoiceCards, clock, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection,
 import { useSettings } from '../settings';
 import { PageMenu } from './AppShell';
 import { clearPendingTour, type PendingTour, pendingTour, setPendingTour } from '../tourPending';
+import { TOURNAMENT_INVITE_PARAM, TOURNAMENT_PARAM } from '../screenRoute';
 
 /** Kit de divulgação: carregado só quando aberto (desenho em canvas e geradores de ZIP/PDF). */
 const TournamentRecap = lazy(() => import('./TournamentRecap'));
@@ -188,8 +190,11 @@ export function Tournaments({
   onLeague,
   onOpen,
   onBuildDeck,
+  initialInvite,
 }: {
   initialId?: string;
+  /** O código do convite que veio no link de um torneio privado (vale para o torneio `initialId`). */
+  initialInvite?: string;
   /** Abriu um torneio (ou voltou para a lista, null): o App põe no endereço e no histórico. */
   onOpen?: (id: string | null) => void;
   /**
@@ -254,6 +259,7 @@ export function Tournaments({
     return (
       <TournamentPage
         id={openId}
+        inviteCode={openId === initialId ? initialInvite : undefined}
         initialLobby={initialLobby}
         justCreated={createdId === openId}
         onExit={onExit}
@@ -272,8 +278,12 @@ export function Tournaments({
 
 // ------------------------------------------------------------------ divulgação
 
-/** Link da página do torneio (o mesmo das notificações: abre direto no torneio). */
-const tournamentLink = (id: string) => `${location.origin}/?torneio=${encodeURIComponent(id)}`;
+/**
+ * Link da página do torneio (o mesmo das notificações: abre direto no torneio). `invite`: o código do convite
+ * de um torneio privado, que dá o acesso a quem abre o link logado.
+ */
+const tournamentLink = (id: string, invite?: string | null) =>
+  `${location.origin}/?${TOURNAMENT_PARAM}=${encodeURIComponent(id)}${invite ? `&${TOURNAMENT_INVITE_PARAM}=${encodeURIComponent(invite)}` : ''}`;
 
 /** Divulgação do torneio: manda o convite (com o link da página) num grupo de WhatsApp ou copia o texto. */
 function ShareTournament({ text, created }: { text: string; created?: boolean }) {
@@ -299,9 +309,9 @@ function ShareTournament({ text, created }: { text: string; created?: boolean })
   );
 }
 
-// ------------------------------------------------------------------ torneio do time e lojas parceiras
+// ------------------------------------------------------------------ prêmio anunciado e lojas parceiras
 
-/** Selos do torneio: do time, prêmio e loja. */
+/** Selos do torneio: o do antigo torneio do time (só os torneios de antes o têm), o prêmio e a loja. */
 function OfficialBadges({
   t,
   hideSponsor,
@@ -454,6 +464,7 @@ function TournamentList({
                     <strong>
                       {t.name}
                       {t.chamber && <span className="tour-badge chamber">⏳ {tr('chamber.badge')}</span>}
+                      {t.private && <span className="tour-badge private">{tr('tour.privateBadge')}</span>}
                       {t.ticketed && <TicketBadge />}
                     </strong>
                     <span className={['tour-status', t.status].join(' ')}>{tr(TOURNAMENT_STATUS_LABEL[t.status])}</span>
@@ -535,7 +546,7 @@ function TournamentForm({
     disconnectMin: initial?.disconnectMin ?? null,
     toleranceMin: initial?.toleranceMin ?? 5,
     clockMin: initial?.clockMin ?? DEFAULT_CLOCK_MIN,
-    official: initial?.official ?? false,
+    private: initial?.private ?? false,
     prize: initial?.prize ?? null,
     sponsorId: initial?.sponsor?.id ?? null,
     ticketed: Boolean(initial?.ticket),
@@ -778,44 +789,49 @@ function TournamentForm({
             <ToggleRow id="tour-livehands" label={tr('tour.liveHandsOption')} hint={tr('tour.liveHandsHint')} checked={form.liveHands} onChange={(on) => set('liveHands', on)} />
           </FormSection>
 
+          <FormSection id="tf-access" icon="🔒" title={tr('tf.sectionAccess')} hint={tr('tf.sectionAccessHint')}>
+            <ToggleRow id="tour-private" label={tr('tour.privateOption')} hint={tr('tour.privateHint')} checked={Boolean(form.private)} onChange={(on) => set('private', on)} />
+          </FormSection>
+
           <FormSection id="tf-ticket" icon="🎟️" title={tr('tf.sectionTicket')} hint={tr('tf.sectionTicketHint')}>
             <TicketFormFields form={form} patch={(fields) => setForm((f) => ({ ...f, ...fields }))} initial={initial} />
           </FormSection>
 
           {admin && (
-            <FormSection id="tf-official" icon="⭐" title={tr('tf.sectionOfficial')} hint={tr('tf.sectionOfficialHint')}>
-              <ToggleRow id="tour-official" label={tr('tour.officialCheck')} hint={tr('tour.officialHint')} checked={Boolean(form.official)} onChange={(on) => set('official', on)}>
-                <div className="tf-grid">
-                  <Field id="tour-prize" label={tr('tour.prize')} optional>
-                    <input
-                      id="tour-prize"
-                      className="admin-search"
-                      maxLength={200}
-                      placeholder={tr('tour.prizePlaceholder')}
-                      value={form.prize ?? ''}
-                      onChange={(e) => set('prize', e.target.value || null)}
-                    />
-                  </Field>
-                  <Field id="tour-sponsor" label={tr('tour.sponsor')} optional>
-                    <select id="tour-sponsor" className="admin-search" value={form.sponsorId ?? ''} onChange={(e) => set('sponsorId', e.target.value || null)}>
-                      <option value="">{tr('tour.sponsorNone')}</option>
-                      {sponsors.map((sp) => (
-                        <option key={sp.id} value={sp.id}>
-                          {sp.name}
-                          {sp.active ? '' : ` ${tr('tour.sponsorInactive')}`}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-              </ToggleRow>
+            <FormSection id="tf-sponsor" icon="⭐" title={tr('tf.sectionSponsor')} hint={tr('tf.sectionSponsorHint')}>
+              <div className="tf-grid">
+                <Field id="tour-prize" label={tr('tour.prize')} optional>
+                  <input
+                    id="tour-prize"
+                    className="admin-search"
+                    maxLength={200}
+                    placeholder={tr('tour.prizePlaceholder')}
+                    value={form.prize ?? ''}
+                    onChange={(e) => set('prize', e.target.value || null)}
+                  />
+                </Field>
+                <Field id="tour-sponsor" label={tr('tour.sponsor')} optional>
+                  <select id="tour-sponsor" className="admin-search" value={form.sponsorId ?? ''} onChange={(e) => set('sponsorId', e.target.value || null)}>
+                    <option value="">{tr('tour.sponsorNone')}</option>
+                    {sponsors.map((sp) => (
+                      <option key={sp.id} value={sp.id}>
+                        {sp.name}
+                        {sp.active ? '' : ` ${tr('tour.sponsorInactive')}`}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <p className="tf-hint">{tr('tour.sponsorHint')}</p>
             </FormSection>
           )}
 
           <div className="tf-actions">
             {error && <div className="error">{error}</div>}
             <div className="tf-actions-row">
-              <span className="tf-summary">{dots(modeLabel({ ...form, spoilerSet: spoilerSetNow }, tr), tr(STRUCTURE_LABEL[form.structure]), form.ticketed && tr('tix.badge'))}</span>
+              <span className="tf-summary">
+                {dots(modeLabel({ ...form, spoilerSet: spoilerSetNow }, tr), tr(STRUCTURE_LABEL[form.structure]), form.private && tr('tour.privateBadge'), form.ticketed && tr('tix.badge'))}
+              </span>
               <button type="button" className="btn" onClick={onCancel}>
                 {tr('common.cancel')}
               </button>
@@ -847,6 +863,7 @@ function nextLabel(tr: Translate, t: TournamentDetail): string {
 
 function TournamentPage({
   id,
+  inviteCode,
   initialLobby,
   justCreated,
   onExit,
@@ -859,6 +876,8 @@ function TournamentPage({
   onBuildDeck,
 }: {
   id: string;
+  /** O código do convite que veio no link (torneio privado): aceito sozinho quando a conta ainda não vê o torneio. */
+  inviteCode?: string;
   initialLobby?: boolean;
   onBuildDeck?: (tour: PendingTour, open?: string) => void;
   onLeague?: (leagueId: string) => void;
@@ -873,11 +892,13 @@ function TournamentPage({
   onWatch: (t: WatchTarget, lobby?: boolean) => void;
   onReplay: (setup: GameSetup) => void;
 }) {
-  const { user } = useAuth();
+  const { user, clientId, ready } = useAuth();
   const tr = useT();
   const locale = useLocale();
   const [t, setT] = useState<TournamentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Chegou pelo link de convite de um torneio privado sem estar logado: falta entrar com a conta para aceitar. */
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
@@ -887,13 +908,30 @@ function TournamentPage({
   /** "Jogadas e escolhas" de um jogo gravado (Judge e organizador). */
   const [plays, setPlays] = useState<JudgePlays | null>(null);
 
+  // Torneio privado: para quem ainda não o vê, o servidor responde 404. Com o código do convite no link, a conta
+  // logada aceita o convite (e passa a vê-lo); sem login, a página pede a conta primeiro.
+  const signedIn = Boolean(user);
   const load = useCallback(
     () =>
       api.tournaments
         .get(id)
-        .then((d) => setT(d))
+        .catch((e) => {
+          if (!inviteCode || !(e instanceof ApiError) || e.status !== 404) throw e;
+          if (!signedIn) {
+            // Enquanto a sessão ainda está sendo lida, espera: o pedido de login só aparece para quem não tem conta aberta.
+            if (ready) setNeedsSignIn(true);
+            return null;
+          }
+          return api.tournaments.acceptInvite(id, inviteCode);
+        })
+        .then((d) => {
+          if (!d) return;
+          setT(d);
+          setError(null);
+          setNeedsSignIn(false);
+        })
         .catch((e) => setError(errorText(e))),
-    [id],
+    [id, inviteCode, signedIn, ready],
   );
 
   // Os resultados das partidas online chegam sozinhos: atualiza a cada 5 s durante o torneio
@@ -997,7 +1035,7 @@ function TournamentPage({
           t.startsAt && t.status === 'registration' && tr('tour.startsAt', { date: dateTime(t.startsAt, locale) }),
           t.prize && `🏆 ${t.prize}`,
         ) + prizeLines(t.prizes ?? []),
-      link: tournamentLink(t.id),
+      link: tournamentLink(t.id, t.invite?.code),
     });
 
   return (
@@ -1009,6 +1047,7 @@ function TournamentPage({
         <h2>
           {t?.name ?? tr('tour.tournament')}
           {t?.chamber && <span className="tour-badge chamber">⏳ {tr('chamber.badge')}</span>}
+          {t?.private && <span className="tour-badge private">{tr('tour.privateBadge')}</span>}
         </h2>
         <button className="btn small header-menu" onClick={onExit}>
           {tr('tour.menu')}
@@ -1017,7 +1056,15 @@ function TournamentPage({
       </header>
       <div className="coverage-body tour-page">
         {error && <div className="error">{error}</div>}
-        {!t && !error && <p className="muted">{tr('common.loading')}</p>}
+        {!t && !error && !needsSignIn && <p className="muted">{tr('common.loading')}</p>}
+        {!t && needsSignIn && (
+          <section className="menu-card tour-private-signin">
+            <p>
+              <span className="tour-badge private">{tr('tour.privateBadge')}</span> {tr('tour.privateSignIn')}
+            </p>
+            {clientId && <GoogleButton clientId={clientId} />}
+          </section>
+        )}
         {t && (
           <>
             <section className="menu-card tour-info">
@@ -1090,6 +1137,12 @@ function TournamentPage({
                     <span>{tr('tour.toleranceInfo', { tolerance: minutes(tr, t.toleranceMs) })}</span>
                   </li>
                 )}
+                {t.private && (
+                  <li>
+                    <span aria-hidden="true">🔒</span>
+                    <span>{tr('tour.privateLine')}</span>
+                  </li>
+                )}
                 {t.ticket && (
                   <li>
                     <span aria-hidden="true">🎟️</span>
@@ -1152,7 +1205,8 @@ function TournamentPage({
                   >
                     {t.openCalls.length ? tr('tour.openLobbyCalls', { n: t.openCalls.length }) : tr('tour.openLobby')}
                   </button>
-                  <ShareTournament text={invite(t)} created={justCreated} />
+                  {/* No privado, só quem gerencia tem o link que dá acesso: os convidados não divulgam. */}
+                  {(!t.private || t.invite) && <ShareTournament text={invite(t)} created={justCreated} />}
                 </div>
               )}
               <OfficialBadges t={t} hideSponsor />
@@ -1289,6 +1343,7 @@ function TournamentPage({
                   <WarningsPending t={t} busy={busy} run={run} />
                 )}
                 {t.lateWindow && <LateEntry t={t} busy={busy} run={run} />}
+                {t.invite && <InvitePanel t={t} invite={t.invite} busy={busy} run={run} />}
                 {t.status !== 'finished' && <Judges t={t} busy={busy} run={run} />}
                 {t.ticket && <TicketAdminPanel t={t} />}
                 {t.status === 'registration' && t.checkIn && (
@@ -2494,6 +2549,69 @@ function WarningsPending({
 }
 
 /** Judges do torneio (organizador): adicionar pelo apelido e remover. */
+/**
+ * Torneio privado, para quem gerencia: o link de convite (copiar e trocar por um novo) e quem já o aceitou,
+ * com a opção de tirar cada pessoa do torneio.
+ */
+function InvitePanel({
+  t,
+  invite,
+  busy,
+  run,
+}: {
+  t: TournamentDetail;
+  invite: NonNullable<TournamentDetail['invite']>;
+  busy: boolean;
+  run: (fn: () => Promise<TournamentDetail | void>, confirmText?: string) => Promise<void>;
+}) {
+  const tr = useT();
+  const [copied, setCopied] = useState(false);
+  const link = tournamentLink(t.id, invite.code);
+  // Link novo: o aviso de "copiado" era do antigo.
+  useEffect(() => setCopied(false), [invite.code]);
+  const copy = () =>
+    navigator.clipboard?.writeText(link).then(
+      () => setCopied(true),
+      () => undefined,
+    );
+  return (
+    <div className="tour-late tour-invite">
+      <h3>{tr('tour.inviteTitle')}</h3>
+      <p className="small muted">{tr('tour.inviteHint')}</p>
+      <div className="btn-row tour-invite-link">
+        <input className="admin-search" readOnly value={link} aria-label={tr('tour.inviteLinkLabel')} onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" className="btn small primary" onClick={copy}>
+          {copied ? tr('tour.inviteLinkCopied') : tr('tour.inviteLinkCopy')}
+        </button>
+        <button type="button" className="btn small" disabled={busy} onClick={() => run(() => api.tournaments.regenerateInvite(t.id), tr('tour.inviteRegenerateConfirm'))}>
+          {tr('tour.inviteRegenerate')}
+        </button>
+      </div>
+      <h4 className="tour-invite-guests">{tr('tour.inviteGuests', { n: invite.guests.length })}</h4>
+      {invite.guests.length > 0 ? (
+        <ul className="tour-judge-list">
+          {invite.guests.map((g) => (
+            <li key={g.userId}>
+              <b>{g.name}</b>
+              {g.registered && <span className="muted small">{tr('tour.inviteRegistered')}</span>}
+              <button
+                className="btn small"
+                // Com o torneio em andamento, quem está jogando sai pela lista de inscritos ("Tirar").
+                disabled={busy || (g.registered && t.status !== 'registration')}
+                onClick={() => run(() => api.tournaments.removeInvite(t.id, g.userId), tr('tour.inviteRemoveConfirm', { name: g.name }))}
+              >
+                {tr('tour.inviteRemove')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="small muted">{tr('tour.inviteNoGuests')}</p>
+      )}
+    </div>
+  );
+}
+
 function Judges({
   t,
   busy,

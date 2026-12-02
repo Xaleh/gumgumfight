@@ -48,7 +48,7 @@ import { deriveMatch } from '../stats/derive';
 import { ensurePlayer, matchBounties, recordMatch } from '../stats/store';
 import { botDeck as sealedBotDeck, checkDeck as checkSealedDeck, getPool as getSealedPool, poolDeck, poolIdOf, recordResult as recordSealedResult } from '../sealed/store';
 import { isApprentice } from '../tutorial/store';
-import { actsAsJudge, getMatch, getTournament, listJudges } from '../tournaments/store';
+import { actsAsJudge, getMatch, getTournament, listJudges, seesTournament } from '../tournaments/store';
 import { pushText } from '../push/messages';
 import { noNotifier, type Notifier } from '../push/routes';
 import {
@@ -278,7 +278,8 @@ function finishMatch(db: DB, room: Room, onTournamentGame: Deps['onTournamentGam
   const t = room.data.tournament;
   // Salas de torneio abertas antes do campo `spoilers`: vale a escolha do torneio.
   const spoilerMode = room.data.spoilers ?? (t ? Boolean(getTournament(db, t.id)?.spoilers) : false);
-  const listed = countsInStats(room.data.format, { spoilerMode, spoilerCards: cards.some((c) => c.spoiler) });
+  // As partidas de um torneio privado ficam fora das estatísticas (como as do Livre e as com spoilers).
+  const listed = !t?.private && countsInStats(room.data.format, { spoilerMode, spoilerCards: cards.some((c) => c.spoiler) });
   const matchId = recordMatch(db, { mode, format: room.data.format, queue, listed, replay, seats: [seat(0), seat(1)] }, facts);
   onMatch?.(matchId);
   // Selado: o placar de cada deck conta as partidas entre pessoas (salas privadas), não os treinos.
@@ -649,6 +650,13 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     if (!room || (room.data.queue === 'bot' && !botRooms)) return null;
     return room;
   };
+  /** A conta pode assistir à sala? As mesas de um torneio privado, só quem vê o torneio (ver `seesTournament`). */
+  const mayWatch = (room: Room, account: User | null): boolean => {
+    const tour = room.data.tournament;
+    if (!tour?.private) return true;
+    const t = getTournament(db, tour.id);
+    return Boolean(t && seesTournament(db, t, account));
+  };
 
   /**
    * Cache com ETag da lista "Assistir" (a tela consulta a cada 5 s e a página inicial a cada 15 s): a lista é
@@ -683,7 +691,7 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
   /** Resumo de uma sala (o espectador confere se ela ainda existe antes de reconectar). */
   app.get<{ Params: { id: string } }>('/api/online/rooms/:id', async (req, reply) => {
     const room = watchable(req.params.id);
-    return room ? lobby.summary(room) : reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+    return room && mayWatch(room, user(req)) ? lobby.summary(room) : reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
   });
 
   /**
@@ -693,8 +701,8 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
    */
   app.get<{ Params: { id: string } }>('/api/online/rooms/:id/decks', async (req, reply) => {
     const room = watchable(req.params.id);
-    if (!room || room.status === 'waiting') return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     const account = user(req);
+    if (!room || room.status === 'waiting' || !mayWatch(room, account)) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     if (!seesHands(account?.role)) return reply.code(403).send(fail('handsForbidden', 'Ver as mãos é só para streamers, organizadores e administradores.'));
     if (!room.handsAllowed) {
       return reply.code(403).send(fail('handsTournamentOnly', 'As mãos dos jogadores só aparecem nas partidas de torneio e nas salas privadas que liberaram as mãos.'));
@@ -743,7 +751,11 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     } else if (req.query.k !== undefined) {
       const found = broadcastByKey(db, String(req.query.k));
       if (!found || !seesHands(found.user.role)) return reply.code(403).send(fail('broadcastNotFound', 'Link de transmissão inválido. Copie o link de novo no app.'));
+      // Torneio privado: a tela de transmissão vale pela conta de quem transmite.
+      if (!mayWatch(room, found.user)) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
       view = broadcastView(found.broadcast, room, found.user);
+    } else if (!mayWatch(room, user(req))) {
+      return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     } else if (req.query.hands === '1') {
       const account = user(req);
       if (!seesHands(account?.role)) return reply.code(403).send(fail('handsForbidden', 'Ver as mãos é só para streamers, organizadores e administradores.'));
@@ -768,8 +780,8 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
    */
   app.post<{ Params: { id: string }; Body: { text?: unknown } }>('/api/online/rooms/:id/spectator-chat', async (req, reply) => {
     const room = watchable(req.params.id);
-    if (!room || room.status === 'waiting') return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     const account = user(req);
+    if (!room || room.status === 'waiting' || !mayWatch(room, account)) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     if (!account) return reply.code(401).send(fail('loginRequired', 'Entre com a conta Google.'));
     const owner = accountOwnerKey(account.id);
     if (room.isPlayer(owner, account.id)) {
@@ -824,7 +836,7 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     const roomId = req.body?.roomId;
     if (roomId === null) return mine(setBroadcastRoom(db, account.id, null));
     const room = typeof roomId === 'string' ? watchable(roomId) : null;
-    if (!room || room.status === 'waiting') return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+    if (!room || room.status === 'waiting' || !mayWatch(room, account)) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     return mine(setBroadcastRoom(db, account.id, room.id));
   });
 

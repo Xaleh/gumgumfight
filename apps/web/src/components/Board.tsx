@@ -1,4 +1,4 @@
-import { cardDef, cardImage, type GameState, HIDDEN_REF, MAX_CHARACTERS, type PlayerId } from '@gumgum/engine';
+import { cardDef, cardImage, type GameState, HIDDEN_CARD, HIDDEN_REF, MAX_CHARACTERS, type PlayerId } from '@gumgum/engine';
 import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState, useContext } from 'react';
 import { CrewBadge, TableCrews } from './CrewBadge';
 import { useT } from '../i18n';
@@ -95,6 +95,15 @@ export function FieldCard({
   );
 }
 
+/**
+ * Fim da partida: a mesa vira de frente o que a visão traz e antes ficava escondido (as cartas da Vida e o
+ * topo do deck), para rever como a mesa terminou. Numa partida de torneio ainda não decidida o servidor manda
+ * essas cartas fechadas, e elas seguem viradas para baixo.
+ */
+export function shownAtEnd(state: GameState, uid: string | undefined): uid is string {
+  return state.phase === 'gameover' && uid !== undefined && !uid.startsWith(HIDDEN_REF) && state.cards[uid]?.cardId !== HIDDEN_CARD;
+}
+
 /** Pilha de Vida de um jogador (as viradas para cima mostram a carta). */
 export function LifeZone({ state, player, h }: { state: GameState; player: PlayerId; h: Pick<BoardHandlers, 'onCard' | 'onHover'> }) {
   const t = useT();
@@ -105,7 +114,7 @@ export function LifeZone({ state, player, h }: { state: GameState; player: Playe
       <div className="life-stack" key={ps.life.length} data-anchor={`life-${player}`} style={vars({ '--n': ps.life.length })}>
         {ps.life.map((uid, i) => {
           // Vida virada para cima é pública (3-10-2-1): mostra a carta.
-          if (!ps.lifeFaceUp?.includes(uid)) return <div key={uid} className="life-card" style={vars({ '--i': i })} />;
+          if (!ps.lifeFaceUp?.includes(uid) && !shownAtEnd(state, uid)) return <div key={uid} className="life-card" style={vars({ '--i': i })} />;
           const def = cardDef(state, uid);
           const image = cardImage(state, uid);
           return (
@@ -255,12 +264,14 @@ export function DonRow({
   );
 }
 
-export function DeckPile({ state, player }: { state: GameState; player: PlayerId }) {
+export function DeckPile({ state, player, h }: { state: GameState; player: PlayerId; h: Pick<BoardHandlers, 'onCard' | 'onHover'> }) {
   const t = useT();
   const ps = state.players[player];
+  // No fim da partida, a próxima carta que o jogador compraria fica de frente (quando a visão a traz).
+  const top = ps.deck[0];
   return (
     <div className="pile" title={t('board.deckTitle', { n: ps.deck.length })} data-anchor={`deck-${player}`}>
-      <CardBack />
+      {shownAtEnd(state, top) ? <CardView state={state} uid={top} onClick={() => h.onCard(top)} onHover={h.onHover} /> : <CardBack />}
       <span className="pile-count">{ps.deck.length}</span>
     </div>
   );
@@ -310,7 +321,7 @@ function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SidePro
     </>,
   );
 
-  const deckPile = <DeckPile state={state} player={player} />;
+  const deckPile = <DeckPile state={state} player={player} h={h} />;
   const trashPile = <TrashPile state={state} player={player} h={h} />;
   // Mesa de quem transmite (`lifeAside`): só o descarte fica ao lado do Líder; o deck vai para a ponta, grande.
   const piles = (

@@ -129,6 +129,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   [PR #229](https://github.com/Xaleh/gumgumfight/pull/229).
   *Feito em:* 25/11/2026, [PR #229](https://github.com/Xaleh/gumgumfight/pull/229)
 
+- [x] **B4.2. Nível dos desafios do dia**
+  Os desafios estavam simples e fáceis demais. Escala de dificuldade com critérios medidos (um analisador joga todas
+  as linhas de cada desafio), catálogo novo graduado em Fácil, Médio e Difícil com ritmo semanal, a Vida do oponente
+  à vista nos desafios de conta exata, dica opcional e explicação depois de resolver, e a taxa de acerto por desafio
+  na Administração para recalibrar.
+  *Pronto quando:* a fila tem pelo menos 30 desafios nos três níveis, todos conferidos e medidos nos testes; o jogador
+  vê o nível, pode pedir a dica e lê a explicação ao resolver; e a Administração acompanha a taxa de acerto por
+  desafio, corrige o nível e tira da fila o que ninguém erra ou ninguém resolve.
+  *Plano:* [`plano-editor-desafios.md`](plano-editor-desafios.md) (fase 4).
+  *Feito em:* 01/12/2026, [PR #313](https://github.com/Xaleh/gumgumfight/pull/313)
+
 - [x] **B5. Sandbox de regras**
   Mesa livre para montar uma situação (cartas em campo, na mão, DON!!, Vida) e testar a interação de duas cartas, sem
   partida inteira.

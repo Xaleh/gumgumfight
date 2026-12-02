@@ -3,7 +3,7 @@
 
 import type { Action, GameState } from '@gumgum/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, api, type DailyPlay, type DailyResult, type DailyStatus, type DailyStreak, type DailyToday } from '../api';
+import { ApiError, api, type DailyPlay, type DailyResult, type DailyStatus, type DailyStreak, type DailyText, type DailyToday } from '../api';
 import { dailyShareText, defenseLines, introFor, scriptName } from '../game/daily';
 import { type MessageKey, useT } from '../i18n';
 import { useSettings } from '../settings';
@@ -70,6 +70,9 @@ function DailyRun({ data, start, onExit, onReload }: { data: DailyToday; start: 
   const [error, setError] = useState<string | null>(null);
   const [dayOver, setDayOver] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A dica (de quem já pediu) e a explicação (de quem já resolveu) chegam do servidor só nessa hora.
+  const [hint, setHint] = useState<DailyText | null>(data.hint ?? null);
+  const [explain, setExplain] = useState<DailyText | null>(data.explain ?? null);
   const actions = useRef<Action[]>([]);
   const busyRef = useRef(false);
   const statusRef = useRef(status);
@@ -88,6 +91,8 @@ function DailyRun({ data, start, onExit, onReload }: { data: DailyToday; start: 
         setStatus(r.status);
         setResult(r.result);
         setStreak(r.streak);
+        if (r.hint) setHint(r.hint);
+        if (r.explain) setExplain(r.explain);
         setError(r.error ? r.error.message : null);
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) setDayOver(true);
@@ -122,6 +127,15 @@ function DailyRun({ data, start, onExit, onReload }: { data: DailyToday; start: 
     if (busyRef.current || !actions.current.length) return;
     void send(actions.current.slice(0, -1));
   }, [send]);
+  const askHint = useCallback(async () => {
+    try {
+      const r = await api.daily.hint(data.day);
+      setHint(r.hint);
+      setResult(r.result);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [data.day]);
   const retry = () => {
     actions.current = [];
     queued.current = [];
@@ -159,6 +173,9 @@ function DailyRun({ data, start, onExit, onReload }: { data: DailyToday; start: 
       streak={streak}
       busy={busy}
       dayOver={dayOver}
+      hint={hint}
+      explain={explain}
+      onHint={askHint}
       onRetry={retry}
       onReload={onReload}
       onExit={onExit}
@@ -175,6 +192,9 @@ function DailyPanel({
   streak,
   busy,
   dayOver,
+  hint,
+  explain,
+  onHint,
   onRetry,
   onReload,
   onExit,
@@ -186,6 +206,9 @@ function DailyPanel({
   streak: DailyStreak;
   busy: boolean;
   dayOver: boolean;
+  hint: DailyText | null;
+  explain: DailyText | null;
+  onHint: () => void;
   onRetry: () => void;
   onReload: () => void;
   onExit: () => void;
@@ -198,6 +221,13 @@ function DailyPanel({
   const { goal } = data.challenge;
   const { locale } = useSettings();
   const intro = introFor(data.challenge.intro, locale);
+  const hintText = introFor(hint, locale);
+  const explainText = introFor(explain, locale);
+  const level = ([1, 2, 3] as const).includes(data.challenge.level) ? data.challenge.level : 1;
+  // A dica só se oferece depois de uma tentativa terminada sem resolver: primeiro se tenta sozinho.
+  const canAskHint = data.challenge.hasHint && !hintText && !result.solved && result.attempts > 0;
+  // Quem já resolveu e joga de novo abre a explicação quando quiser (ela não cobre a mesa à toa).
+  const [showExplain, setShowExplain] = useState(false);
   const yourTurn = view.phase !== 'gameover' && (view.pending ? view.pending.player === 0 : view.activePlayer === 0);
   useEffect(() => {
     if (status !== 'playing') setCollapsed(false);
@@ -227,8 +257,16 @@ function DailyPanel({
         <Icon name="star" size={22} />
       </span>
       <div className="coach-head-text">
-        <span className="coach-kicker">
-          {t('daily.kicker', { n: data.number })} · {t(LEVEL[data.challenge.level] ?? LEVEL[1])}
+        <span className="daily-kicker-row">
+          <span className="coach-kicker">{t('daily.kicker', { n: data.number })}</span>
+          <span className={`daily-level l${level}`} title={t('daily.levelLabel', { level: t(LEVEL[level]) })}>
+            <span className="daily-level-pips" aria-hidden="true">
+              {[1, 2, 3].map((n) => (
+                <i key={n} className={n <= level ? 'on' : ''} />
+              ))}
+            </span>
+            {t(LEVEL[level])}
+          </span>
         </span>
         {streak.current > 0 && <span className="daily-streak">🔥 {t('daily.streak', { n: streak.current })}</span>}
       </div>
@@ -266,11 +304,28 @@ function DailyPanel({
           {data.challenge.revealHand && (
             <p className="coach-body muted small">{view.players[1].hand.length ? t('daily.revealHand') : t('daily.emptyHand')}</p>
           )}
+          {data.challenge.revealLife && <p className="coach-body muted small">{t(goal === 'lethal' ? 'daily.revealLife.lethal' : 'daily.revealLife.survive')}</p>}
           <div className={['coach-do', yourTurn && !busy ? '' : 'wait'].join(' ')}>
             <Icon name={yourTurn && !busy ? 'play' : 'history'} size={18} />
             <span>{yourTurn && !busy ? t('daily.yourMove') : t('daily.wait')}</span>
           </div>
+          {hintText && (
+            <p className="coach-body daily-hint">
+              <strong>{t('daily.hint.title')}:</strong> {hintText}
+            </p>
+          )}
+          {canAskHint && (
+            <button type="button" className="btn small daily-hint-ask" onClick={onHint} title={t('daily.hint.note')}>
+              {t('daily.hint.show')}
+            </button>
+          )}
           {result.solved && <p className="coach-body muted small">{t('daily.alreadySolved')}</p>}
+          {result.solved && explainText && !showExplain && (
+            <button type="button" className="btn small daily-hint-ask" onClick={() => setShowExplain(true)}>
+              {t('daily.explain.show')}
+            </button>
+          )}
+          {result.solved && explainText && showExplain && <DailyExplain text={explainText} />}
         </>
       )}
       {status === 'solved' && (
@@ -282,12 +337,26 @@ function DailyPanel({
           </div>
         </div>
       )}
+      {status === 'solved' && explainText && <DailyExplain text={explainText} />}
       {status === 'failed' && (
         <div className="coach-fail" role="alert">
           <p>{t(FAILED[goal])}</p>
-          <button type="button" className="btn primary" onClick={retry}>
-            {t('daily.retry')}
-          </button>
+          {hintText && (
+            <p className="daily-hint">
+              <strong>{t('daily.hint.title')}:</strong> {hintText}
+            </p>
+          )}
+          <div className="btn-row">
+            <button type="button" className="btn primary" onClick={retry}>
+              {t('daily.retry')}
+            </button>
+            {canAskHint && (
+              <button type="button" className="btn" onClick={onHint} title={t('daily.hint.note')}>
+                {t('daily.hint.show')}
+              </button>
+            )}
+          </div>
+          {canAskHint && <p className="muted small">{t('daily.hint.note')}</p>}
         </div>
       )}
       {dayOver && (
@@ -323,6 +392,19 @@ function DailyPanel({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Por que a linha certa funciona (e as mais comuns não): só aparece para quem resolveu. */
+function DailyExplain({ text }: { text: string }) {
+  const t = useT();
+  return (
+    <div className="daily-explain">
+      <strong>{t('daily.explain.title')}</strong>
+      {text.split(/\n+/).map((p, i) => (
+        <p key={i}>{p}</p>
+      ))}
     </div>
   );
 }
@@ -363,6 +445,7 @@ export function DailyCard({ onOpen }: { onOpen: () => void }) {
     };
   }, []);
   if (!data) return null;
+  const cardLevel = ([1, 2, 3] as const).includes(data.challenge.level) ? data.challenge.level : 1;
   return (
     <section className="daily-card" aria-labelledby="daily-card-title">
       <div className="daily-card-top">
@@ -370,6 +453,14 @@ export function DailyCard({ onOpen }: { onOpen: () => void }) {
           <Icon name="star" size={18} />
         </span>
         <span className="daily-card-kicker">{t('daily.kicker', { n: data.number })}</span>
+        <span className={`daily-level l${cardLevel}`}>
+          <span className="daily-level-pips" aria-hidden="true">
+            {[1, 2, 3].map((n) => (
+              <i key={n} className={n <= cardLevel ? 'on' : ''} />
+            ))}
+          </span>
+          {t(LEVEL[cardLevel])}
+        </span>
         {data.streak.current > 0 && <span className="daily-card-streak">🔥 {t('daily.streak', { n: data.streak.current })}</span>}
       </div>
       <h2 id="daily-card-title" className="daily-card-title">

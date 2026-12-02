@@ -22,7 +22,7 @@ O objetivo por trás é movimentar a comunidade: dar um motivo para abrir o app 
 
 ### Por que "Bando" e não "Time"
 
-No projeto, **Time** já é a equipe do GumGum Fight: a marca `users.team`, o Bot do Time, o "torneio do time"
+No projeto, **Time** já é a equipe do GumGum Fight: a marca `users.team`, o Bot do Time, o antigo "torneio do time"
 (Torneio da Tripulação). Um segundo "time" na mesma interface confundiria. O time dos jogadores se chama **Bando**
 (bando pirata); no código, `crews` (`apps/server/src/crews/`, que não se mistura com `apps/server/src/team/`).
 Nos outros idiomas: Crew, Banda, Équipage, Bande, 海賊団.

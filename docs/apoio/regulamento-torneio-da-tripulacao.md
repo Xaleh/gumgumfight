@@ -1,13 +1,13 @@
 # Regulamento — Torneio da Tripulação (modelo)
 
-Modelo para colar na descrição do torneio do time. Troque o que está entre `<…>`.
+Modelo para colar na descrição do torneio premiado do mês. Troque o que está entre `<…>`.
 
 ---
 
 **Torneio da Tripulação de `<mês>`**
 
-**Inscrição:** gratuita e aberta a todos, com conta Google no GumGum Fight. As inscrições ficam abertas para todos até lotar ou até
-`<data e hora>`. Quem já está inscrito tem a vaga garantida.
+**Inscrição:** gratuita e aberta a todos, com conta Google no GumGum Fight, até lotar ou até `<data e hora>`. Quem já
+está inscrito tem a vaga garantida.
 
 **Formato:** `<Standard, Extra Grand Battle, Standard + <coleção>, Extra Grand Battle + <coleção> ou Livre (vale tudo)>` (sem "+ <coleção>", só cartas já lançadas; com "+ <coleção>", também os spoilers da próxima coleção a ser lançada, ex.: EB05; no Livre vale até carta banida e spoiler de qualquer coleção), suíço de `<N>` rodadas em melhor de `<1 ou 3>`, com top `<8>` em
 melhor de 3 e final em melhor de 5. A lista fica congelada na inscrição.

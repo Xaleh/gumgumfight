@@ -321,7 +321,22 @@ que o motor recusar vira a resposta passiva. Assim a mesma lista de jogadas semp
 enunciado livre por idioma) o motor não lê.
 `runChallenge(início, spec, ações, traduzir)` aplica as jogadas do jogador (só as de jogo: nada de ferramentas manuais
 ou desistência), com as do oponente entre elas, e para no fim do desafio ou na primeira jogada recusada.
-`resolveMove`/`playMoves` jogam uma solução escrita por número de carta (usadas nos testes do catálogo).
+`resolveMove`/`playMoves` jogam uma solução escrita por número de carta (usadas nos testes do catálogo); com duas
+cópias da mesma carta na mesa, vale a que pode fazer a jogada, e `'ST04-011#2'` numa escolha é a segunda cópia.
+`revealLife` abre a Vida de quem apanha no turno do desafio (a do oponente no letal, a de quem resolve no
+"sobreviva"): `buildChallenge` a põe em `lifeFaceUp`, porque a carta que sai vai para a mão e conta como Counter.
+`hint` e `explain` (dica e explicação por idioma) o motor não lê.
+
+O analisador (`challenge-solver.ts`, `analyzeChallenge`) joga todas as linhas de quem resolve, com o oponente
+respondendo pelas regras do desafio, e guarda cada mesa visitada (a chave é a mesa sem o histórico, em dois números de
+32 bits). Devolve as decisões da linha mais curta (`steps`), as armadilhas no caminho (`traps`), a chance de resolver
+ao acaso (`luck`), as soluções de fato diferentes (`plans`: conjuntos de jogadas sem contar DON!! nem a ordem, até
+`PLAN_CAP`), a linha mais curta e o nível pela régua (`measuredLevel`). Duas podas tiram o que ninguém faria: DON!!
+numa carta virada, e DON!! numa carta seguido de outra coisa que não seja mais DON!! nela ou a jogada dela (pôr o DON!!
+antes da hora não ganha nada, e assim a ordem de espalhar os DON!! não multiplica as linhas). A busca é um gerador:
+`analyzeChallenge` roda de uma vez, e `analyzeChallengeAsync` roda em fatias de 12 ms cedendo a vez, com tempo máximo,
+para o servidor medir um desafio sem parar de atender as partidas. Passou do limite de mesas ou de tempo, a medida
+sai com `complete: false` e sem nível.
 
 No servidor (`apps/server/src/daily/`), a fila (`challenges.ts`, `allChallenges`) é o catálogo em código
 (`catalog.ts`, com a solução e uma linha errada escritas por número de carta) seguido dos desafios montados na
@@ -329,12 +344,27 @@ Administração (tabela `daily_challenges`). O editor (`DailyEditor.tsx`) monta 
 (`game/dailyEditor.ts`), joga na mesa com `runChallenge` (o oponente responde como no servidor) e manda a solução e a
 linha errada como ações com os uids reais; `verifyChallenge` congela as listas dos dois decks, recusa cartas ⚙ na mesa
 sem `allowManual`, monta a mesa com as cartas do servidor e exige que a solução resolva e a linha errada falhe. As
-soluções nunca saem do servidor.
+soluções nunca saem do servidor. Os textos do catálogo (enunciado, dica e explicação nos seis idiomas) ficam em
+`catalog-texts.ts` e entram em `allChallenges`, que também aplica o nível corrigido e a aposentadoria marcados na
+Administração (`daily_queue.level` e `retired`; `baseLevel` guarda o nível com que o desafio foi escrito).
+
+A dica e a explicação só saem do servidor na hora certa (`unlocked`, em `routes.ts`): a dica para quem a pediu em
+`POST /api/daily/hint` (só depois de uma tentativa terminada sem resolver; marca `daily_results.hinted`) ou já
+resolveu, e a explicação para quem resolveu. O cartão da home (`brief`) nunca leva nenhuma das duas.
 
 A ordem da fila (`store.ts`, `queueOrder`): primeiro os que ainda não saíram, na ordem manual (`daily_queue.position`)
 e, sem ela, na da lista; depois os que já saíram, do mais antigo para o mais recente. Os que têm data fixa por vir ficam
-fora: `publish` usa o desafio fixado no dia, se houver, e senão o primeiro da fila. A visão vai com apelidos de carta (HMAC com o segredo `daily` e o dia), e as jogadas voltam
-traduzidas por `actionFromView`; com `revealHand`, a mão inicial do oponente entra como cartas visíveis (`extra`). A
+fora, e os aposentados também (a não ser que só sobrem eles). `publish` usa o desafio fixado no dia, se houver, e
+senão `pickForLevel`: o primeiro da fila no nível que o ritmo da semana pede (`WEEK_LEVELS`, `weekRhythm`: segunda e
+terça Fácil, quarta a sexta Médio, sábado e domingo Difícil) ou, sem nenhum desse nível, o primeiro da fila.
+Antes de publicar, a rota confere o desafio da vez (`stillSolves`, em `challenges.ts`): monta a mesa com as cartas do
+servidor e joga a solução guardada; o que não resolve é pulado, com um aviso no log, e sai o seguinte.
+`forecast` repete a mesma conta dia a dia para a Administração ver os próximos 60 dias. `challengeStats` soma os
+números de cada desafio em todos os dias em que saiu, e `calibrate` diz o nível que eles indicam (a parte dos
+jogadores que resolve de primeira: 60% ou mais é Fácil, menos de 25% é Difícil) a partir de `STATS_MIN_PLAYERS`.
+A visão vai com apelidos de carta (HMAC com o segredo `daily` e o dia), e as jogadas voltam
+traduzidas por `actionFromView`; com `revealHand`, a mão inicial do oponente entra como cartas visíveis (`extra`), e
+com `revealLife` no letal a Vida inicial dele também (continua à vista depois de ir para a mão). A
 cada pedido o servidor refaz a tentativa inteira a partir da mesa montada (guardada na memória por 10 minutos).
 
 ### Formatos (`formats.ts`)
@@ -379,8 +409,10 @@ coleção, o Líder é um dos que saíram ou o de 6 cores, que vale em todos.
 
 A busca e os filtros de cartas são um componente só (`apps/web/src/components/CardFilterBar.tsx`), usado no construtor
 de decks e na montagem do Selado: `CardFilterBar` (a barra, com o painel de atalhos), `CardFilters` (o estado, guardado
-por quem usa), `matchesCardFilters` (cores, categoria, custo, coleção e a busca de `cardSearch.ts`) e `useSearchAliases`
-(nomes de cores e categorias no idioma em vigor). O construtor acrescenta as caixas dele como `children`.
+por quem usa), `matchesCardFilters` (cores, categoria, custo, raridade, coleção e a busca de `cardSearch.ts`) e `useSearchAliases`
+(nomes de cores e categorias no idioma em vigor). A raridade é comparada pelo código curto do motor (`rarityCode`:
+"PR" e "P" são promo); o seletor mostra só as raridades que existem entre as cartas (`cardRarities`), sem o Líder,
+e some quando há menos de duas (na escolha do Líder do construtor, por exemplo). O construtor acrescenta as caixas dele como `children`.
 
 ### Draft (`draft.ts`)
 
@@ -662,7 +694,8 @@ partida, torneio ou nome de jogador) não muda, com TTL de segurança (30 s e 5 
 (liga por pontos, `League.tsx`) e `crews` (bandos, `Crews.tsx`). As telas `online` e `watch` ficam em
 `sessionStorage.gumgum.openMatch` para sobreviver a recarga. Parâmetros de URL, lidos uma vez e removidos com
 `history.replaceState`: `?sala=CÓDIGO` (convite de sala privada), `?partida=<sala>` e `?torneio=<id>` (abertos ao tocar
-numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio), `?perfil=<id>`
+numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio; com
+`&acesso=<código>`, o link de convite de um torneio privado, que fica no endereço enquanto a página está aberta), `?perfil=<id>`
 (perfil público de um jogador; `profileLink.ts` só aceita um id `p-` + 12 hex), `?liga=<id>` (a liga; sem id, a que
 está em andamento) e `?bando=<id ou código>` (a página de um bando, o convite de 8 letras ou, sem valor, a lista;
 `crewLink.ts`) e `?sandbox=<mesa em base64url>` (abre o Sandbox de regras com a mesa do link; `game/sandboxLink.ts`).
@@ -691,7 +724,7 @@ sendo o primeiro jogador do arquivo. A Vida exata fica no editor como `lifeCards
 | Chave | Conteúdo |
 |---|---|
 | `localStorage.gumgum.owner` | token do dono dos decks/perfil (sem login) |
-| `localStorage.gumgum.settings` | `{locale, images, confirmActions (desligado: a escolha de alvos sai sem o botão "Confirmar" e o Counter é usado no toque), quickCounter, shortcuts (atalhos de teclado na mesa, desligados por padrão; as teclas em `game/shortcuts.ts`, o que cada uma faz em `onShortcut` no `GameScreen.tsx`), animations (`'full' \| 'soft' \| 'off'`; o `true`/`false` antigo é migrado), replayCues, theme, opponentChat, sfxVolume, musicVolume, keepAwake, notify, notifyMatches, notifyTournaments}` (`lang: 'pt'\|'en'` antigo é migrado para `locale`) |
+| `localStorage.gumgum.settings` | `{locale, images, confirmActions (desligado: a escolha de alvos sai sem o botão "Confirmar" e o Counter é usado no toque), quickCounter, shortcuts (atalhos de teclado na mesa, desligados por padrão; as teclas em `game/shortcuts.ts`, o que cada uma faz em `onShortcut` no `GameScreen.tsx`), animations (`'full' \| 'soft' \| 'off'`; o `true`/`false` antigo é migrado), replayCues, theme, opponentChat, sfxVolume, musicVolume, battleTrack (`'adventure' \| 'storm' \| 'lofi'`: a faixa da partida), keepAwake, notify, notifyMatches, notifyTournaments}` (`lang: 'pt'\|'en'` antigo é migrado para `locale`) |
 | `localStorage.gumgum.installDismissed` | quando o convite de instalação foi dispensado ("Agora não" esconde por 30 dias) |
 | Cache Storage `gumgum-<versão>` | casca do app guardada pelo service worker |
 | `localStorage.gumgum.lastDecks`, `gumgum.format` | últimos decks e formato escolhidos |
@@ -912,9 +945,13 @@ curso ou outro app segurando o áudio, o WebKit rejeita com `InvalidStateError: 
 Com o contexto suspenso os efeitos são descartados, para não tocarem todos juntos na volta. `game/useMatchAudio.ts` deriva os sons da diferença entre o estado anterior e o
 novo da partida (como `Motion.tsx` faz com as animações), então valem para a partida contra o bot, online,
 espectador e replay (mudos nos pulos e no replay em 8×); `App.tsx` toca a música do menu fora da mesa e a mesa troca
-para a da partida. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a licença de cada um em
-`assets/audio/CREDITS.md`: efeitos CC0 do Kenney e do OpenGameArt e duas músicas originais ("Brisa do Leste" no menu,
-"Valsa do Mar" na partida) geradas em MIDI por `scripts/audio/compose.py` e renderizadas com FluidSynth;
+para a da partida: a faixa da configuração `battleTrack` (`BATTLE_TRACKS` em `audio.ts`), escolhida no `BattleTrackSeg`
+(Configurações, menu da mesa e opções do Yonko). Mudar a faixa no meio da partida troca na hora; fora da mesa,
+`audio.preview` toca a faixa escolhida no lugar da música do menu até as Configurações fecharem. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a licença de cada um em
+`assets/audio/CREDITS.md`: efeitos CC0 do Kenney e do OpenGameArt, quatro músicas ("Maré Mansa" no menu e as três
+da partida, `battle-<faixa>.mp3`) geradas com o Eleven Music e cortadas em loop sem emenda por `scripts/audio/loop.py`
+(acha o ponto de loop, funde a cauda, confere a emenda e grava o MP3 com o número exato de amostras), e as vinhetas do
+resultado, escritas em MIDI por `scripts/audio/compose.py` e renderizadas com FluidSynth;
 `scripts/audio/sfx.py` refaz a conversão dos efeitos.
 
 ### PWA: instalação, tela acesa e notificações
@@ -965,7 +1002,7 @@ baixadas quando tocam) + `public/`.
 - **Transações**: `transaction(db, fn)` (BEGIN/COMMIT/ROLLBACK) nas gravações compostas (importar cartas, gravar
   partida, iniciar torneio, migrar dados do navegador para a conta).
 
-### Tabelas (52)
+### Tabelas (53)
 
 | Tabela | Chave | Conteúdo | Quem escreve |
 |---|---|---|---|
@@ -1004,9 +1041,9 @@ baixadas quando tocam) + `public/`.
 | `league_ranks` | `(league_id, kind, id)` `WITHOUT ROWID` | A última posição vista de cada jogador (`player`) e bando (`crew`), para o aviso de ultrapassagem | relógio da liga |
 | `server_keys` | `name` | `value`: par de chaves VAPID gerado na primeira vez (`vapid`), segredo do link do replay (`replay_link`) e dos apelidos de carta do Desafio do dia (`daily`) | servidor |
 | `daily_schedule` | `day` (AAAA-MM-DD, horário de Brasília) | Desafio do dia publicado: `challenge_id` (id em `daily/catalog.ts`), `number` (único: o "#N"), `published_at`. Fixo depois de publicado | `GET /api/daily` (publica o próximo da fila na primeira consulta do dia) |
-| `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `updated_at`. Índice por dia. A sequência de dias seguidos sai daqui | `POST /api/daily/play` |
+| `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `hinted` (pediu a dica antes de resolver), `updated_at`. Índice por dia. A sequência de dias seguidos e a taxa de acerto por desafio saem daqui | `POST /api/daily/play`, `POST /api/daily/hint` |
 | `daily_challenges` | `id` (`a-` + 10 hex) | Desafio montado na Administração: `spec` (JSON `ChallengeSpec` com as listas dos dois decks congeladas), `solution` e `wrong` (JSON: ações com os uids reais da mesa montada), `note`, `created_by`, `created_at`. Entra na fila depois do catálogo, na ordem de criação | `POST /api/admin/daily/challenges` (depois de conferido); `DELETE` enquanto não saiu |
-| `daily_queue` | `challenge_id` | Fila arrumada na Administração (catálogo e banco): `position` (ordem manual dos que ainda não saíram; NULL = depois deles, na ordem padrão) e `pinned_day` (único: o dia em que o desafio sai; uma data que passou sem publicação deixa de valer) | `PUT /api/admin/daily/queue`, `PUT /api/admin/daily/challenges/:id/pin` |
+| `daily_queue` | `challenge_id` | Fila arrumada na Administração (catálogo e banco): `position` (ordem manual dos que ainda não saíram; NULL = depois deles, na ordem padrão) e `pinned_day` (único: o dia em que o desafio sai; uma data que passou sem publicação deixa de valer); `level` (nível corrigido pela Administração; NULL = o do desafio) e `retired` (1 = fora da fila automática, 0 = de volta, NULL = o padrão do desafio) | `PUT /api/admin/daily/queue`, `PUT /api/admin/daily/challenges/:id/pin`, `PUT /api/admin/daily/challenges/:id/meta` |
 | `tournaments` | `id` (`t-` + 10 hex) | configuração, `status`, `round`, `organizer_id` | organizador |
 | `tournament_players` | `(tournament_id, user_id)` | `name`, `deck_id`, **`deck` (JSON `DeckList` congelado)**, `seed`, `dropped` | inscrição, início, drop |
 | `tournament_virtuals` | `(tournament_id, id)` | Sala do Tempo: `name`, `leader`, `deck_id`, `skill`, `seed` dos jogadores virtuais (`id` = `v:17`, usado em `tournament_matches`) | início da Sala do Tempo |
@@ -1015,6 +1052,7 @@ baixadas quando tocam) + `public/`.
 | `pot_tournaments` | `month` | `tournament_id`: o torneio ligado ao pote do mês (inscrição só de Almirantes) | admin, pote |
 | `pot_payouts` | `month`, `place` | `user_id`, `name`, `amount`, `paid_at`: prêmios do pote já pagos (Pix) | admin, pote |
 | `tournament_quota` | `tournament_id` | `organizer_id`, `created_at`: torneios criados pela cota de apoiador (legado; a cota acabou) | criação de torneio |
+| `tournament_invites` | `(tournament_id, user_id)` | `accepted_at`: quem aceitou o convite de um torneio privado (vê o torneio e pode se inscrever) | aceitar o convite; o organizador remove |
 | `sponsors` | `id` (`sp-` + 8 hex) | `name`, `url`, `offer`, `placements`, `starts_at`, `ends_at`, `sort`, `logo` (BLOB), `logo_type` | admin |
 | `tournament_matches` | `id` autoincrement | `round`, `stage` (`swiss`/`elim`), `table_no`, `p1`, `p2` (null = bye), `best_of`, `wins1`, `wins2`, `result`, `next_first`, `room_id`, `match_id`, `reported_by` | avanço de rodada, fim de jogo online, organizador |
 | `api_tokens` | `id` (`tk-` + 12 hex) | `token_hash` (sha256, único), `user_id`, `client_id` (null = pessoal), `kind` (`personal/access/refresh`), `name`, `scopes`, `parent_id` (access → refresh), `expires_at`, `last_used_at`, `revoked_at`. Índice por conta. | `/api/tokens`, `/api/oauth/token`, revogações |
@@ -1306,13 +1344,15 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   construtor de decks; ao salvar (`POST`/`PUT /api/decks`), o servidor tira as artes novas de quem não tem o plano,
   mas mantém as que o deck já tinha (copiar um deck não leva as artes); com o apoio desligado, as artes ficam livres; Capitão (R$ 10), Estatísticas Pro
   (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e detalhamento dos decks (`/api/decks/:id/details`, `decks/details.ts`); Almirante (R$ 15),
-  o torneio mensal premiado pelo pote (R$ 10 de cada apoio; ver `support/pot.ts` e `docs/apoio/README.md`). A cota de torneios dos apoiadores e a inscrição antecipada dos Almirantes foram
-  removidas: `tournament_quota` e `tournaments.priority_until` ficam só como legado (torneios antigos da cota seguem
-  geridos por quem os criou; ninguém mais cria torneio pelo plano).
+  o torneio mensal premiado pelo pote (R$ 10 de cada apoio; ver `support/pot.ts` e `docs/apoio/README.md`). A cota de torneios dos apoiadores (públicos ou privados) foi removida: `tournament_quota` fica só como legado
+  (torneios antigos da cota seguem geridos por quem os criou; ninguém mais cria torneio pelo plano). A inscrição
+  antecipada de 48 h dos Almirantes também saiu; a coluna `tournaments.priority_until` é apagada na migração.
   Admins têm todos os benefícios. Sem nenhuma variável `SUPPORT_*`, nada disso é exigido (estatísticas abertas).
 - **Lojas parceiras** (`sponsors`, logo em BLOB validado pelos bytes, só PNG/JPEG/WebP): `GET /api/sponsors`,
-  cadastro em `/api/admin/sponsors`. O torneio do time (`tournaments.official`, `prize`, `sponsor_id`) é marcado só
-  por admin. Partidas de torneio só entram nas estatísticas de todos depois que o torneio termina.
+  cadastro em `/api/admin/sponsors`. O prêmio anunciado e a loja patrocinadora de um torneio (`tournaments.prize`,
+  `sponsor_id`) são campos só do admin (seção "Prêmio e loja" do formulário). `tournaments.official` é o selo do antigo
+  torneio do time (Torneio da Tripulação): ninguém mais o marca, e só os torneios de antes o mostram. Partidas de torneio
+  só entram nas estatísticas de todos depois que o torneio termina (as de torneio privado, nunca).
 
 ### API para parceiros (`partners/`)
 
@@ -1564,7 +1604,8 @@ para o próprio relógio (`useOnlineGame`: `awaySince`).
 ### Espectador ("transmissão")
 
 - `GET /api/online/live` lista as salas `playing` das filas casual, ranqueada, torneio e bot (privadas só pelo código,
-  `GET /api/online/watch/:code`), com Líderes, Vida, cartas na mão, turno, espectadores. A tela "Assistir" consulta a
+  `GET /api/online/watch/:code`; as mesas de um torneio privado ficam fora, e só as assiste quem vê o torneio), com
+  Líderes, Vida, cartas na mão, turno, espectadores. A tela "Assistir" consulta a
   cada 5 s.
 - `GET /api/online/rooms/:id/watch` abre o SSE do espectador com `viewFor(state, null)`: campo, lixo, Vida virada para
   cima, cartas reveladas e log público. Mãos, decks e Vida virada chegam como `?`.
@@ -1702,7 +1743,7 @@ tem, e `lastAction`.
   está), `auto_hold_round` (rodada completa cuja próxima o início automático deixou à espera e cujo aviso já saiu), `max_warnings` (warnings por
   jogador até o organizador ter de decidir a eliminação; null = sem regra), `checkin_notice` (`starts_at` cujo aviso de check-in já saiu por
   notificação), `late_entry` (inscrição atrasada liberada: `*` = qualquer um, ou o id da conta; null = fechada),
-  `organizer_id`.
+  `organizer_id`, `private` (torneio privado) e `invite_code` (o código do link de convite; ver "Torneio privado").
 - **`tournament_players`**: `deck` é o `DeckList` **congelado** na inscrição (validado com `playableDeck` no formato),
   `seed` = ordem sorteada no início, `dropped`, `checked_in_at`, `warnings_reviewed_at` (o organizador decidiu manter o
   jogador depois do limite de warnings).
@@ -1722,6 +1763,35 @@ tem, e `lastAction`.
   (sala do jogo atual), `match_id` (última partida em `matches`), `reported_by` (`game`, `bye`, `drop`, `noshow`,
   `late` ou id do organizador), `p1_in`/`p2_in` (quando cada jogador entrou na sala da série), `p1_ready`/`p2_ready`
   ("Estou pronto" de cada um, sinal para o organizador iniciar a rodada).
+
+### Torneio privado
+
+Qualquer um que cria torneios (Organizador, Admin ou apoiador pela cota) pode marcar **Torneio privado** no formulário
+(`tournaments.private`; só muda com as inscrições abertas). O privado some para quem não foi convidado:
+
+- **Quem vê** (`seesTournament`, em `tournaments/store.ts`): quem aceitou o convite (`tournament_invites`), quem está
+  inscrito, os Judges, o organizador e quem administra o site. Para os outros, com ou sem login, o torneio não existe.
+- **Convite**: o torneio ganha um código de 12 caracteres (`invite_code`, 72 bits) e o organizador copia o link
+  `/?torneio=<id>&acesso=<código>` no painel "Convite" da página. Quem abre o link logado chama
+  `POST /api/tournaments/:id/invite/accept { code }` (a página faz isso sozinha quando o `GET` responde 404) e entra em
+  `tournament_invites`; sem login, a página pede a conta primeiro (o login por redirecionamento volta para o mesmo
+  endereço). O parâmetro é `acesso` porque `convite` já é o convite de amigo para a sala privada (`friendLink.ts`).
+  `POST …/invite/regenerate` troca o código (o link antigo para de valer; quem já aceitou continua) e
+  `DELETE …/invites/:userId` tira a pessoa: ela deixa de ver o torneio e, com as inscrições abertas, a inscrição sai
+  junto (com o torneio em andamento, quem está jogando sai pela lista de inscritos, e a rota responde 409).
+- **A porta**: um gancho `onRequest` em `tournaments/routes.ts` responde `404 tourNotFound` em **toda** rota
+  `/api/tournaments/:id…` (as dos ingressos também) para quem não vê o torneio; só a de aceitar o convite passa, e ela
+  confere o código (comparação em tempo constante). Rota nova de torneio já nasce fechada.
+- **Onde ele não aparece**: `GET /api/tournaments` (só para quem o vê), o painel do meta (`listFinished`/`listOpen`),
+  a lista "Assistir" (`RoomTournament.private` tira a sala de `lobby.live`), as rotas de espectador pelo id da sala
+  (`mayWatch`, em `online/routes.ts`: resumo, SSE, decks, chat de quem assiste e a tela de transmissão, que vale pela
+  conta de quem transmite), as estatísticas (as partidas são gravadas com `match_seats.listed = 0`, como as do Livre)
+  e o perfil público dos jogadores (`NOT_LIVE_TOURNAMENT`, em `profiles/store.ts`). Quem tem o convite assiste às mesas
+  pela página do torneio.
+- **Ligas**: são públicas, então um torneio privado não entra em liga (`leaguePrivateTournament`), um torneio de liga
+  não fica privado (`tourPrivateInLeague`) e o torneio da semana é sempre público.
+- Editar um torneio público com inscritos para privado põe os inscritos em `tournament_invites`. Voltar a público
+  guarda o código e a lista para a próxima vez.
 
 ### Judge, chamados e warnings
 
@@ -2534,14 +2604,17 @@ Quem chama, na coluna da direita:
 | POST | `/api/draft/pods/:id/leave` | Sai do pod (no meio do draft, o lugar passa a escolher sozinho) | Quem está no pod |
 | GET | `/api/tutorial/progress` · PUT | Progresso do tutorial (`{ done, dismissed, completed, reset? }`) | Navegador |
 | POST | `/api/tutorial/events` | Evento anônimo de lição (`{ lesson, step?, event }`) | Pública |
-| GET | `/api/daily[?brief=1]` | Desafio do dia: número, enunciado (objetivo, nível, roteiro de ataques, mão revelada, defesa do oponente e texto livre por idioma), a mesa como o jogador a vê (sem `brief`), quantos resolveram, e o resultado, a sequência e os últimos 7 dias de quem pede. Publica o dia na primeira consulta | Pública (com o código do navegador, o resultado de quem pede) |
-| POST | `/api/daily/play` | Tentativa (`{ day, actions }`, as jogadas sobre a visão): o servidor refaz o desafio, joga pelo oponente e devolve `status` (`playing/solved/failed`), a nova visão, o resultado e a sequência. Vale hoje e ontem; grava a tentativa quando ela termina | Navegador |
+| GET | `/api/daily[?brief=1]` | Desafio do dia: número, enunciado (objetivo, nível, roteiro de ataques, mão e Vida reveladas, defesa do oponente, texto livre por idioma e se há dica), a mesa como o jogador a vê (sem `brief`), quantos resolveram, e o resultado (com `hinted`), a sequência e os últimos 7 dias de quem pede; sem `brief`, também a dica (para quem já a pediu ou resolveu) e a explicação (para quem resolveu). Publica o dia na primeira consulta, no nível do dia da semana | Pública (com o código do navegador, o resultado de quem pede) |
+| POST | `/api/daily/play` | Tentativa (`{ day, actions }`, as jogadas sobre a visão): o servidor refaz o desafio, joga pelo oponente e devolve `status` (`playing/solved/failed`), a nova visão, o resultado e a sequência. Vale hoje e ontem; grava a tentativa quando ela termina. Ao resolver, a resposta leva a explicação | Navegador |
+| POST | `/api/daily/hint` | A dica do desafio (`{ day }`), por idioma: só depois de uma tentativa terminada sem resolver (409 `hintTooEarly`; 404 `noHint` se o desafio não tem). Marca `hinted` no resultado de quem ainda não resolveu | Navegador |
 | GET | `/api/admin/daily` | A fila: dias publicados (com quantos jogaram e resolveram) e os próximos do catálogo | Admin |
-| GET | `/api/admin/daily/challenges` | Todos os desafios (catálogo e Administração, sem as soluções), com a posição na fila, a data fixa, os Líderes e os dias em que saíram; a fila automática, as datas fixas por vir e os últimos 30 dias publicados com os números (abriram, tentaram, resolveram, média de tentativas) | Admin |
+| GET | `/api/admin/daily/challenges` | Todos os desafios (catálogo e Administração, sem as soluções), com a posição na fila, a data fixa, os Líderes e os dias em que saíram; a fila automática, as datas fixas por vir e os últimos 30 dias publicados com os números (abriram, tentaram, resolveram, média de tentativas). De cada desafio, também o nível (`level`) e o nível com que foi escrito (`baseLevel`), se está fora da fila (`retired`) e os números somados (`stats`: jogaram, resolveram, de primeira, dica, média, o nível que os números indicam e `tooEasy`/`tooHard`); mais `upcoming` (o desafio previsto para cada um dos próximos 60 dias) e `weekLevels` | Admin |
 | POST | `/api/admin/daily/challenges` | Salva um desafio do editor (`{ spec, solution, wrong?, note?, allowManual? }`) depois de conferir (`challengeInvalid`, `challengeDeck`, `challengeBoard`, `challengeManualCards`, `challengeNotSolved`, `challengeWrongSolves`) | Admin |
 | GET | `/api/admin/daily/challenges/:id` | Um desafio inteiro, para editar ou duplicar: o `spec` (sem as listas congeladas) e, nos da Administração, a solução e a linha errada gravadas | Admin |
 | PUT | `/api/admin/daily/challenges/:id` | Troca um desafio da Administração que ainda não saiu (mesmo corpo e mesma conferência do POST; 409 `challengePublished`) | Admin |
 | PUT | `/api/admin/daily/challenges/:id/pin` | Fixa (`{ day }`) ou solta (`{ day: null }`) o dia em que o desafio sai; recusa dia passado (`pinPast`), já publicado (`pinPublished`) ou com outro desafio (`pinTaken`) | Admin |
+| PUT | `/api/admin/daily/challenges/:id/meta` | Recalibra sem mexer na mesa (`{ level?: 1\|2\|3\|null, retired?: boolean\|null }`): corrige o nível e tira ou devolve da fila automática; `null` volta ao padrão do desafio. Vale para o catálogo e para o que já saiu | Admin |
+| POST | `/api/admin/daily/measure` | Mede a mesa do editor (`{ spec }`) com o analisador do motor, em fatias (até 60 000 mesas ou 20 s; uma medida por vez, 429 `measureBusy`): decisões, armadilhas, acaso, soluções diferentes e o nível medido, sem a linha que resolve | Admin |
 | PUT | `/api/admin/daily/queue` | Ordem manual dos que ainda não saíram (`{ order: ids }`); devolve a fila | Admin |
 | DELETE | `/api/admin/daily/challenges/:id` | Apaga um desafio da Administração que ainda não saiu (409 `challengePublished`) | Admin |
 | GET | `/api/stats/meta` | Opções dos filtros: formatos, filas, tiers, Líderes e o perfil de quem pede | Pública; Token (`stats:read`) |
@@ -2596,7 +2669,9 @@ Quem chama, na coluna da direita:
 | POST | `/api/tournaments/:id/ticket/redeem` | Resgata um ingresso por código (`{ code }`) | Sessão |
 | GET | `/api/tournaments/:id/tickets` | Ingressos vendidos e lista de convidados | Organizador |
 | PUT · DELETE | `/api/tournaments/:id/guests` | Inclui (`{ emails }`) ou tira (`?email=`) convidados | Organizador |
-| POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou Admin |
+| POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, private, … }`; `prize` e `sponsorId` só valem vindos do admin) | Organizador ou Admin |
+| POST | `/api/tournaments/:id/invite/accept` | Torneio privado: aceita o convite (`{ code }`, o do link); devolve o torneio | Sessão |
+| POST · DELETE | `/api/tournaments/:id/invite/regenerate` · `/invites/:userId` | Torneio privado: gera um link de convite novo; tira uma pessoa (o acesso e, antes do início, a inscrição) | Organizador |
 | PUT · DELETE | `/api/tournaments/:id` | Edita (só com inscrições abertas) / apaga | Organizador |
 | POST · DELETE | `/api/tournaments/:id/register` · POST `/checkin` | Inscreve ou troca o deck (`{ deckId }`); cancela ou desiste; check-in | Sessão |
 | PUT | `/api/tournaments/:id/matches/:m/ready` · POST `/play` | "Estou pronto"; abre ou entra na sala do jogo atual | Sessão (jogador da mesa) |

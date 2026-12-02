@@ -200,8 +200,9 @@ Na barra do topo (ou no menu ☰, no celular), **Montar decks** abre o construto
 1. **Novo deck** → escolha o Líder (o catálogo mostra só Líderes até você escolher um). Os decks salvos (seus,
    da comunidade e prontos) ficam no menu suspenso do cabeçalho, com busca por nome ou Líder.
 2. Clique nas cartas para adicionar e use o botão direito (ou os botões −/+ na lista) para remover. Por padrão
-   aparecem só cartas com a cor do Líder. Dá para filtrar por nome/texto, cor, tipo, custo e coleção (no
-   celular, atrás do botão **Filtros**; a busca e os filtros ficam presos no topo enquanto o catálogo rola).
+   aparecem só cartas com a cor do Líder. Dá para filtrar por nome/texto, cor, tipo, custo, raridade (Comum, Incomum,
+   Rara, Super Rara, Secreta e Promo) e coleção (no celular, atrás do botão **Filtros**; a busca e os filtros ficam
+   presos no topo enquanto o catálogo rola).
    A busca também aceita atalhos, que se combinam: `c3` (custo 3), `c2000` (Counter +2000), `p5000` (poder),
    `c3+`/`c2-4` (faixas), `red`/`azul` (cor), `blocker`, `onplay`, `-blocker` (exclui), `"straw hat"` (frase
    exata), `n:luffy` (só no nome) e outros; o botão **?** ao lado da busca lista todos.
@@ -339,9 +340,9 @@ boosters que o jogador abre na hora.
    deck jogável (curva de custo, Counters e alguns Eventos). O deck é salvo sozinho enquanto você monta. Para achar
    carta entre as que saíram, a montagem tem **a mesma busca e os mesmos filtros do construtor de decks**: o texto com
    os atalhos (`c3`, `c2000`, `blocker`, `-indeck`…) e o painel "?" que os explica, as cores (mais de uma ao mesmo
-   tempo), o tipo de carta, o custo e, quando há mais de uma coleção (Pack Rush, Cubo), a coleção. A barra fica presa
-   no topo enquanto as cartas rolam e, no celular, os filtros ficam atrás do botão "Filtros". Vale também para os decks
-   de Draft e de Draft Cubo, que usam a mesma tela.
+   tempo), o tipo de carta, o custo, a raridade e, quando há mais de uma coleção (Pack Rush, Cubo), a coleção. A
+   barra fica presa no topo enquanto as cartas rolam e, no celular, os filtros ficam atrás do botão "Filtros". Vale
+   também para os decks de Draft e de Draft Cubo, que usam a mesma tela.
 3. **Jogue:** contra o bot (ele abre os próprios 6 boosters da mesma coleção e monta sozinho; a partida roda no
    navegador) ou numa **sala privada** de Selado. Quem entra na sala precisa de um deck aberto **da mesma coleção**;
    quem chega pelo convite com um deck construído recebe o aviso de montar um deck selado antes.
@@ -739,6 +740,9 @@ só troca pelo botão e nada pulsa.
 - **Sem desfazer, Auto ou pausa** no online. Chat da partida (mensagens curtas, com palavrões censurados no servidor, e
   emotes de uma lista fixa; em Configurações dá para esconder o que o oponente manda), revanche nas salas privadas e
   o replay completo para baixar no fim.
+- **Voltar para a mesa:** no resumo do fim de qualquer partida, o botão leva de volta à mesa como ela terminou, com a
+  mão do oponente, as cartas da Vida e a próxima carta de cada deck viradas para cima (quando a partida as revela);
+  tocar numa carta abre ela ampliada, e o botão **Ver o resultado** (no lugar do "Encerrar turno") reabre o resumo.
 - **Decklist do oponente:** no resumo do fim de qualquer partida (bot ou online; em replays e para quem assiste, um
   botão por jogador), um botão abre a lista completa do deck adversário como imagem (a mesma peça das decklists do kit de divulgação dos
   torneios, 1080×1350) para baixar e compartilhar, e em texto para copiar e importar no construtor de decks. **Nas partidas
@@ -1003,7 +1007,8 @@ O desenho e os limites estão em [`docs/plano-sala-do-tempo.md`](docs/plano-sala
 
 
 Em **Torneios** (no menu), contas com perfil **Organizador** ou **Admin** criam torneios; qualquer conta Google se
-inscreve (no [torneio com ingresso](#torneio-com-ingresso-shopify), só quem tem ingresso). O organizador que criou o
+inscreve (no [torneio com ingresso](#torneio-com-ingresso-shopify), só quem tem ingresso; no
+[torneio privado](#torneio-privado), só quem recebeu o convite). O organizador que criou o
 torneio gerencia o dele; um Admin gerencia qualquer um.
 
 - **Criação:** nome, descrição e regras, formato (Standard, Extra Grand Battle, All Blue ou Livre) e se aceita spoilers (veja
@@ -1085,9 +1090,10 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   alto do lobby deles, que também são notificados. A partida não para (o relógio do ausente segue correndo): o Judge
   ou o organizador entra na sala e decide entre esperar e **aplicar a derrota** naquele jogo. O tempo é o de
   `TOURNAMENT_IDLE_SECONDS`.
-- **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge veem, no resumo do fim, a
-  mão do oponente, as cartas da Vida e a próxima carta que cada um compraria; o resto do deck e as listas continuam
-  fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora
+- **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge podem **voltar para a mesa**
+  pelo resumo do fim e ver, de frente, a mão do oponente, as cartas da Vida e a próxima carta que cada um compraria
+  (tocando numa carta, ela abre ampliada; o botão **Ver o resultado** reabre o resumo); o resto do deck e as listas
+  continuam fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora
   depois do fim da partida.
 - **Auditoria:** todo jogo disputado nas salas fica gravado com o replay. Em cada partida da aba Rodadas, **Jogos
   gravados** lista os jogos (inclusive os que não contaram no placar) e o organizador e os Judges podem
@@ -1156,6 +1162,29 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   cada torneio já mostra depois do fim; as vitórias contam séries, sem bye, derrota dupla e espelho.
 - **Desistência:** o jogador (ou o organizador) pode tirá-lo do torneio; a partida pendente dele na rodada atual vai
   para o oponente e ele não é mais pareado.
+
+### Torneio privado
+
+Quem cria um torneio (Organizador ou Admin) pode marcar **Torneio
+privado** no formulário, na parte "Acesso". É para treinos de equipe, eventos de loja fechados e torneios entre amigos.
+Ele substitui o antigo "torneio do time" (Torneio da Tripulação), que só o admin marcava.
+
+- **Quem vê:** só quem aceitou o convite, quem está inscrito, os Judges e o organizador (e quem administra o site).
+  Para qualquer outra pessoa, com ou sem login, o torneio não existe: não aparece na lista de torneios, no meta, na
+  tela Assistir nem no perfil público dos jogadores, e o endereço dele responde "Torneio não encontrado".
+- **Convite:** na página do torneio, o organizador tem o painel **Convite**, com o link para copiar (o mesmo vai no
+  texto de "Compartilhar no WhatsApp"). Quem abre o link **logado** entra na lista de convidados, passa a ver o torneio
+  e pode se inscrever; sem login, a página pede a conta Google primeiro.
+- **Link novo:** "Gerar link novo" troca o link. O antigo para de funcionar; quem já tinha aceitado continua no torneio.
+- **Remover pessoas:** cada pessoa da lista tem o botão "Remover". Ela deixa de ver o torneio e, com as inscrições
+  abertas, a inscrição é cancelada. Com o torneio em andamento, quem está jogando sai pela lista de inscritos ("Tirar").
+- **Partidas:** as mesas não entram na lista Assistir (quem tem o convite assiste pela página do torneio) e as
+  partidas **não contam nas estatísticas**, como as do Livre.
+- **Ligas:** são públicas, então um torneio privado não entra em liga, e um torneio que já está numa liga não pode
+  ficar privado.
+- **Torneios antigos:** continuam públicos e abrem como antes. Os que eram "Torneio da Tripulação" guardam o selo ⚓.
+  A inscrição antecipada de 48 h dos Almirantes deixou de existir. O prêmio anunciado e a loja patrocinadora seguem
+  no formulário, na parte "Prêmio e loja", só para o admin.
 
 ### Torneio com ingresso (Shopify)
 
@@ -1588,7 +1617,16 @@ ao Líder dele. Cada desafio pode ligar mais duas coisas: usar os Eventos de [Co
 ativos) e ativar o [Trigger] das cartas que saem da Vida; nas escolhas desses efeitos, a ajuda vai na carta atacada e o
 dano no atacante. Sem isso, ele não usa Eventos nem ativa [Trigger]. No "sobreviva", ele ataca na ordem do roteiro. Em
 alguns desafios a mão dele faz parte do enunciado e fica aberta na mesa (as cartas que ele compra depois continuam de
-verso), e o desafio pode trazer um enunciado próprio, nos seis idiomas.
+verso), e o desafio pode trazer um enunciado próprio, nos seis idiomas. Com mais de um Counter na mão, ele só usa
+se o total segurar o ataque e começa pela carta de maior valor (o painel avisa). Nos desafios de conta exata, a
+**Vida** de quem apanha no turno fica virada para cima (a do oponente no letal, a sua no "sobreviva"): a carta que sai
+dela vai para a mão e conta como Counter, então faz parte do enunciado.
+
+Cada desafio tem um nível, mostrado no painel: **Fácil**, **Médio** ou **Difícil**. A semana segue um ritmo: segunda
+e terça saem os fáceis, de quarta a sexta os médios, e sábado e domingo os difíceis. Quem erra uma tentativa pode
+pedir a **dica** do desafio (médios e difíceis têm uma): ela aponta para onde olhar, sem dizer a jogada, e fica
+marcada no resultado compartilhado (💡). Depois de resolver, o painel mostra **Por que funciona**: por que a linha
+certa dá e por que as mais comuns falham. A dica e a explicação só saem do servidor nessa hora.
 
 O navegador recebe só a visão do jogador; cada jogada vai ao servidor, que refaz a tentativa, joga pelo oponente e
 confere o objetivo. Não precisa de login: o resultado fica com a conta ou com o navegador. Cada tentativa terminada
@@ -1602,9 +1640,44 @@ mão, o Líder e o deck do oponente ficam à vista); aberto pela seta, mostra o 
 sozinho quando a tentativa termina e volta a ser a barra em **Tentar de novo**. O painel de **Gravar jogando** do
 editor de desafios funciona do mesmo jeito.
 
-A fila é o catálogo em código (`apps/server/src/daily/catalog.ts`, a semente) seguido dos desafios montados na
-Administração. Cada dia publicado recebe o próximo ainda não usado e, depois de usar todos, recomeça pelo publicado há
-mais tempo.
+A fila é o catálogo em código (`apps/server/src/daily/catalog.ts`, a semente; os textos ficam em
+`catalog-texts.ts`) seguido dos desafios montados na Administração. Cada dia recebe o próximo **do nível daquele dia
+da semana**: primeiro os que ainda não saíram e, depois de usar todos, o que saiu há mais tempo. Sem nenhum desafio
+do nível do dia, sai o primeiro da fila. Um desafio aposentado (`retired` no catálogo, ou **Tirar da fila** na
+Administração) continua no histórico e só sai de novo com data fixa. Na hora de publicar, o servidor joga a solução
+guardada com as cartas dele: desafio que deixou de resolver (uma carta mudou na importação, por exemplo) é pulado, vai
+para o log e sai o seguinte.
+
+### Escala de dificuldade
+
+O nível de um desafio sai de três números, medidos pelo analisador do motor (`packages/engine/src/challenge-solver.ts`),
+que joga **todas** as linhas possíveis de quem resolve contra o oponente de regras fixas:
+
+| Medida | O que é |
+| --- | --- |
+| **Decisões** | Quantas jogadas tem a linha mais curta que resolve (DON!! seguidos na mesma carta contam uma vez). |
+| **Armadilhas** | Em quantos pontos dessa linha uma outra jogada, que não seja passar a vez, deixa o desafio sem solução. |
+| **Acaso** | A chance de resolver jogando ao acaso, sem passar a vez enquanto houver outra jogada. |
+| **Soluções** | Quantas soluções de fato diferentes existem (a ordem e os DON!! não contam). 1 = solução única. |
+
+| Nível | Régua |
+| --- | --- |
+| **Difícil** | 8 ou mais decisões, 6 ou mais armadilhas e menos de 0,1% de chance ao acaso |
+| **Médio** | 6 ou mais decisões, 3 ou mais armadilhas e menos de 1% de chance ao acaso |
+| **Fácil** | O resto |
+
+A régua é o ponto de partida; quem escreve o desafio decide o nível olhando também quantas interações de cartas a
+solução pede e se há informação escondida. Depois que o desafio sai, valem os números de quem jogou (abaixo).
+
+```bash
+npm run daily:analyze -w @gumgum/server                    # mede todos os do catálogo (nível declarado × medido)
+npm run daily:analyze -w @gumgum/server -- sino --line      # um desafio, com a linha mais curta que resolve
+npm run daily:analyze -w @gumgum/server -- rascunho.json    # um desafio (ou uma lista) num arquivo JSON
+```
+
+Desafio novo no catálogo: escreva a mesa, rode o analisador, confira que a solução é a que você pensou (e que
+**Soluções** é 1 ou perto disso), e só então escreva a solução, a linha errada, a dica e a explicação nos seis
+idiomas (o teste `daily.test.ts` cobra a explicação de todo desafio da fila e a dica dos médios e difíceis).
 
 **Montar um desafio (Administração › Desafio do dia › Novo desafio):** escolha o objetivo, a dificuldade, o turno e o
 deck de cada lado (qualquer deck do servidor: do meta, pronto ou seu, então dá para usar as coleções atuais) e ponha as
@@ -1617,16 +1690,27 @@ põe o desafio na fila. As listas dos decks ficam congeladas no desafio (editar 
 efeito ⚙ na mesa pede uma confirmação, porque o efeito não roda sozinho. Um desafio que ainda não saiu pode ser apagado.
 No "ache o letal", **Defesa do oponente** liga os Eventos de [Counter] e o [Trigger] (mudar a defesa pede gravar a
 solução de novo), e o **Enunciado** é um texto livre para quem joga, em português e, se quiser, nos outros idiomas
-(sem tradução, aparece o português).
+(sem tradução, aparece o português). A **Dica** e a **Explicação** funcionam do mesmo jeito, e uma caixa vira a
+Vida para cima. **Medir dificuldade**
+roda o analisador na mesa montada, com as cartas do servidor, e mostra as decisões, as armadilhas, o acaso, as
+soluções diferentes e o nível medido (**Usar este nível** aplica); mesa grande demais volta como incompleta, sem nível.
 
-**Arrumar a fila (mesma aba):** **Datas fixas** mostra os desafios marcados para um dia ("este no dia do torneio");
-**Próximos na fila** mostra a ordem dos dias seguintes com o dia previsto de cada um (pulando as datas fixas), com
-↑↓ para mudar a ordem dos que ainda não saíram e um campo de data para fixar o dia. Uma data fixa pode ser solta, e
+**Arrumar a fila (mesma aba):** **Ritmo da semana** mostra o nível de cada dia; **Datas fixas** mostra os desafios
+marcados para um dia ("este no dia do torneio"); **Próximos na fila** mostra o dia previsto de cada desafio (pelo
+ritmo e pulando as datas fixas), com ↑↓ para trocar a vez entre os do mesmo nível que ainda não saíram e um campo de
+data para fixar o dia. Uma data fixa pode ser solta, e
 uma que passou sem ninguém abrir o desafio deixa de valer (ele volta para a fila). **Editar** abre no editor um desafio
 montado aqui que ainda não saiu (mudar só a dificuldade, a nota ou a mão revelada mantém a solução gravada; mexer na
 mesa pede gravar de novo); **Duplicar** abre a cópia de qualquer desafio, inclusive dos do catálogo, como ponto de
 partida de outro. **Já saíram** traz, por dia, quantos abriram a mesa do desafio, quantos tentaram, quantos resolveram
 e a média de tentativas de quem resolveu.
+
+**Recalibrar (mesma aba):** **Taxa de acerto por desafio** soma todos os dias em que cada desafio saiu: quantos
+jogaram, quantos resolveram, quantos resolveram **de primeira**, a média de tentativas e quantos pediram a dica. Com
+10 jogadores ou mais, a coluna **Pelos números** diz o nível que os jogadores mediram (60% ou mais de primeira é
+Fácil; menos de 25% é Difícil) e marca **ninguém erra** (90% de primeira) e **ninguém resolve** (15% ou menos
+resolvendo). Dali mesmo se corrige o nível (vale para qualquer desafio, do catálogo e já publicado: a mesa não muda)
+e se tira o desafio da fila, ou se devolve.
 O catálogo em código continua aceitando desafios novos com a solução escrita (o teste `daily.test.ts` joga a solução e
 a linha errada contra o servidor), mas só com cartas que existem no repositório.
 
@@ -2039,8 +2123,9 @@ carregar, sem piscar o tema claro. As cores das cartas, dos DON!! e dos dados n�
 
 ### Som
 
-O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e duas músicas originais:
-"Brisa do Leste" no menu e "Valsa do Mar" na partida. Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
+O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e músicas instrumentais, com instrumentos de verdade:
+"Maré Mansa" no menu e, na partida, uma de três faixas à escolha em **Música da partida** ("Aventura", "Intensa" ou "Lofi";
+dá para trocar no meio do jogo, pelo menu da mesa, e quem escolhe ouve a faixa na hora). Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
 com botão de mudo, guardados no navegador. Os dois começam em **20%** (quem já tinha as configurações salvas fica com o
 volume que estava). O som só começa depois do primeiro toque na página (regra dos
 navegadores) e, no iPhone, respeita a chave de silencioso. Os efeitos são CC0 (Kenney e OpenGameArt) e a música foi
@@ -2096,7 +2181,9 @@ e voltar para a mesma sala, desistência), na **espera pela fila** (o cartão de
 minimizada que segue para as estatísticas, a pergunta "Sair da fila?" ao abrir o construtor e a partida que chega
 com o jogador em outra tela, e os spoilers novos alternando com as dicas e abrindo ampliados) e na **Ranqueada** com duas contas de teste (o bounty de quem vence sobe), e
 um **torneio** do começo ao fim (o organizador cria, os jogadores se inscrevem pelo link de convite, a rodada abre, a
-partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação) e um **torneio
+partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação), um **torneio
+privado** (`e2e/tournament-private.spec.ts`: fora da lista e do endereço para quem não foi convidado, a entrada pelo link
+de convite, o link novo que invalida o antigo e a remoção de uma pessoa) e um **torneio
 com ingresso** (`e2e/tickets.spec.ts`: a loja cadastrada pelo organizador, o aviso de pedido pago mandado pelo teste
 com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso repassado por código). A mesa também
 é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa
@@ -2154,6 +2241,7 @@ pode chamar sem login nem token:
 | GET | `/api/leagues` · `/api/leagues/:id` | Ligas publicadas e uma liga: regras, torneios e as classificações de jogadores e de bandos (com login, também a posição e o extrato de quem pede) |
 | POST | `/api/monitor/errors` | Relato de erro do navegador para o monitoramento (`{kind, message, stack?, url?, release?}`; 20 por IP a cada 10 min) |
 | GET · POST | `/api/daily[?brief=1]` · `/api/daily/play` | Desafio do dia: enunciado, mesa (visão do jogador), resultado e sequência; e a tentativa (as jogadas), conferida no servidor (com o código do navegador) |
+| POST | `/api/daily/hint` | A dica do desafio, para quem já terminou uma tentativa sem resolver (fica marcada no resultado) |
 
 Filtros de `/api/stats` e `/api/stats/cards`: `format` (standard, egb), `queue` (casual, ranked, tournament), `opponent` (bot,
 human), `by` (human = padrão, bot = simulações bot x bot de versões antigas), `tiers` (ids separados por vírgula), `leader`, `oppLeader`,

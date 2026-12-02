@@ -1,7 +1,7 @@
 import { cardDef, type GameState, MAX_CHARACTERS, type PlayerId } from '@gumgum/engine';
 import { type ReactNode, useState } from 'react';
 import { useT } from '../i18n';
-import { type BoardHandlers, FieldCard, MiniHand, PlayerBanner, vars } from './Board';
+import { type BoardHandlers, FieldCard, MiniHand, PlayerBanner, shownAtEnd, vars } from './Board';
 import { CardBack, CardView } from './CardView';
 
 /**
@@ -104,6 +104,8 @@ function LateralHalf({ state, player, side, ...h }: BoardHandlers & { state: Gam
    */
   const [spread, setSpread] = useState(false);
   const shown = spread ? ps.trash.slice(-TRASH_SPREAD) : ps.trash.slice(-1);
+  /** A próxima carta do deck (de frente no fim da partida, quando a visão a traz). */
+  const deckTop = ps.deck[0];
   const slots = Array.from({ length: MAX_CHARACTERS }, (_, i) => ps.characters[i] ?? null);
   const label = (text: string) => <span className="lat-label">{text}</span>;
   return (
@@ -154,7 +156,7 @@ function LateralHalf({ state, player, side, ...h }: BoardHandlers & { state: Gam
         <div className="lat-life-stack" key={ps.life.length} data-anchor={`life-${player}`}>
           {ps.life.map((uid, i) => {
             // Vida virada para cima é pública (3-10-2-1): mostra a carta.
-            const faceUp = ps.lifeFaceUp?.includes(uid);
+            const faceUp = ps.lifeFaceUp?.includes(uid) || shownAtEnd(state, uid);
             return (
               <div key={uid} className={['lat-life-card', faceUp ? 'face-up' : ''].join(' ')} style={vars({ '--i': i })}>
                 {faceUp ? <CardView state={state} uid={uid} onClick={() => h.onCard(uid)} onHover={h.onHover} /> : <CardBack />}
@@ -182,7 +184,7 @@ function LateralHalf({ state, player, side, ...h }: BoardHandlers & { state: Gam
         </div>
         <div className="lat-zone lat-deck" data-anchor={`deck-${player}`} title={t('board.deckTitle', { n: ps.deck.length })}>
           <div className="lat-side">
-            <CardBack />
+            {shownAtEnd(state, deckTop) ? <CardView state={state} uid={deckTop} onClick={() => h.onCard(deckTop)} onHover={h.onHover} /> : <CardBack />}
           </div>
           <span className="pile-count">{ps.deck.length}</span>
           {label(t('board.area.deck'))}

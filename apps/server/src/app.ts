@@ -81,6 +81,7 @@ import { registerDraftRoutes } from './draft/routes';
 import { registerSealedRoutes } from './sealed/routes';
 import { registerTutorialRoutes } from './tutorial/routes';
 import { registerDailyRoutes } from './daily/routes';
+import type { Rhythm } from './daily/store';
 import { registerMonitorRoutes } from './monitor/routes';
 import { SseMetrics } from './monitor/sse';
 import { reportFromGame } from './tournaments/store';
@@ -102,6 +103,8 @@ export function buildApp(
     googleKeys?: GoogleKeys;
     /** Testes: relógio, limite de ações, atraso do bot e tetos de salas nas partidas online. */
     now?: () => number;
+    /** Testes: o nível do desafio do dia de cada data (padrão: o ritmo da semana). */
+    dailyRhythm?: Rhythm;
     onlineRateLimit?: number;
     botDelayMs?: number;
     onlineLimits?: Partial<LobbyLimits>;
@@ -607,7 +610,7 @@ export function buildApp(
     syncHours: opts.now ? 0 : apoiaseSyncHours(),
   });
   registerTutorialRoutes(app, { db, viewerHash, user: auth.viewer, now: opts.now });
-  registerDailyRoutes(app, { db, viewerHash, user: auth.viewer, present, now: opts.now });
+  registerDailyRoutes(app, { db, viewerHash, user: auth.viewer, present, now: opts.now, rhythm: opts.dailyRhythm });
   registerSealedRoutes(app, { db, viewerHash });
   // Exposto para os testes (os prazos das escolhas e os bots ficam na memória do servidor).
   app.decorate('draftPods', registerDraftRoutes(app, { db, viewerHash, now: opts.now }));

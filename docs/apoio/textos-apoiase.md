@@ -45,7 +45,7 @@ apoio do mês, então os valores mínimos das recompensas precisam ser exatament
 > Tudo do Capitão, mais:
 > - **Torneio mensal com premiação em dinheiro**: R$ 10 de cada apoio do plano Almirante vão para o pote do mês
 >   (R$ 3,05 mantêm o app e R$ 1,95 é a taxa da Apoia.se). Premiação do 1º ao 4º lugar com 16 ou mais inscritos; de 8 a 15,
->   1º e 2º; com menos de 8, o pote acumula para o mês seguinte.
+>   1º e 2º. Com menos de 8, o pote acumula por no máximo 2 meses e depois sai para quem jogar.
 
 ## Mensagem de agradecimento
 

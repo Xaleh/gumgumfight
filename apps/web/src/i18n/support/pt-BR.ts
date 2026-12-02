@@ -82,20 +82,18 @@ const supportPtBR = {
   'stats.proRank': '{n}º',
   'stats.proFooter': 'Partidas de torneio só entram depois que o torneio termina.',
 
-  // ---- torneios do time, cota e lojas ----
+  // ---- prêmio e lojas dos torneios ----
   'tour.officialBadge': '⚓ Torneio da Tripulação',
   'tour.sponsoredBy': 'Patrocínio: {name}',
   'tour.sponsorLabel': 'Patrocínio',
   'tour.capHint': 'Torneios do seu plano têm até {max} jogadores.',
   'tour.capPlaceholder': 'Até {max}',
-  'tour.officialCheck': 'Torneio do time (Torneio da Tripulação)',
   'tour.prize': 'Prêmio',
   'tour.prizePlaceholder': 'Ex.: 1 booster box, cortesia da Loja X',
   'tour.sponsor': 'Loja patrocinadora',
   'tour.sponsorNone': 'Nenhuma',
   'tour.sponsorInactive': '(fora do período)',
-  'tour.officialHint':
-    'O torneio continua aberto e gratuito para todos depois da janela. Anuncie o prêmio como produto da loja, sem logo nem arte da Bandai, e só prometa prêmio com o patrocínio fechado.',
+  'tour.sponsorHint': 'Anuncie o prêmio como produto da loja, sem logo nem arte da Bandai, e só prometa prêmio com o patrocínio fechado.',
   'sponsors.title': 'Lojas parceiras',
   'sponsors.become': 'Seja um patrocinador',
   'sponsors.empty': 'Sua loja pode patrocinar os torneios do GumGum Fight e aparecer aqui.',
@@ -124,7 +122,7 @@ const supportPtBR = {
   'admin.colAccount': 'Conta',
   'admin.noAccount': '{email} (sem conta)',
   'admin.sponsorsHelp':
-    'Só a marca da loja e a oferta: nada de arte de carta nem logo da Bandai ou de One Piece. Logo em PNG, JPEG ou WebP, até {kb} KB, de preferência quadrado. Para patrocinar um torneio, escolha a loja no formulário do torneio do time.',
+    'Só a marca da loja e a oferta: nada de arte de carta nem logo da Bandai ou de One Piece. Logo em PNG, JPEG ou WebP, até {kb} KB, de preferência quadrado. Para patrocinar um torneio, escolha a loja no formulário do torneio, na parte "Prêmio e loja".',
   'admin.sponsorName': 'Nome da loja',
   'admin.sponsorUrl': 'Link (site ou loja online)',
   'admin.sponsorOffer': 'Oferta do mês (opcional)',

@@ -60,7 +60,7 @@ Authorization: Bearer <APOIASE_API_SECRET>
 ## Arquivos desta pasta
 
 - [`textos-apoiase.md`](textos-apoiase.md): texto da campanha na Apoia.se, as 3 recompensas e a mensagem de agradecimento.
-- [`regulamento-torneio-da-tripulacao.md`](regulamento-torneio-da-tripulacao.md): modelo do regulamento do torneio do time.
+- [`regulamento-torneio-da-tripulacao.md`](regulamento-torneio-da-tripulacao.md): modelo do regulamento do torneio premiado do mês.
 - [`proposta-lojas.md`](proposta-lojas.md): proposta para lojas patrocinadoras, com as regras dos banners.
 - [`discord.md`](discord.md): como os planos viram cargos no Discord.
 
@@ -77,16 +77,19 @@ Authorization: Bearer <APOIASE_API_SECRET>
 6. No celular, abrir "Apoiar o projeto" e ler o QR do "Doe um Cafezim" com o app do banco.
 7. Discord: seguir [`discord.md`](discord.md).
 8. Lojas: mandar a [proposta](proposta-lojas.md), cadastrar a loja em Administração → Lojas parceiras e escolher a loja
-   no formulário do torneio do time.
+   no formulário do torneio, na parte "Prêmio e loja" (só o admin vê).
 9. Conferir com um contador: apoios recebidos por pessoa física (Carnê-Leão quando houver imposto; a Apoia.se emite
    informe dos repasses) e nota fiscal do patrocínio das lojas (o MEI resolve).
 
-## Torneios do time
+## Torneio premiado do mês
 
-O Torneio da Tripulação é aberto e gratuito para todos e decidido por habilidade. O prêmio vem da loja patrocinadora;
-sem patrocínio fechado, o torneio acontece com prêmio simbólico (destaque no site e cargo "Campeão do mês" no Discord).
-Nunca anuncie uma box sem o patrocínio confirmado. A inscrição antecipada de 48 horas dos Almirantes acabou: todos se
-inscrevem ao mesmo tempo.
+O Torneio da Tripulação é um torneio público comum, criado pelo admin com o prêmio e a loja patrocinadora na parte
+"Prêmio e loja" do formulário. É aberto e gratuito para todos e decidido por habilidade, sem vantagem para nenhum plano:
+a opção "Torneio do time" e a inscrição antecipada de 48 horas dos Almirantes deixaram de existir em dezembro de 2026
+(os torneios antigos guardam o selo ⚓). Isso mantém o torneio fora da
+exigência de autorização da Lei 5.768/71, que vale quando há pagamento para concorrer ao prêmio. O prêmio vem da loja
+patrocinadora; sem patrocínio fechado, o torneio acontece com prêmio simbólico (destaque no site e cargo "Campeão do
+mês" no Discord). Nunca anuncie uma box sem o patrocínio confirmado.
 
 ### Torneio mensal dos Almirantes
 
