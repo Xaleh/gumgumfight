@@ -1165,7 +1165,7 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
 
 ### Torneio privado
 
-Quem cria um torneio (Organizador, Admin ou apoiador Capitão/Almirante, pela cota do mês) pode marcar **Torneio
+Quem cria um torneio (Organizador ou Admin) pode marcar **Torneio
 privado** no formulário, na parte "Acesso". É para treinos de equipe, eventos de loja fechados e torneios entre amigos.
 Ele substitui o antigo "torneio do time" (Torneio da Tripulação), que só o admin marcava.
 

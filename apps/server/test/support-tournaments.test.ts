@@ -34,7 +34,7 @@ const req = (app: App, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, w
   app.inject({ method, url, headers: who?.headers ?? {}, payload });
 const body = (name = 'Copa da Tripulação') => ({ name, format: 'egb', structure: 'swiss' });
 
-describe('torneios: cota de apoiador', () => {
+describe('torneios: quem organiza', () => {
   it('mês civil em Brasília', () => {
     expect(monthStart(Date.parse('2026-10-20T15:00:00Z'))).toBe('2026-10-01T03:00:00.000Z');
     // 1º de novembro à 01:00 em Brasília: novembro.
@@ -43,53 +43,21 @@ describe('torneios: cota de apoiador', () => {
     expect(monthStart(Date.parse('2026-11-01T02:00:00Z'))).toBe('2026-10-01T03:00:00.000Z');
   });
 
-  it('Grumete não organiza; Capitão cria até 5 por mês, de até 64 jogadores; apagar antes de começar devolve a vaga', async () => {
-    const { db, app, setClock } = setup();
-    const trip = login(db, { tier: 'grumete' });
-    const cap = login(db, { tier: 'capitao' });
-    const list = async (who: { headers: Record<string, string> }) => (await req(app, 'GET', '/api/tournaments', who)).json();
-    expect((await list(trip)).organize).toBeNull();
-    const denied = await req(app, 'POST', '/api/tournaments', trip, body());
-    expect(denied.statusCode).toBe(403);
-    expect(denied.json().error).toMatch(/Capitão e Almirante/);
-
-    expect((await list(cap)).organize).toEqual({ kind: 'supporter', perMonth: 5, used: 0, maxPlayers: 64 });
-    expect((await req(app, 'POST', '/api/tournaments', cap, { ...body(), maxPlayers: 65 })).statusCode).toBe(400);
-    const first = (await req(app, 'POST', '/api/tournaments', cap, body())).json();
-    // Sem limite informado: fica no teto do plano.
-    expect(first).toMatchObject({ maxPlayers: 64, canManage: true });
-    expect((await req(app, 'PUT', `/api/tournaments/${first.id}`, cap, { ...body(), maxPlayers: 128 })).statusCode).toBe(400);
-    const ids = [first.id];
-    for (let i = 0; i < 4; i++) ids.push((await req(app, 'POST', '/api/tournaments', cap, body(`Copa ${i}`))).json().id);
-    expect((await list(cap)).organize.used).toBe(5);
-    expect((await list(cap)).canCreate).toBe(false);
-    const full = await req(app, 'POST', '/api/tournaments', cap, body('Sexta'));
-    expect(full.statusCode).toBe(403);
-    expect(full.json().error).toMatch(/5 torneios este mês/);
-
-    // Apagar um que não começou devolve a vaga.
-    expect((await req(app, 'DELETE', `/api/tournaments/${ids[0]}`, cap)).statusCode).toBe(204);
-    expect((await list(cap)).organize.used).toBe(4);
-    expect((await req(app, 'POST', '/api/tournaments', cap, body('De novo'))).statusCode).toBe(201);
-
-    // No mês seguinte a cota renova.
-    setClock(Date.parse('2026-11-02T15:00:00Z'));
-    expect((await list(cap)).organize.used).toBe(0);
-  });
-
-  it('o criador continua gerenciando o torneio da cota mesmo depois que o plano vence', async () => {
+  it('nenhum plano de apoio cria torneios: só o perfil Organizador e o Admin', async () => {
     const { db, app } = setup();
-    const cap = login(db, { tier: 'capitao' });
-    const t = (await req(app, 'POST', '/api/tournaments', cap, body())).json();
-    setSupporter(db, cap.id, null, null);
-    expect((await req(app, 'GET', `/api/tournaments/${t.id}`, cap)).json().canManage).toBe(true);
-    expect((await req(app, 'POST', '/api/tournaments', cap, body('Outro'))).statusCode).toBe(403);
+    for (const tier of ['grumete', 'capitao', 'almirante'] as const) {
+      const fan = login(db, { tier });
+      expect((await req(app, 'GET', '/api/tournaments', fan)).json()).toMatchObject({ organize: null, canCreate: false });
+      const denied = await req(app, 'POST', '/api/tournaments', fan, body());
+      expect(denied.statusCode).toBe(403);
+      expect(denied.json().error).toMatch(/Organizador/);
+    }
   });
 
-  it('Organizador e Admin seguem sem limite de cota', async () => {
+  it('Organizador e Admin criam sem limite de torneios, de até 256 jogadores', async () => {
     const { db, app } = setup();
     const org = login(db, { role: 'organizer' });
-    expect((await req(app, 'GET', '/api/tournaments', org)).json().organize).toMatchObject({ kind: 'role', perMonth: null, maxPlayers: 256 });
+    expect((await req(app, 'GET', '/api/tournaments', org)).json().organize).toEqual({ kind: 'role', maxPlayers: 256 });
     for (let i = 0; i < 6; i++) expect((await req(app, 'POST', '/api/tournaments', org, body(`Copa ${i}`))).statusCode).toBe(201);
     expect((await req(app, 'POST', '/api/tournaments', org, { ...body(), maxPlayers: 200 })).json().maxPlayers).toBe(200);
   });

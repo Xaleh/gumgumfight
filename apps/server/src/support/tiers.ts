@@ -1,16 +1,17 @@
 // Planos de apoio (assinatura mensal) e o que cada um destrava.
 //
-// Nenhum plano dá vantagem dentro da partida: os benefícios são reconhecimento,
-// estatísticas competitivas e organização de torneios (públicos ou privados).
+// Nenhum plano dá vantagem dentro da partida. Cada plano inclui os de baixo:
+// - Grumete (R$ 5): usar cartas de arte alternativa (AA) nos decks;
+// - Capitão (R$ 10): Estatísticas Pro e detalhamento dos decks;
+// - Almirante (R$ 15): participar do torneio mensal premiado pelo pote dos apoiadores.
+//
+// Os ids dos planos continuam os de antes (ficam gravados no banco); só o preço e
+// os benefícios mudaram.
 
 export const SUPPORTER_TIERS = ['grumete', 'capitao', 'almirante'] as const;
 export type SupporterTier = (typeof SUPPORTER_TIERS)[number];
 export const isSupporterTier = (v: unknown): v is SupporterTier => SUPPORTER_TIERS.includes(v as SupporterTier);
 
-/** Torneios que um apoiador Capitão ou acima pode criar por mês. */
-export const SUPPORTER_TOURNAMENTS_PER_MONTH = 5;
-/** Limite de jogadores nos torneios criados pela cota de apoiador. */
-export const SUPPORTER_MAX_PLAYERS = 64;
 /**
  * Apoia.se: o apoio pago no mês vale até este dia do mês seguinte. A folga cobre a
  * cobrança do cartão (no 1º dia útil) e o boleto (até 3 dias para compensar).
@@ -18,6 +19,9 @@ export const SUPPORTER_MAX_PLAYERS = 64;
 export const APOIASE_GRACE_DAY = 10;
 /** Ko-fi: dias que um pagamento mensal mantém o plano ativo (30 dias + folga para a próxima cobrança). */
 export const PAYMENT_GRACE_DAYS = 35;
+
+/** Parte de cada apoio do plano Almirante que vai para o pote do torneio mensal (R$; o resto cobre a taxa da Apoia.se e o app). */
+export const POT_PER_ALMIRANTE = 10;
 
 export interface TierInfo {
   id: SupporterTier;
@@ -32,25 +36,22 @@ export const TIER_INFO: Record<SupporterTier, TierInfo> = {
     id: 'grumete',
     label: 'Grumete',
     price: 5,
-    perks: ['Seu nome na lista de Apoiadores (se quiser)', 'Badge de apoiador no Discord'],
+    perks: ['Libera o uso de cartas de arte alternativa (AA) nos decks', 'Seu nome na lista de Apoiadores (se quiser)', 'Badge de apoiador no Discord'],
   },
   capitao: {
     id: 'capitao',
     label: 'Capitão',
-    price: 30,
-    perks: [
-      'Tudo do Grumete',
-      'Estatísticas Pro: ranqueada, torneios e filtro por faixa de recompensa',
-      'Voto no roadmap',
-      `Organize até ${SUPPORTER_TOURNAMENTS_PER_MONTH} torneios por mês, de até ${SUPPORTER_MAX_PLAYERS} jogadores`,
-      'Nome nos créditos',
-    ],
+    price: 10,
+    perks: ['Tudo do Grumete', 'Estatísticas Pro: ranqueada, torneios e filtro por faixa de recompensa', 'Detalhamento dos decks'],
   },
   almirante: {
     id: 'almirante',
     label: 'Almirante',
-    price: 50,
-    perks: ['Tudo do Capitão', 'Destaque na lista de Apoiadores'],
+    price: 15,
+    perks: [
+      'Tudo do Capitão',
+      `Participa do torneio mensal: R$ ${POT_PER_ALMIRANTE} de cada apoio vão para o prêmio (1º ao 4º lugar)`,
+    ],
   },
 };
 

@@ -1047,7 +1047,7 @@ const ptBR = {
   'tour.create': '+ Criar torneio',
   'tour.signInToRegister': 'Para se inscrever num torneio, entre com a conta Google no menu.',
   'tour.emptyCreate': 'Nenhum torneio ainda. Crie o primeiro!',
-  'tour.emptyOrganizer': 'Nenhum torneio ainda. Torneios são criados por Organizadores e por apoiadores Capitão ou Almirante.',
+  'tour.emptyOrganizer': 'Nenhum torneio ainda. Torneios são criados por Organizadores.',
   'tour.playersCount': '{n|# jogador|# jogadores}',
   'tour.playersOfMax': '{n}/{max} {n|jogador|jogadores}',
   'tour.youRegistered': '✔ Você está inscrito',

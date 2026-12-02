@@ -30,6 +30,18 @@ import {
 
 export type { FormatId, PlayFormat, PlayMode };
 
+/** Detalhamento do deck (`GET /api/decks/:id/details`, plano Capitão): taxa de vitória por carta e contra cada Líder. */
+export interface DeckDetails {
+  deckId: string;
+  games: number;
+  wins: number;
+  draws: number;
+  /** Por carta: partidas com ela na lista, em que passou pela mão (`drawn`) e em que foi jogada (`played`). */
+  cards: Array<{ id: string; games: number; wins: number; drawn: number; drawnWins: number; played: number; playedWins: number }>;
+  /** Contra cada Líder, do mais enfrentado para o menos. */
+  leaders: Array<{ leader: string; games: number; wins: number; draws: number; first: number; firstWins: number }>;
+}
+
 /** Uma versão do deck (`GET /api/decks/:id/versions`): a lista, o que mudou desde a anterior e os números dela. */
 export interface DeckVersion {
   hash: string;
@@ -674,6 +686,56 @@ export interface TierInfo {
   perks: string[];
 }
 
+/** Contabilidade do pote do torneio mensal dos Almirantes, de um mês (valores em reais). */
+export interface PotLedger {
+  month: string;
+  payments: number;
+  gross: number;
+  fee: number;
+  pot: number;
+  app: number;
+  carryIn: number;
+  available: number;
+  paidOut: number;
+}
+
+/** Acúmulo do pote: meses seguidos sem prêmio, o limite e se este mês o pote sai com quem se inscrever. */
+export interface PotRollover {
+  months: number;
+  limit: number;
+  forced: boolean;
+}
+
+export interface PotTournament {
+  id: string;
+  name: string;
+  status: 'registration' | 'running' | 'finished';
+  players: number;
+}
+
+/** O pote que o modal de apoio mostra: regras, mês atual, prêmios pagos e os últimos meses. */
+export interface PotInfo {
+  rules: { perSupport: number; minPlayers: number; lowPlayers: number; top4From: number };
+  month: string;
+  ledger: PotLedger;
+  tournament: PotTournament | null;
+  rollover: PotRollover;
+  /** Reais de cada colocação com os inscritos de agora; vazio = o pote acumula. */
+  plan: number[];
+  payouts: Array<{ place: number; name: string; amount: number; paidAt: string }>;
+  months: PotLedger[];
+}
+
+/** O mesmo mês para o admin: com o id das contas, para registrar quem recebeu. */
+export interface PotAdminView {
+  ledger: PotLedger;
+  tournament: PotTournament | null;
+  rollover: PotRollover;
+  plan: number[];
+  payouts: Array<{ place: number; userId: string | null; name: string; amount: number; paidAt: string }>;
+  candidates: Array<{ userId: string; name: string }>;
+}
+
 export interface SupportInfo {
   enabled: boolean;
   pix: { key: string; name: string; city: string; codes: Array<{ amount: number | null; code: string }> } | null;
@@ -1166,6 +1228,7 @@ export const api = {
       `/api/decks/${encodeURIComponent(id)}`,
     ),
   /** Versões do deck, da mais nova para a mais antiga (roadmap C2). */
+  deckDetails: (id: string) => get<DeckDetails>(`/api/decks/${encodeURIComponent(id)}/details`),
   deckVersions: (id: string) => get<{ deckId: string; total: number; versions: DeckVersion[] }>(`/api/decks/${encodeURIComponent(id)}/versions`),
   cards: () => get<ApiCard[]>('/api/cards'),
   /** Spoilers que chegaram nos últimos `days` dias, do mais novo para o mais antigo (cartão de dicas da espera). */
@@ -1305,6 +1368,11 @@ export const api = {
         until,
       }),
     payments: () => get<SupporterPayment[]>('/api/admin/support/payments'),
+    pot: (month: string) => get<PotAdminView>(`/api/admin/support/pot/${month}`),
+    potTournament: (month: string, tournamentId: string | null) =>
+      send<PotAdminView>('PUT', `/api/admin/support/pot/${month}/tournament`, { tournamentId }),
+    potPay: (month: string, place: number, userId: string) => send<PotAdminView>('POST', `/api/admin/support/pot/${month}/payouts`, { place, userId }),
+    potUndo: (month: string, place: number) => send<PotAdminView>('DELETE', `/api/admin/support/pot/${month}/payouts/${place}`),
     sponsors: () => get<AdminSponsor[]>('/api/admin/sponsors'),
     createSponsor: (s: SponsorInput) => send<AdminSponsor>('POST', '/api/admin/sponsors', s),
     updateSponsor: (id: string, s: SponsorInput) => send<AdminSponsor>('PUT', `/api/admin/sponsors/${encodeURIComponent(id)}`, s),
@@ -1324,6 +1392,7 @@ export const api = {
   support: {
     info: () => get<SupportInfo>('/api/support'),
     supporters: () => get<Array<{ name: string; tier: SupporterTier }>>('/api/support/supporters'),
+    pot: () => get<PotInfo>('/api/support/pot'),
     setPublic: (visible: boolean) => send<{ public: boolean }>('PUT', '/api/support/me', { public: visible }),
     /** Consulta agora, na Apoia.se, o apoio do e-mail da conta. */
     verifyApoiase: () =>
@@ -2109,11 +2178,9 @@ export interface TournamentMeta {
   cards: Record<string, CardInfo>;
 }
 
-/** Limites de quem organiza: Organizador/Admin sem cota; apoiador Capitão ou Almirante com cota mensal. */
+/** Limites de quem organiza: só Organizador e Admin criam torneios (sem cota). */
 export interface OrganizeLimits {
-  kind: 'role' | 'supporter';
-  perMonth: number | null;
-  used: number;
+  kind: 'role';
   maxPlayers: number;
 }
 
@@ -2734,6 +2801,8 @@ export interface TournamentDetail {
   prizes?: TournamentPrize[];
   /** Itens da premiação que o organizador pode cadastrar. */
   maxPrizes?: number;
+  /** Torneio do pote mensal: só Almirantes se inscrevem. */
+  potOnly: boolean;
   /** Torneio privado: fora das listas; só o vê quem aceitou o convite, os inscritos, os Judges e o organizador. */
   private?: boolean;
   /** Para quem gerencia o torneio privado: o código do link de convite e quem já o aceitou. */

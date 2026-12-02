@@ -1046,7 +1046,7 @@ export default {
   'tour.create': '+ Crear torneo',
   'tour.signInToRegister': 'Para inscribirte en un torneo, inicia sesión con tu cuenta de Google en el menú.',
   'tour.emptyCreate': 'Aún no hay torneos. ¡Crea el primero!',
-  'tour.emptyOrganizer': 'Aún no hay torneos. Los torneos los crean los Organizadores y los colaboradores Capitão o Almirante.',
+  'tour.emptyOrganizer': 'Aún no hay torneos. Los torneos los crean los Organizadores.',
   'tour.playersCount': '{n|# jugador|# jugadores}',
   'tour.playersOfMax': '{n}/{max} {n|jugador|jugadores}',
   'tour.youRegistered': '✔ Estás inscrito',

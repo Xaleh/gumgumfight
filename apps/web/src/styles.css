@@ -13595,12 +13595,6 @@ button.funnel-row[aria-expanded='true'] {
   font-weight: 700;
   font-size: 13px;
 }
-.tour-quota {
-  margin: 0;
-}
-.tour-quota .text-link {
-  padding: 0;
-}
 .tour-sponsor {
   display: flex;
   flex-direction: column;
@@ -27481,4 +27475,49 @@ div.dk-tile-main {
   background: var(--danger-bg);
   color: var(--danger-text);
   border: 1px solid var(--danger-line);
+}
+.support-pot-now {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.support-pot-now strong {
+  font-size: 22px;
+}
+.support-pot-list {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.support-pot-history table {
+  width: 100%;
+  margin-top: 6px;
+}
+.deck-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.deck-details h4 {
+  margin: 8px 0 0;
+}
+.deck-details table {
+  width: 100%;
+}
+.deck-details th,
+.deck-details td {
+  text-align: left;
+  padding: 2px 6px;
+}
+.deck-details .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.deck-details td:first-child {
+  overflow-wrap: anywhere;
+}
+.deck-details-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }

@@ -91,7 +91,7 @@ describe('Apoia.se: apoio mensal vira o plano da conta', () => {
   });
 
   it('no login, quem apoia com o mesmo e-mail já entra com o plano do valor pago', async () => {
-    const { app, calls } = setup({ 'fa@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 30 } });
+    const { app, calls } = setup({ 'fa@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 10 } });
     const res = await app.inject({ method: 'POST', url: '/api/auth/google', payload: { credential: idToken('g-1', 'Fa@Example.com') } });
     expect(res.statusCode).toBe(200);
     expect(res.json().user.supporter).toMatchObject({ tier: 'capitao', source: 'apoiase', until: '2026-11-11T02:59:59.000Z' });
@@ -106,21 +106,21 @@ describe('Apoia.se: apoio mensal vira o plano da conta', () => {
   });
 
   it('"Já apoio: verificar": valor define o plano; pouco tempo entre cliques é recusado; erros claros', async () => {
-    const charges: Record<string, Charge> = { 'b@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 15 } };
+    const charges: Record<string, Charge> = { 'b@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 5 } };
     const { db, app, setClock } = setup(charges);
     const fan = account(db, 'b@example.com');
     const first = await verify(app, fan);
     expect(first.json()).toMatchObject({ isBacker: true, isPaidThisMonth: true, tier: 'grumete' });
     expect((await verify(app, fan)).statusCode).toBe(429);
 
-    // Subiu o apoio para R$ 50: vira Almirante.
-    charges['b@example.com'] = { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 50 };
+    // Subiu o apoio para R$ 15: vira Almirante.
+    charges['b@example.com'] = { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 15 };
     setClock(T0 + 60_000);
     expect((await verify(app, fan)).json().tier).toBe('almirante');
     const admin = account(db, 'adm@example.com');
     db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(admin.id);
     const payments = (await app.inject({ url: '/api/admin/support/payments', headers: admin.headers })).json();
-    expect(payments).toEqual([expect.objectContaining({ kind: 'Apoia.se', tier: 'almirante', amount: 50, userId: fan.id })]);
+    expect(payments).toEqual([expect.objectContaining({ kind: 'Apoia.se', tier: 'almirante', amount: 15, userId: fan.id })]);
 
     // Valor abaixo do menor plano não dá plano.
     const small = account(db, 'c@example.com');
@@ -141,7 +141,7 @@ describe('Apoia.se: apoio mensal vira o plano da conta', () => {
   });
 
   it('começo do mês sem a cobrança compensada não tira o plano; um plano manual maior fica', async () => {
-    const charges: Record<string, Charge> = { 'g@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 15 } };
+    const charges: Record<string, Charge> = { 'g@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 5 } };
     const { db, app, setClock } = setup(charges);
     const fan = account(db, 'g@example.com');
     await verify(app, fan);
@@ -158,8 +158,8 @@ describe('Apoia.se: apoio mensal vira o plano da conta', () => {
 
   it('rodada periódica: renova quem continua pagando; quem parou vence sozinho no dia 10', async () => {
     const charges: Record<string, Charge> = {
-      'i@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 30 },
-      'j@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 30 },
+      'i@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 10 },
+      'j@example.com': { isBacker: true, isPaidThisMonth: true, thisMonthPaidValue: 10 },
     };
     const { db, app, setClock } = setup(charges);
     const stays = account(db, 'i@example.com');

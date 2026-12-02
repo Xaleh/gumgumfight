@@ -25,7 +25,7 @@ import {
   YONKO_DECK_SIZE,
 } from '@gumgum/engine';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type ApiCard, ApiError, canPlay, type DeckDuplicate, type DeckSummary, isAdmin, modeLabel, spoilerText, whyNotPlayable } from '../api';
+import { api, type ApiCard, ApiError, canPlay, type DeckDuplicate, type DeckSummary, hasPerk, isAdmin, modeLabel, spoilerText, whyNotPlayable } from '../api';
 import { useAuth } from '../auth';
 import { matchesCardQuery, parseCardQuery } from '../cardSearch';
 import { deckNumbers } from '../deckLibrary';
@@ -39,9 +39,11 @@ import { DeckLibrary } from './DeckLibrary';
 import { CostCurve, useFavoriteToggle } from './DeckTile';
 import { DeckViewer } from './DeckViewer';
 import { DeckSuggestionsPanel } from './DeckSuggestions';
+import { DeckDetailsPanel } from './DeckDetails';
 import { DeckVersionsPanel } from './DeckVersions';
 import { HandTestPanel } from './HandTest';
 import { Icon } from './Icons';
+import { SupportModal } from './Support';
 import { PageMenu } from './AppShell';
 import { type PendingTour, setPendingDeck } from '../tourPending';
 
@@ -136,7 +138,7 @@ export function DeckBuilder({
   /** Aviso rápido da última mudança, com "Desfazer". */
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
   /** O deck atual em lista, grade ou curva. */
-  const [mode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions'>('list');
+  const [mode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions' | 'details'>('list');
   /** Tela estreita: catálogo ou deck (abas no pé da tela). */
   const [mobileTab, setMobileTab] = useState<'catalog' | 'deck'>('catalog');
   /** Deck salvo com a mesma lista (aviso antes de criar uma cópia sem mudança). */
@@ -159,6 +161,13 @@ export function DeckBuilder({
   const [textModal, setTextModal] = useState<null | 'import' | 'export'>(null);
   /** Carta com o seletor de arte alternativa aberto. */
   const [artPicker, setArtPicker] = useState<CardData | null>(null);
+  /**
+   * Artes alternativas (AA) são do plano Grumete (R$ 5) para cima; sem ele, o clique abre o convite para apoiar.
+   * Com o apoio desligado no servidor, ficam livres para todos (como as Estatísticas Pro).
+   */
+  const canAltArt = !auth.config?.support || hasPerk(auth.user, 'grumete');
+  const [aaLocked, setAaLocked] = useState(false);
+  const openArtPicker = (card: CardData) => (canAltArt ? setArtPicker(card) : setAaLocked(true));
   /** Carta aberta em modal (toque longo). */
   const [zoom, setZoom] = useState<CardData | null>(null);
   const closeZoom = useCallback(() => setZoom(null), []);
@@ -213,7 +222,7 @@ export function DeckBuilder({
   const byId = useMemo(() => new Map(allCards.map((c) => [c.id, c])), [allCards]);
   // Versões só existem para deck salvo: um deck novo (ou a cópia de um pronto) volta para a lista.
   useEffect(() => {
-    if (mode === 'versions' && !draft.id) setMode('list');
+    if ((mode === 'versions' || mode === 'details') && !draft.id) setMode('list');
   }, [mode, draft.id]);
   const leader = draft.leader ? byId.get(draft.leader) : undefined;
   /** Prévia do Importar lista, refeita a cada tecla: o Líder, quantas cartas e as linhas que ficariam de fora. */
@@ -603,7 +612,7 @@ export function DeckBuilder({
   };
 
   const duplicate = () => {
-    setDraft((d) => ({ ...d, id: null, kind: 'user', name: t('deck.copyName', { name: d.name }), cards: new Map(d.cards), arts: new Map(d.arts) }));
+    setDraft((d) => ({ ...d, id: null, kind: 'user', name: t('deck.copyName', { name: d.name }), cards: new Map(d.cards), arts: canAltArt ? new Map(d.arts) : new Map() }));
     setDirty(true);
     setNotice(t('deck.copyCreated'));
   };
@@ -625,6 +634,10 @@ export function DeckBuilder({
     if (allArts) {
       edit((d) => ({ ...d, arts: new Map() }));
       setNotice(t('deck.artsRemoved'));
+      return;
+    }
+    if (!canAltArt) {
+      setAaLocked(true);
       return;
     }
     const arts = applyFirstArts(deckList, byId);
@@ -932,7 +945,7 @@ export function DeckBuilder({
                       {t('deck.changeLeader')}
                     </button>
                     {leader.arts?.length ? (
-                      <button className="btn small" onClick={() => setArtPicker(leader)} title={t('deck.artChooseTitle')}>
+                      <button className="btn small" onClick={() => openArtPicker(leader)} title={t('deck.artChooseTitle')}>
                         <Icon name="palette" size={16} /> {t('deck.artChoose')}
                       </button>
                     ) : null}
@@ -978,9 +991,9 @@ export function DeckBuilder({
           )}
 
           <div className="seg small dk-modes" role="group" aria-label={t('decks.builder.modeLabel')}>
-            {(['list', 'grid', 'curve', 'hand', 'tips', ...(draft.id ? (['versions'] as const) : [])] as const).map((m) => (
+            {(['list', 'grid', 'curve', 'hand', 'tips', ...(draft.id ? (['versions', 'details'] as const) : [])] as const).map((m) => (
               <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>
-                <Icon name={m === 'list' ? 'list' : m === 'grid' ? 'grid' : m === 'curve' ? 'bars' : m === 'hand' ? 'flask' : m === 'tips' ? 'bulb' : 'history'} size={14} />{' '}
+                <Icon name={m === 'list' ? 'list' : m === 'grid' ? 'grid' : m === 'curve' ? 'bars' : m === 'hand' ? 'flask' : m === 'tips' ? 'bulb' : m === 'details' ? 'chart' : 'history'} size={14} />{' '}
                 {t(`decks.builder.mode.${m}`)}
               </button>
             ))}
@@ -1015,6 +1028,8 @@ export function DeckBuilder({
               )}
             </div>
           )}
+
+          {mode === 'details' && draft.id && <DeckDetailsPanel deckId={draft.id} refreshKey={`${draft.id}:${dirty}`} byId={byId} />}
 
           {mode === 'versions' && draft.id && (
             <DeckVersionsPanel
@@ -1102,7 +1117,7 @@ export function DeckBuilder({
                     {e.card?.arts?.length ? (
                       <button
                         className={['art-btn', draft.arts.has(e.id) ? 'on' : ''].join(' ')}
-                        onClick={() => e.card && setArtPicker(e.card)}
+                        onClick={() => e.card && openArtPicker(e.card)}
                         title={t('deck.artChooseTitle')}
                         aria-label={t('deck.artChooseTitle')}
                       >
@@ -1180,6 +1195,7 @@ export function DeckBuilder({
 
       {canHover && hovered && !textModal && !zoom && !artPicker && <CardHoverPreview card={hovered.card} anchor={hovered.anchor} />}
       {zoom && <StaticCardZoom card={zoom} onClose={closeZoom} />}
+      {aaLocked && <AltArtLockedModal onClose={() => setAaLocked(false)} />}
       {artPicker && (
         <ArtPicker
           card={artPicker}
@@ -1269,6 +1285,37 @@ function LegalityBadge({ id }: { id: string }) {
     <span className="legality-badge rotated" title={t('deck.rotatedTitle')}>
       ①
     </span>
+  );
+}
+
+/** Convite para quem tenta usar uma arte alternativa (AA) sem o plano Grumete ou acima. */
+function AltArtLockedModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const { config } = useAuth();
+  const [support, setSupport] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  if (support) return <SupportModal onClose={onClose} />;
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" role="dialog" aria-label={t('support.aaLockedTitle')} onClick={(e) => e.stopPropagation()}>
+        <h3>{t('support.aaLockedTitle')}</h3>
+        <p>{t('support.aaLockedBody')}</p>
+        <div className="btn-row">
+          {config?.support && (
+            <button className="btn primary" onClick={() => setSupport(true)}>
+              {t('support.aaLockedCta')}
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>
+            {t('common.close')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

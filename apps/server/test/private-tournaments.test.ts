@@ -212,19 +212,15 @@ describe('torneio privado', () => {
     expect((await req(app, 'GET', `/api/tournaments/${t.id}`, a)).json().status).toBe('finished');
   });
 
-  it('a cota de apoiador vale para os privados; editar para privado mantém os inscritos; ligas só aceitam públicos', async () => {
+  it('plano de apoio não cria torneio privado; editar para privado mantém os inscritos; ligas só aceitam públicos', async () => {
     const { db, app } = setup();
     const admin = login(db, { role: 'admin' });
     const cap = login(db, { tier: 'capitao' });
     const player = login(db);
 
-    // Capitão: o privado gasta a cota do mês e respeita o teto de 64 jogadores.
-    expect((await req(app, 'POST', '/api/tournaments', cap, body({ maxPlayers: 65 }))).statusCode).toBe(400);
-    const mine = (await req(app, 'POST', '/api/tournaments', cap, body())).json();
-    expect(mine).toMatchObject({ private: true, maxPlayers: 64, canManage: true });
-    expect((await req(app, 'GET', '/api/tournaments', cap)).json().organize).toMatchObject({ kind: 'supporter', used: 1, perMonth: 5 });
-    for (let i = 0; i < 4; i++) expect((await req(app, 'POST', '/api/tournaments', cap, body({ name: `Treino ${i}` }))).statusCode).toBe(201);
-    expect((await req(app, 'POST', '/api/tournaments', cap, body({ name: 'O sexto' }))).statusCode).toBe(403);
+    // A cota de torneios dos apoiadores acabou: nem o privado o Capitão cria.
+    expect((await req(app, 'POST', '/api/tournaments', cap, body())).statusCode).toBe(403);
+    expect((await req(app, 'GET', '/api/tournaments', cap)).json().organize).toBeNull();
 
     // Público com inscritos que vira privado: quem já estava inscrito continua vendo e entra na lista de convidados.
     const open = (await req(app, 'POST', '/api/tournaments', admin, body({ name: 'Copa', private: false }))).json();

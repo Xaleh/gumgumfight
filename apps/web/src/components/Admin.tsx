@@ -3,7 +3,7 @@ import { type AdminUser, api, type Role, ROLE_LABEL } from '../api';
 import { useAuth } from '../auth';
 import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
-import { PaymentsPanel, SponsorsPanel, SupporterEditor } from './AdminSupport';
+import { PaymentsPanel, PotPanel, SponsorsPanel, SupporterEditor } from './AdminSupport';
 import { DailyAdminPanel, DailyEditor, type EditorStart } from './DailyEditor';
 import { DeckCleanupPanel } from './DeckCleanup';
 import { LeagueAdminPanel } from './LeagueAdmin';
@@ -127,7 +127,12 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
         {tab === 'tutorial' && <TutorialFunnelPanel />}
         {tab === 'daily' && <DailyAdminPanel onOpen={(start) => setDailyEditor({ start })} />}
         {tab === 'league' && <LeagueAdminPanel />}
-        {tab === 'payments' && <PaymentsPanel />}
+        {tab === 'payments' && (
+          <>
+            <PaymentsPanel />
+            <PotPanel />
+          </>
+        )}
         {tab === 'sponsors' && <SponsorsPanel />}
         {tab === 'decks' && <DeckCleanupPanel />}
         {tab === 'users' && (
