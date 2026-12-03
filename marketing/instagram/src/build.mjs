@@ -585,6 +585,136 @@ Object.assign(slides, {
   },
 });
 
+// ------------------------------------------------------------ funcionalidades
+// Seis temas (desafio do dia, bandos, All Blue, Yonko, replay e sandbox), cada um com um carrossel e um story.
+const FX = 'funcionalidades';
+const fimg = (name) => `func-${name}.jpg`;
+/** Capa: título e etiquetas à esquerda, celular à direita. */
+const fxCover = ({ eyebrow, title, chips: list, img, size = 150 }) => ({
+  cls: 'burst vignette',
+  html: `<div class="layer pad col" style="--bx:72%;--by:62%;gap:18px">
+    <div class="eyebrow">${eyebrow}</div>
+    <div class="h h1" style="font-size:${size}px">${title}</div>
+  </div>
+  <div class="layer" style="top:650px;left:80px;right:auto;bottom:auto;width:420px">
+    <div class="chips" style="flex-direction:column;align-items:flex-start;gap:18px">${list.map((c) => `<span class="chip solid">${c}</span>`).join('')}</div>
+  </div>
+  <div class="layer" style="left:auto;right:90px;top:500px;bottom:auto">${phone(fimg(img), { w: 440, rot: 4 })}</div>
+  ${foot('<span class="swipe">arrasta ➜</span>')}`,
+});
+/** Título, texto e etiquetas à esquerda, celular à direita. */
+const fxInfo = ({ eyebrow, title, lead, list, img }) => ({ html: phoneSlide({ eyebrow, title, lead, list, img: fimg(img) }) });
+/** Título e texto em cima, dois celulares embaixo. */
+const fxTwo = ({ eyebrow, title, lead, a, b, la, lb }) => ({ html: `<div class="layer pad col" style="gap:18px">${head(eyebrow, title, lead)}</div>${twoPhones(fimg(a), fimg(b), la, lb, 620)}` });
+const fxCta = ({ title, lead }) => ({
+  cls: 'burst vignette',
+  html: `<div class="layer pad col center" style="--by:40%;justify-content:center;gap:40px;padding-bottom:230px">
+    <div class="h h2 y">${title}</div>
+    <div class="lead" style="max-width:880px">${lead}</div>
+    <div class="btn" style="margin-top:14px">${URL_TEXT}</div>
+    <div class="chip" style="margin-top:6px">Link na bio</div>
+  </div>
+  <div class="foot" style="justify-content:center;flex-direction:column;gap:22px"><img src="logo.svg" alt=""><div class="note">${DISCLAIMER}</div></div>`,
+});
+/** Story para figurinha (enquete, caixa de perguntas, menção): ícone, título e espaço livre embaixo. */
+const fxAsk = (ico, eyebrow, title, paper = '') => ({
+  cls: 'story burst vignette',
+  html: `<div class="layer col center" style="--by:40%;padding:290px 80px 360px;gap:26px">
+    <div class="ico big round">${icon(ico)}</div>
+    <div class="eyebrow" style="margin-top:30px;font-size:36px">${eyebrow}</div>
+    <div class="h h2">${title}</div>
+    ${paper || '<div style="width:760px;height:380px;margin-top:30px"></div>'}
+  </div>`,
+});
+/** Registra um carrossel: numera os slides e alterna o fundo. */
+function carousel(dir, name, items) {
+  items.forEach((it, i) => {
+    const cls = it.cls ?? (i % 2 ? 'deep burst' : 'burst');
+    slides[`${FX}/${dir}/posts/${name}-${i + 1}`] = { cls, html: it.html + (i ? count(i + 1, items.length) : '') };
+  });
+}
+const WEEK = [['S', 'Fácil', '#3bc985'], ['T', 'Fácil', '#3bc985'], ['Q', 'Médio', '#f2b733'], ['Q', 'Médio', '#f2b733'], ['S', 'Médio', '#f2b733'], ['S', 'Difícil', '#e0523f'], ['D', 'Difícil', '#e0523f']];
+const RARITY = [['C', 'Comum', true], ['UC', 'Incomum', true], ['R', 'Rara', true], ['P', 'Promo', true], ['SR', 'Super rara', false], ['SEC', 'Secreta', false]];
+
+carousel('desafio-do-dia', 'desafio', [
+  fxCover({ eyebrow: 'Novidade no GumGum Fight', title: 'Desafio<br>do <em>dia</em>', chips: ['Um puzzle por dia', 'Sem login', 'Fácil, médio e difícil'], img: 'desafio-mesa' }),
+  fxTwo({ eyebrow: 'Dois tipos', title: 'Letal ou <em>sobrevivência</em>', lead: 'Ache o letal neste turno, ou sobreviva ao turno do oponente escolhendo o que bloquear e quais Counters usar.', a: 'desafio-enunciado', b: 'desafio-carta', la: 'O enunciado', lb: 'Você joga' }),
+  { html: `<div class="layer pad col" style="gap:18px">${head('A semana', 'Do fácil <em>ao difícil</em>', 'Segunda e terça saem os fáceis; de quarta a sexta, os médios; sábado e domingo, os difíceis.')}
+      <div class="week">${WEEK.map(([d, n, c]) => `<div style="--c:${c}"><b>${d}</b><span>${n}</span></div>`).join('')}</div>
+      <div class="chips" style="margin-top:44px"><span class="chip">Um desafio novo à meia-noite</span><span class="chip">Horário de Brasília</span></div>
+      <div class="streak">
+        <div class="t">Mantenha a sequência</div>
+        <div class="sq">${[1, 1, 0, 1, 1, 1, 1].map((ok) => `<i class="${ok ? 'ok' : ''}">${ok ? '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>' : ''}</i>`).join('')}</div>
+        <div class="s">Dias seguidos, recorde e um resultado para compartilhar sem spoiler.</div>
+      </div>
+    </div>` },
+  fxInfo({ eyebrow: 'Errou?', title: 'Tem <em>dica</em>', lead: 'Nos médios e difíceis, a dica aponta para onde olhar, sem entregar a jogada.', list: ['Sem spoiler', 'Marcada no resultado', 'Tente de novo'], img: 'desafio-ataque' }),
+  fxInfo({ eyebrow: 'Resolveu?', title: 'Entenda <em>por quê</em>', lead: 'O painel "Por que funciona" explica a linha certa e por que as mais comuns falham.', list: ['Sequência de dias', 'Seu recorde', 'Compartilhe sem spoiler'], img: 'desafio-resolvido' }),
+  fxCta({ title: 'Já resolveu<br>o de hoje?', lead: 'No menu, toque em <b>Desafio do dia</b>. Não precisa de login.' }),
+]);
+slides[`${FX}/desafio-do-dia/stories/desafio-enquete`] = fxAsk('star', 'Desafio do dia', 'Resolveu<br>o de <em>hoje?</em>');
+
+carousel('bandos', 'bandos', [
+  fxCover({ eyebrow: 'Novidade no GumGum Fight', title: 'Monte o<br>seu <em>bando</em>', chips: ['Nome e emblema', 'Até 50 membros', 'Pontos na liga'], img: 'bando-pagina' }),
+  fxTwo({ eyebrow: 'Passo 1', title: 'Crie e vire <em>capitão</em>', lead: 'Escolha o nome, um símbolo e uma cor. Dá para enviar a logo do bando depois.', a: 'bando-form', b: 'bando-criado', la: 'Nome e emblema', lb: 'Você é o capitão' }),
+  fxTwo({ eyebrow: 'Passo 2', title: 'Chame a <em>tripulação</em>', lead: 'Bando aberto: qualquer um entra pela lista. Fechado: só com o convite, um código de 8 letras ou o link.', a: 'bando-lista', b: 'bando-entrou', la: 'Pela lista', lb: 'Ou pelo convite' }),
+  fxInfo({ eyebrow: 'Em toda parte', title: 'A <em>mini logo</em>', lead: 'Ela aparece na frente do nome: nos amigos, nos torneios, na liga e na mesa.', list: ['Emblema ou logo própria', 'Um bando por conta'], img: 'bando-amigos' }),
+  fxInfo({ eyebrow: 'Na liga', title: 'Os pontos <em>somam</em>', lead: 'O que cada membro faz conta para o bando: torneios, desafios do dia e partidas.', list: ['Classificação de bandos', 'Pódio no fim da liga', 'Troféus no perfil'], img: 'liga-bandos' }),
+  fxCta({ title: 'Qual é o nome<br>do seu bando?', lead: 'Entre com o Google e abra <b>Bandos</b> no menu.' }),
+]);
+slides[`${FX}/bandos/stories/bandos-recrutando`] = fxAsk('user', 'Estamos recrutando', 'Entre no<br>nosso <em>bando</em>', `<div class="lead sm" style="margin-top:10px">Nome do bando e código do convite:</div><div class="paper" style="width:820px;height:300px"></div><div class="lead sm" style="max-width:820px;margin-top:16px">No app: Menu › Bandos › Entrar com convite</div>`);
+
+carousel('all-blue', 'all-blue', [
+  fxCover({ eyebrow: 'Formato da comunidade', title: 'All<br><em>Blue</em>', chips: ['Só C, UC, R e promo', 'Líder livre', 'Decks baratos'], img: 'ab-valido', size: 190 }),
+  { html: `<div class="layer pad col" style="gap:18px">${head('As cartas', 'O que <em>vale</em>', 'Conta a raridade do número da carta: uma arte alternativa não muda nada.')}
+      <div class="rarity">${RARITY.map(([r, n, ok]) => `<div class="${ok ? 'ok' : 'no'}"><b>${r}</b><span>${n}</span><i>${ok ? 'vale' : 'não vale'}</i></div>`).join('')}</div>
+    </div>${foot('')}` },
+  fxInfo({ eyebrow: 'Decks prontos', title: 'Comece <em>agora</em>', lead: 'Seis decks dos primeiros starters, já sem as cartas SR. E o Líder é livre.', list: ['Luffy, Kid, Crocodile', 'Kaido, Sakazuki, Yamato'], img: 'ab-decks' }),
+  fxInfo({ eyebrow: 'No construtor', title: 'Filtro <em>All Blue</em>', lead: 'Ligue "Montar para o All Blue" e o catálogo mostra só as cartas que valem.', list: ['Selo All Blue no deck', 'Na busca: allblue'], img: 'ab-filtro-on' }),
+  fxInfo({ eyebrow: 'Onde jogar', title: 'Fila <em>própria</em>', lead: 'No All Blue você só é pareado com quem também escolheu All Blue.', list: ['Fila casual', 'Sala privada e bot', 'Torneios'], img: 'ab-bot' }),
+  fxCta({ title: 'Topa jogar<br>sem SR?', lead: 'Na tela inicial, escolha <b>All Blue</b> no formato do deck.' }),
+]);
+slides[`${FX}/all-blue/stories/all-blue-enquete`] = fxAsk('deck', 'All Blue', 'Jogaria sem<br><em>SR e SEC?</em>');
+
+carousel('yonko', 'yonko', [
+  { cls: 'burst vignette', html: `<div class="layer pad col center" style="--by:58%;gap:14px">
+      <div class="eyebrow">Novo modo</div>
+      <div class="h h1" style="font-size:200px"><em>Yonko</em></div>
+      <div class="lead">Mesa de 4, cada um por si.</div>
+      <div style="margin-top:36px">${monitor(fimg('yonko-mesa-34'), 920, -2)}</div>
+      <div class="chips" style="margin-top:40px;gap:14px"><span class="chip solid">4 jogadores</span><span class="chip solid">Todos contra todos</span></div>
+    </div>${foot('<span class="swipe">arrasta ➜</span>')}` },
+  { html: `<div class="layer pad col" style="gap:18px">${head('Na mesa', 'Ataque em <em>qualquer mesa</em>', 'Quatro capitães, cada um com o seu playmat. Só quem foi atacado bloqueia e usa Counter.')}
+      <div style="margin-top:36px;align-self:center">${monitor(fimg('yonko-mesa-40'), 860)}</div>
+      <div class="chips" style="margin-top:36px">${['O último de pé vence', 'Ordem dos turnos no topo', 'Registro ao lado'].map((c) => `<span class="chip">${c}</span>`).join('')}</div>
+    </div>` },
+  fxInfo({ eyebrow: 'O deck', title: 'Deck <em>de 60</em>', lead: 'Da cor do Líder, uma cópia de cada número. Um deck de 50 vira deck de teste na mesa.', list: ['Vida +2', 'Você escolhe a largada'], img: 'yonko-largada' }),
+  fxTwo({ eyebrow: 'Para jogar', title: 'Amigos <em>ou bots</em>', lead: 'Crie a mesa online e mande o código de 6 letras, ou jogue contra três bots no seu aparelho.', a: 'yonko-lobby2', b: 'yonko-lobby3', la: 'Mesa online', lb: 'Contra três bots' }),
+  fxInfo({ eyebrow: 'Quem cria decide', title: 'Regras <em>da mesa</em>', lead: 'Dá para seguir o manual do formato ou ajustar a Vida extra, a largada e a recompensa.', list: ['Manual do formato', 'Ou regra da casa'], img: 'yonko-regras' }),
+  fxCta({ title: 'Quem são<br>os outros 3?', lead: 'Na tela inicial, em <b>Modos especiais</b>, toque em <b>Abrir a mesa</b>.' }),
+]);
+slides[`${FX}/yonko/stories/yonko-marque`] = fxAsk('crown', 'Yonko · mesa de 4', 'Marca os 3<br>que você<br><em>chamaria</em>');
+
+carousel('replay', 'replay', [
+  fxCover({ eyebrow: 'Replay', title: 'Reveja cada<br><em>jogada</em>', chips: ['Passo a passo', 'De 0,25× a 8×', 'Vídeo ou GIF'], img: 'replay-mesa', size: 140 }),
+  fxInfo({ eyebrow: 'Replays', title: 'Baixe <em>o replay</em>', lead: 'No fim da partida, baixe o replay. Depois é só abrir em Replays, no menu.', list: ['Jogadores e Líderes', 'Turnos e ações', 'Resultado só se quiser'], img: 'replay-resumo' }),
+  fxInfo({ eyebrow: 'Do seu jeito', title: 'Passo <em>a passo</em>', lead: 'Avance ação por ação, pule para qualquer ponto e veja o que cada jogador tocou.', list: ['Automático ou manual', 'Cliques do jogador', 'Analisar a partida'], img: 'replay-pulo' }),
+  fxInfo({ eyebrow: 'Trecho', title: 'Recorte <em>a jogada</em>', lead: 'Marque onde o trecho começa e onde termina. Ele fica destacado na barra, com a duração.', list: ['Marcar início', 'Marcar fim', 'Até 90 segundos'], img: 'replay-marcado' }),
+  fxInfo({ eyebrow: 'Para as redes', title: 'Vídeo <em>ou GIF</em>', lead: 'Vertical, pronto para Reels e stories. As mãos e os decks ficam escondidos.', list: ['Vídeo 1080×1920', 'GIF em segundos', 'Nada escondido sai'], img: 'replay-gif' }),
+  fxCta({ title: 'Mostra a sua<br>melhor jogada', lead: 'Recorte o trecho, publique e marque a gente.' }),
+]);
+slides[`${FX}/replay/stories/replay-manda-a-jogada`] = fxAsk('play', 'Replay', 'Manda a sua<br>melhor <em>jogada</em>');
+
+carousel('sandbox', 'sandbox', [
+  fxCover({ eyebrow: 'Sandbox de regras', title: 'E se eu<br><em>tivesse…?</em>', chips: ['Mesa livre', 'Você joga os dois lados', 'A partir de um replay'], img: 'sandbox-mesa', size: 140 }),
+  fxInfo({ eyebrow: 'Mesa livre', title: 'Monte <em>a situação</em>', lead: 'Líder, Personagens, mão, Vida e DON!! dos dois lados, com cartas de qualquer coleção.', list: ['Sem regras de deck', 'Turno e de quem é a vez', 'Link para compartilhar'], img: 'sandbox-vazio' }),
+  fxTwo({ eyebrow: 'Mesa de um replay', title: 'Volte para <em>aquele turno</em>', lead: 'Carregue o replay e escolha o turno. A mesa entra no editor como estava, com o deck na mesma ordem.', a: 'sandbox-turnos', b: 'sandbox-editor', la: 'Escolha o turno', lb: 'A mesa volta' }),
+  fxTwo({ eyebrow: 'Os dois lados', title: 'Teste <em>outra linha</em>', lead: 'A mesa vira para quem tem de agir, as duas mãos ficam abertas e o Desfazer volta qualquer ação.', a: 'sandbox-alvo', b: 'sandbox-defesa', la: 'Você ataca', lb: 'Você defende' }),
+  fxInfo({ eyebrow: 'Para estudar', title: 'Sem valer <em>nada</em>', lead: 'Nada é gravado: não conta para as estatísticas, e dá para recomeçar quando quiser.', list: ['Recomeçar a situação', 'Editar a mesa', 'Desfazer'], img: 'sandbox-depois' }),
+  fxCta({ title: 'Qual jogada você<br>faria diferente?', lead: 'No menu, abra <b>Sandbox de regras</b> e toque em <b>Mesa de um replay</b>.' }),
+]);
+slides[`${FX}/sandbox/stories/sandbox-pergunta`] = fxAsk('learn', 'Sandbox de regras', 'Qual interação<br>você quer<br><em>testar?</em>');
+
 // ------------------------------------------- série "Mihawk aprende a jogar"
 // Sobreposições com fundo transparente, para pôr por cima do vídeo do cosplay no editor.
 const MIHAWK_EPISODES = [

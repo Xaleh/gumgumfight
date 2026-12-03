@@ -118,3 +118,24 @@ body { font-family: Nunito, 'M PLUS Rounded 1c', sans-serif; color: var(--cream)
 .monitor .scr img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .mats { display: grid; grid-template-columns: repeat(2, 440px); gap: 40px 40px; justify-content: center; margin-top: 60px; }
 .mats > div { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+/* Funcionalidades: a semana do desafio do dia e as raridades do All Blue. */
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 14px; margin-top: 70px; }
+.week > div { background: rgba(11, 23, 38, 0.66); border: 3px solid var(--line); border-top: 16px solid var(--c); border-radius: 26px; padding: 26px 6px 22px; text-align: center; }
+.week b { display: block; font-family: Bangers, sans-serif; font-weight: 400; font-size: 84px; line-height: 1; color: var(--cream); }
+.week span { display: block; font-weight: 800; font-size: 25px; margin-top: 12px; color: var(--c); }
+.rarity { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin-top: 60px; }
+.rarity > div { border-radius: 34px; padding: 34px 16px 28px; text-align: center; border: 6px solid var(--brown); box-shadow: 0 10px 0 var(--ink); }
+.rarity .ok { background: var(--yellow); color: var(--brown); }
+.rarity .no { background: rgba(11, 23, 38, 0.72); color: var(--muted); border-color: var(--line); box-shadow: none; }
+.rarity b { display: block; font-family: Bangers, sans-serif; font-weight: 400; font-size: 120px; line-height: 1; }
+.rarity .no b { text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 10px; }
+.rarity span { display: block; font-weight: 800; font-size: 30px; margin-top: 8px; }
+.rarity i { display: inline-block; font-style: normal; font-weight: 900; font-size: 26px; margin-top: 16px; padding: 6px 18px; border-radius: 999px; background: var(--brown); color: var(--cream); }
+.rarity .no i { background: var(--red); }
+.streak { margin-top: 56px; background: rgba(11, 23, 38, 0.66); border: 3px solid var(--line); border-radius: 40px; padding: 40px 44px 44px; }
+.streak .t { font-family: Bangers, sans-serif; font-size: 64px; letter-spacing: 2px; color: var(--yellow); }
+.streak .sq { display: flex; gap: 16px; margin: 26px 0 28px; }
+.streak .sq i { flex: 1; aspect-ratio: 1; border-radius: 22px; background: #0b1726; border: 4px solid var(--line); display: grid; place-items: center; }
+.streak .sq i.ok { background: #239062; border-color: #3bc985; }
+.streak .sq svg { width: 62%; height: 62%; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.streak .s { font-weight: 700; font-size: 36px; line-height: 1.3; color: var(--cream); }
