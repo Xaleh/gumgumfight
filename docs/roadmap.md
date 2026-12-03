@@ -243,8 +243,10 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Progresso:* 03/12/2026: lista e perfil do Law (`op14-law`), com dois campos novos no perfil que o guia pediu (quem
   começa, `goFirst`, e o mulligan que só segura a mão com a carta-chave, `mulligan.needKeep`) e o descarte pago no
   meio da linha escolhido pelo valor do perfil (o Lucky.Roux não descarta mais a Bonney de 5), com teste de posição.
-  Falta medir a concordância com o top 8 (precisa do banco com os replays) e o perfil do Xebec, que espera a revisão
-  do guia.
+  No auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série, mesmas sementes): o Law com perfil fez 35 a 45
+  contra o Xebec (sem perfil, 29 a 51) e 46 a 34 no espelho contra o Law sem perfil; a direção é boa, mas com 80
+  partidas ainda está dentro do ruído. Falta medir a concordância com o top 8 (precisa do banco com os replays) e o
+  perfil do Xebec, que espera a revisão do guia.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
