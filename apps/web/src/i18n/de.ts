@@ -2506,6 +2506,7 @@ export default {
   'engine.chooseHandCardsToLife': '{source}: Wähle bis zu {n|# Karte|# Karten} von deiner Hand, die zum Leben hinzugefügt werden.',
   'engine.chooseHandCardsToLifeTop': '{source}: Wähle bis zu {n|# Karte|# Karten} von deiner Hand, die oben auf dein Leben kommen.',
   'engine.peekWhichLife': '{source}: Die oberste Karte wessen Lebens ansehen?',
+  'engine.millWhichDeck': '{source}: Von welchem Deck {n|# Karte|# Karten} von oben ablegen?',
   'engine.lifeTopIsWhere': '{source}: Die oberste Karte ist {card}. Wohin willst du sie legen?',
   'engine.lifeTopOfIsWhere': '{source}: Die oberste Karte des Lebens von {opponent} ist {card}. Wohin willst du sie legen?',
   // ---- optionale Kosten und Ersetzungen ----
@@ -2544,6 +2545,10 @@ export default {
   'engine.optPeekOpponentLife': 'Leben des Gegners ansehen',
   'engine.optPeekLifeOf': 'Leben von {player} ansehen',
   'engine.optDontPeek': 'Nicht ansehen',
+  'engine.optMillOpponentDeck': 'Deck des Gegners',
+  'engine.optMillOwnDeck': 'Dein Deck',
+  'engine.optMillDeckOf': 'Deck von {player}',
+  'engine.optDontMill': 'Nicht ablegen',
   // ---- Tisch mit mehr als zwei Spielern (Yonko) ----
   'engine.whoseDonToRest': '{source}: Von welchem Gegner 1 aktive DON!! erschöpfen?',
   'engine.whoseDonSkipsRefresh': '{source}: Bei welchem Gegner bleibt die erschöpfte DON!! erschöpft?',
@@ -2744,6 +2749,7 @@ export default {
   'log.trashesChosenByOpponent': '{player} legt {card} ab (vom Gegner gewählt).',
   'log.trashesWholeHand': '{player} legt die ganze Hand ab ({n|# Karte|# Karten}).',
   'log.millsDeck': '{player} legt {n|# Karte|# Karten} von oben aus dem Deck ab.',
+  'log.millsDeckOf': '{player} legt {n|# Karte|# Karten} von oben aus dem Deck von {opponent} ab.',
   'log.reveals': '{player} deckt {cards} auf.',
   'log.revealsAddsToHand': '{player} deckt {card} auf und nimmt sie auf die Hand.',
   'log.revealsFromDeckToHand': '{player} deckt {card} aus dem Deck auf und nimmt sie auf die Hand.',

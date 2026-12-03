@@ -2,10 +2,10 @@
 // tirar cartas do trash.
 
 import { shuffleInPlace } from '../../rng';
-import type { EffectStep, GameState, PlayerState } from '../../types';
+import type { EffectStep, GameState, MsgList, PlayerId, PlayerState } from '../../types';
 import type { EffectFrame } from '../constants';
 import { DECK_TOP_BOTTOM, lg, log, logSecret, pr, promptOf } from '../messages';
-import { isMultiplayer, opponentOf } from '../table';
+import { isMultiplayer, opponentOf, opponentSides } from '../table';
 import { cardDef, matchesFilter } from '../queries';
 import { markRevealed } from '../cancel';
 import { askCards, askOption, playFree } from '../effects';
@@ -264,12 +264,41 @@ export function execDeckStep(state: GameState, frame: EffectFrame, step: DeckSte
       return true;
     }
     case 'millDeck': {
-      const n = Math.min(step.count, ps.deck.length);
-      const milled = ps.deck.splice(0, n);
-      ps.trash.push(...milled);
+      // De quem é o deck: o próprio, o do oponente ou um só, à escolha ("your or your opponent's deck", EB06-024).
+      let owner = step.whose === 'opponent' ? state.players[opponentOf(state, frame.controller)] : ps;
+      if (step.whose === 'either') {
+        // Uma opção por deck que ainda tem cartas (com mais de dois na mesa, o deck de cada oponente); os do
+        // oponente primeiro: é a escolha que nunca deixa quem usa o efeito sem deck.
+        const opps = opponentSides(state, frame.controller);
+        const sides = frame.memo?.map(Number) ?? [...opps, ps.id].filter((id) => state.players[id].deck.length > 0);
+        if (!sides.length) return true;
+        if (!frame.choice && (step.optional || sides.length > 1)) {
+          const named = opps.length > 1;
+          const n = step.count;
+          const mine = (id: PlayerId) => id === ps.id;
+          askOption(
+            state,
+            frame,
+            frame.controller,
+            pr('millWhichDeck', `${srcName}: descartar ${n} carta(s) do topo de qual deck?`, { source: srcName, n }),
+            [...sides.map((id) => (mine(id) ? 'Seu deck' : named ? `Deck de ${state.players[id].name}` : 'Deck do oponente')), ...(step.optional ? ['Não descartar'] : [])],
+            [...sides.map((id) => (mine(id) ? 'engine.optMillOwnDeck' : named ? null : 'engine.optMillOpponentDeck')), ...(step.optional ? ['engine.optDontMill'] : [])],
+            named ? [...sides.map((id): MsgList | null => (mine(id) ? null : { items: [{ key: 'engine.optMillDeckOf', params: { player: state.players[id].name } }] })), ...(step.optional ? [null] : [])] : undefined,
+          );
+          frame.memo = sides.map(String);
+          return false;
+        }
+        const side = sides[Number(frame.choice?.[0] ?? 0)];
+        if (side === undefined) return true; // "Não descartar"
+        owner = state.players[side];
+      }
+      const n = Math.min(step.count, owner.deck.length);
+      const milled = owner.deck.splice(0, n);
+      owner.trash.push(...milled);
       // "If the trashed card has a cost of 6 or more"
       frame.last = milled;
-      if (n) log(state, frame.controller, lg('millsDeck', `${ps.name} descarta ${n} carta(s) do topo do deck.`, { player: ps.name, n }));
+      if (n && owner === ps) log(state, frame.controller, lg('millsDeck', `${ps.name} descarta ${n} carta(s) do topo do deck.`, { player: ps.name, n }));
+      else if (n) log(state, frame.controller, lg('millsDeckOf', `${ps.name} descarta ${n} carta(s) do topo do deck de ${owner.name}.`, { player: ps.name, n, opponent: owner.name }));
       return true;
     }
     case 'fromTrashToHand': {

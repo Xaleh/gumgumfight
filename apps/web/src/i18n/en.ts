@@ -2506,6 +2506,7 @@ export default {
   'engine.chooseHandCardsToLife': '{source}: choose up to {n|# card|# cards} from your hand to add to Life.',
   'engine.chooseHandCardsToLifeTop': '{source}: choose up to {n|# card|# cards} from your hand to add to the top of Life.',
   'engine.peekWhichLife': "{source}: look at the top card of whose Life?",
+  'engine.millWhichDeck': '{source}: trash {n|# card|# cards} from the top of which deck?',
   'engine.lifeTopIsWhere': '{source}: the top card is {card}. Where do you want to leave it?',
   'engine.lifeTopOfIsWhere': "{source}: the top card of {opponent}'s Life is {card}. Where do you want to leave it?",
   // ---- optional costs and replacements ----
@@ -2544,6 +2545,10 @@ export default {
   'engine.optPeekOpponentLife': "Look at your opponent's Life",
   'engine.optPeekLifeOf': "Look at {player}'s Life",
   'engine.optDontPeek': "Don't look",
+  'engine.optMillOpponentDeck': "Your opponent's deck",
+  'engine.optMillOwnDeck': 'Your deck',
+  'engine.optMillDeckOf': "{player}'s deck",
+  'engine.optDontMill': "Don't trash",
   // ---- table with more than two players (Yonko) ----
   'engine.whoseDonToRest': '{source}: rest 1 active DON!! of which opponent?',
   'engine.whoseDonSkipsRefresh': "{source}: which opponent's rested DON!! stays rested?",
@@ -2744,6 +2749,7 @@ export default {
   'log.trashesChosenByOpponent': '{player} trashes {card} (chosen by the opponent).',
   'log.trashesWholeHand': '{player} trashes their whole hand ({n|# card|# cards}).',
   'log.millsDeck': '{player} trashes {n|# card|# cards} from the top of their deck.',
+  'log.millsDeckOf': "{player} trashes {n|# card|# cards} from the top of {opponent}'s deck.",
   'log.reveals': '{player} reveals {cards}.',
   'log.revealsAddsToHand': '{player} reveals {card} and adds it to their hand.',
   'log.revealsFromDeckToHand': '{player} reveals {card} from their deck and adds it to their hand.',
