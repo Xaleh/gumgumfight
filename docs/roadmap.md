@@ -294,14 +294,15 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   medição no repositório e a tarefa agendada.
   *Pronto quando:* um Líder novo no top 8 do semanal chega como rascunho de guia num PR sem ninguém rodar nada; o Dev
   revisa no app; e, na noite seguinte, a lista e o perfil do bot chegam em outro PR, com a medição.
-  *Progresso:* 03/12/2026: fase 1. O pacote do meta (`apps/server/src/meta/`, tabela `meta_packs`), a agenda (segunda,
+  *Progresso:* 03/12/2026 · [PR #321](https://github.com/Xaleh/gumgumfight/pull/321), fases 1 a 3 (parte do repositório).
+  Fase 1: o pacote do meta (`apps/server/src/meta/`, tabela `meta_packs`), a agenda (segunda,
   01h de Brasília, num processo à parte, esperando o torneio encerrar), as rotas `/api/meta-pack` (Dev ou a senha
   `META_PACK_TOKEN`) e o comando `npm run meta:pack -w @gumgum/server`.
-  03/12/2026: fase 2. O rascunho do guia fica em `data/decks/meta/drafts/` (texto e pontos a conferir), fora da vista
+  Fase 2: o rascunho do guia fica em `data/decks/meta/drafts/` (texto e pontos a conferir), fora da vista
   do Time; o Dev responde os pontos e marca como revisado no bloco "Rotina do meta" da tela "Bot do Time" (tabela
   `guide_reviews`, rotas `/api/meta-guides`), que também mostra o último pacote e o botão de gerar agora. O guia do
   Xebec é o primeiro rascunho.
-  03/12/2026: fase 3, a parte do repositório. O procedimento da sessão agendada
+  Fase 3, a parte do repositório: o procedimento da sessão agendada
   ([`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md)), o registro do que ela já fez e a medição no auto-jogo como
   comando (`npm run meta:bench -w @gumgum/server`). Falta ligar: a senha do pacote no servidor e no ambiente da
   sessão, a tarefa agendada e a conferência da primeira execução.
