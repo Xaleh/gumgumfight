@@ -1,35 +1,45 @@
 # Trafalgar Law Vermelho (OP14): guia do deck
 
-> **Rascunho para revisão (02/12/2026).** Escrito a partir das decisões gravadas no Semanal NovaEraTCG #01
-> (30/11/2026, 73 jogadores): 20 jogos de 7 jogadores com este Líder, 5 deles do campeão (6-0). Os matchups
-> vêm do TCG Matchmaking, fila "LW Standard 1Billion" (últimos 7 dias, jogadores de 1 bilhão ou mais).
-> A amostra do torneio é pequena: leia os números como "o que estes jogadores fizeram", não como estatística.
-> Onde está marcado **(leitura)** é interpretação minha das cartas e dos replays, não um dado.
+> **Revisado pelo dono do projeto em 03/12/2026** (rascunho de 02/12/2026). Escrito a partir das decisões
+> gravadas no Semanal NovaEraTCG #01 (30/11/2026, 73 jogadores): 20 jogos de 7 jogadores com este Líder, 5 deles
+> do campeão (6-0). Os matchups vêm do TCG Matchmaking, fila "LW Standard 1Billion" (últimos 7 dias, jogadores
+> de 1 bilhão ou mais). A amostra do torneio é pequena: leia os números como "o que estes jogadores fizeram",
+> não como estatística. O mulligan, o descarte, o Roger e as notas de cada matchup foram conferidos na revisão
+> (seção "Revisão", no fim).
 
-## Lista de referência (campeão, 6-0)
+## Lista de referência (média das listas, pesada pelos resultados)
 
-| Qtd | Carta | Número | Custo | Counter |
-|---|---|---|---|---|
-| 4 | Monkey.D.Luffy | OP14-013 | 1 | +1000 |
-| 4 | Koby | OP15-009 | 1 | +2000 |
-| 2 | Basil Hawkins | OP14-010 | 1 | +1000 |
-| 4 | Cavendish | OP14-004 | 2 | +1000 |
-| 4 | Bartolomeo | OP14-011 | 2 | +2000 |
-| 4 | Urouge | OP14-002 | 3 | +1000 |
-| 4 | Rakuyo | OP17-016 | 3 | +2000 |
-| 2 | Carina | OP07-005 | 3 | +1000 |
-| 4 | Lucky.Roux | PRB02-003 | 4 | +1000 |
-| 4 | Jewelry Bonney | EB05-001 | 5 | não tem |
-| 3 | Roronoa Zoro | OP14-015 | 7 | não tem |
-| 3 | Trafalgar Law | OP14-009 | 9 | não tem |
-| 3 | Edward.Newgate | OP17-005 | 10 | não tem |
-| 1 | Gol.D.Roger | OP09-118 | 10 | não tem |
-| 4 | I Have a Plan to Take Down One of the Four Emperors!! | OP14-019 | 1 (Evento) | não tem |
+Média das 16 listas de Law dos torneios Standard encerrados no site até 30/11/2026 (5 torneios). Cada lista
+pesa pelas vitórias que fez no torneio (a do campeão do Semanal, 6-0, pesa 6; lista sem vitória não entra), e
+entram as 50 cópias com mais peso.
 
-**Núcleo** (nas 7 listas do torneio): 4 Luffy, 4 Urouge, 4 Bonney de 5, 2 a 3 Law de 9, Cavendish, Koby e
-Lucky.Roux (2 a 4 de cada). **Flex**: Bartolomeo, Rakuyo, Hawkins, Miss Buckingham Stussy (EB05-006),
-Eustass"Captain"Kid (OP14-014), Bonney de 6 (OP14-007), Carina, Newgate de 10 e o evento de busca (5 das 7
-listas usam 4).
+| Qtd | Carta | Número | Custo | Counter | Campeão (6-0) |
+|---|---|---|---|---|---|
+| 4 | Monkey.D.Luffy | OP14-013 | 1 | +1000 | 4 |
+| 4 | Basil Hawkins | OP14-010 | 1 | +1000 | 2 |
+| 3 | Koby | OP15-009 | 1 | +2000 | 4 |
+| 4 | Cavendish | OP14-004 | 2 | +1000 | 4 |
+| 3 | Miss Buckingham Stussy | EB05-006 | 2 | +2000 | não usa |
+| 1 | Bartolomeo | OP14-011 | 2 | +2000 | 4 |
+| 4 | Urouge | OP14-002 | 3 | +1000 | 4 |
+| 2 | Rakuyo | OP17-016 | 3 | +2000 | 4 |
+| 3 | Eustass"Captain"Kid | OP14-014 | 4 | +1000 | não usa |
+| 4 | Lucky.Roux | PRB02-003 | 4 | +1000 | 4 |
+| 4 | Jewelry Bonney | EB05-001 | 5 | não tem | 4 |
+| 2 | Jewelry Bonney | OP14-007 | 6 | +2000 | não usa |
+| 2 | Roronoa Zoro | OP14-015 | 7 | não tem | 3 |
+| 3 | Trafalgar Law | OP14-009 | 9 | não tem | 3 |
+| 3 | Edward.Newgate | OP17-005 | 10 | não tem | 3 |
+| 4 | I Have a Plan to Take Down One of the Four Emperors!! | OP14-019 | 1 (Evento) | não tem | 4 |
+
+- **Núcleo** (média pesada de cópias): Luffy de 1 (4,0), Bonney de 5 (4,0), Urouge (3,9), Cavendish (3,8), Koby
+  (3,2), Lucky.Roux (3,2) e Law de 9 (3,0).
+- **Onde o campeão foge da média**: ele joga 4 Bartolomeo, 4 Rakuyo, 2 Carina e 1 Roger no lugar de Stussy, Kid
+  e Bonney de 6, que a maioria das listas vencedoras usa.
+- **Tech, fora da média**: **Gol.D.Roger** (OP09-118, 1 cópia nas listas do 1º e do 9º do Semanal) é carta de
+  finalização para meta com muitos bloqueadores: com a Vida de um dos jogadores em 0, se o oponente ativa um
+  [Blocker], você vence, então ele não pode bloquear. Também ficaram de fora Trafalgar Law EB04-005, Killer,
+  Zoro EB04-007, X.Drake, Vivi, Benn.Beckman, Gum-Gum Mole Pistol, Rayleigh e Carina.
 
 ## Plano de jogo
 
@@ -42,7 +52,8 @@ de poder do Líder, e a Bonney de 5 que repõe a mão e o campo de uma vez.
 - A **habilidade do Líder** passa o poder de um corpo grande para um Personagem pequeno que ainda pode atacar
   (seção própria abaixo).
 - O fechamento é o **Law de 9** (Rush, 10000) e o **Zoro de 7** (Rush, 8000), com a troca do Líder rendendo um
-  segundo ataque grande no mesmo turno.
+  segundo ataque grande no mesmo turno. Contra decks de muitos bloqueadores, o **Roger de 10** fecha o jogo (ver
+  a lista).
 
 ## Quem começa
 
@@ -51,8 +62,8 @@ e 21% em segundo (151 e 78 jogos); no espelho, 16 de 21 começando contra 5 de 2
 
 ## Mulligan
 
-Trocaram a mão em 14 dos 20 jogos (o campeão, em 3 dos 5). O arquivo só traz a mão por faixa de custo, não as
-cartas, então o critério abaixo é **(leitura)**:
+**A Bonney de 5 é a chave do deck: o mulligan é para ir atrás dela.** Trocaram a mão em 14 dos 20 jogos (o
+campeão, em 3 dos 5).
 
 - Manter mão que chega na Bonney de 5 no turno de 5 DON!!: a própria Bonney, ou um buscador (Luffy de 1, que
   pegou a Bonney em 9 de 20 buscas; o evento I Have a Plan) mais uma jogada de 2 ou 3.
@@ -139,16 +150,17 @@ Ataques ao Líder com margem positiva, por Vida de quem defende:
 
 ## Trigger
 
-A lista do campeão só tem Trigger no evento I Have a Plan (comprar 1). O arquivo não registra qual carta saiu
+A lista só tem Trigger no evento I Have a Plan (comprar 1). O arquivo não registra qual carta saiu
 da Vida, então não dá para medir o uso: aceitaram em 8 das 77 vezes em que a pergunta apareceu.
 
 ## Descarte
 
 - **Lucky.Roux** (descartar um Personagem de 6000 ou mais para comprar 2): no replay do campeão, o descarte foi
-  um Law de 9, no turno de 5 DON!!. **(leitura)** Descartar a cópia a mais do Law, do Zoro ou do
-  Newgate cedo; nunca a Bonney de 5.
-- **Law de 9** (descartar 2 no ataque do oponente para trocar a base do Líder com a de um Personagem): o
-  arquivo não separa este uso dos outros. Fica para conferir.
+  um Law de 9, no turno de 5 DON!!. Descartar a cópia a mais do Law, do Zoro ou do Newgate cedo; nunca a
+  Bonney de 5.
+- **Law de 9** (descartar 2 no ataque do oponente para trocar a base do Líder com a de um Personagem): **só em
+  situação crítica, quando o ataque decide a derrota.** As 2 cartas descartadas são, de preferência, cartas sem
+  Counter ou que não fazem diferença para vencer no turno seguinte.
 
 ## Matchups
 
@@ -173,7 +185,7 @@ Global, "LW Standard 1Billion" (vitórias do Law; entre parênteses, os jogos):
 
 No torneio: 2-2 no espelho, 2-1 contra Buggy, 1-2 contra Spandam, 1-0 contra Gunko, Newgate, Robin, Ms. All Sunday e Teach.
 
-Como jogar cada um **(leitura, para você corrigir)**:
+Como jogar cada um (conferido na revisão):
 
 - **Xebec (desfavorável)**: ele defende de graça com os Eventos de +2000 e com o Newgate de 6 (+3000 no Líder),
   e a Gloriosa manda um Personagem de custo 5 ou menos para o fundo do deck, o que pega a Bonney. Começar é
@@ -186,10 +198,15 @@ Como jogar cada um **(leitura, para você corrigir)**:
 - **Gunko**: equilibrado; a Bonney ativa em cima dos corpos grandes dele para o Líder aguentar o turno seguinte.
 - **Enel**: desfavorável no global; sem jogos suficientes no torneio para dizer como jogar.
 
-## Pontos para você conferir
+## Revisão
 
-1. O critério de mulligan (o arquivo não diz quais cartas estavam na mão).
-2. A regra de descarte do Lucky.Roux e quando usar a habilidade defensiva do Law de 9.
-3. As notas de "como jogar" de cada matchup: os números de favorável e desfavorável são dados, o texto é leitura.
-4. Se a lista de referência deve ser a do campeão ou uma variação (Stussy, Kid, Vivi).
-5. O Roger de 10 (1 cópia): não apareceu nos replays analisados; não sei dizer quando ele entra.
+Respostas do dono do projeto em 03/12/2026 aos pontos deixados em aberto no rascunho:
+
+1. **Mulligan**: o critério é este mesmo, ir atrás da Bonney de 5, a chave do deck.
+2. **Descarte**: a regra do Lucky.Roux está certa. A troca defensiva do Law de 9 (descartar 2) só em situação
+   crítica de derrota, descartando cartas sem Counter ou que não ajudam a vencer no turno seguinte.
+3. **Matchups**: as notas de como jogar cada confronto estão corretas.
+4. **Lista**: usar a média das listas, com prioridade para as de melhor colocação e resultado.
+5. **Roger**: finalizador, usado principalmente contra decks com muitos bloqueadores.
+
+O que os dados ainda não medem: quais cartas estavam na mão no mulligan e qual carta saiu da Vida (Trigger).
