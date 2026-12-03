@@ -478,6 +478,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
       return (
         <TeamBot
           admin={isAdmin(role)}
+          dev={dev}
           onExit={() => setScreen({ name: 'menu' })}
           onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team' } })}
         />

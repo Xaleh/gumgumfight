@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type AdminUser, api, type Role, ROLE_LABEL } from '../api';
+import { type AdminUser, api, isDev, type Role, ROLE_LABEL } from '../api';
 import { useAuth } from '../auth';
 import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
@@ -122,7 +122,7 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
           </button>
         </div>
         {tab === 'monitor' && <MonitorPanel />}
-        {tab === 'team' && <TeamBotPanel onReplay={onReplay} admin />}
+        {tab === 'team' && <TeamBotPanel onReplay={onReplay} admin dev={isDev(user?.role)} />}
         {tab === 'reports' && <ReportsPanel onReplay={onReplay} />}
         {tab === 'tutorial' && <TutorialFunnelPanel />}
         {tab === 'daily' && <DailyAdminPanel onOpen={(start) => setDailyEditor({ start })} />}

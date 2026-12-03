@@ -1,7 +1,7 @@
 # Plano: rotina do meta (guias e Bot do Time atualizados toda semana)
 
-> Status: **fase 1 implementada** (o pacote semanal no servidor). As fases 2 a 4 estão desenhadas aqui e ainda não
-> existem. Itens do [roadmap](roadmap.md): D13 (rotina) e D14 (seção Sala do Tempo).
+> Status: **fases 1 e 2 implementadas** (o pacote semanal no servidor e a revisão do guia no app). As fases 3 e 4
+> estão desenhadas aqui e ainda não existem. Itens do [roadmap](roadmap.md): D13 (rotina) e D14 (seção Sala do Tempo).
 
 ## 1. O problema
 
@@ -100,24 +100,63 @@ A **senha do pacote** é o `META_PACK_TOKEN` (24 caracteres ou mais; segredo, s�
 `X-Meta-Pack-Token`. É como a sessão agendada baixa o pacote sem ter uma conta. A senha só lê. O header é próprio
 porque `Authorization: Bearer` é dos tokens de parceiro, que não leem estas rotas.
 
-## 4. Fase 2: revisão do guia no app (a fazer)
+## 4. Fase 2: revisão do guia no app (implementada)
 
-- Cada guia ganha um **estado**: `rascunho` (acabou de chegar, só o Dev vê), `revisado` (o Dev respondeu e marcou;
-  a sessão ainda não aplicou) e `publicado` (o Time vê).
-- O rascunho vem com os **pontos a conferir** (as perguntas que o guia faz ao dono: o que a amostra não respondeu,
-  onde os jogadores do torneio divergem do que parece certo). Ficam num arquivo ao lado do guia
-  (`<id>.review.json`), que entra pelo PR da sessão.
-- No app, o Dev lê o guia, **responde cada ponto** (texto livre) e marca como revisado. As respostas ficam no banco.
-- Uma rota com a senha do pacote entrega à sessão os guias revisados e as respostas.
-- O guia do Xebec, que está à espera da revisão, é o primeiro a passar por esse fluxo.
+### Onde o rascunho fica
+
+O rascunho chega pelo repositório (o PR da sessão agendada), numa pasta à parte dos decks do meta:
+
+| Arquivo | O que é |
+|---|---|
+| `data/decks/meta/drafts/<id>.md` | O texto do rascunho (markdown), no formato do guia do Law. |
+| `data/decks/meta/drafts/<id>.json` | `leader`, `name`, `round` (o dia do rascunho), `pack` (o pacote de origem, ou null) e `questions[]` (`id`, `text`): os **pontos a conferir**. |
+
+Enquanto está em `drafts/`, o guia **não aparece para o Time**: `GET /api/bot/profiles` só lê `<id>.md` da pasta
+dos decks do meta. O guia publicado de um deck continua no ar enquanto o rascunho novo dele espera a revisão.
+
+### Estados
+
+| Estado | O que significa | Quem muda |
+|---|---|---|
+| `draft` (não revisado) | O rascunho está em `drafts/` e o Dev ainda não marcou. | A sessão, ao abrir o PR do rascunho. |
+| `reviewed` (revisado) | O Dev respondeu e marcou; espera a sessão. | O Dev, na tela. |
+| publicado | O guia está em `data/decks/meta/<id>.md` e os dois arquivos do rascunho saíram. | A sessão, no PR da noite seguinte. |
+
+As respostas ficam no banco (tabela `guide_reviews`: `round`, `answers`, `notes`, `reviewed_at`). Elas valem só
+para a **rodada** (`round`) em que foram dadas: quando chega um rascunho novo do mesmo deck, ele começa sem respostas
+e como não revisado.
+
+### Tela (só o Dev)
+
+No alto da tela "Bot do Time", o bloco **Rotina do meta** (`MetaRoutine.tsx`):
+
+- O último pacote (data, origem, quantos Líderes), a agenda, o aviso de que falta a senha do pacote, e os botões
+  **Gerar o pacote agora** e **Atualizar**.
+- **Guias para revisar**: um cartão por rascunho, com o estado. "Revisar" abre o texto, um campo de resposta para
+  cada ponto e um campo de observações. **Salvar respostas** guarda sem mudar o estado; **Salvar e marcar como
+  revisado** entrega para a sessão; **Voltar para não revisado** desfaz.
+
+### Rotas
+
+| Método | Rota | Quem |
+|---|---|---|
+| GET | `/api/meta-guides` (`?status=draft\|reviewed`) | Dev ou senha do pacote |
+| PUT | `/api/meta-guides/:id` (`{ answers?, notes?, reviewed? }`) | Dev |
+
+A sessão agendada lê `GET /api/meta-guides?status=reviewed` com a senha do pacote: cada guia vem com o texto do
+rascunho, os pontos, as respostas e as observações.
+
+O guia do Xebec, que esperava a revisão, é o primeiro rascunho: foi de `op17-xebec.md` para `drafts/`, com os seis
+pontos a conferir que estavam no fim do texto.
 
 ## 5. Fase 3: a sessão agendada (a fazer)
 
 - Um documento de procedimento no repositório, que a sessão lê ao começar (ela começa do zero toda noite):
   1. Baixar a lista de pacotes. Para cada pacote ainda sem rascunhos no repositório: escrever o guia de cada Líder
-     (no formato do guia do Law), os pontos a conferir e a lista média; abrir **um PR** com todos.
-  2. Baixar os guias revisados. Para cada um: aplicar as respostas ao guia, escrever a lista e o perfil do bot, medir
-     no auto-jogo contra a versão anterior, marcar como publicado; abrir **um PR**.
+     (no formato do guia do Law) e os pontos a conferir, em `data/decks/meta/drafts/`; abrir **um PR** com todos.
+  2. Baixar os guias revisados (`GET /api/meta-guides?status=reviewed`). Para cada um: aplicar as respostas ao
+     guia, escrever a lista e o perfil do bot, medir no auto-jogo contra a versão anterior, mover o guia de `drafts/`
+     para a pasta dos decks do meta (é isso que o publica); abrir **um PR**.
   3. Sem nada a fazer, encerrar sem abrir PR.
 - O script de auto-jogo usado no piloto (deck A com perfil x deck B, N partidas, por semente) entra no repositório
   para a medição ser a mesma toda semana.

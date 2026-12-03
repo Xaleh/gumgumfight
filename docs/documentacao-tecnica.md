@@ -165,7 +165,8 @@ gumgumfight/
 │   ├── src/decisions/           extrator de decisões dos replays (extract.ts), ajuste de pesos por imitação (tune.ts);
 │   │                            CLIs decisions-cli.ts e decisions-tune-cli.ts (npm run decisions, decisions:tune)
 │   ├── src/meta/                rotina do meta: pack.ts (pacote semanal), dossier.ts (dossiê por Líder), lists.ts (lista média,
-│   │                            Counter), store.ts (meta_packs), schedule.ts (agenda e processo à parte), routes.ts;
+│   │                            Counter), store.ts (meta_packs), schedule.ts (agenda e processo à parte), reviews.ts
+│   │                            (rascunhos de guia em data/decks/meta/drafts e a revisão do Dev, guide_reviews), routes.ts;
 │   │                            CLI meta-pack-cli.ts (npm run meta:pack)
 │   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), hands-delay.ts (atraso de quem vê as mãos)
 │   ├── src/stats/               catalog.ts (tiers, Elo), derive.ts (refaz replay), store.ts (SQL), routes.ts,
@@ -1022,7 +1023,7 @@ baixadas quando tocam) + `public/`.
 - **Transações**: `transaction(db, fn)` (BEGIN/COMMIT/ROLLBACK) nas gravações compostas (importar cartas, gravar
   partida, iniciar torneio, migrar dados do navegador para a conta).
 
-### Tabelas (54)
+### Tabelas (55)
 
 | Tabela | Chave | Conteúdo | Quem escreve |
 |---|---|---|---|
@@ -1083,6 +1084,7 @@ baixadas quando tocam) + `public/`.
 | `bot_reports` | `id` autoincrement | Relatório de uma partida contra o Bot do Time (o texto que a mesa monta com os passos marcados como errados): `match_id`, `user_id`, `bot_level`, `bot_deck`, `leader`, `opp_leader`, `rating`, `marks`, **`report` (markdown)**, `used_at/by`, `created_at`; um por pessoa e partida (o reenvio substitui) | `POST /api/bot/feedback`, admin |
 | `meta_profiles` | `deck_id` | Guia (`guide`, markdown) e perfil (`profile`, JSON `DeckProfile`) de um deck do meta salvos pela tela "Bot do Time", por cima dos arquivos de `data/decks/meta` (a semente); `updated_by`, `updated_at` | `PUT /api/bot/profiles/:id` |
 | `meta_packs` | `id` (dia local da execução, `AAAA-MM-DD`) | Pacote do meta da rotina semanal ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md)): `created_at`, `source` (`tournaments`: Líderes do top 8 dos torneios da semana; `meta`: sem torneio, os do meta semanal), `leaders` (quantos) e **`body` (JSON `MetaPack`)**: por Líder, o dossiê das decisões, a lista média, os confrontos e o deck do meta que já existe; a composição de Counter por Líder; as cartas citadas. Sem nome nem conta de jogador. Ficam os 12 mais novos | `meta-pack-cli` (a agenda, `POST /api/meta-pack/run` ou à mão) |
+| `guide_reviews` | `deck_id` (o id do rascunho) | Revisão de um rascunho de guia pelo Dev ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md), fase 2): `round` (a rodada do rascunho a que as respostas pertencem; respostas de outra rodada são ignoradas), `answers` (JSON `{ id do ponto: resposta }`), `notes`, `reviewed_at` e `reviewed_by` (NULL = não revisado), `updated_at`. O rascunho em si (texto e pontos) está em `data/decks/meta/drafts/` | `PUT /api/meta-guides/:id` |
 | `monitor_errors` | `id` (impressão digital, 16 hex) | Erros do monitoramento (A2), agrupados: `source` (`server`/`web`), `kind` (`route`, `uncaught`, `rejection`, `window`, `promise`, `render`, `test`), `message`, `stack`, `url` (rota ou caminho, sem query), `status`, `release`, `user_agent`, `count`, `first_seen`, `last_seen`, `resolved_at` (null = aberto; o mesmo erro de novo reabre). Sem conta nem IP; no máximo 500 linhas (saem as mais antigas por `last_seen`). Índice por `last_seen` | hook `onError` (5xx), `watchProcess`, `POST /api/monitor/errors`; admin resolve e apaga |
 | `monitor_sse_hours` | `(hour, channel)` `WITHOUT ROWID` | Canais SSE por hora (UTC, `AAAA-MM-DDTHH`) e canal (`online`/`yonko`): `opened`, `client_closed` (quedas), `server_closed`, `reconnects` (o mesmo lugar em até 2 min), `peak`, `seconds` (duração somada). Somado a cada minuto (o deploy não zera a hora); 30 dias | `SseMetrics.flush` |
 | `sqlite_sequence` | — | interna (autoincrement) | — |
@@ -2567,6 +2569,8 @@ Quem chama, na coluna da direita:
 | GET | `/api/meta-pack` | Pacotes do meta guardados (`packs[]`: id, data, origem, Líderes), `running` (há uma geração em andamento), `enabled` e `schedule` (a agenda) e `token` (há senha configurada) | Dev ou senha do pacote |
 | GET | `/api/meta-pack/:id` | Um pacote inteiro (`MetaPack`); `latest` = o mais novo; 404 `packNotFound` | Dev ou senha do pacote |
 | POST | `/api/meta-pack/run` | Gera agora o pacote do dia (no fuso da agenda), num processo à parte: 202 `{ id }`; 409 `packRunning` com outro em andamento | Dev |
+| GET | `/api/meta-guides?status=draft\|reviewed` | Rascunhos de guia (`guides[]`: id, Líder, rodada, estado, os pontos a conferir, as respostas e observações do Dev e o texto do rascunho) | Dev ou senha do pacote |
+| PUT | `/api/meta-guides/:id` | Grava as respostas (`answers`: por id do ponto; vazia apaga), as observações (`notes`) e/ou a marca de revisado (`reviewed`); 404 `guideNotFound`, 400 `invalidReview` | Dev |
 | GET | `/api/bot/feedback?status=` · `/summary` · `/:id` | Caixa de correções; resumo por deck do bot; uma correção com a posição | Time |
 | PUT | `/api/bot/feedback/:id` | Estado e resposta (`{ status, note }`) | Admin |
 | GET | `/api/admin/tutorial?days=` | Funil anônimo das lições do tutorial | Admin |

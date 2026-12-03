@@ -230,6 +230,8 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   lista de referência é a média das listas, pesada pelos resultados.
   *Pronto quando:* os dois guias revisados estão em `data/decks/meta/` (`op14-law.md` e `op17-xebec.md`).
   *Progresso:* 03/12/2026 · [PR #320](https://github.com/Xaleh/gumgumfight/pull/320): o guia do Law está revisado; o do Xebec aguarda a revisão.
+  03/12/2026: o guia do Xebec virou rascunho em `data/decks/meta/drafts/` (D13, fase 2): a revisão dele é feita na
+  tela "Bot do Time", e o Time só o vê depois de publicado.
   *Feito em:* —
 
 - [ ] **D8. Guias dos outros decks do top 8**
@@ -295,6 +297,10 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Progresso:* 03/12/2026: fase 1. O pacote do meta (`apps/server/src/meta/`, tabela `meta_packs`), a agenda (terça,
   01h de Brasília, num processo à parte, esperando o torneio encerrar), as rotas `/api/meta-pack` (Dev ou a senha
   `META_PACK_TOKEN`) e o comando `npm run meta:pack -w @gumgum/server`.
+  03/12/2026: fase 2. O rascunho do guia fica em `data/decks/meta/drafts/` (texto e pontos a conferir), fora da vista
+  do Time; o Dev responde os pontos e marca como revisado no bloco "Rotina do meta" da tela "Bot do Time" (tabela
+  `guide_reviews`, rotas `/api/meta-guides`), que também mostra o último pacote e o botão de gerar agora. O guia do
+  Xebec é o primeiro rascunho. Falta a fase 3 (a sessão agendada).
   *Feito em:* —
 
 - [ ] **D14. Seção "Sala do Tempo" do Time** 🧱

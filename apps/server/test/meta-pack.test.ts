@@ -2,6 +2,9 @@
 // semanal, dossiê das decisões, lista média, composição de Counter), a agenda e o endereço protegido.
 
 import { type Action, actingPlayer, applyAction, type CardData, chooseSimpleBotAction as chooseBotAction, createGame, type DeckList } from '@gumgum/engine';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { createSession, setUserRole, upsertGoogleUser } from '../src/auth/store';
@@ -9,6 +12,7 @@ import { metaPackOptions } from '../src/config';
 import { openDb } from '../src/db';
 import { averageList, counterMix } from '../src/meta/lists';
 import { buildMetaPack, pickMeta } from '../src/meta/pack';
+import { GuideDrafts, parseDraft } from '../src/meta/reviews';
 import { duePackId, localParts, type MetaPackRunner, metaPackRunner, scheduleMetaPack } from '../src/meta/schedule';
 import { getMetaPack, KEEP_PACKS, listMetaPacks, saveMetaPack } from '../src/meta/store';
 import { seed } from '../src/seed';
@@ -34,10 +38,10 @@ function fakeRunner() {
   return { runner, started, finish: () => (running = false) };
 }
 
-function setup(runner: MetaPackRunner = fakeRunner().runner) {
+function setup(runner: MetaPackRunner = fakeRunner().runner, guideDraftsDir?: string) {
   const db = openDb(':memory:');
   seed(db);
-  const app = buildApp(db, { server: { cardImages: true, metaPack: metaPackOptions({ META_PACK_TOKEN: TOKEN }) }, metaPackRunner: runner });
+  const app = buildApp(db, { server: { cardImages: true, metaPack: metaPackOptions({ META_PACK_TOKEN: TOKEN }) }, metaPackRunner: runner, guideDraftsDir });
   return { db, app };
 }
 
@@ -294,5 +298,90 @@ describe('pacote do meta', () => {
     expect((await app.inject({ url: '/api/meta-pack/latest', headers: bearer })).json()).toMatchObject({ id: '2026-01-14', source: 'meta', leaders: [] });
     expect((await app.inject({ url: '/api/meta-pack/2026-01-13', headers: asDev })).json().id).toBe('2026-01-13');
     expect((await app.inject({ url: '/api/meta-pack/..%2Fx', headers: asDev })).statusCode).toBe(404);
+  });
+});
+
+describe('revisão dos guias', () => {
+  const draft = (round = '2026-12-08') => ({
+    leader: 'OP14-001',
+    name: 'Law (OP14)',
+    round,
+    pack: '2026-12-08',
+    questions: [
+      { id: 'mulligan', text: 'O que segura a mão?' },
+      { id: 'lista', text: 'A Roger entra?' },
+    ],
+  });
+
+  it('o arquivo do rascunho é conferido', () => {
+    expect(parseDraft(draft())).toEqual(draft());
+    expect(parseDraft({ ...draft(), pack: undefined })).toMatchObject({ pack: null });
+    expect(parseDraft(null)).toBe('não é um objeto');
+    expect(parseDraft({ ...draft(), round: '' })).toBe('sem `round`');
+    expect(parseDraft({ ...draft(), questions: [{ id: 'Com Espaço', text: 'x' }] })).toMatch(/ponto sem/);
+    expect(parseDraft({ ...draft(), questions: [...draft().questions, { id: 'lista', text: 'de novo' }] })).toBe('ponto repetido: lista');
+  });
+
+  it('o rascunho do repositório (Xebec) é válido e fica fora dos decks do meta', () => {
+    const db = openDb(':memory:');
+    const xebec = new GuideDrafts(db).list().find((g) => g.id === 'op17-xebec');
+    expect(xebec).toMatchObject({ leader: 'OP17-039', status: 'draft', answers: {}, notes: null });
+    expect(xebec!.questions.map((q) => q.id)).toEqual(['quem-comeca', 'mulligan', 'descarte', 'matchups', 'lista', 'xebec-counter']);
+    expect(xebec!.guide).toMatch(/^# Rocks.D.Xebec/);
+    expect(xebec!.guide).not.toContain('Pontos para você conferir');
+  });
+
+  it('só o Dev responde e marca como revisado; a senha do pacote lê; rascunho novo zera as respostas', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gg-drafts-'));
+    writeFileSync(join(dir, 'op14-law.json'), JSON.stringify(draft()));
+    writeFileSync(join(dir, 'op14-law.md'), '# Law\n\nRascunho.');
+    writeFileSync(join(dir, 'quebrado.json'), '{ "leader": 1 }');
+    writeFileSync(join(dir, 'quebrado.md'), '# x');
+    writeFileSync(join(dir, 'sem-texto.json'), JSON.stringify(draft()));
+    const { db, app } = setup(undefined, dir);
+    const [dev, admin] = ['dev', 'adm'].map((n) => upsertGoogleUser(db, { sub: n, email: `${n}@example.com`, emailVerified: true, name: n, picture: null }));
+    setUserRole(db, dev.id, 'dev');
+    setUserRole(db, admin.id, 'admin');
+    const asDev = { cookie: `gg_session=${createSession(db, dev.id)}` };
+    const asAdmin = { cookie: `gg_session=${createSession(db, admin.id)}` };
+    const token = { 'x-meta-pack-token': TOKEN };
+    const put = (headers: Record<string, string>, payload: object, id = 'op14-law') => app.inject({ method: 'PUT', url: `/api/meta-guides/${id}`, headers, payload });
+
+    expect((await app.inject({ url: '/api/meta-guides' })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/meta-guides', headers: asAdmin })).statusCode).toBe(403);
+    const list = (await app.inject({ url: '/api/meta-guides', headers: token })).json().guides;
+    expect(list).toHaveLength(1); // o quebrado e o sem texto ficam de fora
+    expect(list[0]).toMatchObject({ id: 'op14-law', leader: 'OP14-001', round: '2026-12-08', status: 'draft', answers: {}, notes: null, reviewedAt: null, guide: '# Law\n\nRascunho.' });
+
+    // Só o Dev escreve (a senha só lê; o admin não é Dev).
+    expect((await put(token, { reviewed: true })).statusCode).toBe(401);
+    expect((await put(asAdmin, { reviewed: true })).statusCode).toBe(403);
+    expect((await put(asDev, {})).json().errorCode).toBe('nothingToSave');
+    expect((await put(asDev, { answers: { outro: 'x' } })).json()).toMatchObject({ errorCode: 'invalidReview', errorParams: { reason: 'ponto desconhecido: outro' } });
+    expect((await put(asDev, { answers: 'x' })).statusCode).toBe(400);
+    expect((await put(asDev, { reviewed: 'sim' })).statusCode).toBe(400);
+    expect((await put(asDev, { reviewed: true }, 'nao-existe')).statusCode).toBe(404);
+
+    const saved = (await put(asDev, { answers: { mulligan: '  Bonney de 5 ou buscador.  ' }, notes: 'Olhar o espelho.' })).json();
+    expect(saved).toMatchObject({ status: 'draft', answers: { mulligan: 'Bonney de 5 ou buscador.' }, notes: 'Olhar o espelho.', reviewedAt: null });
+    expect((await app.inject({ url: '/api/meta-guides?status=reviewed', headers: token })).json().guides).toEqual([]);
+
+    const reviewed = (await put(asDev, { answers: { lista: 'Entra uma cópia.' }, reviewed: true })).json();
+    expect(reviewed).toMatchObject({ status: 'reviewed', answers: { mulligan: 'Bonney de 5 ou buscador.', lista: 'Entra uma cópia.' } });
+    expect(reviewed.reviewedAt).toBeTruthy();
+    // A sessão agendada lê os revisados com a senha.
+    expect((await app.inject({ url: '/api/meta-guides?status=reviewed', headers: token })).json().guides).toMatchObject([{ id: 'op14-law', status: 'reviewed', notes: 'Olhar o espelho.' }]);
+    expect((await app.inject({ url: '/api/meta-guides?status=draft', headers: asDev })).json().guides).toEqual([]);
+
+    // Resposta apagada sai; mexer numa resposta não desfaz a marca; o Dev pode desmarcar.
+    const edited = (await put(asDev, { answers: { lista: '' }, notes: null })).json();
+    expect(edited).toMatchObject({ status: 'reviewed', answers: { mulligan: 'Bonney de 5 ou buscador.' }, notes: null, reviewedAt: reviewed.reviewedAt });
+    expect((await put(asDev, { reviewed: false })).json()).toMatchObject({ status: 'draft', reviewedAt: null, answers: { mulligan: 'Bonney de 5 ou buscador.' } });
+
+    // Chega um rascunho novo do mesmo deck (outra rodada): as respostas antigas não valem para ele.
+    await put(asDev, { reviewed: true });
+    writeFileSync(join(dir, 'op14-law.json'), JSON.stringify(draft('2026-12-15')));
+    expect((await app.inject({ url: '/api/meta-guides', headers: asDev })).json().guides).toMatchObject([{ round: '2026-12-15', status: 'draft', answers: {}, notes: null, reviewedAt: null }]);
+    expect((await put(asDev, { answers: { lista: 'Agora sai.' } })).json()).toMatchObject({ round: '2026-12-15', status: 'draft', answers: { lista: 'Agora sai.' } });
   });
 });

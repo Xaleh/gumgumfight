@@ -70,6 +70,7 @@ import { ChamberPresets } from './tournaments/chamber';
 
 import { registerTeamRoutes } from './team/routes';
 import { registerMetaPackRoutes } from './meta/routes';
+import { GuideDrafts } from './meta/reviews';
 import { type MetaPackRunner, metaPackRunner } from './meta/schedule';
 import { apoiaseSyncHours, registerSupportRoutes, supportEnabled } from './support/routes';
 import { registerTicketRoutes } from './tickets/routes';
@@ -120,6 +121,8 @@ export function buildApp(
     agentComplete?: Complete | null;
     /** O gerador do pacote do meta (o `index.ts` passa o mesmo da rotina agendada; os testes, um falso). */
     metaPackRunner?: MetaPackRunner;
+    /** Pasta dos rascunhos de guia (padrão: `data/decks/meta/drafts`); os testes apontam para uma pasta própria. */
+    guideDraftsDir?: string;
     /** Testes: a pasta dos presets da Sala do Tempo (sem ela, `data/chamber`). */
     chamberDir?: string;
     /** Testes: versão mostrada no monitoramento (sem ela, `currentRelease()`). */
@@ -609,6 +612,7 @@ export function buildApp(
     user: auth.viewer,
     options: server.metaPack ?? metaPackOptions({}),
     runner: opts.metaPackRunner ?? metaPackRunner((msg) => app.log.info(msg)),
+    drafts: new GuideDrafts(db, opts.guideDraftsDir),
     now: opts.now,
   });
   registerSupportRoutes(app, {

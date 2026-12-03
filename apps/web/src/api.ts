@@ -780,6 +780,42 @@ export interface AdminUser extends User {
 /** A explicação de uma jogada do bot (painel do treinador): a posição da jogada no replay e o que o planejador explicou. */
 export type CoachEntry = BotExplanation & { index: number; seat: PlayerId };
 
+/** Um pacote do meta guardado (a rotina semanal; `docs/plano-rotina-do-meta.md`). */
+export interface MetaPackInfo {
+  id: string;
+  createdAt: string;
+  /** `tournaments`: Líderes do top 8 dos torneios da semana; `meta`: sem torneio, os do meta semanal. */
+  source: 'tournaments' | 'meta';
+  leaders: number;
+}
+
+export interface MetaPackStatus {
+  packs: MetaPackInfo[];
+  /** Há uma geração em andamento. */
+  running: boolean;
+  /** A rotina automática está ligada no servidor. */
+  enabled: boolean;
+  schedule: { weekday: number; hour: number; timeZone: string };
+  /** A senha do pacote está configurada (a sessão agendada consegue baixar). */
+  token: boolean;
+}
+
+/** Um rascunho de guia à espera da revisão do Dev (ou, já revisado, da publicação). */
+export interface GuideReview {
+  id: string;
+  leader: string;
+  name: string;
+  round: string;
+  pack: string | null;
+  status: 'draft' | 'reviewed';
+  questions: Array<{ id: string; text: string }>;
+  answers: Record<string, string>;
+  notes: string | null;
+  reviewedAt: string | null;
+  updatedAt: string | null;
+  guide: string;
+}
+
 /** Um deck do meta (`data/decks/meta`): o estado do guia e do perfil. */
 export interface MetaDeckInfo {
   id: string;
@@ -1582,6 +1618,14 @@ export const api = {
     /** O pacote para o Claude: os relatórios, o guia e o perfil dos decks e os replays (markdown). */
     reportPackage: (ids: number[]) => get<{ filename: string; content: string }>(`/api/bot/reports/package?ids=${ids.join(',')}`),
     feedbackSummary: () => get<{ decks: FeedbackDeckSummary[] }>('/api/bot/feedback/summary'),
+  },
+  /** Rotina do meta (só o Dev): o pacote semanal e a revisão dos rascunhos de guia. */
+  meta: {
+    packs: () => get<MetaPackStatus>('/api/meta-pack'),
+    runPack: () => send<{ id: string }>('POST', '/api/meta-pack/run', {}),
+    guides: () => get<{ guides: GuideReview[] }>('/api/meta-guides'),
+    saveGuide: (id: string, patch: { answers?: Record<string, string>; notes?: string | null; reviewed?: boolean }) =>
+      send<GuideReview>('PUT', `/api/meta-guides/${encodeURIComponent(id)}`, patch),
   },
   reports: {
     list: (opts: { tournament?: string; status?: 'open' | 'resolved' | 'all' } = {}) =>

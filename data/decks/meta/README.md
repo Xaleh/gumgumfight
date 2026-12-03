@@ -30,3 +30,17 @@ torneio, tiradas com `npm run decisions -w @gumgum/server -- --tournament <id> -
 vêm do TCG Matchmaking, e a **lista de referência é a média das listas** do Líder nos torneios encerrados, cada uma
 pesando pelas vitórias que fez. O dono do projeto revisa o guia antes de ele virar a lista e o perfil do bot. O que o
 guia pede e o perfil ainda não expressa fica anotado no campo `notes` do perfil (item D10 do roadmap).
+
+## Rascunhos de guia (`drafts/`)
+
+Um guia novo (ou a versão nova de um guia) entra primeiro como **rascunho**, na pasta `drafts/`, e o Time não o vê:
+
+| Arquivo | O que é |
+|---|---|
+| `drafts/<id>.md` | O texto do rascunho |
+| `drafts/<id>.json` | `leader`, `name`, `round` (o dia do rascunho, `AAAA-MM-DD`), `pack` (o pacote do meta de origem, ou `null`) e `questions` (`[{ "id": "mulligan", "text": "…" }]`): os pontos que o dono do projeto precisa conferir |
+
+O dono do projeto (perfil Dev) responde os pontos e marca o guia como revisado na tela "Bot do Time", bloco "Rotina do
+meta". **Publicar** é mover o texto, já com as respostas aplicadas, para `<id>.md` nesta pasta e apagar os dois
+arquivos de `drafts/`; a lista e o perfil do bot só são escritos depois dessa revisão. O fluxo inteiro está em
+[`docs/plano-rotina-do-meta.md`](../../../docs/plano-rotina-do-meta.md).

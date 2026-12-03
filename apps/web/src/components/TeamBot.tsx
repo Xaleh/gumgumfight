@@ -10,11 +10,12 @@ import { saveFile } from '../recap/export';
 import { copyText } from './CoachPanel';
 import { openReplay } from './Reports';
 import { PageMenu } from './AppShell';
+import { MetaRoutine } from './MetaRoutine';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Tela inteira (menu "Bot do Time", para quem é do Time). */
-export function TeamBot({ onExit, onReplay, admin }: { onExit: () => void; onReplay: (setup: GameSetup) => void; admin: boolean }) {
+export function TeamBot({ onExit, onReplay, admin, dev = false }: { onExit: () => void; onReplay: (setup: GameSetup) => void; admin: boolean; dev?: boolean }) {
   const t = useT();
   return (
     <div className="coverage admin teambot">
@@ -26,14 +27,14 @@ export function TeamBot({ onExit, onReplay, admin }: { onExit: () => void; onRep
         <PageMenu />
       </header>
       <div className="coverage-body">
-        <TeamBotPanel onReplay={onReplay} admin={admin} />
+        <TeamBotPanel onReplay={onReplay} admin={admin} dev={dev} />
       </div>
     </div>
   );
 }
 
 /** O conteúdo (também a aba "Bot do Time" da Administração). */
-export function TeamBotPanel({ onReplay, admin }: { onReplay: (setup: GameSetup) => void; admin: boolean }) {
+export function TeamBotPanel({ onReplay, admin, dev = false }: { onReplay: (setup: GameSetup) => void; admin: boolean; dev?: boolean }) {
   const t = useT();
   const [decks, setDecks] = useState<MetaDeckInfo[] | null>(null);
   const [summary, setSummary] = useState<FeedbackDeckSummary[]>([]);
@@ -55,6 +56,7 @@ export function TeamBotPanel({ onReplay, admin }: { onReplay: (setup: GameSetup)
   }, []);
   return (
     <>
+      {dev && <MetaRoutine />}
       <section className="menu-card">
         <h3>{t('teambot.decks')}</h3>
         <p className="muted small">{t('teambot.decksHelp')}</p>

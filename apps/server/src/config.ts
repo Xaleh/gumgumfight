@@ -94,7 +94,8 @@ export function metaPackOptions(env = process.env): MetaPackOptions {
   }
   const token = env.META_PACK_TOKEN?.trim() ?? '';
   return {
-    enabled: !off(env.META_PACK),
+    // Como as outras rotinas periódicas, a agenda não roda nos testes (o servidor dos testes de ponta a ponta sobe o index.ts).
+    enabled: !off(env.META_PACK) && env.NODE_ENV !== 'test',
     schedule: { weekday: int(env.META_PACK_WEEKDAY, 0, 6, 2), hour: int(env.META_PACK_HOUR, 0, 23, 1), timeZone },
     token: token.length >= META_PACK_TOKEN_MIN ? token : null,
   };

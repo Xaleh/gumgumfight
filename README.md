@@ -992,8 +992,16 @@ dessa rotina já existe: toda semana o servidor monta o **pacote do meta**, com 
   lê). `POST /api/meta-pack/run` gera o pacote na hora (só o Dev).
 - **À mão**: `npm run meta:pack -w @gumgum/server -- [--id AAAA-MM-DD] [--days 7] [--out pacote.json] [--dry]`.
 
-O que vem depois (a revisão dos guias no app, a sessão agendada que escreve os guias e os perfis e abre o PR, e a
-seção "Sala do Tempo" do Time) está em [`docs/plano-rotina-do-meta.md`](docs/plano-rotina-do-meta.md).
+**Revisão dos guias** (só o perfil Dev). Um guia novo chega como **rascunho**, em `data/decks/meta/drafts/`
+(`<id>.md`, o texto, e `<id>.json`, com os pontos a conferir), e o Time não o vê. No alto da tela "Bot do Time", o
+bloco **Rotina do meta** mostra o último pacote, o botão "Gerar o pacote agora" e os **guias para revisar**: o Dev
+abre o rascunho, responde cada ponto, escreve observações e marca como **revisado**. As respostas ficam no banco e
+saem por `GET /api/meta-guides?status=reviewed` (Dev ou a senha do pacote), para quem vai escrever a lista e o perfil
+do bot. O guia é publicado quando sai de `drafts/` para `data/decks/meta/<id>.md`. O guia do Xebec é o primeiro
+rascunho à espera.
+
+O que vem depois (a sessão agendada que escreve os guias e os perfis e abre o PR, e a seção "Sala do Tempo" do Time)
+está em [`docs/plano-rotina-do-meta.md`](docs/plano-rotina-do-meta.md).
 
 ## Sala do Tempo
 
