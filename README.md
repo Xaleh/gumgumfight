@@ -68,7 +68,7 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `BOT_AGENT_API_KEY` | (vazio) | Chave da API da Anthropic do agente do Bot do Time (guia → perfil, revisão de partidas; veja [Bot do Time](#bot-do-time)); vazio = agente desligado (segredo: só no `deploy.env`) |
 | `BOT_AGENT_MODEL` | `claude-opus-5-5` | Modelo usado pelo agente |
 | `META_PACK` | `on` | Rotina semanal do pacote do meta (veja [Rotina do meta](#rotina-do-meta)); `off` desliga a agenda (o botão do Dev e o comando continuam) |
-| `META_PACK_WEEKDAY`, `META_PACK_HOUR`, `META_PACK_TZ` | `2`, `1`, `America/Sao_Paulo` | Dia da semana (0 = domingo … 6 = sábado), hora e fuso em que o pacote é gerado: terça, 01h de Brasília (a madrugada depois do semanal de segunda) |
+| `META_PACK_WEEKDAY`, `META_PACK_HOUR`, `META_PACK_TZ` | `1`, `1`, `America/Sao_Paulo` | Dia da semana (0 = domingo … 6 = sábado), hora e fuso em que o pacote é gerado: segunda, 01h de Brasília (olha os sete dias anteriores) |
 | `META_PACK_TOKEN` | (vazio) | Senha (24 caracteres ou mais) com que a sessão agendada baixa o pacote, no header `X-Meta-Pack-Token`; vazio = só o Dev lê (segredo: só no `deploy.env`) |
 | `GOOGLE_CLIENT_ID` | (vazio)                    | Client ID do login com Google; vazio = login desligado |
 | `ADMIN_EMAILS`  | (vazio)                       | E-mails (separados por vírgula) das contas Google que viram Admin ao entrar (um Dev continua Dev) |
@@ -976,8 +976,8 @@ em [`docs/bot-tempo.md`](docs/bot-tempo.md).
 O meta muda a cada semana, e os guias, as listas e os perfis do Bot do Time têm que acompanhar. A primeira parte
 dessa rotina já existe: toda semana o servidor monta o **pacote do meta**, com o material de que um guia precisa.
 
-- **Quando**: na madrugada depois do semanal (padrão: terça, 01h de Brasília; `META_PACK_WEEKDAY`, `META_PACK_HOUR`,
-  `META_PACK_TZ`). Se um torneio do Standard ainda está em andamento, a rotina espera ele encerrar. A geração roda num
+- **Quando**: toda semana (padrão: segunda, 01h de Brasília; `META_PACK_WEEKDAY`, `META_PACK_HOUR`,
+  `META_PACK_TZ`), olhando os sete dias anteriores. Se um torneio do Standard ainda está em andamento, a rotina espera ele encerrar. A geração roda num
   processo à parte, para não pesar nas partidas em andamento.
 - **Quais Líderes**: os do **top 8** dos torneios públicos do Standard encerrados na semana. Sem torneio na semana, os
   **8 mais jogados e os 8 mais vitoriosos** do meta semanal (a fila semanal do Standard no TCG Matchmaking; sem ela,

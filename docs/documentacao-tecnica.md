@@ -639,7 +639,7 @@ no pacote de produção é `release/server/decisions-cli.mjs`. `--tournament <id
    decks prontos de `data/decks`, traduções de `data/translations`.
 4. `scheduleSpoilerSync`: 15 s após subir e depois a cada `SPOILER_SYNC` horas (padrão 6).
    `scheduleMetaPack` (`meta/schedule.ts`; desligado com `META_PACK=off`): a cada 10 minutos confere se é o dia e a
-   hora do pacote do meta (padrão: terça, 01h de `America/Sao_Paulo`, janela de 5 horas) e se o pacote do dia ainda
+   hora do pacote do meta (padrão: segunda, 01h de `America/Sao_Paulo`, janela de 5 horas) e se o pacote do dia ainda
    não existe; espera um torneio público do Standard em andamento encerrar (na última hora da janela, gera assim
    mesmo) e roda `meta-pack-cli` num **processo filho** (`spawnMetaPackCli`: o mesmo Node, o arquivo vizinho do
    `index`, achado por `cliPath` em `paths.ts`, que vale no `src/` e no pacote de produção). Uma tentativa por dia;

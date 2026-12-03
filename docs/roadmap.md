@@ -284,7 +284,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
 
 - [ ] **D13. Rotina semanal do meta** 🧱
   Guias, listas e perfis do Bot do Time atualizados toda semana sem o dono do projeto rodar nada à mão
-  ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md)). Na madrugada depois do semanal, o servidor monta o **pacote
+  ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md)). Toda segunda, à 01h, o servidor monta o **pacote
   do meta** (Líderes do top 8 dos torneios da semana; sem torneio, os 8 mais jogados e os 8 mais vitoriosos do meta
   semanal), com o dossiê, a lista média, os confrontos e a composição de Counter de cada Líder. Uma sessão agendada
   do Claude Code baixa o pacote, escreve os rascunhos dos guias e abre o PR. O guia novo fica "não revisado" no app,
@@ -294,7 +294,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   medição no repositório e a tarefa agendada.
   *Pronto quando:* um Líder novo no top 8 do semanal chega como rascunho de guia num PR sem ninguém rodar nada; o Dev
   revisa no app; e, na noite seguinte, a lista e o perfil do bot chegam em outro PR, com a medição.
-  *Progresso:* 03/12/2026: fase 1. O pacote do meta (`apps/server/src/meta/`, tabela `meta_packs`), a agenda (terça,
+  *Progresso:* 03/12/2026: fase 1. O pacote do meta (`apps/server/src/meta/`, tabela `meta_packs`), a agenda (segunda,
   01h de Brasília, num processo à parte, esperando o torneio encerrar), as rotas `/api/meta-pack` (Dev ou a senha
   `META_PACK_TOKEN`) e o comando `npm run meta:pack -w @gumgum/server`.
   03/12/2026: fase 2. O rascunho do guia fica em `data/decks/meta/drafts/` (texto e pontos a conferir), fora da vista

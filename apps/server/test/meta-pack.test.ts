@@ -107,40 +107,40 @@ describe('lista média e composição de Counter', () => {
 });
 
 describe('agenda do pacote', () => {
-  const schedule = { weekday: 2, hour: 1, timeZone: 'America/Sao_Paulo' };
+  const schedule = { weekday: 1, hour: 1, timeZone: 'America/Sao_Paulo' };
 
-  it('a hora local decide: terça à 01h de Brasília, por cinco horas', () => {
-    // 08/12/2026 é uma terça. 04:00 UTC = 01:00 em Brasília.
-    expect(localParts(new Date('2026-12-08T04:00:00Z'), 'America/Sao_Paulo')).toEqual({ date: '2026-12-08', weekday: 2, hour: 1 });
-    expect(duePackId(new Date('2026-12-08T04:00:00Z'), schedule)).toBe('2026-12-08');
-    expect(duePackId(new Date('2026-12-08T03:59:00Z'), schedule)).toBeNull(); // 00:59 local
-    expect(duePackId(new Date('2026-12-08T08:59:00Z'), schedule)).toBe('2026-12-08'); // 05:59
-    expect(duePackId(new Date('2026-12-08T09:00:00Z'), schedule)).toBeNull(); // 06:00
-    expect(duePackId(new Date('2026-12-09T04:00:00Z'), schedule)).toBeNull(); // quarta
-    // Segunda 23:30 UTC ainda é segunda em Brasília; terça 02:00 UTC também (23:00 de segunda).
-    expect(duePackId(new Date('2026-12-08T02:00:00Z'), schedule)).toBeNull();
+  it('a hora local decide: segunda à 01h de Brasília, por cinco horas', () => {
+    // 07/12/2026 é uma segunda. 04:00 UTC = 01:00 em Brasília.
+    expect(localParts(new Date('2026-12-07T04:00:00Z'), 'America/Sao_Paulo')).toEqual({ date: '2026-12-07', weekday: 1, hour: 1 });
+    expect(duePackId(new Date('2026-12-07T04:00:00Z'), schedule)).toBe('2026-12-07');
+    expect(duePackId(new Date('2026-12-07T03:59:00Z'), schedule)).toBeNull(); // 00:59 local
+    expect(duePackId(new Date('2026-12-07T08:59:00Z'), schedule)).toBe('2026-12-07'); // 05:59
+    expect(duePackId(new Date('2026-12-07T09:00:00Z'), schedule)).toBeNull(); // 06:00
+    expect(duePackId(new Date('2026-12-08T04:00:00Z'), schedule)).toBeNull(); // terça
+    // Segunda 02:00 UTC ainda é domingo em Brasília (23:00).
+    expect(duePackId(new Date('2026-12-07T02:00:00Z'), schedule)).toBeNull();
   });
 
   it('gera uma vez por dia: não repete com o pacote pronto, com um em andamento, nem depois de uma falha', () => {
     const db = openDb(':memory:');
     const fake = fakeRunner();
-    let now = new Date('2026-12-08T03:00:00Z');
+    let now = new Date('2026-12-07T03:00:00Z');
     const s = scheduleMetaPack(db, { schedule, runner: fake.runner, now: () => now, tickMs: 3_600_000 });
     clearInterval(s.timer);
     s.tick();
     expect(fake.started).toEqual([]); // 00:00 local
-    now = new Date('2026-12-08T04:10:00Z');
+    now = new Date('2026-12-07T04:10:00Z');
     s.tick();
     s.tick();
-    expect(fake.started).toEqual(['2026-12-08']);
+    expect(fake.started).toEqual(['2026-12-07']);
     fake.finish(); // terminou sem gravar (falhou): não tenta de novo no mesmo dia
     s.tick();
-    expect(fake.started).toEqual(['2026-12-08']);
+    expect(fake.started).toEqual(['2026-12-07']);
     // Na semana seguinte, com o pacote do dia já gravado (o Dev gerou à mão), a rotina não gera outro.
-    now = new Date('2026-12-15T04:10:00Z');
-    saveMetaPack(db, { id: '2026-12-15', createdAt: now.toISOString(), source: 'meta', window: { days: 7, since: '' }, tournaments: [], meta: null, matchupQueue: null, leaders: [], counters: {}, cards: {} });
+    now = new Date('2026-12-14T04:10:00Z');
+    saveMetaPack(db, { id: '2026-12-14', createdAt: now.toISOString(), source: 'meta', window: { days: 7, since: '' }, tournaments: [], meta: null, matchupQueue: null, leaders: [], counters: {}, cards: {} });
     s.tick();
-    expect(fake.started).toEqual(['2026-12-08']);
+    expect(fake.started).toEqual(['2026-12-07']);
   });
 
   it('torneio do Standard ainda em andamento: espera encerrar, e na última hora da janela gera assim mesmo', () => {
@@ -148,25 +148,25 @@ describe('agenda do pacote', () => {
     const org = upsertGoogleUser(db, { sub: 'org', email: 'org@example.com', emailVerified: true, name: 'org', picture: null });
     db.prepare("INSERT INTO tournaments (id, name, format, structure, organizer_id, status) VALUES ('t-1', 'Semanal', 'standard', 'single', ?, 'running')").run(org.id);
     const fake = fakeRunner();
-    let now = new Date('2026-12-08T04:10:00Z'); // 01:10
+    let now = new Date('2026-12-07T04:10:00Z'); // 01:10
     const s = scheduleMetaPack(db, { schedule, runner: fake.runner, now: () => now });
     clearInterval(s.timer);
     s.tick();
     expect(fake.started).toEqual([]);
     db.prepare("UPDATE tournaments SET status = 'finished' WHERE id = 't-1'").run();
-    now = new Date('2026-12-08T04:40:00Z');
+    now = new Date('2026-12-07T04:40:00Z');
     s.tick();
-    expect(fake.started).toEqual(['2026-12-08']);
+    expect(fake.started).toEqual(['2026-12-07']);
 
     // Outro dia: o torneio não encerra; às 05h (última hora da janela) o pacote sai com o que há.
     db.prepare("UPDATE tournaments SET status = 'running' WHERE id = 't-1'").run();
-    now = new Date('2026-12-15T06:50:00Z'); // 03:50
+    now = new Date('2026-12-14T06:50:00Z'); // 03:50
     fake.finish();
     s.tick();
-    expect(fake.started).toEqual(['2026-12-08']);
-    now = new Date('2026-12-15T08:00:00Z'); // 05:00
+    expect(fake.started).toEqual(['2026-12-07']);
+    now = new Date('2026-12-14T08:00:00Z'); // 05:00
     s.tick();
-    expect(fake.started).toEqual(['2026-12-08', '2026-12-15']);
+    expect(fake.started).toEqual(['2026-12-07', '2026-12-14']);
   });
 
   it('o gerador não roda dois ao mesmo tempo', async () => {
@@ -182,8 +182,8 @@ describe('agenda do pacote', () => {
     expect(logs.at(-1)).toContain('pronto');
   });
 
-  it('configuração: padrão terça 01h de Brasília; senha curta é ignorada; META_PACK=off desliga a rotina', () => {
-    expect(metaPackOptions({})).toEqual({ enabled: true, schedule: { weekday: 2, hour: 1, timeZone: 'America/Sao_Paulo' }, token: null });
+  it('configuração: padrão segunda 01h de Brasília; senha curta é ignorada; META_PACK=off desliga a rotina', () => {
+    expect(metaPackOptions({})).toEqual({ enabled: true, schedule: { weekday: 1, hour: 1, timeZone: 'America/Sao_Paulo' }, token: null });
     expect(metaPackOptions({ META_PACK: 'off', META_PACK_WEEKDAY: '1', META_PACK_HOUR: '3', META_PACK_TZ: 'UTC', META_PACK_TOKEN: TOKEN })).toEqual({
       enabled: false,
       schedule: { weekday: 1, hour: 3, timeZone: 'UTC' },
@@ -281,7 +281,7 @@ describe('pacote do meta', () => {
     // `Authorization: Bearer` é dos tokens de parceiro: a senha do pacote não vale ali.
     expect((await app.inject({ url: '/api/meta-pack', headers: { authorization: `Bearer ${TOKEN}` } })).statusCode).toBe(401);
     expect((await app.inject({ url: '/api/meta-pack/latest', headers: bearer })).statusCode).toBe(404);
-    expect((await app.inject({ url: '/api/meta-pack', headers: bearer })).json()).toMatchObject({ packs: [], running: false, enabled: true, token: true, schedule: { weekday: 2, hour: 1 } });
+    expect((await app.inject({ url: '/api/meta-pack', headers: bearer })).json()).toMatchObject({ packs: [], running: false, enabled: true, token: true, schedule: { weekday: 1, hour: 1 } });
 
     // Gerar: a senha não basta; o Dev dispara, e um segundo pedido com o primeiro em andamento é recusado.
     expect((await app.inject({ method: 'POST', url: '/api/meta-pack/run', headers: bearer })).statusCode).toBe(401);

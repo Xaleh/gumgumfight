@@ -17,7 +17,7 @@ Três atores, cada um com a sua parte:
 
 | Quem | Quando | O que faz |
 |---|---|---|
-| **Servidor** | Na madrugada depois do semanal (padrão: terça, 01h de Brasília) | Monta o **pacote do meta**: escolhe os Líderes, refaz os replays e entrega, por Líder, o dossiê das decisões, a lista média, os confrontos e a composição de Counter. Fica no banco. |
+| **Servidor** | Toda semana (padrão: segunda, 01h de Brasília) | Monta o **pacote do meta**: escolhe os Líderes, refaz os replays e entrega, por Líder, o dossiê das decisões, a lista média, os confrontos e a composição de Counter. Fica no banco. |
 | **Sessão agendada do Claude Code** | Toda noite, 02h de Brasília | Baixa o pacote novo e escreve os **rascunhos dos guias** num PR. Nas outras noites, olha os guias que o dono revisou e faz a lista, o perfil e a medição, em outro PR. Usa a assinatura do Claude: não há conta de API. |
 | **Dono do projeto (Dev)** | Quando quiser | Aprova os PRs e **revisa cada guia no app**: responde os pontos a conferir e marca como revisado. |
 
@@ -79,8 +79,9 @@ O pacote **não leva nome nem conta de jogador**: só a colocação no torneio.
 
 ### Agenda
 
-- `META_PACK_WEEKDAY` (0 = domingo … 6 = sábado; padrão `2`, terça), `META_PACK_HOUR` (padrão `1`) e `META_PACK_TZ`
-  (padrão `America/Sao_Paulo`). O semanal é na noite de segunda: 01h de terça é "à 1h depois do torneio".
+- `META_PACK_WEEKDAY` (0 = domingo … 6 = sábado; padrão `1`, segunda), `META_PACK_HOUR` (padrão `1`) e `META_PACK_TZ`
+  (padrão `America/Sao_Paulo`). O pacote olha os sete dias anteriores: um torneio da noite de segunda entra no
+  pacote da segunda seguinte (ou antes, pelo botão "Gerar o pacote agora").
 - O servidor confere a cada 10 minutos. A janela dura 5 horas (um servidor reiniciado às 03h ainda gera).
 - Se um torneio público do Standard ainda está em andamento, a rotina **espera ele encerrar**; na última hora da
   janela, gera com o que há.

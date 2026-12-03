@@ -72,7 +72,7 @@ export interface ServerOptions {
 export interface MetaPackOptions {
   /** META_PACK=off desliga a rotina agendada (o botão do Dev e o CLI continuam). */
   enabled: boolean;
-  /** Dia da semana (0 = domingo; padrão 2, terça), hora local (padrão 1) e fuso (padrão America/Sao_Paulo). */
+  /** Dia da semana (0 = domingo; padrão 1, segunda), hora local (padrão 1) e fuso (padrão America/Sao_Paulo). */
   schedule: { weekday: number; hour: number; timeZone: string };
   /** META_PACK_TOKEN: senha (24 caracteres ou mais) de quem lê o pacote sem conta, como a sessão agendada. Segredo: só no `deploy.env`. */
   token: string | null;
@@ -96,7 +96,7 @@ export function metaPackOptions(env = process.env): MetaPackOptions {
   return {
     // Como as outras rotinas periódicas, a agenda não roda nos testes (o servidor dos testes de ponta a ponta sobe o index.ts).
     enabled: !off(env.META_PACK) && env.NODE_ENV !== 'test',
-    schedule: { weekday: int(env.META_PACK_WEEKDAY, 0, 6, 2), hour: int(env.META_PACK_HOUR, 0, 23, 1), timeZone },
+    schedule: { weekday: int(env.META_PACK_WEEKDAY, 0, 6, 1), hour: int(env.META_PACK_HOUR, 0, 23, 1), timeZone },
     token: token.length >= META_PACK_TOKEN_MIN ? token : null,
   };
 }
