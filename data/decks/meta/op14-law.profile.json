@@ -1,0 +1,45 @@
+{
+  "id": "op14-law",
+  "leader": "OP14-001",
+  "archetype": "aggro",
+  "summary": "Agressivo de campo largo: Personagens de 2000 viram atacantes de 7000 ou 10000 pela troca de poder do Líder, a Bonney de 5 repõe a mão e o campo de uma vez, e o Law de 9 e o Zoro de 7 (Rush) fecham.",
+  "goFirst": true,
+  "plan": [
+    { "don": 3, "play": ["OP14-002", "OP14-011", "OP14-013", "OP14-019"], "note": "Urouge ou Bartolomeo, ou buscar a Bonney com o Luffy de 1 e o I Have a Plan; o resto do DON!! vai para o Líder" },
+    { "don": 4, "play": ["OP14-014", "PRB02-003"], "note": "em segundo: Kid (baixa um Personagem de 2000) ou Lucky.Roux (descarta um corpo de 6000 ou mais, compra 2)" },
+    { "don": 5, "play": ["EB05-001"], "note": "Bonney de 5: compra 2 e baixa até 2 Personagens de 2000 ou menos; de novo com 6 e com 7 DON!!" },
+    { "don": 8, "play": ["OP14-015", "EB05-001"], "note": "em segundo: Zoro de 7 (Rush) ou mais uma Bonney" },
+    { "don": 9, "play": ["OP14-009", "EB05-001"], "note": "Law de 9 (Rush): ataca, troca o poder com um Personagem de pé pelo Líder e ataca de novo a 10000" },
+    { "don": 10, "play": ["OP14-009", "OP17-005", "EB05-001"], "note": "Law de 9, ou o Newgate de 10 para o Líder atravessar o turno do oponente com 8000" }
+  ],
+  "mulligan": { "keep": ["EB05-001"], "needKeep": true },
+  "roles": {
+    "EB05-001": "engine",
+    "OP14-013": "engine",
+    "OP14-002": "engine",
+    "OP14-009": "finisher",
+    "OP14-015": "finisher",
+    "OP17-016": "removal",
+    "PRB02-003": "blocker",
+    "OP14-014": "blocker",
+    "OP14-011": "blocker",
+    "OP17-005": "tech",
+    "EB05-006": "tech",
+    "OP15-009": "tech"
+  },
+  "hold": { "EB05-001": { "untilDon": 5 } },
+  "matchups": {
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, desfavorável (38%): começar; ataques de 7000 ou mais, para um Evento de +2000 não bastar; não gastar Counter cedo; a Gloriosa manda a Bonney para o fundo do deck" },
+    "OP15-058": { "note": "Enel, desfavorável (35%): sem jogos no torneio para dizer como jogar" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, desfavorável (43%): corrida na Vida, quase sem bater em Personagem; o Newgate de 10 segura o último turno dele" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, levemente desfavorável (46%)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "espelho (50%; quem começa vence 76%): bater na Bonney de 5 dele e proteger a própria com Counter" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, equilibrado (51%): a Bonney ativa em cima dos corpos grandes dele para o Líder aguentar o turno seguinte" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, levemente favorável (55%)" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, favorável (57%): corrida de Vida" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, favorável (59%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, favorável (74%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, favorável (78%)" }
+  },
+  "notes": "Escrito à mão a partir do guia op14-law.md, revisado pelo dono do projeto em 03/12/2026. Mulligan: só a Bonney de 5 segura a mão (com 4 cópias em 50 cartas, 65% das mãos são trocadas; os jogadores de Law do Semanal trocaram 14 de 20). hold: até 5 DON!! a Bonney de 5 vale mais na mão, para não ser o descarte do Lucky.Roux. matchups: counterCard e counterBig são a parcela de cartas com Counter (impresso ou Evento) nas listas de cada Líder nos torneios encerrados, pesadas pelas vitórias; só Líderes com 3 listas ou mais. Os pesos são os do arquétipo aggro, ainda sem ajuste pelas decisões do top 8 (decisions:tune). O perfil não diz: descartar primeiro a cópia repetida de Law, Zoro ou Newgate; usar o descarte defensivo do Law de 9 só quando o ataque decide a derrota; quando bater em Personagem em vez de Vida em cada confronto."
+}

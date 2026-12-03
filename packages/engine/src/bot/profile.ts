@@ -9,7 +9,9 @@
 //   pontua pelo que fazem).
 // - `hold` guarda uma carta na mão até ter N DON!! em campo (ou até o turno N): até lá ela vale `holdBonus` a mais
 //   na mão, e jogá-la cedo (ou descartá-la) perde isso.
-// - `mulligan`: quais cartas seguram a mão inicial e quantos Personagens baratos ela precisa ter.
+// - `mulligan`: quais cartas seguram a mão inicial e quantos Personagens baratos ela precisa ter; com `needKeep`,
+//   só a carta de `keep` segura a mão (o deck que troca a mão para achar a carta-chave).
+// - `goFirst`: ganhou a escolha, começa (sem isso o bot joga em segundo).
 // - `matchups`: por Líder adversário (número da carta), o modelo do Counter escondido dele: um deck quase sem
 //   Counter (Rocks.D.Xebec) leva ataques com margem menor.
 // - `plan`: a curva do deck por DON!! disponível (o termo `nextTurn` da fase 2 lê daqui).
@@ -68,7 +70,11 @@ export interface DeckProfile {
     keep?: string[];
     /** Mínimo de Personagens de custo ≤ 3 para segurar a mão sem carta de `keep` (padrão 2). */
     minCheap?: number;
+    /** A mão só fica com uma carta de `keep`; sem ela, troca (os baratos não contam). */
+    needKeep?: boolean;
   };
+  /** Ganhou a escolha de quem começa: `true` começa, `false` joga em segundo (o padrão do bot). */
+  goFirst?: boolean;
   roles?: Record<string, CardRole>;
   hold?: Record<string, HoldRule>;
   weights?: Partial<NumericWeights>;
@@ -145,6 +151,15 @@ export function validateProfile(raw: unknown): DeckProfile | string {
       if (!isNum(m.minCheap) || m.minCheap < 0 || m.minCheap > 5) return 'mulligan.minCheap: 0 a 5';
       out.mulligan.minCheap = m.minCheap;
     }
+    if (m.needKeep !== undefined) {
+      if (typeof m.needKeep !== 'boolean') return 'mulligan.needKeep: true ou false';
+      if (m.needKeep && !out.mulligan.keep?.length) return 'mulligan.needKeep: precisa de ao menos uma carta em keep';
+      out.mulligan.needKeep = m.needKeep;
+    }
+  }
+  if (p.goFirst !== undefined) {
+    if (typeof p.goFirst !== 'boolean') return 'goFirst: true ou false';
+    out.goFirst = p.goFirst;
   }
   if (p.roles !== undefined) {
     if (!p.roles || typeof p.roles !== 'object') return 'roles: objeto {carta: papel}';
@@ -237,13 +252,15 @@ export function opponentLeader(state: GameState, player: PlayerId): string | nul
 
 /**
  * Mulligan pelo perfil: segura a mão com `minCheap` Personagens de custo ≤ 3 (padrão 2), ou com uma carta de
- * `keep` e um a menos. Sem perfil (ou sem `mulligan`), vale a regra do bot heurístico (2 baratos).
+ * `keep` e um a menos. Com `needKeep`, só a carta de `keep` segura a mão. Sem perfil (ou sem `mulligan`), vale a
+ * regra do bot heurístico (2 baratos).
  */
 export function keepHand(state: GameState, player: PlayerId, profile: DeckProfile | undefined, defs: (uid: string) => Pick<CardData, 'id' | 'category' | 'cost'>): boolean {
   const hand = state.players[player].hand.map(defs);
+  const keep = profile?.mulligan?.keep ?? [];
+  const hasKeep = keep.length > 0 && hand.some((d) => keep.includes(d.id));
+  if (profile?.mulligan?.needKeep && keep.length) return hasKeep;
   const cheap = hand.filter((d) => d.category === 'character' && (d.cost ?? 0) <= 3).length;
   const min = profile?.mulligan?.minCheap ?? 2;
-  if (cheap >= min) return true;
-  const keep = profile?.mulligan?.keep ?? [];
-  return keep.length > 0 && hand.some((d) => keep.includes(d.id)) && cheap >= min - 1;
+  return cheap >= min || (hasKeep && cheap >= min - 1);
 }

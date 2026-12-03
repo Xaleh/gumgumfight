@@ -200,6 +200,75 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Pronto quando:* dá para assistir e rever uma mesa Yonko, e o bot com busca joga na mesa.
   *Feito em:* —
 
+- [ ] **D5. Decks do meta do semanal no Bot do Time**
+  As listas dos Líderes do top 8 do semanal entram em `data/decks/meta/` como decks do meta, para o Time treinar contra
+  eles antes de cada guia ficar pronto (sem perfil, o bot joga a lista com os pesos do `hard`). A lista de cada Líder é
+  a média das listas dos torneios encerrados, pesada pelas vitórias de cada uma (o método do guia do Law).
+  *Pronto quando:* o Time escolhe os decks dos 8 Líderes em "Decks do meta", cada um com a cobertura de cartas ⚙ conferida.
+  *Progresso:* 03/12/2026: o Law (`op14-law`) entrou, com todas as cartas automatizadas.
+  *Feito em:* —
+
+- [ ] **D6. Dossiê do deck a partir dos replays** 🧱
+  O extrator de decisões (`apps/server/src/decisions/`) já refaz os replays de um torneio. Falta gerar, por Líder, o
+  dossiê que alimenta o guia: curva por DON!!, uso da habilidade do Líder, alvo dos ataques por Vida do oponente,
+  Counter por Vida, por margem e por carta, Personagens protegidos, bloqueios, descartes e o comportamento contra cada
+  Líder adversário. O piloto (Law e Xebec) foi feito com scripts fora do repositório, a partir do arquivo do extrator.
+  O extrator ainda não grava as cartas da mão (o mulligan só sai por faixa de custo), o efeito que originou cada
+  escolha de alvo ou confirmação, nem a carta que saiu da Vida (Trigger).
+  *Pronto quando:* o admin baixa, pela tela "Bot do Time", o dossiê de um Líder num torneio encerrado, com essas
+  decisões separadas por Líder adversário.
+  *Feito em:* —
+
+- [ ] **D7. Guia escrito piloto (Law e Xebec)**
+  Guia de como jogar cada deck, escrito a partir das decisões dos replays do top 8 e revisado pelo dono do projeto:
+  plano de jogo, quem começa, mulligan, curva, habilidade do Líder, atacar Vida ou Personagens, Counter e bloqueio,
+  Trigger, descarte e matchups (favorável ou desfavorável pelo TCG Matchmaking; como jogar cada um pelos replays). A
+  lista de referência é a média das listas, pesada pelos resultados.
+  *Pronto quando:* os dois guias revisados estão em `data/decks/meta/` (`op14-law.md` e `op17-xebec.md`).
+  *Progresso:* 03/12/2026: o guia do Law está revisado; o do Xebec aguarda a revisão.
+  *Feito em:* —
+
+- [ ] **D8. Guias dos outros decks do top 8**
+  Depois do piloto aprovado (D7), o mesmo guia para os outros 6 decks do top 8 do semanal, com a lista média de cada
+  Líder e a revisão do dono do projeto.
+  *Pronto quando:* cada um dos 6 decks tem o guia revisado em `data/decks/meta/`.
+  *Feito em:* —
+
+- [ ] **D9. Perfil do bot a partir dos guias**
+  Cada guia aprovado vira a lista (`<id>.json`) e o perfil (`<id>.profile.json`) que o Bot do Time lê: arquétipo, curva,
+  mulligan, papéis das cartas, o que guardar e o modelo de Counter por Líder adversário. A medida é a concordância do
+  bot com as decisões do top 8 (`npm run decisions:tune -w @gumgum/server -- --leader <Líder> --profile <deck>`), antes
+  e depois do perfil.
+  *Pronto quando:* cada deck com guia tem perfil revisado e a concordância com o top 8 subiu em relação ao bot sem perfil.
+  *Progresso:* 03/12/2026: lista e perfil do Law (`op14-law`), com dois campos novos no perfil que o guia pediu (quem
+  começa, `goFirst`, e o mulligan que só segura a mão com a carta-chave, `mulligan.needKeep`) e o descarte pago no
+  meio da linha escolhido pelo valor do perfil (o Lucky.Roux não descarta mais a Bonney de 5), com teste de posição.
+  Falta medir a concordância com o top 8 (precisa do banco com os replays) e o perfil do Xebec, que espera a revisão
+  do guia.
+  *Feito em:* —
+
+- [ ] **D10. Conceitos que o perfil não expressa** 🧱
+  O que um guia pede e o perfil ainda não consegue dizer vira termo na avaliação do bot, com teste de posição. Do guia
+  do Law já saíram: a cópia repetida que se descarta primeiro (Lucky.Roux), o descarte defensivo só quando o ataque
+  decide a derrota (Law de 9), a preferência entre atacar Vida ou Personagem em cada confronto, e quem recebe o poder
+  na troca do Líder.
+  *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
+  *Feito em:* —
+
+- [ ] **D11. Sala do Tempo com o meta do semanal**
+  A Sala do Tempo já abre um torneio simulado a partir de um evento (`data/chamber/<id>.json`) com a distribuição dos
+  Líderes. Falta gerar esse evento a partir de um torneio encerrado do site, para o Time treinar contra o campo real do
+  semanal com os decks do meta e os perfis do Bot do Time.
+  *Pronto quando:* o Time abre uma Sala do Tempo com a distribuição de Líderes de um torneio encerrado.
+  *Feito em:* —
+
+- [ ] **D12. Atualização dos guias a cada torneio**
+  Torneio encerrado regenera o dossiê (D6) e a lista média de cada Líder que já tem guia, e avisa o admin quando um
+  Líder sem guia entra no top 8.
+  *Pronto quando:* ao encerrar um torneio, o dossiê e a lista média dos Líderes com guia são atualizados e o aviso do
+  Líder sem guia aparece na tela "Bot do Time".
+  *Feito em:* —
+
 ## Fase E — Social e comunidade
 
 - [x] **E1. Perfil público do jogador**
@@ -270,6 +339,14 @@ Ligado ao kit de Instagram (`marketing/instagram/`).
   Só arte original, sem material da Bandai ou da Toei.
   *Pronto quando:* quem apoia escolhe os cosméticos no perfil, eles aparecem na mesa para os dois lados e o acesso
   segue o nível de apoio.
+  *Feito em:* —
+
+- [ ] **G3. Guia do Líder no novo nível de apoio** 🧱
+  Página "Guia do Líder" para o jogador: o guia do deck, a lista de referência, os matchups e os replays do top 8,
+  liberada para um novo nível de apoio, ainda a criar (`apps/server/src/support/tiers.ts`). Os guias saem dos itens D7
+  e D8; combina com o B3 (treino de matchup para todos).
+  *Pronto quando:* quem tem o novo nível abre o guia, a lista de referência, os matchups e os replays do top 8 de cada
+  Líder; quem não tem vê a chamada para apoiar.
   *Feito em:* —
 
 ## Como pedir um item

@@ -174,7 +174,8 @@ export function planAction(full: GameState, player: PlayerId, opts: PlannerOptio
     // Mulligan e escolha de quem começa não têm o que simular. Quem começa: o segundo (compra na primeira vez e
     // tem 2 DON!! no primeiro turno); nos replays, os melhores colocados dos torneios escolhem jogar primeiro em
     // só 15% das vezes (docs/bot-tempo.md, seção 11).
-    if (pending.kind === 'chooseFirst') return { type: 'answer', player, yes: false };
+    // O perfil do deck pode pedir o contrário (`goFirst`): o guia do Law manda começar.
+    if (pending.kind === 'chooseFirst') return { type: 'answer', player, yes: opts.profile?.goFirst ?? false };
     // Mulligan: pelo perfil do deck (as cartas que seguram a mão), senão pela regra do bot heurístico.
     if (pending.kind === 'mulligan') return { type: 'mulligan', player, redraw: !keepHand(view, player, opts.profile, (uid) => cardDef(view, uid)) };
     if (pending.kind === 'manual') return simpleBot(view, player);
@@ -355,7 +356,7 @@ function simulate(state: GameState, me: PlayerId, action: Action, opts: PlannerO
         s = chosen.state;
         continue;
       }
-      next = simpleBot(s, me);
+      next = discardByProfile(s, me, opts) ?? simpleBot(s, me);
       trace.push({ key: stateKey(s, me), action: next });
     }
     try {
@@ -374,6 +375,24 @@ function simulate(state: GameState, me: PlayerId, action: Action, opts: PlannerO
     }
   }
   return { state: s, penalty, trace, hits };
+}
+
+/**
+ * Bot do Time: o descarte da própria mão no fundo de uma linha simulada (o custo de um efeito, depois do "sim"),
+ * onde a simulação já não abre candidatas e quem respondia era o bot heurístico, que descarta a carta mais barata
+ * sem olhar o perfil. Com perfil, saem as cartas que valem menos na mão pela avaliação (papel, carta guardada,
+ * Counter, combustível): a Bonney de 5 do Law deixa de ser o descarte do Lucky.Roux. Sem perfil, null (vale o
+ * bot heurístico, como antes).
+ */
+function discardByProfile(state: GameState, me: PlayerId, opts: PlannerOptions): Action | null {
+  const pending = state.pending;
+  if (!opts.profile || pending?.kind !== 'selectTargets' || pending.intent !== 'discard') return null;
+  const ps = state.players[me];
+  if (!pending.options.length || !pending.options.every((u) => ps.hand.includes(u))) return null;
+  const floor = hasDiscardOutlet(state, ps) ? opts.weights.handFuel : 0;
+  const value = (u: string) => handCardValue(state, opts.weights, ps, u, opts.weights.handCard, floor);
+  const uids = [...pending.options].sort((a, b) => value(a) - value(b)).slice(0, Math.max(1, pending.min));
+  return { type: 'choose', player: me, uids };
 }
 
 // ---------------------------------------------------------------------------

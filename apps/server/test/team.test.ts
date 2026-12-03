@@ -144,6 +144,11 @@ describe('Bot do Time: decks do meta, guia e perfil', () => {
     expect((await app.inject({ url: '/api/bot/profiles/nope', headers: member.headers })).statusCode).toBe(404);
     // Shanks Verde: o perfil de controle da partida #903 é válido.
     expect(list.find((d: { id: string }) => d.id === 'op17-green-shanks')).toMatchObject({ leader: 'OP17-020', hasGuide: true, hasProfile: true, archetype: 'control', profileError: null });
+    // Law Vermelho: o perfil escrito do guia revisado (começa quando ganha a escolha; só a Bonney de 5 segura a mão).
+    expect(list.find((d: { id: string }) => d.id === 'op14-law')).toMatchObject({ leader: 'OP14-001', hasGuide: true, hasProfile: true, archetype: 'aggro', profileError: null });
+    const law = (await app.inject({ url: '/api/bot/profiles/op14-law', headers: member.headers })).json();
+    expect(law.profile).toMatchObject({ goFirst: true, mulligan: { keep: ['EB05-001'], needKeep: true }, hold: { 'EB05-001': { untilDon: 5 } } });
+    expect(law.guide).toMatch(/^# Trafalgar Law/);
     // Um deck de jogador com o mesmo Líder recebe o perfil do deck do meta (`?leader=`); sem Líder conhecido, 404.
     const borrowed = (await app.inject({ url: '/api/bot/profiles/u-2f2fa9ed?leader=OP17-020', headers: member.headers })).json();
     expect(borrowed).toMatchObject({ id: 'op17-green-shanks', profile: { id: 'op17-green-shanks', hold: { 'OP17-022': { untilDon: 10 } } } });

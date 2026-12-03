@@ -589,6 +589,8 @@ O Bot do Time (`docs/plano-bot-time.md`) joga os decks do meta com um **perfil**
 | Papel da carta: `engine` vale a mais em campo (e entra antes nas candidatas), `defense` vale a mais na mão, `fuel` vale a menos (sai primeiro no descarte) | `evaluate.ts`: `handCardValue`, `fieldCardValue`; `planner.ts`: `candidateMoves` | `a carta de defesa vale mais na mão…` |
 | Carta guardada até o DON!! certo (o Xebec de 10, o Shiki de 7): vale `holdBonus` na mão enquanto a regra vale | `profile.ts`: `holding`; `evaluate.ts`: `handCardValue` | `a carta guardada vale o bônus…` |
 | Mulligan pelo guia (as cartas que seguram a mão) | `profile.ts`: `keepHand`; `planner.ts`: `planAction` | `perfil de deck: mulligan` |
+| Mulligan atrás da carta-chave (`needKeep`: sem ela, troca) e quem começa (`goFirst`), lidos do perfil | `profile.ts`: `keepHand`; `planner.ts`: `planAction` | `com needKeep, só a carta de keep…`; `perfil de deck: quem começa` |
+| Descarte pago no meio da linha (o custo depois do "sim"): com perfil, sai a carta que vale menos na mão, não a mais barata | `planner.ts`: `discardByProfile` em `simulate` | `Lucky.Roux: o descarte é o Zoro ou o Law repetido…` |
 | Confronto por Líder adversário: a chance de Counter escondido muda com o deck dele | `profile.ts`: `matchups` em `profileWeights` | `perfil de deck: pesos` |
 | A curva do próximo turno: ter na mão a jogada prevista para o DON!! seguinte vale `nextTurn` | `evaluate.ts`: `nextTurnPlay` | `nextTurn: ter na mão a jogada prevista…` |
 | Cartas da mão reveladas ficam lembradas enquanto estão na mão | `engine/messages.ts`: `log` (reveal) e `engine/apply.ts`: o começo de `applyAction`; `view.ts`: `visibleCards` | `knownHand: a carta da mão revelada…` |

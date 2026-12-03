@@ -68,6 +68,9 @@ campeão, em 3 dos 5).
 - Manter mão que chega na Bonney de 5 no turno de 5 DON!!: a própria Bonney, ou um buscador (Luffy de 1, que
   pegou a Bonney em 9 de 20 buscas; o evento I Have a Plan) mais uma jogada de 2 ou 3.
 - Trocar mão só de cartas caras, ou só de Personagens de 1 e 2 sem buscador.
+- **No bot**: o perfil só segura a mão com a Bonney de 5 (`mulligan.needKeep`). Com 4 cópias em 50 cartas, 35% das
+  mãos iniciais têm a Bonney, e os 14 mulligans em 20 jogos (70%) batem com "trocar toda mão sem ela". Das 5 mãos
+  sem nenhuma carta de custo 5 ou mais, 4 foram trocadas.
 
 ## Curva (por DON!! do turno)
 

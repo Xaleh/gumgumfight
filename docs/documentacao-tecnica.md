@@ -572,7 +572,9 @@ Sem worker (navegador antigo, arquivo indisponível, testes), a mesma conta roda
 **perfil do deck** (`bot/profile.ts`, `DeckProfile`): `profileWeights` monta os pesos a partir de `DEFAULT_WEIGHTS` ←
 arquétipo (`ARCHETYPE_WEIGHTS`) ← `weights` do perfil ← confronto com o Líder adversário (`matchups`), e põe neles os
 papéis das cartas (`roles`), as regras de guardar (`hold`) e a curva (`plan`), que a avaliação lê carta a carta
-(`roleEngine`, `roleDefense`, `roleFuel`, `holdBonus`, `nextTurn`). O mulligan segue `mulligan.keep` (`keepHand`). O
+(`roleEngine`, `roleDefense`, `roleFuel`, `holdBonus`, `nextTurn`). O mulligan segue `mulligan.keep` (`keepHand`; com
+`needKeep`, só a carta de `keep` segura a mão), quem começa segue `goFirst`, e o descarte pago no fundo de uma linha
+simulada sai pelo valor da carta na mão com o perfil (`discardByProfile`), não pelo bot heurístico. O
 planejador explica cada decisão de verdade pelo gancho `explain` (`BotExplanation`: a linha ou a resposta, a nota, os
 termos de `evaluateTerms` que mais mudaram e as alternativas), que o servidor manda ao jogador do Time (evento SSE
 `coach`) e o navegador guarda (`useGame.coach`). `GameState.knownHand` lembra as cartas da mão reveladas ao oponente
