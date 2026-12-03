@@ -42,20 +42,75 @@ Ficam de reserva, para quando houver o que anunciar:
 - `posts/09-projeto-de-fa.jpg`: quando a campanha de apoio estiver aberta.
 - `stories/05-torneio-modelo.jpg`: a cada torneio (veja "Torneios" abaixo).
 
-## Da semana 4 em diante: quadros fixos
+## Semanas 4 a 9: uma novidade por semana
 
-O kit acaba no dia 11/12. A partir daí, cada dia da semana tem um quadro, e o próprio app entrega o conteúdo:
+O kit de lançamento acaba no dia 11/12. As seis semanas seguintes apresentam as funcionalidades de
+[`funcionalidades/`](funcionalidades), uma por semana, sempre no mesmo desenho:
+
+- **Segunda:** o Reel, com o story em vídeo do tema e a figurinha de **Link** por cima do botão amarelo.
+- **Quarta:** o carrossel, com o story de figurinha (enquete, caixa de perguntas ou menção).
+- **Sexta:** um quadro fixo (veja a próxima seção), de preferência usando a novidade da semana.
+
+Os caminhos da tabela partem de `funcionalidades/`. As legendas e a figurinha de cada story estão no
+[guia da pasta](funcionalidades/README.md).
+
+| Data | Publicação | Arquivo | Story do dia |
+|---|---|---|---|
+| Seg 14/12 | Reel: Desafio do dia | `desafio-do-dia/reels/reel-desafio-do-dia.mp4` | `desafio-do-dia/stories/story-desafio-do-dia.mp4` com link |
+| Qua 16/12 | Carrossel: Desafio do dia | `desafio-do-dia/posts/desafio-*.jpg` | `desafio-do-dia/stories/desafio-enquete.jpg` com enquete |
+| Sex 18/12 | Quadro: Meta da semana | Print da tela de Estatísticas | Seu resultado do desafio do dia (botão de compartilhar do app) |
+| Seg 21/12 | Reel: All Blue | `all-blue/reels/reel-all-blue.mp4` | `all-blue/stories/story-all-blue.mp4` com link |
+| Qua 23/12 | Carrossel: All Blue | `all-blue/posts/all-blue-*.jpg` | `all-blue/stories/all-blue-enquete.jpg` com enquete |
+| Seg 28/12 | Reel: Replay e recorte | `replay/reels/reel-replay-e-recorte.mp4` | `replay/stories/story-recorte.mp4` com link |
+| Qua 30/12 | Carrossel: Replay e recorte | `replay/posts/replay-*.jpg` | `replay/stories/replay-manda-a-jogada.jpg`: "manda a sua melhor jogada do ano" |
+| Seg 04/01 | Reel: Sandbox | `sandbox/reels/reel-sandbox.mp4` | `sandbox/stories/story-sandbox.mp4` com link |
+| Qua 06/01 | Carrossel: Sandbox | `sandbox/posts/sandbox-*.jpg` | `sandbox/stories/sandbox-pergunta.jpg` com caixa de perguntas |
+| Sex 08/01 | Quadro: Jogada da semana | Um trecho recortado no replay do app ("✂ Trecho") | Repost das jogadas que mandaram no dia 30/12 |
+| Seg 11/01 | Reel: Bandos | `bandos/reels/reel-bandos.mp4` | `bandos/stories/story-bandos.mp4` com link |
+| Qua 13/01 | Carrossel: Bandos | `bandos/posts/bandos-*.jpg` | `bandos/stories/bandos-recrutando.jpg` com o código do bando do perfil |
+| Sex 15/01 | Quadro: Meta da semana | Print da tela de Estatísticas | Classificação de bandos da liga |
+| Seg 18/01 | Reel: Yonko | `yonko/reels/reel-yonko.mp4` | `yonko/stories/story-yonko.mp4` com link |
+| Qua 20/01 | Carrossel: Yonko | `yonko/posts/yonko-*.jpg` | `yonko/stories/yonko-marque.jpg` com menção |
+| Sex 22/01 | Quadro: Dúvida de regra | Uma resposta à caixa de perguntas do dia 06/01, gravada no Sandbox | Caixa de perguntas: "qual a próxima dúvida?" |
+
+**Festas (21/12 a 03/01):** só **2 publicações por semana**, na segunda e na quarta, porque as quintas e sextas
+caem na véspera e no dia do Natal e do Ano-Novo. O ritmo de três volta na segunda, 04/01.
+
+Três coisas a conferir antes de cada semana:
+
+- **Bandos (11/01):** o Reel e o carrossel mostram a classificação de bandos, que só existe com uma liga aberta, e o
+  story de recrutamento precisa de um bando do perfil já criado. Sem liga até lá, troque esta semana com a do Yonko.
+- **Yonko (18/01):** só publique com o modo pronto para divulgar. Se não estiver, a semana vira a primeira de
+  quadros fixos e o Yonko entra quando estiver.
+- **All Blue (21/12):** a pasta `novos-modos/` também tem um Reel do All Blue. Use o de `funcionalidades/` nesta
+  semana e guarde o outro para uma sexta de "Jogada da semana".
+
+## Da semana 10 em diante: quadros fixos
+
+A partir de 25/01, cada dia da semana tem um quadro, e o próprio app entrega o conteúdo:
 
 | Dia | Quadro | De onde vem | Formato |
 |---|---|---|---|
 | Segunda | **Meta da semana** | "Meta da semana" da tela inicial e a tela de Estatísticas: os Líderes mais jogados nos últimos 7 dias | Post com print da tela |
-| Quarta | **Jogada da semana** | Uma partida ou um replay gravado na tela do celular (ou com `src/record.mjs`) | Reel de 10 a 20 s |
-| Sexta | **Novidades** ou **Dúvida de regra** | O que entrou no app na semana; sem novidade, uma interação de regra de `docs/rules/interacoes/` | Carrossel curto |
+| Quarta | **Jogada da semana** | Um trecho de replay recortado no próprio app ("✂ Trecho" → "Baixar vídeo"), de uma partida sua ou de quem marcou o perfil | Reel de 10 a 20 s |
+| Sexta | **Novidades** ou **Dúvida de regra** | O que entrou no app na semana; sem novidade, uma interação de regra de `docs/rules/interacoes/`, montada no Sandbox | Carrossel curto |
 
-Primeiras datas: seg 14/12 (Meta da semana), qua 16/12 (Jogada da semana), sex 18/12 (Novidades).
+Primeiras datas: seg 25/01 (Meta da semana), qua 27/01 (Jogada da semana), sex 29/01 (Novidades).
 
-De 21/12 a 03/01, com as festas, caia para **2 publicações por semana** (segunda e quinta) e volte ao ritmo normal
-na segunda, 04/01.
+Dois stories que passam a ser de toda semana: o **desafio do dia** na segunda ("resolveu o de hoje?", com o
+resultado do app) e o repost de quem marcou o perfil numa jogada recortada.
+
+### Pacotes prontos sem data
+
+Estes pacotes não estão no calendário. Cada um ocupa uma semana no mesmo desenho (Reel na segunda, carrossel na
+quarta) e pode entrar depois de 22/01 ou no lugar de uma semana acima:
+
+| Pacote | Quando faz sentido |
+|---|---|
+| [`novos-modos/`](novos-modos): Selado, Pack Rush, Draft e Draft Cubo | Duas a três semanas antes de um pré-release, com os stories de treino no Selado |
+| [`amigos/`](amigos): amigos e convite para partidas | Logo antes da semana dos Bandos ou do Yonko, que dependem de chamar gente |
+| [`espectador/`](espectador): modo espectador | Na semana de um torneio com transmissão |
+| [`mihawk/`](mihawk): série com o cosplay | Quando os vídeos estiverem gravados; um episódio por semana, na sexta |
 
 ### Torneios
 
@@ -104,3 +159,6 @@ Complete com o que já tem dia certo; cada item vira publicação com uma semana
 | | Próximo Torneio da Tripulação | Sequência de torneio |
 | | Abertura da campanha na Apoia.se | `posts/09-projeto-de-fa.jpg` |
 | | Lançamento de coleção nova no app | Post de Novidades |
+| | Abertura da próxima liga | Semana dos Bandos |
+| | Yonko liberado para divulgação | Semana do Yonko |
+| | Próximo pré-release | Semana de `novos-modos/` e stories de treino no Selado |

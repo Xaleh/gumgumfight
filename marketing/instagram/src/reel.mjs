@@ -141,10 +141,10 @@ const TEAL = '#35c9b6';
 /** Amostra sem texto: um trecho da gravação cortado direto pelo ffmpeg (sem passar pelo navegador). */
 const sample = (file, start, dur) => ({ cut: { file: `modos-${file}.mp4`, start, dur } });
 /** Título em cima e o celular grande com um trecho da gravação. `link` põe o botão do link (stories). */
-function showcase({ dur, eyebrow, title, lead, file, start, link = false, color = TEAL }) {
+function showcase({ dur, eyebrow, title, lead, file, start, link = false, color = TEAL, prefix = 'modos', speed = 1 }) {
   return {
     dur,
-    clip: { file: `modos-${file}.mp4`, start, width: 720 },
+    clip: { file: `${prefix}-${file}.mp4`, start, width: 720, speed },
     cls: 'deep burst spin',
     html: `<div class="layer col center" style="padding:${link ? 262 : 238}px 60px 0;gap:14px">
       ${a('up', 0.04, `<div class="eyebrow" style="color:${color}">${eyebrow}</div>`)}
@@ -160,10 +160,10 @@ const story = (opts) => showcase({ ...opts, link: true });
 // ------------------------------------------------------------ modo espectador
 // Gravações da tela do computador (1920x1080) em src/clips/espectador-*.mp4.
 /** Título em cima e uma tela de computador com um trecho da gravação. `speed` acelera o trecho. */
-function desk({ dur, eyebrow, title, lead, file, start, speed = 1, chips = [] }) {
+function desk({ dur, eyebrow, title, lead, file, start, speed = 1, chips = [], prefix = 'espectador' }) {
   return {
     dur,
-    clip: { file: `espectador-${file}.mp4`, start, width: 1000, speed },
+    clip: { file: `${prefix}-${file}.mp4`, start, width: 1000, speed },
     cls: 'deep burst spin',
     html: `<div class="layer col center" style="padding:250px 40px 0;gap:14px">
       ${a('up', 0.04, `<div class="eyebrow">${eyebrow}</div>`)}
@@ -187,6 +187,10 @@ function mobileStill({ dur, eyebrow, title, lead, img, top = '0' }) {
     </div>`,
   };
 }
+
+const BLUE = '#6aa9ff';
+/** `showcase` com as gravações das funcionalidades (src/clips/func-*.mp4). */
+const fx = (opts) => showcase({ prefix: 'func', ...opts });
 
 const reels = {
   'reel-01-apresentacao': [
@@ -342,6 +346,81 @@ const reels = {
     desk({ dur: 4.2, eyebrow: 'Cartas', title: 'Toque <em>para ler</em>', lead: 'Qualquer carta à vista abre com o efeito.', file: 'mesa', start: 53.7 }),
     outro(3),
   ],
+  // Amigos: gravações em src/clips/amigos-*.mp4 (pedido do Jinbe, aceite e convite da Nami, Usopp recebendo).
+  'amigos/reels/reel-jogue-com-os-amigos': [
+    intro('Novidade no GumGum Fight', 'Jogue com<br>os <em>amigos</em>', 2.2),
+    showcase({ dur: 5.4, eyebrow: 'Passo 1', title: 'Digite o <em>código</em>', lead: 'Cada conta tem um código de amigo de 8 letras.', prefix: 'amigos', file: 'pedido', start: 2.6 }),
+    showcase({ dur: 4.2, eyebrow: 'Passo 2', title: 'Aceite <em>o pedido</em>', lead: 'Um toque e vocês são amigos.', prefix: 'amigos', file: 'convite', start: 2.4 }),
+    showcase({ dur: 4.6, eyebrow: 'Na lista', title: 'Quem está <em>online</em>', lead: 'Jogando, online ou offline, com foto e recompensa.', prefix: 'amigos', file: 'convite', start: 10.6 }),
+    showcase({ dur: 4.2, eyebrow: 'Passo 3', title: 'Convide <em>e escolha</em>', lead: 'Standard, Extra Grand Battle, All Blue ou Livre.', prefix: 'amigos', file: 'convite', start: 12.9 }),
+    showcase({ dur: 5, eyebrow: 'Do outro lado', title: 'Um toque <em>e jogo</em>', lead: 'O convite chega na hora. É tocar em Entrar.', prefix: 'amigos', file: 'recebe', start: 1.2 }),
+    outro(3),
+  ],
+  'amigos/reels/reel-convite-chegou': [
+    showcase({ dur: 6, eyebrow: 'Convite de amigo', title: 'Bora uma <em>partida?</em>', lead: 'Seu amigo chama, você toca em Entrar e a partida começa.', prefix: 'amigos', file: 'recebe', start: 0.8 }),
+    outro(3),
+  ],
+  'amigos/stories/story-convite': [story({ dur: 7, eyebrow: 'Amigos', title: 'Chama <em>a galera</em>', lead: 'Adicione pelo código e convide para uma partida.', prefix: 'amigos', file: 'convite', start: 11.4 })],
+  // Funcionalidades: gravações em src/clips/func-*.mp4 (desafio do dia, bandos, All Blue, Yonko, replay e sandbox).
+  'funcionalidades/desafio-do-dia/reels/reel-desafio-do-dia': [
+    intro('Desafio do dia', 'Um puzzle<br>por <em>dia</em>', 2.2),
+    fx({ dur: 4, eyebrow: 'Todo dia, à meia-noite', title: 'Leia <em>o enunciado</em>', lead: 'Ache o letal, ou sobreviva ao turno.', file: 'desafio', start: 5.7 }),
+    fx({ dur: 5, eyebrow: 'Você joga', title: 'Ache <em>a linha</em>', lead: 'Na mesa de verdade, carta por carta.', file: 'desafio', start: 10.6, speed: 2 }),
+    fx({ dur: 6, eyebrow: 'Um turno só', title: 'Feche <em>a conta</em>', lead: 'O oponente bloqueia e usa Counter.', file: 'desafio', start: 21.2, speed: 2 }),
+    fx({ dur: 4.2, eyebrow: 'Resolvido!', title: 'Entenda <em>por quê</em>', lead: 'Depois de resolver, o app explica a linha certa.', file: 'desafio', start: 34.3 }),
+    outro(3),
+  ],
+  'funcionalidades/desafio-do-dia/stories/story-desafio-do-dia': [fx({ link: true, dur: 7.5, eyebrow: 'Desafio do dia', title: 'Resolveu <em>o de hoje?</em>', lead: 'Um puzzle novo todo dia, sem login.', file: 'desafio', start: 21.2, speed: 1.6 })],
+
+  'funcionalidades/bandos/reels/reel-bandos': [
+    intro('Novidade no GumGum Fight', 'Monte o<br>seu <em>bando</em>', 2.2),
+    fx({ dur: 5.6, eyebrow: 'Crie', title: 'Nome, <em>emblema</em> e cor', lead: 'Quem cria vira o capitão.', file: 'bando-criar', start: 2.6 }),
+    fx({ dur: 3.2, eyebrow: 'Pronto', title: 'Você é o <em>capitão</em>', lead: 'Mande o código ou o link do convite.', file: 'bando-criar', start: 10.3 }),
+    fx({ dur: 6.4, eyebrow: 'Ou entre num', title: 'Ache o <em>seu bando</em>', lead: 'Pela lista, ou pelo convite do capitão.', file: 'bando-entrar', start: 0.6 }),
+    fx({ dur: 5.2, eyebrow: 'Na liga', title: 'Os pontos <em>somam</em>', lead: 'Cada membro pontua para o bando.', file: 'bando-liga', start: 0.3, speed: 1.3 }),
+    outro(3),
+  ],
+  'funcionalidades/bandos/stories/story-bandos': [fx({ link: true, dur: 7, eyebrow: 'Bandos', title: 'Monte o <em>seu bando</em>', lead: 'Junte os amigos e joguem pelo mesmo nome.', file: 'bando-criar', start: 3.4 })],
+
+  'funcionalidades/all-blue/reels/reel-all-blue': [
+    intro('Formato da comunidade', 'All<br><em>Blue</em>', 2.2),
+    fx({ dur: 3.6, eyebrow: 'O formato', title: 'Sem SR, <em>sem SEC</em>', lead: 'Só valem cartas C, UC, R e promo.', file: 'allblue', start: 0.5, color: BLUE }),
+    fx({ dur: 4.6, eyebrow: 'Decks prontos', title: 'Líder <em>livre</em>', lead: 'Seis decks para começar na hora.', file: 'allblue', start: 3.7, color: BLUE }),
+    fx({ dur: 4.6, eyebrow: 'No construtor', title: 'Filtro <em>All Blue</em>', lead: 'O catálogo mostra só as cartas que valem.', file: 'allblue-construtor', start: 0.8, color: BLUE }),
+    fx({ dur: 6, eyebrow: 'Para jogar', title: 'Bot, fila <em>e salas</em>', lead: 'Fila casual própria, sala privada, treino e torneios.', file: 'allblue', start: 28, speed: 1.4, color: BLUE }),
+    outro(3),
+  ],
+  'funcionalidades/all-blue/stories/story-all-blue': [fx({ link: true, dur: 7.5, eyebrow: 'Formato da comunidade', title: 'All <em>Blue</em>', lead: 'Só C, UC, R e promo. O Líder é livre.', file: 'allblue', start: 4.4, color: BLUE })],
+
+  'funcionalidades/yonko/reels/reel-yonko': [
+    intro('Todos contra todos', '<em>Yonko</em><br>mesa de 4', 2.2),
+    fx({ dur: 4.6, eyebrow: 'Mesa dos 4 Imperadores', title: 'Cada um <em>por si</em>', lead: 'O último de pé vence.', file: 'yonko-sala', start: 0.4 }),
+    desk({ dur: 7, eyebrow: 'Na mesa', title: 'Ataque em <em>qualquer mesa</em>', lead: 'Quatro capitães, cada um com o seu playmat.', prefix: 'func', file: 'yonko-mesa', start: 27.5, speed: 1.5 }),
+    desk({ dur: 6, eyebrow: 'Todos contra todos', title: 'Counter é de <em>quem apanha</em>', lead: 'Só quem foi atacado bloqueia e usa Counter.', prefix: 'func', file: 'yonko-mesa', start: 38.5, speed: 1.5 }),
+    fx({ dur: 5, eyebrow: 'Para jogar', title: 'Amigos <em>ou bots</em>', lead: 'Mesa online com código, ou contra três bots.', file: 'yonko-sala', start: 4.9 }),
+    outro(3),
+  ],
+  'funcionalidades/yonko/stories/story-yonko': [fx({ link: true, dur: 7, eyebrow: 'Novo modo', title: '<em>Yonko</em>', lead: 'Mesa de 4, cada um por si. O último de pé vence.', file: 'yonko-sala', start: 0.4 })],
+
+  'funcionalidades/replay/reels/reel-replay-e-recorte': [
+    intro('Replay', 'Reveja cada<br><em>jogada</em>', 2.2),
+    fx({ dur: 4.4, eyebrow: 'Replays', title: 'Abra <em>o arquivo</em>', lead: 'Toda partida vira um replay para baixar.', file: 'replay', start: 3.2 }),
+    fx({ dur: 6, eyebrow: 'Do seu jeito', title: 'Passo <em>a passo</em>', lead: 'De 0,25× a 8×, com os cliques de cada jogador.', file: 'replay', start: 9.5, speed: 1.6 }),
+    fx({ dur: 6, eyebrow: 'Trecho', title: 'Marque <em>início e fim</em>', lead: 'Escolha a jogada que você quer mostrar.', file: 'replay', start: 22.5, speed: 1.5 }),
+    fx({ dur: 6, eyebrow: 'Pronto', title: 'Vídeo <em>ou GIF</em>', lead: 'Vertical, do tamanho dos Reels e dos stories.', file: 'replay-gif', start: 0.4 }),
+    outro(3),
+  ],
+  'funcionalidades/replay/stories/story-recorte': [fx({ link: true, dur: 7.5, eyebrow: 'Replay', title: 'Recorte <em>a sua jogada</em>', lead: 'Vídeo ou GIF, direto do replay.', file: 'replay-gif', start: 0.4 })],
+
+  'funcionalidades/sandbox/reels/reel-sandbox': [
+    intro('Sandbox de regras', 'E se eu<br><em>tivesse…?</em>', 2.2),
+    fx({ dur: 3.6, eyebrow: 'Mesa livre', title: 'Monte <em>a situação</em>', lead: 'Líder, Personagens, mão, Vida e DON!!.', file: 'sandbox', start: 2 }),
+    fx({ dur: 4.4, eyebrow: 'Mesa de um replay', title: 'Escolha <em>o turno</em>', lead: 'A mesa volta para aquele momento da partida.', file: 'sandbox', start: 5.5 }),
+    fx({ dur: 5, eyebrow: 'No editor', title: 'Mexa <em>antes de jogar</em>', lead: 'Troque cartas, Vida e DON!! como quiser.', file: 'sandbox', start: 9.8, speed: 1.6 }),
+    fx({ dur: 7, eyebrow: 'Os dois lados', title: 'Rejogue <em>diferente</em>', lead: 'A mesa vira para quem tem de agir.', file: 'sandbox', start: 18.2, speed: 1.6 }),
+    outro(3),
+  ],
+  'funcionalidades/sandbox/stories/story-sandbox': [fx({ link: true, dur: 7.5, eyebrow: 'Sandbox de regras', title: 'Rejogue <em>aquele turno</em>', lead: 'Carregue o replay e jogue de novo, do seu jeito.', file: 'sandbox', start: 18.2, speed: 1.5 })],
 };
 
 
