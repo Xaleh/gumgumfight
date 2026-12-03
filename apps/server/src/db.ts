@@ -15,6 +15,7 @@ import { artId, baseCardId, imageOfOtherCard } from './optcgapi';
 import { migrateDeckVersions, recordDeckVersion } from './decks/versions';
 import { DB_PATH } from './paths';
 import { migrateSealed } from './sealed/store';
+import { migrateMetaPacks } from './meta/store';
 import { migrateMonitor } from './monitor/store';
 import { migrateCrews } from './crews/store';
 import { migrateLeagues } from './leagues/store';
@@ -173,6 +174,7 @@ function migrate(db: DB) {
   migrateTutorial(db);
   migrateDaily(db);
   migrateSealed(db);
+  migrateMetaPacks(db);
   migratePartners(db);
   migrateEngineTexts(db);
   migrateCardGaps(db);

@@ -1,0 +1,148 @@
+# Plano: rotina do meta (guias e Bot do Time atualizados toda semana)
+
+> Status: **fase 1 implementada** (o pacote semanal no servidor). As fases 2 a 4 estão desenhadas aqui e ainda não
+> existem. Itens do [roadmap](roadmap.md): D13 (rotina) e D14 (seção Sala do Tempo).
+
+## 1. O problema
+
+A cada coleção (e a cada semana) o meta muda. Para o Time treinar contra o que se joga de verdade, cada Líder do meta
+precisa de três coisas em `data/decks/meta/`: o **guia** (`<id>.md`), a **lista** (`<id>.json`) e o **perfil do bot**
+(`<id>.profile.json`). No piloto (Law e Xebec) isso foi feito à mão, um Líder por vez: baixar os replays, rodar os
+scripts do dossiê, calcular a lista média, escrever o guia, esperar a revisão, escrever o perfil, medir no auto-jogo.
+É trabalho demais para repetir toda semana para 8 Líderes.
+
+## 2. O desenho
+
+Três atores, cada um com a sua parte:
+
+| Quem | Quando | O que faz |
+|---|---|---|
+| **Servidor** | Na madrugada depois do semanal (padrão: terça, 01h de Brasília) | Monta o **pacote do meta**: escolhe os Líderes, refaz os replays e entrega, por Líder, o dossiê das decisões, a lista média, os confrontos e a composição de Counter. Fica no banco. |
+| **Sessão agendada do Claude Code** | Toda noite, 02h de Brasília | Baixa o pacote novo e escreve os **rascunhos dos guias** num PR. Nas outras noites, olha os guias que o dono revisou e faz a lista, o perfil e a medição, em outro PR. Usa a assinatura do Claude: não há conta de API. |
+| **Dono do projeto (Dev)** | Quando quiser | Aprova os PRs e **revisa cada guia no app**: responde os pontos a conferir e marca como revisado. |
+
+O ciclo de um guia:
+
+```
+pacote (servidor) → rascunho do guia (sessão, PR) → "não revisado" no app (só o Dev vê)
+   → o Dev responde os pontos e marca "revisado" → na noite seguinte: lista + perfil + medição (sessão, PR)
+   → publicado para o Time
+```
+
+Regra que vem do piloto e continua valendo: **a lista e o perfil do bot só são mexidos depois que o guia foi
+revisado**. Antes disso, o deck do meta pode existir só com a lista média (o bot joga com os pesos do `hard`).
+
+### Quais Líderes entram
+
+- **Houve torneio na semana** (Standard, público, encerrado nos últimos 7 dias): os Líderes do **top 8** de cada
+  torneio. O dossiê usa todas as partidas gravadas desses torneios com o Líder.
+- **Não houve torneio**: o **meta semanal**: os 8 Líderes mais jogados e os 8 mais vitoriosos (com um mínimo de
+  partidas: 1% do total, e nunca menos de 10). A fonte é a fila semanal do Standard no TCG Matchmaking (a de 1 bilhão
+  ou mais, se existir); sem ela, as partidas do próprio site nos últimos 7 dias. O dossiê usa as partidas de torneio e
+  da ranqueada do site com o Líder nos últimos 30 dias (até 40 por Líder).
+
+## 3. Fase 1: o pacote do meta (implementada)
+
+Código em `apps/server/src/meta/`:
+
+| Arquivo | O que tem |
+|---|---|
+| `pack.ts` | `buildMetaPack(db, opções)`: escolhe os Líderes e monta o pacote. Só lê o banco. |
+| `dossier.ts` | `buildDossier`: o texto do dossiê de um Líder a partir das decisões do extrator (`decisions/extract.ts`). |
+| `lists.ts` | `averageList` (lista média) e `counterMix` (composição de Counter). |
+| `store.ts` | Tabela `meta_packs`: grava, lista e lê. Guarda os últimos 12 pacotes. |
+| `schedule.ts` | A agenda (`scheduleMetaPack`) e o gerador (`metaPackRunner`), que roda o CLI num processo à parte. |
+| `routes.ts` | `/api/meta-pack`: listar, ler e mandar gerar. |
+| `../meta-pack-cli.ts` | `npm run meta:pack -w @gumgum/server`: o que o processo à parte roda; também serve à mão. |
+
+### O que o pacote traz (`MetaPack`)
+
+- `id` (o dia local da execução, `AAAA-MM-DD`), `createdAt`, `source` (`tournaments` ou `meta`) e a janela.
+- `tournaments[]`: os torneios da semana, com inscritos e o top 8 (colocação, Líder, vitórias e derrotas).
+- `meta`: sem torneio, as duas listas (mais jogados, mais vitoriosos) e de onde vieram.
+- `leaders[]`, um por Líder:
+  - `reasons`: por que entrou ("top 8 do Semanal (#2)", "3º mais jogado (412 partidas)").
+  - `sample`: quantas partidas, jogos, vitórias e decisões há na amostra, e quantos replays falharam.
+  - `dossier`: o texto do dossiê. Seções: jogadores (só colocação e placar), listas, matchups na amostra, quem
+    começa, mulligan, curva por DON!!, ataques por Vida do oponente, ativações, defesa do Líder (Counter e bloqueio
+    por Vida e por margem), carta da Vida (Trigger), confirmações e escolhas de alvo.
+  - `list`: a lista média (as 50 cópias de mais peso; cada lista pesa pelas vitórias; no empate vale a lista de
+    melhor colocação num torneio de 20 ou mais), as cartas que ficaram de fora e de onde saiu (`tournaments`: listas
+    dos torneios dos últimos 60 dias; `ranked`: listas da ranqueada; `none`).
+  - `matchups`: os confrontos do Líder na fila semanal do TCG Matchmaking.
+  - `deck`: o deck do meta que já existe para o Líder (id, se tem guia e perfil), ou null.
+- `counters`: por Líder com lista de torneio, a fração do deck que serve de Counter e, dela, a de 2000 ou mais
+  (os campos `counterCard` e `counterBig` do matchup no perfil do bot).
+- `cards`: nome, categoria, custo, poder e Counter das cartas citadas.
+
+O pacote **não leva nome nem conta de jogador**: só a colocação no torneio.
+
+### Agenda
+
+- `META_PACK_WEEKDAY` (0 = domingo … 6 = sábado; padrão `2`, terça), `META_PACK_HOUR` (padrão `1`) e `META_PACK_TZ`
+  (padrão `America/Sao_Paulo`). O semanal é na noite de segunda: 01h de terça é "à 1h depois do torneio".
+- O servidor confere a cada 10 minutos. A janela dura 5 horas (um servidor reiniciado às 03h ainda gera).
+- Se um torneio público do Standard ainda está em andamento, a rotina **espera ele encerrar**; na última hora da
+  janela, gera com o que há.
+- Uma tentativa por dia; se o pacote do dia já existe (o Dev gerou à mão), não gera outro.
+- A geração roda num **processo à parte** (refazer os replays custa CPU e o servidor tem partidas em andamento).
+- `META_PACK=off` desliga a agenda (o botão do Dev e o CLI continuam).
+
+### Rotas
+
+| Método | Rota | Quem |
+|---|---|---|
+| GET | `/api/meta-pack` | Dev ou senha do pacote |
+| GET | `/api/meta-pack/:id` (`latest` ou `AAAA-MM-DD`) | Dev ou senha do pacote |
+| POST | `/api/meta-pack/run` | Dev |
+
+A **senha do pacote** é o `META_PACK_TOKEN` (24 caracteres ou mais; segredo, só no `deploy.env`), enviada no header
+`X-Meta-Pack-Token`. É como a sessão agendada baixa o pacote sem ter uma conta. A senha só lê. O header é próprio
+porque `Authorization: Bearer` é dos tokens de parceiro, que não leem estas rotas.
+
+## 4. Fase 2: revisão do guia no app (a fazer)
+
+- Cada guia ganha um **estado**: `rascunho` (acabou de chegar, só o Dev vê), `revisado` (o Dev respondeu e marcou;
+  a sessão ainda não aplicou) e `publicado` (o Time vê).
+- O rascunho vem com os **pontos a conferir** (as perguntas que o guia faz ao dono: o que a amostra não respondeu,
+  onde os jogadores do torneio divergem do que parece certo). Ficam num arquivo ao lado do guia
+  (`<id>.review.json`), que entra pelo PR da sessão.
+- No app, o Dev lê o guia, **responde cada ponto** (texto livre) e marca como revisado. As respostas ficam no banco.
+- Uma rota com a senha do pacote entrega à sessão os guias revisados e as respostas.
+- O guia do Xebec, que está à espera da revisão, é o primeiro a passar por esse fluxo.
+
+## 5. Fase 3: a sessão agendada (a fazer)
+
+- Um documento de procedimento no repositório, que a sessão lê ao começar (ela começa do zero toda noite):
+  1. Baixar a lista de pacotes. Para cada pacote ainda sem rascunhos no repositório: escrever o guia de cada Líder
+     (no formato do guia do Law), os pontos a conferir e a lista média; abrir **um PR** com todos.
+  2. Baixar os guias revisados. Para cada um: aplicar as respostas ao guia, escrever a lista e o perfil do bot, medir
+     no auto-jogo contra a versão anterior, marcar como publicado; abrir **um PR**.
+  3. Sem nada a fazer, encerrar sem abrir PR.
+- O script de auto-jogo usado no piloto (deck A com perfil x deck B, N partidas, por semente) entra no repositório
+  para a medição ser a mesma toda semana.
+- A tarefa agendada (todo dia, 02h de Brasília) e a senha do pacote no ambiente da sessão.
+- O merge continua com o dono do projeto: a sessão só abre o PR.
+
+## 6. Fase 4: a seção "Sala do Tempo" (a fazer)
+
+O menu "Bot do Time" vira **"Sala do Tempo"**, a casa do treino do Time:
+
+- Só entra quem tem o perfil Time, e **só o Dev** dá ou tira esse perfil.
+- **Jogar contra o Bot do Time** sai da tela principal e vem para cá.
+- **Torneio expresso**: contra bots do Time com os decks do meta do momento. O jogador escolhe só o número de
+  rodadas; o resto é automático, como num torneio de verdade. A Sala do Tempo de hoje (torneio simulado) sai da
+  seção de torneios e vem para cá.
+- **Guias**: um cartão por deck, que abre o guia com apresentação visual (cartas, curva, confrontos), e não só texto.
+- **Botões do Dev**: gerar o pacote, ver o estado da rotina, revisar os guias.
+- Visual: uma sala branca e vazia, a perder de vista, com arte original (nada de material da Toei ou da Bandai além
+  das imagens das cartas).
+
+## 7. Limites conhecidos
+
+- O dossiê depende de replays gravados: torneio sem partidas gravadas dá um dossiê vazio para o Líder (a lista média
+  e os confrontos continuam valendo).
+- Amostra de um torneio é pequena. O guia tem que dizer isso, como os do piloto dizem.
+- O extrator ainda não grava as cartas da mão no mulligan (só a faixa de custo), o efeito que originou cada escolha
+  de alvo, nem a carta que saiu da Vida ([roadmap](roadmap.md), D6).
+- Quanto a sessão agendada consome da assinatura por noite só se sabe medindo nas primeiras execuções.

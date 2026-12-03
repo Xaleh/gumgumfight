@@ -17,6 +17,7 @@
     "decisions": "tsx src/decisions-cli.ts",
     "decisions:tune": "tsx src/decisions-tune-cli.ts",
     "bot:agent": "tsx src/bot-agent-cli.ts",
+    "meta:pack": "tsx src/meta-pack-cli.ts",
     "daily:analyze": "tsx src/daily/analyze-cli.ts"
   },
   "dependencies": {
