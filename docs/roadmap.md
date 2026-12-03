@@ -304,8 +304,9 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Xebec é o primeiro rascunho.
   Fase 3, a parte do repositório: o procedimento da sessão agendada
   ([`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md)), o registro do que ela já fez e a medição no auto-jogo como
-  comando (`npm run meta:bench -w @gumgum/server`). Falta ligar: a senha do pacote no servidor e no ambiente da
-  sessão, a tarefa agendada e a conferência da primeira execução.
+  comando (`npm run meta:bench -w @gumgum/server`). No mesmo dia, depois do merge: a senha do pacote no servidor e no
+  ambiente da sessão e a tarefa agendada (todo dia, 02h de Brasília). Falta conferir a primeira execução com um
+  pacote de verdade.
   *Feito em:* —
 
 - [ ] **D14. Seção "Sala do Tempo" do Time** 🧱

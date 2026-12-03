@@ -1004,12 +1004,12 @@ rascunho à espera.
 [--profile none] [--games 80] [--ms 100] [--seed 100] [--cards cartas.json]`. Bot contra bot no nível Time, cada
 semente jogada com cada lado começando; a mesma série com e sem o perfil (`--profile none`) diz se o perfil ajudou.
 
-**Sessão agendada** (ainda não ligada): toda noite, uma sessão do Claude Code segue
+**Sessão agendada** (ligada em 03/12/2026): toda noite, às 02h de Brasília, uma sessão do Claude Code segue
 [`docs/rotina-do-meta-sessao.md`](docs/rotina-do-meta-sessao.md): transforma o pacote novo em rascunhos de guia e os
 guias revisados em guia final, lista e perfil do bot, sempre por PR. O que ela já fez fica em
 [`docs/rotina-do-meta-registro.md`](docs/rotina-do-meta-registro.md).
 
-O desenho inteiro, com o que falta (ligar a sessão agendada e a seção "Sala do Tempo" do Time), está em
+O desenho inteiro, com o que falta (a seção "Sala do Tempo" do Time), está em
 [`docs/plano-rotina-do-meta.md`](docs/plano-rotina-do-meta.md).
 
 ## Sala do Tempo
