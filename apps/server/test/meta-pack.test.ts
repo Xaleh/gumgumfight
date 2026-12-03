@@ -10,6 +10,7 @@ import { buildApp } from '../src/app';
 import { createSession, setUserRole, upsertGoogleUser } from '../src/auth/store';
 import { metaPackOptions } from '../src/config';
 import { openDb } from '../src/db';
+import { benchLine, runBench } from '../src/meta/bench';
 import { averageList, counterMix } from '../src/meta/lists';
 import { buildMetaPack, pickMeta } from '../src/meta/pack';
 import { GuideDrafts, parseDraft } from '../src/meta/reviews';
@@ -383,5 +384,19 @@ describe('revisão dos guias', () => {
     writeFileSync(join(dir, 'op14-law.json'), JSON.stringify(draft('2026-12-15')));
     expect((await app.inject({ url: '/api/meta-guides', headers: asDev })).json().guides).toMatchObject([{ round: '2026-12-15', status: 'draft', answers: {}, notes: null, reviewedAt: null }]);
     expect((await put(asDev, { answers: { lista: 'Agora sai.' } })).json()).toMatchObject({ round: '2026-12-15', status: 'draft', answers: { lista: 'Agora sai.' } });
+  });
+});
+
+describe('medição no auto-jogo', () => {
+  it('cada semente é jogada com cada lado começando, e a mesma série dá o mesmo resultado', async () => {
+    const { app } = setup();
+    const { decks, cards } = await decksAndCards(app, ['st01-luffy', 'st02-kid']);
+    const run = () => runBench({ cards, deckA: decks[0], deckB: decks[1], games: 4, ms: 5, seed: 7, level: 'easy' });
+    const r = run();
+    expect(r).toMatchObject({ games: 4, firstA: 2, unfinished: 0 });
+    expect(r.winsA + r.winsB).toBe(4);
+    expect(r.mulliganChoicesA).toBe(4);
+    expect(run()).toEqual(r);
+    expect(benchLine(r)).toMatch(new RegExp(`^A ${r.winsA} x ${r.winsB} B em 4 partidas \\| A começando ${r.firstAWins}/2, em segundo ${r.winsA - r.firstAWins}/2 \\| mulligan de A ${r.mulligansA}/4`));
   });
 });

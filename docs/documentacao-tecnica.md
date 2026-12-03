@@ -166,8 +166,9 @@ gumgumfight/
 │   │                            CLIs decisions-cli.ts e decisions-tune-cli.ts (npm run decisions, decisions:tune)
 │   ├── src/meta/                rotina do meta: pack.ts (pacote semanal), dossier.ts (dossiê por Líder), lists.ts (lista média,
 │   │                            Counter), store.ts (meta_packs), schedule.ts (agenda e processo à parte), reviews.ts
-│   │                            (rascunhos de guia em data/decks/meta/drafts e a revisão do Dev, guide_reviews), routes.ts;
-│   │                            CLI meta-pack-cli.ts (npm run meta:pack)
+│   │                            (rascunhos de guia em data/decks/meta/drafts e a revisão do Dev, guide_reviews), routes.ts,
+│   │                            bench.ts (medição no auto-jogo); CLIs meta-pack-cli.ts e meta-bench-cli.ts (npm run
+│   │                            meta:pack, meta:bench)
 │   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), hands-delay.ts (atraso de quem vê as mãos)
 │   ├── src/stats/               catalog.ts (tiers, Elo), derive.ts (refaz replay), store.ts (SQL), routes.ts,
 │   │                            global.ts e global-routes.ts (meta global: TCG Matchmaking pela OPTCG Logpose API)
@@ -2732,6 +2733,7 @@ npm run cards:import -- --images-from ./promos-cn --images-lang cn   # subir ima
 npm run db:seed                            # reaplicar decks prontos / cartas provisórias / traduções
 npm run oauth:client -- add sweetapp "sweetapp" --redirect https://… [--scopes "…"] [--webhook https://…]  # cliente OAuth (parceiros)
 npm run meta:pack -w @gumgum/server -- --dry --out pacote.json   # pacote do meta (rotina semanal) sem gravar no banco
+npm run meta:bench -w @gumgum/server -- --deck op14-law --vs op17-xebec --games 80   # um deck do meta no auto-jogo (com --profile none: sem o perfil)
 npm run translations:check -w @gumgum/server
 npm run cards:check-official -w @gumgum/server
 npm run simulate -w @gumgum/engine -- 500  # N partidas bot x bot (bot heurístico)

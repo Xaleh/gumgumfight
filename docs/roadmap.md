@@ -300,7 +300,11 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   03/12/2026: fase 2. O rascunho do guia fica em `data/decks/meta/drafts/` (texto e pontos a conferir), fora da vista
   do Time; o Dev responde os pontos e marca como revisado no bloco "Rotina do meta" da tela "Bot do Time" (tabela
   `guide_reviews`, rotas `/api/meta-guides`), que também mostra o último pacote e o botão de gerar agora. O guia do
-  Xebec é o primeiro rascunho. Falta a fase 3 (a sessão agendada).
+  Xebec é o primeiro rascunho.
+  03/12/2026: fase 3, a parte do repositório. O procedimento da sessão agendada
+  ([`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md)), o registro do que ela já fez e a medição no auto-jogo como
+  comando (`npm run meta:bench -w @gumgum/server`). Falta ligar: a senha do pacote no servidor e no ambiente da
+  sessão, a tarefa agendada e a conferência da primeira execução.
   *Feito em:* —
 
 - [ ] **D14. Seção "Sala do Tempo" do Time** 🧱

@@ -149,19 +149,36 @@ rascunho, os pontos, as respostas e as observações.
 O guia do Xebec, que esperava a revisão, é o primeiro rascunho: foi de `op17-xebec.md` para `drafts/`, com os seis
 pontos a conferir que estavam no fim do texto.
 
-## 5. Fase 3: a sessão agendada (a fazer)
+## 5. Fase 3: a sessão agendada (em andamento)
 
-- Um documento de procedimento no repositório, que a sessão lê ao começar (ela começa do zero toda noite):
-  1. Baixar a lista de pacotes. Para cada pacote ainda sem rascunhos no repositório: escrever o guia de cada Líder
-     (no formato do guia do Law) e os pontos a conferir, em `data/decks/meta/drafts/`; abrir **um PR** com todos.
-  2. Baixar os guias revisados (`GET /api/meta-guides?status=reviewed`). Para cada um: aplicar as respostas ao
-     guia, escrever a lista e o perfil do bot, medir no auto-jogo contra a versão anterior, mover o guia de `drafts/`
-     para a pasta dos decks do meta (é isso que o publica); abrir **um PR**.
-  3. Sem nada a fazer, encerrar sem abrir PR.
-- O script de auto-jogo usado no piloto (deck A com perfil x deck B, N partidas, por semente) entra no repositório
-  para a medição ser a mesma toda semana.
-- A tarefa agendada (todo dia, 02h de Brasília) e a senha do pacote no ambiente da sessão.
-- O merge continua com o dono do projeto: a sessão só abre o PR.
+O que já está no repositório:
+
+- [`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md): o **procedimento** que a sessão lê ao começar (ela começa
+  do zero toda noite). Parte A: o pacote novo vira rascunhos de guia (com os pontos a conferir) num PR. Parte B: os
+  guias revisados viram guia final, lista e perfil do bot, com a medição, em outro PR. Sem nada a fazer, a sessão
+  encerra sem abrir PR.
+- [`rotina-do-meta-registro.md`](rotina-do-meta-registro.md): o **registro** do que a sessão já fez. É por ele (e
+  pelos PRs abertos) que a sessão da noite seguinte sabe quais pacotes já foram tratados.
+- A **medição no auto-jogo** (`apps/server/src/meta/bench.ts`): o script do piloto virou comando.
+
+  ```bash
+  npm run meta:bench -w @gumgum/server -- --deck op14-law --vs op17-xebec --games 80 --ms 100 --seed 100
+  ```
+
+  Bot contra bot no nível Time, cada semente jogada com cada lado começando. `--profile none` roda o deck sem o
+  perfil: a mesma série com e sem o perfil, nas mesmas sementes, é a medida de um perfil novo. `--cards` aceita a
+  lista de cartas baixada do site (`GET /api/cards`), para rodar sem o banco. Cerca de 9 segundos por partida a
+  100 ms por decisão.
+
+O que falta, e depende do servidor com as fases 1 e 2 no ar:
+
+- A senha do pacote no servidor (`META_PACK_TOKEN` no `deploy.env`) e no ambiente da sessão (o proxy a coloca no
+  header `X-Meta-Pack-Token` dos pedidos ao site).
+- A **tarefa agendada**: todo dia, 02h de Brasília, uma sessão nova com este repositório e o pedido "siga
+  `docs/rotina-do-meta-sessao.md`".
+- Conferir a primeira execução de ponta a ponta e medir quanto ela consome.
+
+O merge continua com o dono do projeto: a sessão só abre o PR.
 
 ## 6. Fase 4: a seção "Sala do Tempo" (a fazer)
 
