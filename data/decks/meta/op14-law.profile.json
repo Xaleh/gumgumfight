@@ -12,7 +12,7 @@
     { "don": 9, "play": ["OP14-009", "EB05-001"], "note": "Law de 9 (Rush): ataca, troca o poder com um Personagem de pé pelo Líder e ataca de novo a 10000" },
     { "don": 10, "play": ["OP14-009", "OP17-005", "EB05-001"], "note": "Law de 9, ou o Newgate de 10 para o Líder atravessar o turno do oponente com 8000" }
   ],
-  "mulligan": { "keep": ["EB05-001"], "needKeep": true },
+  "mulligan": { "keep": ["EB05-001", "OP14-013", "OP14-019"], "needKeep": true },
   "roles": {
     "EB05-001": "engine",
     "OP14-013": "engine",

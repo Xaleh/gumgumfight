@@ -282,12 +282,18 @@ describe('perfil do Law (data/decks/meta/op14-law): o guia revisado no bot', () 
     expect(lawDeck.cards.reduce((n, c) => n + c.count, 0)).toBe(50);
   });
 
-  it('mulligan: só a Bonney de 5 segura a mão; ganhou a escolha, começa', () => {
+  it('mulligan: a Bonney de 5 ou um buscador dela segura a mão; ganhou a escolha, começa', () => {
     const defs = (s: GameState) => (uid: string) => cardDef(s, uid);
-    // Curva boa sem a Bonney (Luffy, Hawkins, Urouge, Kid, Law): a regra padrão segura, o guia troca.
-    const without = lawTurn4(['OP14-013', 'OP14-010', 'OP14-002', 'OP14-014', 'OP14-009']);
+    // Curva boa sem a Bonney e sem buscador (Hawkins, Cavendish, Urouge, Kid, Law): a regra padrão segura, o guia troca.
+    const without = lawTurn4(['OP14-010', 'OP14-004', 'OP14-002', 'OP14-014', 'OP14-009']);
     expect(keepHand(without, 0, undefined, defs(without))).toBe(true);
     expect(keepHand(without, 0, lawProfile, defs(without))).toBe(false);
+    // O buscador (Luffy de 1, ou o evento I Have a Plan) com cartas caras: a regra padrão troca, o guia segura.
+    for (const searcher of ['OP14-013', 'OP14-019']) {
+      const withSearcher = lawTurn4([searcher, 'OP14-009', 'OP14-015', 'OP17-005', 'OP14-007']);
+      expect(keepHand(withSearcher, 0, undefined, defs(withSearcher))).toBe(false);
+      expect(keepHand(withSearcher, 0, lawProfile, defs(withSearcher))).toBe(true);
+    }
     // A Bonney com cartas caras: a regra padrão troca, o guia segura.
     const withBonney = lawTurn4(['EB05-001', 'OP14-009', 'OP14-015', 'OP17-005', 'OP14-007']);
     expect(keepHand(withBonney, 0, undefined, defs(withBonney))).toBe(false);

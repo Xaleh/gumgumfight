@@ -68,9 +68,10 @@ campeão, em 3 dos 5).
 - Manter mão que chega na Bonney de 5 no turno de 5 DON!!: a própria Bonney, ou um buscador (Luffy de 1, que
   pegou a Bonney em 9 de 20 buscas; o evento I Have a Plan) mais uma jogada de 2 ou 3.
 - Trocar mão só de cartas caras, ou só de Personagens de 1 e 2 sem buscador.
-- **No bot**: o perfil só segura a mão com a Bonney de 5 (`mulligan.needKeep`). Com 4 cópias em 50 cartas, 35% das
-  mãos iniciais têm a Bonney, e os 14 mulligans em 20 jogos (70%) batem com "trocar toda mão sem ela". Das 5 mãos
-  sem nenhuma carta de custo 5 ou mais, 4 foram trocadas.
+- **No bot**: o perfil segura a mão que tem a Bonney de 5 ou um buscador dela, o Luffy de 1 ou o I Have a Plan
+  (`mulligan.keep` com `needKeep`), e troca as outras. São 12 cópias em 50 cartas: 76% das mãos iniciais ficam
+  (35% têm a própria Bonney). É mais do que os jogadores do torneio seguraram (6 de 20 jogos, 30%); o perfil não
+  exige a jogada de 2 ou 3 junto do buscador.
 
 ## Curva (por DON!! do turno)
 
@@ -205,7 +206,8 @@ Como jogar cada um (conferido na revisão):
 
 Respostas do dono do projeto em 03/12/2026 aos pontos deixados em aberto no rascunho:
 
-1. **Mulligan**: o critério é este mesmo, ir atrás da Bonney de 5, a chave do deck.
+1. **Mulligan**: o critério é este mesmo, ir atrás da Bonney de 5, a chave do deck. No bot, a mão com um buscador
+   (Luffy de 1 ou I Have a Plan) também pode ficar.
 2. **Descarte**: a regra do Lucky.Roux está certa. A troca defensiva do Law de 9 (descartar 2) só em situação
    crítica de derrota, descartando cartas sem Counter ou que não ajudam a vencer no turno seguinte.
 3. **Matchups**: as notas de como jogar cada confronto estão corretas.
