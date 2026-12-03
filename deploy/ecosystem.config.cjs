@@ -103,6 +103,14 @@ module.exports = {
         REPLAY_EMBED_ORIGINS: env.REPLAY_EMBED_ORIGINS || '',
         // Segredo dos links de replay (vazio = gerado na primeira vez e guardado no banco).
         REPLAY_LINK_SECRET: env.REPLAY_LINK_SECRET || '',
+        // Rotina do meta: off desliga o pacote semanal; dia (0 = domingo), hora e fuso (vazio = segunda, 01h,
+        // America/Sao_Paulo); e a senha com que a sessão agendada lê o pacote (segredo, 24 caracteres ou mais).
+        // Lida daqui, e não do shell do deploy, para a senha valer como está escrita (com $, # ou outros símbolos).
+        META_PACK: env.META_PACK || '',
+        META_PACK_WEEKDAY: env.META_PACK_WEEKDAY || '',
+        META_PACK_HOUR: env.META_PACK_HOUR || '',
+        META_PACK_TZ: env.META_PACK_TZ || '',
+        META_PACK_TOKEN: env.META_PACK_TOKEN || '',
       },
     },
   ],

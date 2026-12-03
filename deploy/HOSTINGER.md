@@ -217,7 +217,7 @@ ls ~/backups                          # gumgum-1.db … gumgum-7.db (um por dia 
 Como root: `sudo -u gumgum pm2 logs gumgumfight`. Banco: `/home/gumgum/apps/gumgumfight/shared/gumgum.db`
 (para restaurar um backup: `pm2 stop gumgumfight`, copie o arquivo por cima, `pm2 start gumgumfight`).
 
-Mudar opções do app (`CARD_IMAGES`, `ONLINE_BOT_ROOMS`): edite `shared/deploy.env` e rode
+Mudar opções do app (`CARD_IMAGES`, `ONLINE_BOT_ROOMS`, `META_PACK_TOKEN`): edite `shared/deploy.env` e rode
 `pm2 startOrReload ~/apps/gumgumfight/current/deploy/ecosystem.config.cjs --update-env`.
 
 Imagens das cartas pelo mesmo domínio (`/card-img/`, usadas pelo kit de divulgação dos torneios): o bootstrap
