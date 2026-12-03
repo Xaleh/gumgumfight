@@ -1,6 +1,6 @@
 // Desenho de um quadro do trecho do replay (vídeo e GIF) em canvas vertical (1080 × 1920),
 // com a identidade do GumGum: o oponente em cima, o jogador de baixo embaixo, a batalha
-// marcada e a carta em destaque ampliada no meio, como na tela de transmissão.
+// marcada e a carta em destaque ampliada no meio.
 //
 // O quadro (`ClipFrame`, do motor) só tem o que um espectador vê: mão, deck e Vida virada
 // aparecem como quantidade ou verso. As imagens das cartas chegam pelo mesmo domínio

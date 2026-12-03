@@ -52,7 +52,8 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `DATA_DIR`      | `data`                        | Decks prontos, cartas provisórias e traduções |
 | `CARD_IMAGES`   | `on`                          | `off` desliga as imagens oficiais das cartas |
 | `CARD_API_BASE` | `https://optcgapi.com/api`    | API usada pelo importador                   |
-| `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `cardkaizoku,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
+| `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `punkrecords,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
+| `PUNK_RECORDS_BASE`, `PUNK_RECORDS_LANG` | repositório no GitHub, `english` | Espelho e idioma do Punk Records (`english-asia`, `japanese`, `chinese-taiwan`…; veja [Cadeia de fontes](#cadeia-de-fontes)) |
 | `SPOILER_SOURCES` | `optcgleaks`                | Fontes dos spoilers, em ordem de prioridade (ex.: `cardkaizoku,optcgleaks`) |
 | `CARD_CDN_URL`  | (vazio)                       | Endereço público da CDN própria das imagens (ex.: `https://cards.gumgumfight.cloud`); vazio = imagens direto das fontes (veja [CDN própria](#cdn-própria-das-imagens-cloudflare-r2)) |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | (vazio) | Conta (o Account ID ou o endpoint S3 inteiro), bucket e token do Cloudflare R2 da CDN (segredos: só no `deploy.env`) |
@@ -70,6 +71,7 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `ADMIN_EMAILS`  | (vazio)                       | E-mails (separados por vírgula) das contas Google que viram Admin ao entrar (um Dev continua Dev) |
 | `ONLINE_BOT_ROOMS` | `on`                       | Transmitir o treino contra o bot (o servidor joga pelo bot; exige login); `off` desliga |
 | `ONLINE_MAX_ROOMS` | `400`                      | Salas online ativas ao mesmo tempo no servidor (acima disso, 503); cada sala custa memória e CPU |
+| `TOURNAMENT_IDLE_SECONDS` | `300`               | Partidas de torneio: segundos sem o jogador mexer em nada na própria vez até contar como ausente (o Judge e o organizador são chamados); `off` desliga |
 | `ONLINE_MAX_BOT_ROOMS` | `100`                  | Treinos contra o bot transmitidos ao mesmo tempo (o servidor joga pelo bot); acima disso o treino roda no navegador |
 | `PUSH`          | `on`                          | Notificações no celular (Web Push); `off` desliga e some a opção nas configurações |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | (gerado) | Par de chaves das notificações (base64url). Sem elas, o servidor gera um na primeira vez e guarda no banco |
@@ -182,13 +184,10 @@ pm2 restart gumgumfight     # reiniciar
   em até 2 min) e o pico. O histórico por hora fica 30 dias no banco e sobrevive aos deploys.
 - **Teste:** os botões **Forçar erro no servidor** e **Forçar erro no navegador** geram um erro de verdade em cada
   lado; ele aparece na lista marcado como *teste*.
-- **Site fora do ar:** o workflow **Site no ar** (`.github/workflows/uptime.yml`) confere `https://gumgumfight.app/api/health`
-  de fora da VPS a cada 5 min. Três falhas seguidas abrem a issue **"Site fora do ar"** (rótulo `site-fora-do-ar`,
-  atribuída ao dono do repositório: o GitHub avisa por e-mail e no app) e, se o secret `ALERT_WEBHOOK_URL` existir
-  (webhook do Discord ou do Slack, ou um tópico do ntfy.sh para notificação no celular), avisam lá também. Quando o
-  site volta, o workflow comenta quanto tempo ficou fora e fecha a issue. Para **simular uma queda**: Actions →
-  "Site no ar" → *Run workflow* com uma URL que falhe (ex.: `https://gumgumfight.app/api/simula-queda`); a issue sai
-  como "(simulação)" e a próxima conferência normal a fecha. `UPTIME_URL` (Variables) troca o endereço conferido.
+- **Site fora do ar:** o monitor **"GumGum Fight (site)"** no **UptimeRobot** (serviço externo, plano gratuito)
+  confere `https://gumgumfight.app/api/health` de fora da VPS a cada 5 min e avisa da queda, e da volta, por e-mail
+  ao dono da conta. A configuração fica na conta do UptimeRobot: nada dela está neste repositório. O GitHub Actions
+  não serve para isso: o agendamento de 5 min de um workflow rodava só 2 ou 3 vezes por dia.
 
 Para importar mais coleções, use `import-cards.mjs` do release atual com o `DB_PATH` do banco compartilhado
 (para `--spoilers`, informe também `DATA_DIR=<release>/data`; o app no pm2 já recebe essa variável);
@@ -201,8 +200,9 @@ Na barra do topo (ou no menu ☰, no celular), **Montar decks** abre o construto
 1. **Novo deck** → escolha o Líder (o catálogo mostra só Líderes até você escolher um). Os decks salvos (seus,
    da comunidade e prontos) ficam no menu suspenso do cabeçalho, com busca por nome ou Líder.
 2. Clique nas cartas para adicionar e use o botão direito (ou os botões −/+ na lista) para remover. Por padrão
-   aparecem só cartas com a cor do Líder. Dá para filtrar por nome/texto, cor, tipo, custo e coleção (no
-   celular, atrás do botão **Filtros**; a busca e os filtros ficam presos no topo enquanto o catálogo rola).
+   aparecem só cartas com a cor do Líder. Dá para filtrar por nome/texto, cor, tipo, custo, raridade (Comum, Incomum,
+   Rara, Super Rara, Secreta e Promo) e coleção (no celular, atrás do botão **Filtros**; a busca e os filtros ficam
+   presos no topo enquanto o catálogo rola).
    A busca também aceita atalhos, que se combinam: `c3` (custo 3), `c2000` (Counter +2000), `p5000` (poder),
    `c3+`/`c2-4` (faixas), `red`/`azul` (cor), `blocker`, `onplay`, `-blocker` (exclui), `"straw hat"` (frase
    exata), `n:luffy` (só no nome) e outros; o botão **?** ao lado da busca lista todos.
@@ -308,7 +308,9 @@ Fora do Livre, "+ spoilers" quer dizer **só a próxima coleção a ser lançada
 de "spoilers" ("Standard + EB05"). A próxima coleção sai sozinha dos arquivos `data/spoilers` (campo `release`): entre as
 coleções que ainda têm cartas de spoiler no banco, a de lançamento mais cedo (starters e promos sem data não contam).
 Quando ela é lançada e a [sincronização](#spoilers-coleções-ainda-não-lançadas) troca as cartas pelas oficiais, a
-seguinte assume (hoje EB05; depois, OP18). As outras coleções de spoiler só valem no Livre (e na fila casual). A sala
+seguinte assume (hoje EB06; depois, OP19). Os **Starter Decks ainda não lançados** (hoje ST37 e ST38) valem junto com
+ela, mesmo sem aparecer no nome do modo, e continuam valendo quando não há próxima coleção. As outras coleções de
+spoiler e as promocionais anunciadas só valem no Livre (e na fila casual). A sala
 privada guarda a coleção de quando foi criada, e o torneio grava a dele ao começar (o histórico continua dizendo
 "+ EB05"); antes de começar, vale a próxima de agora. O servidor informa a coleção em `/api/config` (`spoilerSet`).
 
@@ -338,9 +340,9 @@ boosters que o jogador abre na hora.
    deck jogável (curva de custo, Counters e alguns Eventos). O deck é salvo sozinho enquanto você monta. Para achar
    carta entre as que saíram, a montagem tem **a mesma busca e os mesmos filtros do construtor de decks**: o texto com
    os atalhos (`c3`, `c2000`, `blocker`, `-indeck`…) e o painel "?" que os explica, as cores (mais de uma ao mesmo
-   tempo), o tipo de carta, o custo e, quando há mais de uma coleção (Pack Rush, Cubo), a coleção. A barra fica presa
-   no topo enquanto as cartas rolam e, no celular, os filtros ficam atrás do botão "Filtros". Vale também para os decks
-   de Draft e de Draft Cubo, que usam a mesma tela.
+   tempo), o tipo de carta, o custo, a raridade e, quando há mais de uma coleção (Pack Rush, Cubo), a coleção. A
+   barra fica presa no topo enquanto as cartas rolam e, no celular, os filtros ficam atrás do botão "Filtros". Vale
+   também para os decks de Draft e de Draft Cubo, que usam a mesma tela.
 3. **Jogue:** contra o bot (ele abre os próprios 6 boosters da mesma coleção e monta sozinho; a partida roda no
    navegador) ou numa **sala privada** de Selado. Quem entra na sala precisa de um deck aberto **da mesma coleção**;
    quem chega pelo convite com um deck construído recebe o aviso de montar um deck selado antes.
@@ -677,8 +679,11 @@ pela **OPTCG Logpose API** do Matheus (`https://optcg-api.vercel.app/docs`). É 
 
 A tela inicial tem um card para cada modo: **Ranqueada**, **Partida rápida** (casual), **Sala privada** (criar uma
 sala gera um código de 6 letras e um link `/?sala=CÓDIGO` para enviar a quem vai jogar), **Contra o bot** e
-**Torneios**. Todos usam o **deck equipado** e o formato escolhidos na faixa acima dos cards. Quem recarrega a página ou
-troca de aparelho encontra "Voltar à partida" no topo da mesma tela.
+**Torneios**. Todos usam o **deck equipado** e o formato escolhidos no card do alto da tela (junto do **Jogar agora**,
+que rola até os modos). Os cards têm a mesma estrutura e nenhum formulário: as opções da **Partida rápida** (Líder do
+oponente), da **Sala privada** (cartas, mãos liberadas, entrar com um código) e do **bot** (oponente, cartas, quem
+começa, nível e estilo) abrem numa janela depois do clique; o link de convite já abre a da sala privada. Quem recarrega
+a página ou troca de aparelho encontra "Voltar à partida" no topo da mesma tela.
 
 Os cards mostram ao vivo quantas partidas estão em andamento e quantas pessoas estão na fila de cada modo, e o
 cabeçalho mostra quantas pessoas estão conectadas. Esses números vêm de `GET /api/online/stats` (só contagens, sem
@@ -686,6 +691,34 @@ nomes), que a tela inicial consulta a cada 10 s enquanto a aba está visível (c
 sem sobrepor pedidos e espaçando as tentativas quando o servidor não responde; `apps/web/src/poll.ts`). Essa consulta também é o sinal de
 presença: quem fecha a tela inicial sai dos "conectados" depois de 30 s. Jogadores conectados a uma partida, quem
 está na fila e os espectadores também contam.
+
+**Enquanto o oponente não chega.** A janela "Procurando oponente" (fila casual e ranqueada) não prende mais o jogador:
+
+- **Minimizar** (ou Esc, ou tocar fora) deixa só uma pílula com o tempo de busca, e o jogador segue pelo app. A busca
+  continua nas telas de navegar: tela inicial, estatísticas, perfis, a lista de lições, torneios e as partidas para
+  assistir (ao vivo e replays). Tocar na pílula reabre a janela. Na mesa (assistindo ou num replay) a pílula vira uma
+  etiqueta com o tempo no canto da mesa, junto das outras, para não cobrir nada da partida.
+- **Partida encontrada** em qualquer uma dessas telas leva direto para a mesa, com um toque e, no celular, uma vibração.
+- **Telas onde se joga ou se edita algo** (construtor de decks, lição, desafio do dia, Sandbox, Selado, Draft, Yonko,
+  Administração) perguntam antes: "Sair da fila e abrir" ou "Continuar na fila". Na fila, os outros modos da tela
+  inicial ficam desligados. Assim a partida que chega nunca tira o jogador do meio de outra coisa nem apaga um deck
+  que ele estava editando.
+- **Cartão de dicas**: gira a cada 9 s (ou pelo botão) entre dicas de regra, os Líderes mais jogados da semana e o
+  histórico do jogador com o Líder do deck (vitórias contra outras pessoas, o melhor e o pior confronto, quando há
+  partidas suficientes). Todo item tem imagem: cada dica de regra tem uma ilustração própria do GumGum Fight (cartas
+  genéricas, sem arte da Bandai nem da Toei), o meta mostra os três Líderes com a arte e a fatia de cada um, e o
+  histórico mostra a arte do Líder do jogador (no confronto, também a do oponente). Com as imagens desligadas, a arte
+  dos Líderes vira a inicial na cor da carta.
+- **Spoilers novos**: quando chegaram cartas de spoiler nos últimos 7 dias, o cartão alterna entre elas e o resto (um
+  item sim, um não), da mais nova para a mais antiga, com a miniatura, o nome e "Chegou hoje / ontem / há N dias".
+  Tocar na carta abre o texto ampliado, e o cartão espera enquanto ela está aberta. A data é a de quando a carta
+  entrou no banco deste servidor (o site de spoilers não informa o dia da revelação); as cartas que já estavam no
+  banco antes dessa data existir não aparecem, e a que vira oficial sai da lista.
+- **Mão de teste** com o deck da fila: a mesma do construtor (sortear, mulligan, comprar e as chances), sem sair da busca.
+
+A **sala privada** à espera do oponente ganhou o mesmo cartão de dicas e a mão de teste do deck com que a sala foi
+aberta; a sala de torneio à espera, o cartão de dicas. Tudo respeita a opção **Animações**: com ela desligada, o cartão
+só troca pelo botão e nada pulsa.
 
 - **O servidor é a autoridade.** Ele guarda o estado completo e aplica as ações com o motor; cada jogador recebe só a
   própria visão (`packages/engine/src/view.ts`): mão do oponente, decks e Vida virada para baixo chegam como cartas
@@ -698,14 +731,18 @@ está na fila e os espectadores também contam.
   tempo aleatório, para a pressa não contar o que ele tinha.
 - **Embaralhamento:** as partidas online usam um RNG de 128 bits (sfc32) com seed do `crypto`. A seed de 32 bits das
   partidas locais poderia ser descoberta por força bruta a partir da mão inicial. Replays e estatísticas antigos não mudam.
-- **Relógio:** cada jogador tem **17:30** na partida inteira. O tempo só corre quando a ação ou a decisão (incluindo
+- **Relógio:** cada jogador tem **17:30** na partida inteira (nas partidas de torneio também, por padrão; o organizador pode dar 18, 19 ou 20 min). O tempo só corre quando a ação ou a decisão (incluindo
   mulligan, Blocker, Counter e escolhas de efeitos) é daquele jogador. Sem tempo, ele perde. Se o jogador da vez ficar
-  2 minutos desconectado, perde por abandono.
+  2 minutos desconectado, perde por abandono (nas partidas de torneio não: lá o Judge decide, veja
+  **Oponente desconectado** em [Torneios](#torneios)).
 - **Ranqueada:** só com login Google, só nos formatos oficiais (o All Blue não tem ranqueada) e só com decks sem
   cartas ⚙ (efeito ainda não automatizado). O pareamento junta recompensas parecidas e a faixa abre com o tempo de espera.
 - **Sem desfazer, Auto ou pausa** no online. Chat da partida (mensagens curtas, com palavrões censurados no servidor, e
   emotes de uma lista fixa; em Configurações dá para esconder o que o oponente manda), revanche nas salas privadas e
   o replay completo para baixar no fim.
+- **Voltar para a mesa:** no resumo do fim de qualquer partida, o botão leva de volta à mesa como ela terminou, com a
+  mão do oponente, as cartas da Vida e a próxima carta de cada deck viradas para cima (quando a partida as revela);
+  tocar numa carta abre ela ampliada, e o botão **Ver o resultado** (no lugar do "Encerrar turno") reabre o resumo.
 - **Decklist do oponente:** no resumo do fim de qualquer partida (bot ou online; em replays e para quem assiste, um
   botão por jogador), um botão abre a lista completa do deck adversário como imagem (a mesma peça das decklists do kit de divulgação dos
   torneios, 1080×1350) para baixar e compartilhar, e em texto para copiar e importar no construtor de decks. **Nas partidas
@@ -773,39 +810,33 @@ da sala. Jogadores e espectadores veem quantas pessoas estão assistindo (👁);
 espectadores seguem para a partida nova.
 
 - **O que o espectador vê:** a visão pública da mesa (`viewFor` com `viewer = null`): campo, descarte, Vida virada para
-  cima, cartas reveladas e o log público. Mãos, decks e Vida virada para baixo chegam escondidas.
+  cima, cartas reveladas e o log público. Mãos, decks e Vida virada para baixo chegam escondidas. No computador, a mão
+  de cada jogador aparece num **leque de cartas de verso** (nas bordas da tela na mesa lateral; em cima e embaixo, só a
+  ponta, na mesa em pé): dá para ver quantas cartas cada um tem, nunca quais. Na mesa lateral as zonas ficam juntas,
+  perto do meio, para as bordas ficarem com os leques.
 - **Ver mãos (Streamer, Organizador e Admin, só em torneio e em sala privada liberada):** nas partidas de torneio e nas salas
   privadas em que quem criou marcou **Liberar as mãos para transmissão** (no card de Sala privada), a lista e a mesa
-  têm o botão **Ver mãos**, que mostra as mãos dos dois jogadores (decks e Vida continuam escondidos). Assim um streamer
+  têm o botão **Ver mãos**, que mostra as mãos dos dois jogadores (decks e Vida continuam escondidos): os leques de
+  verso viram para a frente pelo botão **Ver mão** de cada jogador, ou clicando no leque. Assim um streamer
   combina uma partida entre dois amigos e transmite com as mãos. Os dois jogadores veem o aviso "📡 Mãos liberadas" na
   mesa, e a revanche mantém a escolha. Fora disso, ninguém vê a mão do oponente. O servidor confere o perfil da conta,
-  a partida e recusa para quem está jogando a própria partida. Com as mãos, a mesa chega **atrasada** (ações, relógio, chat, emotes e resultado): o atraso escolhido nas
-  opções do modo transmissão (padrão 3 min, **nunca menos de 1 min**), para a partida poder ir para uma live sem o
+  a partida e recusa para quem está jogando a própria partida. Com as mãos, a mesa chega **atrasada** (ações, relógio, chat, emotes e resultado): o atraso é o que a conta escolhe em
+  **Atraso das mãos**, logo abaixo da caixa **Ver as mãos** em **Assistir partidas** (1, 2, 3, 5 ou 10 min; padrão 3 min,
+  **nunca menos de 1 min**; a troca vale para as partidas abertas dali em diante), para a partida poder ir para uma live sem o
   oponente ver a mão do outro pela transmissão; a mesa mostra o aviso "⏱ N min de atraso". Sem as mãos, ao vivo.
   Exceção: o organizador (ou um admin) pode marcar no torneio **Mãos ao vivo na transmissão**; nas partidas desse
-  torneio vale o atraso escolhido pelo streamer, até nenhum (as mãos saem ao vivo). A decisão é do organizador: serve
+  torneio vale o atraso escolhido pelo streamer, até **Sem atraso** (as mãos saem ao vivo). A decisão é do organizador: serve
   para eventos em que os jogadores não assistem à live durante a partida. Salas privadas continuam com o mínimo de 1 min.
 - **Interagir assistindo:** quem assiste toca numa carta à vista para ampliá-la e ler o efeito (no computador, passar
-  o mouse mostra a carta no painel lateral), abre o descarte dos dois jogadores e o histórico, e o botão **Chat** da
+  o mouse mostra a carta no painel lateral), abre o descarte dos dois jogadores e o histórico, e o botão **Balões** da
   faixa do espectador esconde ou mostra as mensagens e emotes dos jogadores só para si (lembrado no navegador).
-- **Modo transmissão (OBS, Streamer, Organizador e Admin):** em **Assistir partidas**, o painel **Modo transmissão** cria um link
-  secreto (`/?transmissao=<chave>`) para colocar no OBS como **Fonte de navegador** (1920 × 1080). A fonte do OBS não
-  tem o login do Google: a chave faz esse papel, só para assistir. Cada partida da lista ganha o botão **📡 Transmitir**,
-  o campo do código de sala privada também (essas salas não aparecem na lista), e o menu de qualquer partida aberta
-  (jogando ou assistindo) tem **📡 Transmitir esta partida**: a tela de transmissão
-  troca para ela sozinha (consulta a escolha a cada 3 s). Opções do painel:
-  - **Atraso** (sem atraso, 1, 2, 3, 5 ou 10 min);
-  - **mãos dos jogadores** nas partidas de torneio e salas privadas liberadas que ele assiste (sempre com pelo menos
-    1 min de atraso, salvo nos torneios com **Mãos ao vivo na transmissão**, em que vale o atraso escolhido, até
-    nenhum; nas outras partidas, a mão do oponente nunca aparece);
-  - **a própria mão** nas partidas que ele joga (a do oponente nunca aparece; vale o atraso escolhido, até nenhum);
-  - **atraso nas partidas de torneio** mesmo sem as mãos (sem essa opção, sem mãos é ao vivo);
-  - **chat dos jogadores** na live.
-
-  A tela não tem menus nem botões, mostra o tipo de partida (ou o torneio), o atraso e quantos assistem, e põe em
-  destaque, grande e por alguns segundos, a carta que acabou de ser jogada, usada no Counter ou que ativou um efeito.
-  Mudar a partida ou uma opção reconecta a tela; na revanche de uma sala privada, ela segue para a partida nova.
-  **Gerar novo link** invalida o anterior; a conta que perde o perfil perde o link.
+- **Chat dos espectadores:** quem assiste conversa numa aba **Chat** do painel lateral (no celular, uma folha aberta
+  pelo botão 💬 ao lado do histórico), com a conta das mensagens novas no botão e na aba. Qualquer espectador lê;
+  para escrever é preciso entrar com a conta, e a mensagem sai com o nome do perfil e a mini logo do bando. **Os
+  jogadores não veem essa conversa** (nem a conta que joga a partida aberta em outra aba, que também não escreve),
+  para ninguém comentar a mão de um para o outro. As mensagens têm até 200 caracteres, com palavrões censurados e o
+  mesmo ritmo do chat da partida; quem chega no meio recebe as 50 últimas, e na mesa atrasada (com as mãos) a conversa
+  chega com o mesmo atraso da mesa. Nada fica gravado: a conversa é de cada partida e some com a sala.
 - **Transmitir o treino contra o bot:** em **Contra o bot**, quem entrou com o Google pode marcar **Transmitir esta
   partida**. A partida roda no servidor, que joga pelo bot (decidindo só com a visão do bot), e aparece na lista para
   assistir. "Quem começa" e o [estilo do bot](#estilos-do-bot) valem como no treino local; a seed e o desfazer ficam só no treino no navegador. Entra nas
@@ -815,7 +846,7 @@ espectadores seguem para a partida nova.
 ### Perfis (Player, Streamer, Organizador, Admin, Dev)
 
 Cada conta Google tem um perfil (coluna `users.role`): **Player** (padrão: joga e assiste sem ver as mãos),
-**Streamer** (assiste vendo as mãos, com atraso, usa o modo transmissão e troca a logo do playmat), **Organizador** (tudo do Streamer, e cria torneios e gerencia os que criou), **Admin** (tudo
+**Streamer** (assiste vendo as mãos, com atraso, e troca a logo do playmat), **Organizador** (tudo do Streamer, e cria torneios e gerencia os que criou), **Admin** (tudo
 isso, gerencia qualquer torneio, muda os perfis e vê os relatos de partidas em **Administração**, no menu) ou **Dev** (tudo do Admin e as
 funções de desenvolvimento). Sem login, a pessoa assiste como Player.
 
@@ -863,7 +894,8 @@ Fases seguintes (análise guardada no servidor, precisão em "Minhas partidas", 
 
 ## Estilos do bot
 
-Em **Contra o bot**, além do **Nível** (Fácil, Normal, Difícil), há o **Estilo do bot**, salvo no navegador:
+Em **Contra o bot**, o botão com o resumo ("Bot: Difícil · Controle") abre as **Opções do bot**: quem começa, o
+**Nível** (Fácil, Normal, Difícil) e o **Estilo do bot**, salvo no navegador:
 
 - **Equilibrado** (padrão): o bot de sempre, com os pesos ajustados em auto-jogo.
 - **Agressivo**: vai na Vida do oponente. Defende pouco (não bloqueia nem na última Vida, guarda o Counter), aceita
@@ -958,12 +990,15 @@ O desenho e os limites estão em [`docs/plano-sala-do-tempo.md`](docs/plano-sala
 
 
 Em **Torneios** (no menu), contas com perfil **Organizador** ou **Admin** criam torneios; qualquer conta Google se
-inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia qualquer um.
+inscreve (no [torneio com ingresso](#torneio-com-ingresso-shopify), só quem tem ingresso; no
+[torneio privado](#torneio-privado), só quem recebeu o convite). O organizador que criou o
+torneio gerencia o dele; um Admin gerencia qualquer um.
 
 - **Criação:** nome, descrição e regras, formato (Standard, Extra Grand Battle, All Blue ou Livre) e se aceita spoilers (veja
   [Formatos](#formatos); o Livre sempre aceita), estrutura, limite de jogadores e
   início previsto. Dá para editar tudo enquanto as inscrições estão abertas.
-- **Check-in, início automático e W.O. por ausência** (torneios com data de início; ligado por padrão ao criar):
+- **Check-in, início automático e W.O. por ausência** (torneios com data de início; os três vêm ligados por padrão
+  ao criar, com 5 minutos de tolerância):
   - O **check-in** abre 30 minutos antes do início, na página do torneio e num atalho no alto da tela inicial, para
     quem está inscrito.
   - Na hora marcada o torneio **começa sozinho**: a rodada 1 é sorteada entre todos os inscritos e a sala de cada mesa
@@ -975,13 +1010,17 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
     espera da decisão do organizador**: o organizador e os Judges são avisados uma vez, e o torneio segue sozinho
     quando tudo for resolvido (ou o organizador gera a rodada à mão).
   - Em cada rodada, cada jogador tem a **tolerância escolhida pelo organizador** (1 a 60 minutos; padrão 5) para
-    entrar na sala. Quem não entra **perde por W.O.** e sai do torneio; se nenhum dos dois entra, **os dois perdem**
-    (W.O. duplo: na chave, a mesa seguinte fica com bye). Na rodada 1, o check-in feito antes já vale como presença.
-    Depois do primeiro jogo de uma série a tolerância não corre mais (o organizador lança o placar, se precisar).
+    entrar na sala. Quem não entra **perde a partida por W.O.**; na **segunda derrota por ausência** no torneio, sai
+    dele. Se nenhum dos dois entra, **os dois perdem** (W.O. duplo: na chave, a mesa seguinte fica com bye). Na
+    rodada 1, o check-in feito antes já vale como presença para o relógio. Depois do primeiro jogo de uma série a
+    tolerância não corre mais (o organizador lança o placar, se precisar). Quem ficou esperando na sala vê o fim da
+    partida ali mesmo, com a vitória: a sala fecha sozinha.
   - Durante o torneio, a tela inicial mostra a sua partida da rodada (mesa, oponente e prazo) com o atalho para a
     sala, ou avisa que você espera a próxima rodada.
 - **Não há empate** (como no One Piece TCG): toda partida tem um vencedor.
-- **Tempo:** cada jogador tem 17min30s por jogo, que só corre na vez dele, e quem zera o tempo perde. Por isso as
+- **Tempo:** cada jogador tem 17min30s por jogo (o organizador pode trocar por 18, 19 ou 20 minutos no formulário do
+  torneio, em "Regras da mesa", e também no modelo do torneio da semana da liga), que só corre na vez dele, e quem
+  zera o tempo perde. Cada jogo de uma melhor de N começa com o tempo cheio. Por isso as
   regras oficiais de tempo esgotado (turnos extras e o desempate por Vida, cartas no deck, Personagens e última
   Vida comprada) não se aplicam aqui.
 - **Estruturas:**
@@ -1009,9 +1048,36 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
   sala: o placar da série soma sozinho, quem perdeu um jogo começa o seguinte e a tela de fim de jogo tem o botão do
   próximo jogo. A partida aparece em **Assistir partidas** com o nome do torneio e a fase. Cada jogo entra nas
   estatísticas na fila **Torneio**.
+- **Chat do torneio:** o **🏟 Lobby do torneio** (na página do torneio) tem um chat para o torneio inteiro, ao lado das
+  mesas (no celular, uma barra embaixo com a última mensagem e a contagem das que chegaram com ele fechado). **Qualquer
+  pessoa lê** (no torneio com ingresso, quem pode abrir o lobby); **escrevem** os inscritos (mesmo quem já foi eliminado), os Judges e o organizador, que aparecem com o
+  papel ao lado do nome. As mensagens têm até 240 caracteres, com palavrões censurados e o mesmo ritmo do chat da
+  partida (uma a cada 1,5 s, 10 por minuto). Quem escreveu **apaga** a própria mensagem; o Judge e o organizador
+  apagam qualquer uma. O chat aparece com as 100 últimas mensagens, aceita mensagens até **2 horas depois** do fim do
+  torneio e depois fica só para leitura. A [Sala do Tempo](#sala-do-tempo) não tem chat.
 - **Organização:** o organizador lança o placar de qualquer partida (W.O., queda de conexão, partida jogada fora do
   site), tira jogadores e avança: próxima rodada do suíço, início do top cut, próxima fase da chave e, depois da
-  final, o encerramento. **Encerrar agora** termina antes.
+  final, o encerramento. **Encerrar agora** termina antes. Lançar, trocar ou apagar um placar pede **confirmação**.
+- **Lobby do Judge e do organizador:** um **filtro** acha as mesas pelo jogador (apelido, nome da conta ou e-mail; o
+  nome e o e-mail são conferidos no servidor e não aparecem na tela) ou pela situação (falta jogador, não iniciada,
+  em andamento, chamando o Judge, encerrada). Em cada mesa pendente, **Definir vencedor** lança o resultado sem jogo,
+  com confirmação, mesmo com um dos jogadores (ou os dois) fora da sala; se quem perde não apareceu, a derrota pode
+  ser por ausência (**Dar W.O. a …**), que conta para o limite de duas ausências. **Dar W.O. a todos os ausentes** faz
+  isso de uma vez em todas as mesas (aqui o check-in da rodada 1 não vale como presença: só quem entrou na sala). Os
+  dois também **entram na sala que só tem um jogador** e dão o W.O. de lá. Em qualquer caso a sala fecha sozinha e
+  quem esperava vê o fim da partida, e quem deu cada W.O. fica nas ocorrências do torneio.
+- **Ausência por inatividade:** numa partida de torneio, quem não mexe em nada na tela por **5 minutos** na própria
+  vez (nem uma jogada, nem um toque) é marcado como **ausente**. Ele vê o aviso de que pode levar a derrota se
+  demorar mais, com o botão **Estou aqui** (qualquer toque na tela já desfaz a ausência), e recebe uma notificação;
+  o oponente é avisado de que ele está ausente e de que o Judge e o organizador foram chamados; e a mesa aparece no
+  alto do lobby deles, que também são notificados. A partida não para (o relógio do ausente segue correndo): o Judge
+  ou o organizador entra na sala e decide entre esperar e **aplicar a derrota** naquele jogo. O tempo é o de
+  `TOURNAMENT_IDLE_SECONDS`.
+- **Como a mesa terminou:** com a partida (a série) decidida, os dois jogadores e o Judge podem **voltar para a mesa**
+  pelo resumo do fim e ver, de frente, a mão do oponente, as cartas da Vida e a próxima carta que cada um compraria
+  (tocando numa carta, ela abre ampliada; o botão **Ver o resultado** reabre o resumo); o resto do deck e as listas
+  continuam fechados até o torneio terminar. Dá para **voltar à sala** pelo lobby do torneio (botão na mesa) por até 1 hora
+  depois do fim da partida.
 - **Auditoria:** todo jogo disputado nas salas fica gravado com o replay. Em cada partida da aba Rodadas, **Jogos
   gravados** lista os jogos (inclusive os que não contaram no placar) e o organizador e os Judges podem
   **assistir ao replay** ou abrir as **📜 Jogadas** do jogo (o que cada jogador escolheu, veja abaixo); os dois jogadores
@@ -1027,7 +1093,7 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
   painel do Judge, no canto da mesa, tem o guia **"O que posso fazer como Judge?"**:
   - **⏸ Pausar** congela a partida (relógio parado, nenhuma jogada aceita, o chat continua). Os jogadores também
     podem **⚖ Chamar o Judge**: escolhem com um toque o que aconteceu (uma carta não fez o que devia, escolhi e não
-    aconteceu o esperado, cliquei errado, a partida travou, dúvida de regra, problema com o oponente), tocam na linha
+    aconteceu o esperado, a partida travou, dúvida de regra, problema com o oponente), tocam na linha
     do histórico da jogada do problema e, se quiserem, escrevem uma frase. O Judge e o organizador recebem a
     notificação, e o chamado aparece no topo do painel do Judge com **📜 Ver a jogada** (a lista abre na jogada
     apontada, em destaque).
@@ -1038,22 +1104,36 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
     descarte: o Perospero estava entre as opções? Ele foi o escolhido? Ele voltou ao campo?). Há filtro por carta ou
     jogador e "Só escolhas e respostas". Depois do jogo, o mesmo vale em **📜 Jogadas**, em Jogos gravados.
   - **🛠 Modo manual** (pausa a partida; os jogadores não confirmam nada e cada correção pede o motivo, que vai para
-    as Ocorrências do torneio):
-    - **Voltar jogada:** "Escolher a jogada para voltar" abre as jogadas da partida inteira; "Voltar para antes desta"
-      desfaz a jogada e todas as seguintes (a partida é refeita até ali, com as mesmas compras e embaralhamentos).
-      Depois de retomar, o jogador refaz a jogada.
+    as Ocorrências do torneio). **Não há desfazer:** jogada feita não volta (o Judge não refaz a partida para antes de
+    uma jogada, e "cliquei errado" não é mais um motivo de chamado).
     - **No lugar do jogador:** responde a pergunta aberta (escolher os alvos, bloquear ou não, usar ou não Counter,
       sim/não, uma opção, a carta da Vida, concluir um efeito manual) ou encerra o turno, quando o app travou ou não
       ofereceu a opção certa. A resposta fica marcada nas jogadas como dada pelo Judge.
     - **Corrigir a mesa** pelo lado de cada jogador: comprar, embaralhar, mover uma carta entre as zonas, K.O., virar e
       desvirar, ±1000 de poder e DON!!.
   - **▶ Retomar** libera a partida (e sai do modo manual): o Judge fecha o chamado escolhendo o desfecho, sem precisar
-    escrever (sem problema no app / erro do jogador, jogada refeita / erro do app, com ou sem correção na mesa /
-    dúvida de regra / conduta / outro, este com o relato). Depois de voltar jogadas ou corrigir a mesa, "erro do app"
-    já vem marcado. **Erro do app abre sozinho um chamado de ajuste da plataforma** em Administração → Relatos de
+    escrever (sem problema no app / erro do app, com ou sem correção na mesa / dúvida de regra / conduta /
+    desconexão / outro, este com o relato). Depois de corrigir a mesa, "erro do app" já vem marcado. **Erro do app abre sozinho um chamado de ajuste da plataforma** em Administração → Relatos de
     partidas (e na aba Relatos do torneio) assim que o jogo termina, com o replay, a jogada apontada, o relato do
     jogador e o que o Judge fez. **Warnings** valem o torneio
     inteiro; só o organizador elimina. Tudo fica na aba **Ocorrências** do torneio.
+- **Oponente desconectado:** numa partida de torneio não existe mais a derrota automática com 2 minutos fora. Se um
+  jogador desconecta e **não volta em 30 segundos**, quem ficou na mesa vê o aviso com o botão **⚖ Chamar o Judge** (a
+  partida pausa e o Judge é avisado de quem saiu). No painel do Judge aparece há quanto tempo o jogador está fora, e é
+  ele (ou o organizador) quem decide: **esperar** a volta (com a partida pausada, o relógio do jogador fica parado) ou
+  **Aplicar derrota**, que encerra aquele jogo a favor de quem ficou (numa série melhor de 3, vale o jogo, não a série).
+  A derrota só pode ser aplicada enquanto o jogador segue desconectado, fica nas Ocorrências e ele é avisado. Ao criar
+  ou editar o torneio, o organizador escolhe em **Jogador desconectado no meio da partida** entre **Só o Judge ou o
+  organizador decide** (o padrão) e uma **derrota automática** com 2, 3, 5, 10 ou 15 minutos fora na própria vez; com
+  o tempo marcado, o aviso e a decisão do Judge continuam valendo antes dele. A [Sala do Tempo](#sala-do-tempo), que é
+  contra o bot, segue com os 2 minutos.
+- **Derrota por decisão do Judge:** no painel do Judge, **🏳 Derrota: {jogador}** encerra o jogo em andamento a favor
+  do oponente (uma penalidade, conduta, o que o Judge decidir), com o jogador conectado ou não. O Judge e o organizador
+  podem aplicar; o **motivo é obrigatório** e não há desfazer. Numa série (melhor de 3 ou de 5), o Judge escolhe se
+  vale **só este jogo** (game loss: a série segue) ou **a partida inteira** (match loss: a série fecha na hora a favor
+  do oponente, com os jogos que faltavam para ele). Fica registrada nas **Ocorrências** do torneio (quem decidiu, com
+  que papel, a quem, se foi o jogo ou a partida, em qual jogo e o motivo), fecha o chamado aberto, aparece no histórico
+  e no replay da partida ("Fulano (Judge) aplicou a derrota a Beltrano") e o jogador recebe o aviso com o motivo.
 - **Correção de resultados:** um placar lançado errado pode ser corrigido em qualquer rodada, inclusive passadas (a
   classificação é recalculada). Na chave, corrigir quem venceu troca o jogador da partida seguinte, desde que ela
   ainda não tenha começado (senão, corrija ou zere antes a partida seguinte). Resultados do suíço não mudam depois
@@ -1066,6 +1146,182 @@ inscreve. O organizador que criou o torneio gerencia o dele; um Admin gerencia q
 - **Desistência:** o jogador (ou o organizador) pode tirá-lo do torneio; a partida pendente dele na rodada atual vai
   para o oponente e ele não é mais pareado.
 
+### Torneio privado
+
+Quem cria um torneio (Organizador ou Admin) pode marcar **Torneio
+privado** no formulário, na parte "Acesso". É para treinos de equipe, eventos de loja fechados e torneios entre amigos.
+Ele substitui o antigo "torneio do time" (Torneio da Tripulação), que só o admin marcava.
+
+- **Quem vê:** só quem aceitou o convite, quem está inscrito, os Judges e o organizador (e quem administra o site).
+  Para qualquer outra pessoa, com ou sem login, o torneio não existe: não aparece na lista de torneios, no meta, na
+  tela Assistir nem no perfil público dos jogadores, e o endereço dele responde "Torneio não encontrado".
+- **Convite:** na página do torneio, o organizador tem o painel **Convite**, com o link para copiar (o mesmo vai no
+  texto de "Compartilhar no WhatsApp"). Quem abre o link **logado** entra na lista de convidados, passa a ver o torneio
+  e pode se inscrever; sem login, a página pede a conta Google primeiro.
+- **Link novo:** "Gerar link novo" troca o link. O antigo para de funcionar; quem já tinha aceitado continua no torneio.
+- **Remover pessoas:** cada pessoa da lista tem o botão "Remover". Ela deixa de ver o torneio e, com as inscrições
+  abertas, a inscrição é cancelada. Com o torneio em andamento, quem está jogando sai pela lista de inscritos ("Tirar").
+- **Partidas:** as mesas não entram na lista Assistir (quem tem o convite assiste pela página do torneio) e as
+  partidas **não contam nas estatísticas**, como as do Livre.
+- **Ligas:** são públicas, então um torneio privado não entra em liga, e um torneio que já está numa liga não pode
+  ficar privado.
+- **Torneios antigos:** continuam públicos e abrem como antes. Os que eram "Torneio da Tripulação" guardam o selo ⚓.
+  A inscrição antecipada de 48 h dos Almirantes deixou de existir. O prêmio anunciado e a loja patrocinadora seguem
+  no formulário, na parte "Prêmio e loja", só para o admin.
+
+### Torneio com ingresso (Shopify)
+
+O organizador pode marcar **Exigir ingresso para se inscrever** ao criar ou editar o torneio. Aí a **inscrição** e o
+**lobby** (as mesas e o chat) ficam só para quem tem ingresso ou está na lista de convidados, além dos Judges e do
+organizador; a página do torneio (inscritos, rodadas, classificação) continua aberta a todos, com o selo
+**🎟 Com ingresso** na lista. O ingresso é um produto da **loja Shopify do organizador**: o site não vende nada nem tem
+acesso à loja, só recebe o aviso de pedido pago que ela manda.
+
+**Para o jogador**, na página do torneio:
+
+- **Comprar ingresso** abre o checkout da loja com o ingresso no carrinho. O link leva a conta de quem está logado, e
+  o ingresso cai nela assim que o pagamento é confirmado (a página avisa sozinha; Pix e boleto podem levar mais),
+  mesmo que o e-mail usado na compra seja outro.
+- **Comprou direto na loja?** Vale o e-mail do pedido: se é o mesmo da conta Google, o ingresso já está lá (ou entra
+  no próximo login, para quem ainda não tinha conta). Com outro e-mail, o ingresso fica sem dono: a pessoa fala com o
+  organizador, que confere o pedido e passa o código do ingresso para ela usar em **Tenho um código**. Não há resgate
+  pelo número do pedido: o número é sequencial e o e-mail de compra de alguém não é segredo, então outra pessoa
+  poderia levar o ingresso.
+- **Mais de um ingresso no pedido:** quem compra fica com um, e os outros viram códigos (`ABCD-EFGH`) para repassar. A
+  outra pessoa abre o torneio e usa **Tenho um código**.
+- Cada ingresso vale **uma inscrição**. Cancelar a inscrição antes do início solta o ingresso; depois que o torneio
+  começa, ele fica usado. Reembolso ou cancelamento do pedido tira o ingresso, e a inscrição feita com ele cai se o
+  torneio ainda não começou. Depois do início, o jogador continua na chave (tirá-lo mexe nos pareamentos), mas aparece
+  com o selo **Ingresso reembolsado** na lista de inscritos e em Organização → Ingressos, e o organizador e os Judges
+  recebem um aviso no celular para decidir. A contestação no cartão (chargeback) não chega ao site: a Shopify não manda
+  esse aviso, então fica com o organizador.
+
+**Para o organizador**, uma vez por loja (no formulário do torneio, em **Lojas de ingressos…**):
+
+1. Cadastre a loja: nome e endereço (ex.: `sualoja.com.br`). O site mostra o **endereço do webhook** dela.
+2. No admin do Shopify, em **Configurações → Notificações → Webhooks**, crie três webhooks em JSON com esse endereço:
+   **Pagamento do pedido**, **Cancelamento do pedido** e **Criação de reembolso**.
+3. Copie o segredo que o Shopify mostra nessa página ("Seus webhooks serão assinados com…") e cole-o no campo
+   **Segredo dos webhooks** da loja. O segredo fica só no servidor e não volta para a tela.
+4. Use **Enviar notificação de teste** no Shopify: a loja passa a aparecer como **ligada**.
+
+Depois, em cada torneio: escolha a loja e cole o **link da página do produto** do ingresso (o site consulta a loja para
+achar o produto; se a loja não deixar, serve o número da variante). Detalhes que evitam surpresa:
+
+- **Configure o ingresso antes de abrir as vendas.** Só são guardados os pedidos de produtos que já são o ingresso de
+  algum torneio: o resto do que a loja vende não fica no site, e uma venda feita antes da configuração não entra
+  sozinha (ela vai pela lista de convidados).
+- **Limite de vagas:** deixe o estoque do produto igual ao limite de jogadores do torneio.
+- **O mesmo produto em vários torneios** funciona, e um ingresso não usado serve para o seguinte; para não misturar,
+  use um produto (ou uma variante) por evento.
+- **Lista de convidados** (na página do torneio, em Organização → Ingressos): e-mails que entram sem ingresso, para
+  cortesias e correções. Vale o e-mail da conta Google de cada pessoa. Sem loja escolhida, o torneio com ingresso vale
+  só por essa lista (um torneio fechado por convite).
+- Na mesma área ficam os **ingressos vendidos**: pedido, e-mail da compra e a situação de cada um (inscrito, com dono,
+  sem dono com o código para repassar, reembolsado). É ali que o organizador acha o código de quem comprou com um
+  e-mail diferente do da conta.
+- **Todas as variantes do produto valem como ingresso.** Se o produto tiver uma variante mais barata que não deve dar
+  entrada, use outro produto para ela.
+- Cada organizador liga as próprias lojas (até 10); a de um não aparece para o outro.
+
+## Bandos e liga por pontos
+
+O plano, as fases e as ideias para movimentar a comunidade estão em
+[`docs/plano-bandos-e-liga.md`](docs/plano-bandos-e-liga.md). O que existe hoje (fase 1):
+
+### Bandos (os times dos jogadores)
+
+"Time", aqui, já é a equipe do projeto (o Bot do Time), então o time dos jogadores se chama **Bando**. Menu →
+**Bandos** (ou `/?bando`):
+
+- **Criar:** qualquer conta cria um bando e vira o **capitão**: nome (3 a 24 letras, único, sem palavrões), descrição,
+  um **emblema** (um símbolo de uma lista sobre uma cor de uma paleta) e se o bando é **aberto** (qualquer um entra
+  pela lista) ou **fechado** (só com convite). Até 3 criações por conta a cada 24 h.
+- **Entrar:** pela lista (com busca) ou pelo convite do capitão: um código de 8 letras e o link `/?bando=CÓDIGO`, que
+  abre a página do bando com o botão **Entrar no bando**. Cada conta fica em um bando por vez, e um bando tem até 50
+  membros.
+- **Mini logo:** quem está num bando ganha a mini logo dele, do tamanho de um emoji, **na frente do nome**: na
+  classificação da liga, na página do bando, nos torneios (inscritos, mesas, classificação e campeão), na lista de
+  amigos, no perfil público e na tela inicial. É o emblema ou, se o capitão enviar, a **logo** do bando (recortada
+  quadrada e reduzida no navegador; PNG, JPEG ou WebP até 128 KB). A logo é pública. Abaixo do botão de enviar, o
+  capitão vê o tamanho ideal: imagem quadrada de 128×128 px ou maior, PNG com fundo transparente, só o símbolo (sem
+  texto); imagem que não é quadrada é cortada no centro.
+- **Capitão:** edita o bando, envia e tira a logo, remove membros, passa o posto, troca o código de convite (o link
+  antigo deixa de valer) e desfaz o bando. Se o capitão sai, o membro mais antigo assume; se era o último, o bando é
+  desfeito e o nome fica livre. Admins também gerenciam qualquer bando (moderação).
+- O link `/?bando=<id>` abre a página pública de um bando: membros (pelo nome público de jogador, nunca o da conta
+  Google), cada um com o link do perfil.
+
+### Liga
+
+Menu → **Liga** (ou `/?liga=<id>`). **Só administradores** criam e configuram a liga, na aba **Gerenciar** da própria
+tela ou em **Administração → Liga**:
+
+- **nome, descrição e período** (dia de início e de fim, os dois inclusive, no horário de Brasília; até 366 dias);
+- **quantos torneios** a liga terá (vira a barra "Torneios: 3 de 8") e **quais torneios contam** (o admin marca cada
+  um, antes ou depois de acontecer; a Sala do Tempo não entra);
+- **quantos pontos vale cada atividade** (zero desliga):
+
+  | Atividade | Padrão |
+  |---|---|
+  | Participar de um torneio da liga (W.O. por ausência não conta) | 1 |
+  | Vencer o torneio (soma com a participação) | 2 |
+  | Vice-campeão (torneios com 4 jogadores ou mais) | 1 |
+  | 3º ou 4º lugar (torneios com 8 ou mais) | 0,5 |
+  | Vitória em partida de torneio | 0 |
+  | Resolver o desafio do dia | 0,5 |
+  | Bônus a cada 7 dias seguidos de desafio resolvido | 1 |
+  | Vitória na ranqueada (até 4 por dia; o teto é configurável) | 0,25 |
+  | Primeira partida online do dia contra outro jogador (partida rápida, sala privada ou ranqueada) | 0,25 |
+
+- **ajustes manuais**: bônus ou desconto para um jogador ou para um bando, com o motivo, que aparece no extrato de
+  quem recebeu (um evento presencial, um prêmio de fair play, uma punição);
+- **publicada ou rascunho** (o rascunho só os admins veem). Pode haver mais de uma liga ao mesmo tempo.
+
+A tela tem as abas **Jogadores** e **Bandos** (as duas classificações, com empates dividindo a posição), **Como
+pontuar**, **Torneios** e **Meus pontos**, o extrato de cada atividade que deu ponto. A pontuação do bando é a soma do
+que cada jogador fez **enquanto estava nele** (trocar de bando não leva os pontos junto); o admin pode fazer contar só
+os N membros que mais pontuaram, para bando grande não ganhar pelo tamanho.
+
+Os pontos não são gravados nem vêm do navegador: o servidor refaz a classificação a partir dos torneios, dos desafios
+resolvidos e das partidas que já ficam no banco. Por isso mudar a pontuação no meio da liga vale para o período
+inteiro, e nenhuma atividade conta duas vezes. Só contas (login Google) pontuam. A tela inicial mostra o bloco
+**Liga** enquanto houver uma em andamento ou por começar, e a página de um torneio marcado diz "Vale pontos na liga".
+
+### A mini logo em toda parte, avisos, pódio e troféus
+
+- **Na mesa:** a mini logo do bando aparece na faixa do nome na partida online (para quem joga e para quem assiste),
+  no replay (o bando da época da partida), na sala de espera e na mesa do Yonko e no chat do lobby do torneio. O kit
+  de divulgação do torneio põe o emblema e o nome do bando embaixo do nome do campeão.
+- **Avisos** (nova opção **Liga** em Configurações → Notificações): "a liga começou", "última semana", "você foi
+  ultrapassado" (para quem estava entre os 10 primeiros), "seu bando subiu" (quando chega ao pódio) e o resultado
+  final de cada um. Cada aviso sai uma vez, e os de posição no máximo um por dia.
+- **Fim da liga:** depois do último dia, o resultado fica **congelado**. A tela da liga mostra o **pódio final** de
+  jogadores e de bandos e gera a **arte do pódio** para compartilhar (feed ou stories). Os 3 primeiros jogadores e quem
+  pontuou pelos 3 primeiros bandos ganham **troféus no perfil público**. Se o admin mexer numa liga já encerrada, o
+  resultado é refeito.
+- **Página do bando:** a posição do bando nas ligas em andamento e quanto cada membro trouxe (quem saiu continua na
+  lista: os pontos ficam com o bando), e **Chamar amigos**: qualquer membro chama um amigo com um toque, e ele recebe a
+  notificação com o convite (que vale mesmo num bando fechado).
+
+### Torneio da semana, liga de loja e bando verificado
+
+- **Torneio da semana:** na aba **Gerenciar** da liga, o modelo do torneio da semana: dia, hora (de Brasília), nome,
+  formato, estrutura, melhor de 1 ou de 3, limite de jogadores e descrição. O servidor cria o próximo torneio sozinho,
+  já marcado na liga, com check-in e início automático, quando o anterior termina ("Quinta da Loja #3"). Ele para
+  quando a liga chega ao número de torneios previsto ou ao fim do período. O cabeçalho da liga mostra o dia e a hora,
+  o torneio com as inscrições abertas e quando sai o próximo.
+- **Liga de loja:** só o admin cria a liga, e pode entregá-la a uma conta **Organizador** e ligá-la a uma **loja
+  parceira** (que aparece no cabeçalho e na página dos torneios da semana). O Organizador responsável vê a aba
+  Gerenciar só com o torneio da semana e os torneios que ele organiza; a pontuação, as datas e os ajustes continuam
+  com o admin.
+- **Bando verificado:** o admin dá o selo de bando de loja ou clube na página do bando, com a loja parceira dele. A
+  mini logo do bando verificado ganha um aro azul, e a página mostra o selo e a loja.
+
+Código: `apps/server/src/crews/`, `apps/server/src/leagues/` (`points.ts` é o cálculo; `clock.ts`, os avisos e o
+congelamento do fim; `weekly.ts`, o torneio da semana), e no web `components/Crews.tsx`, `League.tsx`, `LeagueAdmin.tsx`, `LeaguePodium.tsx` e
+`CrewBadge.tsx`.
+
 ## Contas (login com Google)
 
 O único login é com a conta Google, pelo botão oficial do [Google Identity Services](https://developers.google.com/identity/gsi/web).
@@ -1073,6 +1329,17 @@ Não há senha nem cadastro: o botão entrega ao navegador um ID token assinado 
 assinatura (com as chaves públicas do Google), o emissor, o Client ID e a validade, e abre uma sessão de 60 dias num
 cookie `HttpOnly` / `SameSite=Lax` (e `Secure` em HTTPS). O banco guarda só o id da conta Google, nome, e-mail e foto
 (`users`) e o hash do token de cada sessão (`sessions`). O login é opcional: sem ele tudo continua funcionando como antes.
+
+O botão funciona **por redirecionamento**, sem popup (o popup ficava em branco em navegadores de dentro de apps, como
+o do WhatsApp e o do Instagram, e em alguns celulares): a página vai ao Google, que volta com um formulário para
+`POST /api/auth/google/redirect`. Antes de sair, a página grava o cookie `gg_login` (só para `/api/auth/google`) com
+um `nonce` aleatório, que também vai no pedido ao Google e volta dentro do ID token, a página de onde saiu e o código
+do navegador. O servidor só abre a sessão se o `nonce` do token bater com o do cookie (ou, na falta dele, o
+`g_csrf_token` do formulário com o cookie do Google): assim um site de fora não consegue entrar com outra conta no
+seu navegador. Depois redireciona de volta (só para caminhos do próprio site) com o resultado no cookie
+`gg_login_result`, que a página lê e apaga. Como o endereço acompanha a tela aberta (`screenRoute.ts`), a pessoa
+volta para a mesma tela (torneio, liga, estatísticas…). A exceção é a janela de reportar um problema na mesa, que usa o popup
+(`POST /api/auth/google` com o ID token) para não sair da partida.
 
 - **No primeiro login**, os decks e o perfil de estatísticas criados naquele navegador passam para a conta. Se a conta
   já tinha perfil, as partidas do navegador vão para ele.
@@ -1094,14 +1361,17 @@ cookie `HttpOnly` / `SameSite=Lax` (e `Secure` em HTTPS). O banco guarda só o i
    configure a **tela de consentimento OAuth** (tipo *Externo*; só os escopos básicos: e-mail, perfil e openid).
 2. **Credenciais → Criar credenciais → ID do cliente OAuth**, tipo **Aplicativo da Web**. Em **Origens JavaScript
    autorizadas**, inclua `https://gumgumfight.app`, `http://localhost:5173` e `http://localhost` (o botão do
-   Google exige as duas formas do localhost). Não é preciso URI de redirecionamento nem a chave secreta.
+   Google exige as duas formas do localhost). Em **URIs de redirecionamento autorizados**, inclua
+   `https://gumgumfight.app/api/auth/google/redirect` e `http://localhost:5173/api/auth/google/redirect` (o login
+   volta por elas; sem isso o Google mostra o erro `redirect_uri_mismatch`). Não é preciso a chave secreta.
 3. Copie o **ID do cliente** (termina em `.apps.googleusercontent.com`). Ele não é segredo: vai para todo navegador.
    - **Desenvolvimento:** crie um arquivo `.env` na raiz do projeto com `GOOGLE_CLIENT_ID=...` (o arquivo é ignorado
      pelo git) e reinicie o `npm run dev`.
    - **Produção:** no GitHub → Settings → Secrets and variables → Actions → aba **Variables** → *New
      repository variable* `GOOGLE_CLIENT_ID`. O próximo deploy grava o valor em `shared/deploy.env` na VM.
 
-Sem `GOOGLE_CLIENT_ID`, o botão não aparece e `POST /api/auth/google` responde 503.
+Sem `GOOGLE_CLIENT_ID`, o botão não aparece, `POST /api/auth/google` responde 503 e a volta do Google por
+`/api/auth/google/redirect` mostra o aviso de login desligado.
 
 ## API para parceiros (apps que agem em nome do usuário)
 
@@ -1288,7 +1558,9 @@ Para quem nunca jogou One Piece Card Game: **Aprender** no menu (ou o convite "P
 **Rota do Aprendiz**, com 14 lições curtas em 4 capítulos (Fundamentos, O turno, Combate e Domínio). As lições rodam
 na mesa de verdade, com cenários prontos montados pelo motor: um treinador explica cada passo, destaca as áreas da mesa
 e pede uma jogada, travando as outras até a hora certa. Há também a anatomia da carta (toque e descubra), quizzes, um
-glossário de termos e uma partida final contra o bot fácil com dicas. Não precisa de login; o progresso fica no
+glossário de termos e uma partida final contra o bot fácil com dicas. As lições sem mesa são um gibi que se folheia: a
+página vira com a dobra do papel, pelos botões ou puxando a ponta da folha (no computador o gibi abre como um livro e só
+a folha da direita vira), sempre seguindo a opção **Animações**. Não precisa de login; o progresso fica no
 navegador e é guardado também no servidor (por conta ou por navegador). Quem termina as 14 lições ganha o título
 **Aprendiz da Grand Line** (mostrado só no hub do tutorial). Fora das lições: **Dicas do treinador** nas partidas contra
 o bot (opção nas Configurações, desligada por padrão), palavras-chave clicáveis no texto das cartas e, para a
@@ -1328,7 +1600,16 @@ ao Líder dele. Cada desafio pode ligar mais duas coisas: usar os Eventos de [Co
 ativos) e ativar o [Trigger] das cartas que saem da Vida; nas escolhas desses efeitos, a ajuda vai na carta atacada e o
 dano no atacante. Sem isso, ele não usa Eventos nem ativa [Trigger]. No "sobreviva", ele ataca na ordem do roteiro. Em
 alguns desafios a mão dele faz parte do enunciado e fica aberta na mesa (as cartas que ele compra depois continuam de
-verso), e o desafio pode trazer um enunciado próprio, nos seis idiomas.
+verso), e o desafio pode trazer um enunciado próprio, nos seis idiomas. Com mais de um Counter na mão, ele só usa
+se o total segurar o ataque e começa pela carta de maior valor (o painel avisa). Nos desafios de conta exata, a
+**Vida** de quem apanha no turno fica virada para cima (a do oponente no letal, a sua no "sobreviva"): a carta que sai
+dela vai para a mão e conta como Counter, então faz parte do enunciado.
+
+Cada desafio tem um nível, mostrado no painel: **Fácil**, **Médio** ou **Difícil**. A semana segue um ritmo: segunda
+e terça saem os fáceis, de quarta a sexta os médios, e sábado e domingo os difíceis. Quem erra uma tentativa pode
+pedir a **dica** do desafio (médios e difíceis têm uma): ela aponta para onde olhar, sem dizer a jogada, e fica
+marcada no resultado compartilhado (💡). Depois de resolver, o painel mostra **Por que funciona**: por que a linha
+certa dá e por que as mais comuns falham. A dica e a explicação só saem do servidor nessa hora.
 
 O navegador recebe só a visão do jogador; cada jogada vai ao servidor, que refaz a tentativa, joga pelo oponente e
 confere o objetivo. Não precisa de login: o resultado fica com a conta ou com o navegador. Cada tentativa terminada
@@ -1336,9 +1617,50 @@ conta, e depois de resolver o resultado do dia não muda (dá para jogar de novo
 seguidos**, o recorde e os últimos dias. **Compartilhar** gera um texto com o número do desafio, as tentativas, a
 sequência e os quadradinhos dos últimos dias (✅/⬛), sem nada das jogadas.
 
-A fila é o catálogo em código (`apps/server/src/daily/catalog.ts`, a semente) seguido dos desafios montados na
-Administração. Cada dia publicado recebe o próximo ainda não usado e, depois de usar todos, recomeça pelo publicado há
-mais tempo.
+No computador o painel do desafio fica ao lado da mesa. No celular ele fica em cima: recolhido (como começa), é uma
+barra com o número, a dificuldade, o objetivo e de quem é a vez, e a mesa encolhe para caber inteira abaixo dela (a
+mão, o Líder e o deck do oponente ficam à vista); aberto pela seta, mostra o enunciado por cima da mesa. Ele abre
+sozinho quando a tentativa termina e volta a ser a barra em **Tentar de novo**. O painel de **Gravar jogando** do
+editor de desafios funciona do mesmo jeito.
+
+A fila é o catálogo em código (`apps/server/src/daily/catalog.ts`, a semente; os textos ficam em
+`catalog-texts.ts`) seguido dos desafios montados na Administração. Cada dia recebe o próximo **do nível daquele dia
+da semana**: primeiro os que ainda não saíram e, depois de usar todos, o que saiu há mais tempo. Sem nenhum desafio
+do nível do dia, sai o primeiro da fila. Um desafio aposentado (`retired` no catálogo, ou **Tirar da fila** na
+Administração) continua no histórico e só sai de novo com data fixa. Na hora de publicar, o servidor joga a solução
+guardada com as cartas dele: desafio que deixou de resolver (uma carta mudou na importação, por exemplo) é pulado, vai
+para o log e sai o seguinte.
+
+### Escala de dificuldade
+
+O nível de um desafio sai de três números, medidos pelo analisador do motor (`packages/engine/src/challenge-solver.ts`),
+que joga **todas** as linhas possíveis de quem resolve contra o oponente de regras fixas:
+
+| Medida | O que é |
+| --- | --- |
+| **Decisões** | Quantas jogadas tem a linha mais curta que resolve (DON!! seguidos na mesma carta contam uma vez). |
+| **Armadilhas** | Em quantos pontos dessa linha uma outra jogada, que não seja passar a vez, deixa o desafio sem solução. |
+| **Acaso** | A chance de resolver jogando ao acaso, sem passar a vez enquanto houver outra jogada. |
+| **Soluções** | Quantas soluções de fato diferentes existem (a ordem e os DON!! não contam). 1 = solução única. |
+
+| Nível | Régua |
+| --- | --- |
+| **Difícil** | 8 ou mais decisões, 6 ou mais armadilhas e menos de 0,1% de chance ao acaso |
+| **Médio** | 6 ou mais decisões, 3 ou mais armadilhas e menos de 1% de chance ao acaso |
+| **Fácil** | O resto |
+
+A régua é o ponto de partida; quem escreve o desafio decide o nível olhando também quantas interações de cartas a
+solução pede e se há informação escondida. Depois que o desafio sai, valem os números de quem jogou (abaixo).
+
+```bash
+npm run daily:analyze -w @gumgum/server                    # mede todos os do catálogo (nível declarado × medido)
+npm run daily:analyze -w @gumgum/server -- sino --line      # um desafio, com a linha mais curta que resolve
+npm run daily:analyze -w @gumgum/server -- rascunho.json    # um desafio (ou uma lista) num arquivo JSON
+```
+
+Desafio novo no catálogo: escreva a mesa, rode o analisador, confira que a solução é a que você pensou (e que
+**Soluções** é 1 ou perto disso), e só então escreva a solução, a linha errada, a dica e a explicação nos seis
+idiomas (o teste `daily.test.ts` cobra a explicação de todo desafio da fila e a dica dos médios e difíceis).
 
 **Montar um desafio (Administração › Desafio do dia › Novo desafio):** escolha o objetivo, a dificuldade, o turno e o
 deck de cada lado (qualquer deck do servidor: do meta, pronto ou seu, então dá para usar as coleções atuais) e ponha as
@@ -1351,16 +1673,27 @@ põe o desafio na fila. As listas dos decks ficam congeladas no desafio (editar 
 efeito ⚙ na mesa pede uma confirmação, porque o efeito não roda sozinho. Um desafio que ainda não saiu pode ser apagado.
 No "ache o letal", **Defesa do oponente** liga os Eventos de [Counter] e o [Trigger] (mudar a defesa pede gravar a
 solução de novo), e o **Enunciado** é um texto livre para quem joga, em português e, se quiser, nos outros idiomas
-(sem tradução, aparece o português).
+(sem tradução, aparece o português). A **Dica** e a **Explicação** funcionam do mesmo jeito, e uma caixa vira a
+Vida para cima. **Medir dificuldade**
+roda o analisador na mesa montada, com as cartas do servidor, e mostra as decisões, as armadilhas, o acaso, as
+soluções diferentes e o nível medido (**Usar este nível** aplica); mesa grande demais volta como incompleta, sem nível.
 
-**Arrumar a fila (mesma aba):** **Datas fixas** mostra os desafios marcados para um dia ("este no dia do torneio");
-**Próximos na fila** mostra a ordem dos dias seguintes com o dia previsto de cada um (pulando as datas fixas), com
-↑↓ para mudar a ordem dos que ainda não saíram e um campo de data para fixar o dia. Uma data fixa pode ser solta, e
+**Arrumar a fila (mesma aba):** **Ritmo da semana** mostra o nível de cada dia; **Datas fixas** mostra os desafios
+marcados para um dia ("este no dia do torneio"); **Próximos na fila** mostra o dia previsto de cada desafio (pelo
+ritmo e pulando as datas fixas), com ↑↓ para trocar a vez entre os do mesmo nível que ainda não saíram e um campo de
+data para fixar o dia. Uma data fixa pode ser solta, e
 uma que passou sem ninguém abrir o desafio deixa de valer (ele volta para a fila). **Editar** abre no editor um desafio
 montado aqui que ainda não saiu (mudar só a dificuldade, a nota ou a mão revelada mantém a solução gravada; mexer na
 mesa pede gravar de novo); **Duplicar** abre a cópia de qualquer desafio, inclusive dos do catálogo, como ponto de
 partida de outro. **Já saíram** traz, por dia, quantos abriram a mesa do desafio, quantos tentaram, quantos resolveram
 e a média de tentativas de quem resolveu.
+
+**Recalibrar (mesma aba):** **Taxa de acerto por desafio** soma todos os dias em que cada desafio saiu: quantos
+jogaram, quantos resolveram, quantos resolveram **de primeira**, a média de tentativas e quantos pediram a dica. Com
+10 jogadores ou mais, a coluna **Pelos números** diz o nível que os jogadores mediram (60% ou mais de primeira é
+Fácil; menos de 25% é Difícil) e marca **ninguém erra** (90% de primeira) e **ninguém resolve** (15% ou menos
+resolvendo). Dali mesmo se corrige o nível (vale para qualquer desafio, do catálogo e já publicado: a mesa não muda)
+e se tira o desafio da fila, ou se devolve.
 O catálogo em código continua aceitando desafios novos com a solução escrita (o teste `daily.test.ts` joga a solução e
 a linha errada contra o servidor), mas só com cartas que existem no repositório.
 
@@ -1374,15 +1707,23 @@ a linha errada contra o servidor), mas só com cartas que existem no repositóri
   cartas da mão que servem de Counter ganham a cor do valor (**+1000 azul**, **+2000 ou mais vermelho**) e uma
   etiqueta com o número. O Evento [Counter] vai em **roxo**, com o poder que o efeito dele dá agora (ou tira do
   oponente, com o sinal de menos); o Evento cujo efeito não é de poder fica com o destaque comum.
+- **Balão de decisão arrastável:** o confronto da batalha com o botão de decisão ("Não usar Counter", "Confirmar"…)
+  e o balão do "Ver a mesa" saem do lugar quando cobrem o que você quer ver: arraste pelo corpo ou pela alça de
+  pontinhos (com o foco nela, as setas do teclado também movem). Fora do lugar o balão mostra **Fixado** e o botão
+  **Voltar ao lugar**; durante o arrasto, um contorno tracejado marca o lugar original. A posição fica guardada no
+  aparelho e vale nas próximas decisões, o balão nunca sai da mesa (nem quando a janela encolhe) e nas lições do
+  tutorial ele não se move. A volta ao lugar desliza só com as **Animações** ligadas.
 - **Quem ainda pode agir:** no seu turno, quem pode atacar brilha em laranja; o Líder e os Personagens em pé que não
   podem atacar nem ativar nada (acabaram de entrar em campo, é o primeiro turno, um efeito proíbe) ficam apagados.
   No turno do oponente, ficam apagados os Personagens dele que entraram em campo neste turno e não atacam nele; os
   com [Rush] (ou [Rush: Character]) seguem normais, porque ainda podem atacar.
 - **Mão cheia (mouse):** a carta erguida é a da faixa sob o ponteiro, então andar com o mouse pela mão passa por todas
-  as cartas, uma a uma. Na mesa larga, com a mão no canto, o leque abre por cima da mesa enquanto o mouse está nele.
+  as cartas, uma a uma. Na mesa em pé com a mão na lateral, o leque abre por cima da mesa enquanto o mouse está nele.
   "Ver mão" continua abrindo a mão inteira em tamanho grande.
 - **Animações** (Configurações ou menu da partida): **Completas**, **Suaves** (as cartas só vão de um lugar ao outro,
-  sem as paradas no centro da mesa nem a faixa animada de troca de turno) ou **Desligadas**.
+  sem as paradas no centro da mesa nem a faixa animada de troca de turno) ou **Desligadas**. Fora da mesa, só as
+  completas mostram as páginas virando: as lições sem mesa do tutorial e a entrada e a saída de Aprender, Montar decks,
+  Torneios e Estatísticas a partir do menu.
 - **Atalhos de teclado** (Configurações ou menu da partida, desligados por padrão; **Ver atalhos** mostra a lista):
   **Espaço** encerra o turno, **Enter** confirma (o botão principal que está na tela) e **Esc** cancela. **Q W E R T**
   escolhem os seus Personagens, da esquerda para a direita, e **L** o Líder (com **Shift**, a carta do oponente; na
@@ -1409,7 +1750,7 @@ a linha errada contra o servidor), mas só com cartas que existem no repositóri
   navegador grava, como o Safari e o Chrome recente; WebM no Firefox) em tempo real, então a aba precisa ficar aberta;
   **Baixar GIF** sai em 360 × 640, em poucos segundos. Cada ação vira um quadro: a mesa vista por quem assiste
   (Líder, Personagens, Stage, poder, DON!!, Vida, mão e deck em quantidade, topo do descarte), a seta do ataque e a
-  carta jogada, o Counter e o efeito ativado ampliados no meio, como o destaque da tela de transmissão; a carta em
+  carta jogada, o Counter e o efeito ativado ampliados no meio; a carta em
   destaque fica mais tempo na tela. **Nada escondido sai:** os quadros vêm do motor (`clipFrames`, em
   `packages/engine/src/clip.ts`) com a visão de espectador, sem revelar nada nem no fim de jogo (o `.json` do replay
   tem as duas mãos e os dois decks; o vídeo não). Ações que não mudam nada à vista não geram quadro, e o trecho para
@@ -1519,12 +1860,12 @@ npm run cards:import -- --file resp.json  # importa uma resposta da optcgapi sal
 Cada carta pode vir de mais de uma fonte, numa ordem de prioridade definida no `deploy.env`:
 
 ```bash
-CARD_SOURCES=cardkaizoku,optcgapi        # cartas lançadas (padrão: optcgapi)
+CARD_SOURCES=punkrecords,optcgapi        # cartas lançadas (padrão: optcgapi)
 SPOILER_SOURCES=cardkaizoku,optcgleaks   # spoilers (padrão: optcgleaks)
 ```
 
-Fontes disponíveis: `optcgapi` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp` entra na
-frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
+Fontes disponíveis: `optcgapi` e `punkrecords` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp`
+entra na frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
 
 - **Por carta:** vale a primeira fonte da cadeia que tem a carta (gravada em `cards.source`, ex.: `api:cardkaizoku.com`).
   Campo **vazio** (atributo `""`, Vida do Líder, tipo cortado) é completado pela fonte seguinte; valor **diferente** não é
@@ -1547,9 +1888,28 @@ frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card
 - **Termos de uso:** os termos do Cardkaizoku pedem autorização por escrito para reproduzir o conteúdo do site. Peça antes
   de ligar a fonte na produção.
 
+**Punk Records** (`card-sources/punkrecords.ts`): [github.com/buhbbl/punk-records](https://github.com/buhbbl/punk-records) é um
+espelho estático, em JSON, da lista oficial de cartas da Bandai (gerado pelo vegapull, atualizado toda semana e no dia de cada
+lançamento), servido pelo GitHub sem API nem chave. Tem as mesmas cartas da optcgapi com o texto oficial, as artes alternativas
+e as imagens nos domínios da Bandai (já aceitos pela CDN própria), em sete idiomas. Recomendado na frente da optcgapi
+(`CARD_SOURCES=punkrecords,optcgapi`): a optcgapi deixa de ser ponto único de falha e completa o que faltar.
+
+- **Como lê:** `<PUNK_RECORDS_BASE>/<idioma>/packs.json` (coleções, com o código "OP-01" em `title_parts.label`) e um arquivo
+  por coleção pedida em `<idioma>/data/<pacote>.json`; `--all` baixa os 62. "P" são os pacotes "Promotion card" e "Other Product
+  Card". Coleção que ainda não existe no repositório simplesmente não vem (sem erro).
+- **Mapeamento:** cada impressão é uma linha; `OP01-016_p1`, `_p2`… viram artes da carta (rótulo "Parallel" na mesma coleção,
+  "SP", "Treasure Rare" ou o produto de origem: "Promo", "Other Product Card", "ONE PIECE CARD THE BEST (PRB-01)"); `_r1` é
+  reimpressão com a mesma ilustração e fica de fora. Impressões de uma carta de outra coleção (a promo de uma carta de coleção,
+  a SP de uma carta antiga) só somam artes à carta já gravada (`artOnly`, como na optcgapi). Nos Líderes o custo é a Vida; raridade por extenso vira sigla (`SuperRare` → `SR`, `SecretRare` → `SEC`,
+  `Promo` → `PR`…); `null` em poder e custo é 0 (poder 0 da Otama, Evento de custo 0). No texto, o custo "➁" vira "②",
+  "<Slash>" vira `"Slash"`, e o `[Trigger]` que vem junto do efeito é separado.
+- Só lista o que a Bandai já publicou: serve em `CARD_SOURCES`, não em `SPOILER_SOURCES`.
+- `PUNK_RECORDS_LANG` troca o idioma dos dados (`english-asia` tem 32 promos a mais, `japanese` 16 promos só japonesas);
+  `PUNK_RECORDS_BASE` aponta para um fork ou espelho.
+
 ### Spoilers (coleções ainda não lançadas)
 
-A optcgapi só publica uma coleção depois do lançamento. As cartas já anunciadas (hoje EB05 e OP18; com o Cardkaizoku na cadeia,
+A optcgapi só publica uma coleção depois do lançamento. As cartas já anunciadas (hoje EB06 e OP19; com o Cardkaizoku na cadeia,
 também ST37, ST38 e promocionais ainda sem versão em inglês) entram no jogo como **spoilers**, com a etiqueta **SPOILER**, e viram cartas oficiais sozinhas
 quando a API publica a coleção ou, no dia do lançamento, pela lista oficial da Bandai (o que vier primeiro).
 
@@ -1569,7 +1929,7 @@ Cada coleção futura tem um arquivo `data/spoilers/<coleção>.json`:
 
 `release` (data de lançamento) define a ordem das coleções: a de data mais cedo que ainda tem cartas de spoiler é a
 "próxima coleção" dos modos "+ spoilers" fora do Livre (veja [Formatos](#formatos)). Arquivo sem `release` (starters,
-promos) nunca é a próxima coleção.
+promos) nunca é a próxima coleção; os Starter Decks em spoiler valem junto com ela, sem precisar de data.
 
 - **Busca automática** (`"feed": true`; arquivos antigos com `"feed": "optcgleaks"` também valem): o servidor baixa as
   cartas reveladas das fontes de `SPOILER_SOURCES`, juntadas pela [cadeia](#cadeia-de-fontes):
@@ -1615,8 +1975,8 @@ promos) nunca é a próxima coleção.
 - Uma carta que já veio da API nunca é sobrescrita por um spoiler, então não é preciso limpar os arquivos depois do lançamento.
 - No construtor de decks, o filtro de coleção tem a opção "Só spoilers" e marca as coleções com "(spoilers)".
 - Deck com spoiler não entra na ranqueada nem em torneio, sala privada ou treino sem spoilers (veja [Formatos](#formatos)),
-  e a partida com ele não conta nas estatísticas. Com spoilers, fora do Livre, só vale a próxima coleção a ser
-  lançada (veja [Formatos](#formatos)). Na carta, a etiqueta **SPOILER** fica junto das tags de efeito, abaixo do poder.
+  e a partida com ele não conta nas estatísticas. Com spoilers, fora do Livre, só valem a próxima coleção a ser
+  lançada e os Starter Decks ainda não lançados (veja [Formatos](#formatos)). Na carta, a etiqueta **SPOILER** fica junto das tags de efeito, abaixo do poder.
   Quando a coleção sai e a etiqueta some, o mesmo deck passa a valer em todo lugar.
 - O [cardkaizoku.com](https://www.cardkaizoku.com/spoilers) costuma revelar antes e tem promocionais que as outras fontes não
   têm, mas errou contador, cor e poder em algumas e as imagens dele só abrem no próprio site. Por isso fica desligado por
@@ -1663,6 +2023,25 @@ da Ásia (`asia-en.onepiece-cardgame.com`) e japonês (`www.onepiece-cardgame.co
   mesmo com o site de spoilers mandando a foto de novo; o que a lista ainda não tem continua com a do site. No
   lançamento, a importação oficial manda a imagem dela, como sempre. Para trocar na hora: `npm run cards:import -- --images`.
 - Tudo roda junto da cópia para a CDN (importação, sincronização dos spoilers e `--images`).
+
+**Imagens que vêm por fora** (`card-cdn/local.ts`): promos que nenhuma fonte tem (as da China, por exemplo) entram de
+uma pasta de PNG/JPEG/WebP:
+
+```bash
+npm run cards:import -- --images-from ./promos-cn --images-lang cn --images-label "Promo China"
+```
+
+- Nome do arquivo: `<número da carta>[_<sufixo>].png` (ou `.jpg`, `.webp`), ex.: `P-123.png` para a impressão base e
+  `P-123_cn1.png` para uma variante. A carta precisa já existir no banco; arquivo com nome fora do padrão, de carta
+  desconhecida, que não é imagem ou acima de 4 MB é ignorado (com aviso). `--images-lang` é o idioma da chave na CDN
+  (padrão `cn`); `--images-label` é o rótulo das artes (opcional).
+- Chave no bucket: `<coleção>/<idioma>/<nome>.<ext>` (ex.: `/P/cn/P-123.png`), com o mesmo cache de um ano e `?v=`.
+  Rodar de novo com a mesma pasta não sobe nada; um arquivo que mudou sobe e troca o `?v=`.
+- A impressão base vira a imagem da carta quando ela não tem nenhuma (a carta ganha `imageLang`); se a carta já tem
+  imagem (fonte de dados ou lista oficial da Bandai), vira arte alternativa, como as variantes. O id da arte é o nome
+  do arquivo (`P-123_cn1`), e `P-123_cn` para a base.
+- O que entrou fica em `card_local_images` e é reaplicado em toda rodada da CDN: reimportar a carta ou sincronizar os
+  spoilers não desfaz nada. O `index.json` dos parceiros passa a listar essas imagens na mesma rodada.
 
 **Configuração no Cloudflare (uma vez):**
 
@@ -1727,9 +2106,11 @@ carregar, sem piscar o tema claro. As cores das cartas, dos DON!! e dos dados n�
 
 ### Som
 
-O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e duas músicas originais:
-"Brisa do Leste" no menu e "Valsa do Mar" na partida. Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
-com botão de mudo, guardados no navegador. O som só começa depois do primeiro toque na página (regra dos
+O jogo tem efeitos sonoros (cartas, DON!!, ataques, dano, dados, chat e o resultado) e músicas instrumentais, com instrumentos de verdade:
+"Maré Mansa" no menu e, na partida, uma de três faixas à escolha em **Música da partida** ("Aventura", "Intensa" ou "Lofi";
+dá para trocar no meio do jogo, pelo menu da mesa, e quem escolhe ouve a faixa na hora). Em **⚙️ Configurações** há um volume para os efeitos e outro para a música,
+com botão de mudo, guardados no navegador. Os dois começam em **20%** (quem já tinha as configurações salvas fica com o
+volume que estava). O som só começa depois do primeiro toque na página (regra dos
 navegadores) e, no iPhone, respeita a chave de silencioso. Os efeitos são CC0 (Kenney e OpenGameArt) e a música foi
 composta para o projeto: veja `apps/web/src/assets/audio/CREDITS.md`.
 
@@ -1748,8 +2129,10 @@ O site é um PWA: dá para instalar na tela de início e ele abre em tela cheia,
     (no máximo um aviso a cada 30 s). O app conta ao servidor quando sai da tela; com ele na tela, nada é enviado.
   - **Torneios:** check-in aberto (para quem ainda não confirmou), rodada nova (com o oponente e o prazo de
     tolerância, ou o aviso de bye) e oponente esperando você na sala.
-  - **Amigos:** pedido de amizade, amizade aceita e convite para partida (veja
-    [Amigos e convite direto](#amigos-e-convite-direto)).
+  - **Amigos:** pedido de amizade, amizade aceita, convite para partida (veja
+    [Amigos e convite direto](#amigos-e-convite-direto)) e convite para um bando.
+  - **Liga:** a liga começou, última semana, você foi ultrapassado, seu bando subiu e o resultado final (veja
+    [Bandos e liga por pontos](#bandos-e-liga-por-pontos)).
 
   Tocar no aviso abre o app direto na partida ou na página do torneio. Desligar cancela a inscrição deste navegador no
   servidor. No iPhone/iPad, as notificações só funcionam com o app instalado na tela de início (iOS 16.4 ou mais novo).
@@ -1777,11 +2160,28 @@ npm run e2e                                # testes de ponta a ponta no navegado
 banco novo (em `e2e/.tmp/`, apagado a cada execução): partida contra o bot do menu ao fim de jogo (com o **Auto**, cerca
 de 2 minutos), desistir pelo menu da mesa, abrir os boosters do Selado e as partidas online com dois navegadores — na
 **Partida rápida** (fila, a mão do oponente escondida, o turno passando de um para o outro, recarregar a página no meio
-e voltar para a mesma sala, desistência) e na **Ranqueada** com duas contas de teste (o bounty de quem vence sobe), e
+e voltar para a mesma sala, desistência), na **espera pela fila** (o cartão de dicas, a mão de teste, a busca
+minimizada que segue para as estatísticas, a pergunta "Sair da fila?" ao abrir o construtor e a partida que chega
+com o jogador em outra tela, e os spoilers novos alternando com as dicas e abrindo ampliados) e na **Ranqueada** com duas contas de teste (o bounty de quem vence sobe), e
 um **torneio** do começo ao fim (o organizador cria, os jogadores se inscrevem pelo link de convite, a rodada abre, a
-partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação). A mesa também
+partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação), um **torneio
+privado** (`e2e/tournament-private.spec.ts`: fora da lista e do endereço para quem não foi convidado, a entrada pelo link
+de convite, o link novo que invalida o antigo e a remoção de uma pessoa) e um **torneio
+com ingresso** (`e2e/tickets.spec.ts`: a loja cadastrada pelo organizador, o aviso de pedido pago mandado pelo teste
+com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso repassado por código). A mesa também
 é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa
-carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. As
+carta, reordenar a mão, arrastar uma carta para o campo, atacar arrastando o Líder e os atalhos de teclado. Os três
+modelos da mesa em pé do desktop também (`e2e/board-layout.spec.ts`): em cada um, nenhuma zona sai da tela nem da
+própria metade, e o modelo se troca pelo menu da partida. O gibi das
+lições sem mesa do tutorial também (`e2e/tutorial.spec.ts`): virar a página pelo botão e puxando a ponta. E a tela
+virando como página ao entrar e sair das seções do menu (`e2e/screen-turn.spec.ts`). E o painel do desafio do dia no
+celular, que recolhido não cobre o lado do oponente (`e2e/daily.spec.ts`). E o chat de quem assiste
+(`e2e/spectator-chat.spec.ts`): dois espectadores conversando na aba do painel, a conta das mensagens novas e os
+jogadores sem a conversa. E os bandos com a liga
+(`e2e/league.spec.ts`): o capitão cria o bando, o amigo entra pelo convite, o admin cria a liga e dá pontos, e a
+classificação aparece com a mini logo na frente do nome; a mini logo na faixa do nome numa partida online, o convite de
+amigo para o bando, o pódio de uma liga encerrada e o troféu no perfil; a liga de loja com o torneio da semana salvo
+pelo Organizador e o selo de bando verificado. As
 contas de teste são criadas direto no banco temporário, com as funções do servidor (`e2e/support/account-cli.ts`): não
 há rota de login de teste. Os testes marcados com `@iphone` rodam também no iPhone 13 com o WebKit, o motor do Safari
 (onde os boosters abertos já saíram do lugar), entre eles a inscrição num torneio pelo celular.
@@ -1820,8 +2220,11 @@ pode chamar sem login nem token:
 | GET · POST | `/api/yonko/active` · `/api/yonko/tables` · `/api/yonko/tables/join` · `/api/yonko/tables/:id/…` | Mesas online do Yonko: as suas (com o token), criar, entrar pelo código, o canal `events` (SSE) e os pedidos da mesa (`deck`, `ready`, `rules`, `bot`, `clear`, `start`, `action`, `reopen`, `leave`), todos com o token do lugar |
 | GET | `/api/tournaments` · `/api/tournaments/:id` | Torneios e o detalhe de um torneio (o que quem pede pode fazer vem na resposta) |
 | GET | `/api/sponsors` · `/api/support` · `/api/support/supporters` | Lojas parceiras, apoio ao projeto e lista pública de apoiadores |
+| GET | `/api/crews?q=` · `/api/crews/:id` · `/api/crews/code/:code` · `/api/crews/:id/logo` · `/api/crews/:id/league` | Bandos: a lista (com busca), a página de um bando, o bando de um convite, a logo e a posição nas ligas em andamento |
+| GET | `/api/leagues` · `/api/leagues/:id` | Ligas publicadas e uma liga: regras, torneios e as classificações de jogadores e de bandos (com login, também a posição e o extrato de quem pede) |
 | POST | `/api/monitor/errors` | Relato de erro do navegador para o monitoramento (`{kind, message, stack?, url?, release?}`; 20 por IP a cada 10 min) |
 | GET · POST | `/api/daily[?brief=1]` · `/api/daily/play` | Desafio do dia: enunciado, mesa (visão do jogador), resultado e sequência; e a tentativa (as jogadas), conferida no servidor (com o código do navegador) |
+| POST | `/api/daily/hint` | A dica do desafio, para quem já terminou uma tentativa sem resolver (fica marcada no resultado) |
 
 Filtros de `/api/stats` e `/api/stats/cards`: `format` (standard, egb), `queue` (casual, ranked, tournament), `opponent` (bot,
 human), `by` (human = padrão, bot = simulações bot x bot de versões antigas), `tiers` (ids separados por vírgula), `leader`, `oppLeader`,

@@ -3,8 +3,9 @@
 // pelos decks de quem vai jogar ou pelo seletor completo. Desligável nas configurações (`confirmDeck`).
 
 import { type CardData } from '@gumgum/engine';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type DeckSummary } from '../api';
+import { useDeckSync } from '../deckSync';
 import { deckNumbers, type DeckNumbers, localRecent, quickSwap, rememberDeck } from '../deckLibrary';
 import { useT } from '../i18n';
 import { useSettings } from '../settings';
@@ -66,6 +67,10 @@ export function DeckConfirm({
       stop = true;
     };
   }, [given]);
+
+  // A lista própria (sem `decks` de quem abriu): deck montado em outra aba aparece aqui também.
+  const reloadDecks = useCallback(() => api.decks().then(setLoaded), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined), !given);
 
   // Resumo do deck escolhido (curva e counters).
   useEffect(() => {
@@ -201,6 +206,7 @@ export function DeckConfirm({
             }}
             onClose={() => setPicking(false)}
             onFavorite={onFavorite ?? toggleLocal}
+            onRefresh={given ? undefined : reloadDecks}
           />
         </div>
       )}

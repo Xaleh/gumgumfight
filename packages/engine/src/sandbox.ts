@@ -7,9 +7,9 @@
 // passa antes pelo `parseSandboxSpec` (forma) e pelo `sandboxIssues` (cartas e limites).
 
 import { buildCardDef } from './cards';
-import { DECK_SIZE, DON_DECK_SIZE } from './engine';
+import { applyAction, DECK_SIZE, DON_DECK_SIZE } from './engine';
 import { createScenario, type ScenarioCard, type ScenarioSide } from './scenario';
-import type { CardData, DeckList, GameConfig, GameState, PlayerId } from './types';
+import type { Action, CardData, DeckList, FieldCard, GameConfig, GameState, PlayerId } from './types';
 
 /** Um lado da mesa: o Líder (obrigatório) e as áreas do `createScenario`. */
 export interface SandboxSide extends Omit<ScenarioSide, 'leader'> {
@@ -30,8 +30,11 @@ export const SANDBOX_LIMITS = {
   life: 10,
   /** DON!! num único card (Líder, Personagem ou Palco). */
   donOnCard: 10,
-  /** Cartas em uma área da lista (mão, lixo, topo do deck, Vida exata). */
-  zone: 30,
+  /**
+   * Cartas em uma área da lista (mão, lixo, topo do deck). Cabe o deck inteiro: a mesa tirada de um replay
+   * leva o deck na ordem e o lixo de uma partida longa. O total por lado fica no `tooManyCards`.
+   */
+  zone: DECK_SIZE,
 } as const;
 
 export type SandboxIssueCode =
@@ -70,7 +73,7 @@ export function sandboxCards(side: SandboxSide): string[] {
 }
 
 /** Tamanho do deck de DON!! do Líder (10, salvo regra própria do Líder). */
-function donDeckOf(leader: CardData | undefined): number {
+export function donDeckOf(leader: CardData | undefined): number {
   if (!leader) return DON_DECK_SIZE;
   const rule = buildCardDef(leader).abilities.find((a) => a.rule?.kind === 'donDeck')?.rule as { size: number } | undefined;
   return rule?.size ?? DON_DECK_SIZE;
@@ -174,6 +177,105 @@ export function createSandbox(spec: SandboxSpec, config: GameConfig): GameState 
     active: spec.active,
     sides: spec.sides.map(({ leader, ...rest }) => ({ ...rest, leader: { rested: leader.rested, don: leader.don } })) as [ScenarioSide, ScenarioSide],
   });
+}
+
+// ------------------------------------------------------------------ mesa tirada de um replay
+
+/** Começo de um turno num replay: a primeira vez em que o jogador do turno age livre na Main Phase. */
+export interface ReplayTurnStart {
+  turn: number;
+  active: PlayerId;
+  /** Posição no roteiro (ações já aplicadas). */
+  at: number;
+  state: GameState;
+}
+
+/** O jogador do turno pode agir livre: Main Phase sem pergunta, batalha nem efeito em andamento. */
+const isQuietMain = (s: GameState) =>
+  s.phase === 'main' && !s.pending && !s.battle && s.stack.length === 0 && !s.triggered?.length && !s.limbo?.length;
+
+/**
+ * O começo de cada turno de um replay (o roteiro já convertido por `upgradeReplayActions`), em ordem: o
+ * estado depois da compra e da Fase de DON!!, com os efeitos de começo de turno resolvidos. Para na
+ * primeira ação que o motor recusar (os turnos até ali continuam valendo).
+ */
+export function replayTurnStarts(initial: GameState, actions: readonly Action[]): ReplayTurnStart[] {
+  const out: ReplayTurnStart[] = [];
+  let s = initial;
+  const note = (at: number) => {
+    if (s.players.length !== 2 || !isQuietMain(s)) return;
+    const last = out[out.length - 1];
+    if (last && last.turn === s.turn && last.active === s.activePlayer) return;
+    out.push({ turn: s.turn, active: s.activePlayer, at, state: s });
+  };
+  note(0);
+  for (let i = 0; i < actions.length && s.phase !== 'gameover'; i++) {
+    try {
+      s = applyAction(s, actions[i]);
+    } catch {
+      break;
+    }
+    note(i + 1);
+  }
+  return out;
+}
+
+/**
+ * Efeitos em andamento que a `SandboxSpec` não descreve (bônus de poder com duração, restrições, "uma vez
+ * por turno" já usado, Vida virada para cima, turno extra…): a mesa montada começa sem eles.
+ */
+function lingeringEffects(s: GameState): boolean {
+  const lists = [
+    s.modifiers,
+    s.usedThisTurn,
+    s.restrictions,
+    s.costReductions,
+    s.onPlayNegated,
+    s.delayed,
+    s.donSkipRefresh,
+    s.donRestAtMain,
+    s.refreshSkipped,
+    s.tempReplacements,
+    ...s.players.map((p) => p.lifeFaceUp),
+  ];
+  return lists.some((l) => (l?.length ?? 0) > 0) || s.extraTurn !== undefined;
+}
+
+/**
+ * A mesa do Sandbox com a situação de uma partida de dois jogadores na Main Phase (o começo de um turno
+ * de um replay): as cartas de cada área, o deck inteiro na ordem (as compras seguintes são as mesmas da
+ * partida), a Vida exata e os DON!!. `lingering`: havia efeitos em andamento que a mesa não leva.
+ */
+export function sandboxFromState(s: GameState): { spec: SandboxSpec; lingering: boolean } {
+  if (s.players.length !== 2) throw new Error('a mesa do sandbox tem dois lados');
+  const id = (uid: string) => s.cards[uid].cardId;
+  const field = (fc: FieldCard): ScenarioCard => ({
+    id: id(fc.uid),
+    ...(fc.rested ? { rested: true } : {}),
+    ...(fc.don ? { don: fc.don } : {}),
+    ...(fc.playedOnTurn === s.turn ? { fresh: true } : {}),
+  });
+  const side = (p: GameState['players'][number]): SandboxSide => {
+    const out: SandboxSide = {
+      leader: { id: id(p.leader.uid), ...(p.leader.rested ? { rested: true } : {}), ...(p.leader.don ? { don: p.leader.don } : {}) },
+      life: p.life.map(id),
+    };
+    if (p.hand.length) out.hand = p.hand.map(id);
+    if (p.characters.length) out.characters = p.characters.map(field);
+    if (p.stage) out.stage = field(p.stage);
+    if (p.trash.length) out.trash = p.trash.map(id);
+    if (p.deck.length) out.deckTop = p.deck.map(id);
+    if (p.donActive) out.donActive = p.donActive;
+    if (p.donRested) out.donRested = p.donRested;
+    return out;
+  };
+  // Acima do limite, o turno de mesma paridade mais alto (quem começou a partida continua o mesmo).
+  let turn = s.turn;
+  while (turn > SANDBOX_LIMITS.turn) turn -= 2;
+  return {
+    spec: { turn, active: s.activePlayer, sides: [side(s.players[0]), side(s.players[1])] },
+    lingering: lingeringEffects(s),
+  };
 }
 
 // ------------------------------------------------------------------ link (dados de fora)

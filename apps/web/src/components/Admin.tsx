@@ -3,13 +3,15 @@ import { type AdminUser, api, type Role, ROLE_LABEL } from '../api';
 import { useAuth } from '../auth';
 import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
-import { PaymentsPanel, SponsorsPanel, SupporterEditor } from './AdminSupport';
+import { PaymentsPanel, PotPanel, SponsorsPanel, SupporterEditor } from './AdminSupport';
 import { DailyAdminPanel, DailyEditor, type EditorStart } from './DailyEditor';
 import { DeckCleanupPanel } from './DeckCleanup';
+import { LeagueAdminPanel } from './LeagueAdmin';
 import { MonitorPanel } from './Monitor';
 import { ReportsPanel } from './Reports';
 import { TeamBotPanel } from './TeamBot';
 import { TutorialFunnelPanel } from './TutorialFunnel';
+import { PageMenu } from './AppShell';
 
 /** O que cada perfil pode fazer: chave do dicionário. */
 const ROLE_HELP: Record<Role, MessageKey> = {
@@ -24,7 +26,7 @@ const ROLE_HELP: Record<Role, MessageKey> = {
 export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (setup: GameSetup) => void }) {
   const t = useT();
   const { user, refresh } = useAuth();
-  const [tab, setTab] = useState<'users' | 'reports' | 'tutorial' | 'daily' | 'payments' | 'sponsors' | 'decks' | 'team' | 'monitor'>('users');
+  const [tab, setTab] = useState<'users' | 'reports' | 'tutorial' | 'daily' | 'league' | 'payments' | 'sponsors' | 'decks' | 'team' | 'monitor'>('users');
   /** Editor de desafios do dia aberto (ocupa a tela inteira: a gravação joga na mesa). */
   const [dailyEditor, setDailyEditor] = useState<{ start: EditorStart | null } | null>(null);
   const [query, setQuery] = useState('');
@@ -84,6 +86,7 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
           {t('admin.menu')}
         </button>
         <h2>{t('admin.title')}</h2>
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <div className="seg tour-tabs">
@@ -98,6 +101,9 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
           </button>
           <button className={tab === 'daily' ? 'on' : ''} onClick={() => setTab('daily')}>
             {t('daily.title')}
+          </button>
+          <button className={tab === 'league' ? 'on' : ''} onClick={() => setTab('league')}>
+            {t('league.admin.tab')}
           </button>
           <button className={tab === 'payments' ? 'on' : ''} onClick={() => setTab('payments')}>
             {t('admin.tabPayments')}
@@ -120,7 +126,13 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
         {tab === 'reports' && <ReportsPanel onReplay={onReplay} />}
         {tab === 'tutorial' && <TutorialFunnelPanel />}
         {tab === 'daily' && <DailyAdminPanel onOpen={(start) => setDailyEditor({ start })} />}
-        {tab === 'payments' && <PaymentsPanel />}
+        {tab === 'league' && <LeagueAdminPanel />}
+        {tab === 'payments' && (
+          <>
+            <PaymentsPanel />
+            <PotPanel />
+          </>
+        )}
         {tab === 'sponsors' && <SponsorsPanel />}
         {tab === 'decks' && <DeckCleanupPanel />}
         {tab === 'users' && (
@@ -158,6 +170,9 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
                     <b className="admin-user-name">{u.name ?? t('admin.googleAccount')}</b>
                   </span>
                   <div className="admin-user-body">
+                    <span className="admin-user-nick small" title={u.nickname ?? undefined}>
+                      <span className="muted">{t('admin.nickname')}</span> {u.nickname ? <b>{u.nickname}</b> : <span className="muted">{t('admin.noNickname')}</span>}
+                    </span>
                     {u.email && (
                       <span className="admin-user-email muted small" title={u.email}>
                         {u.email}

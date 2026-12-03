@@ -1,6 +1,8 @@
 // A mesa da partida: o componente `Table`, que as telas de entrada (../GameScreen.tsx) abrem para a partida contra o
-// bot, online, o replay, quem assiste, a transmissão e as lições do tutorial.
+// bot, online, o replay, quem assiste e as lições do tutorial.
 
+import type { CrewBadge as CrewBadgeInfo } from '../../api';
+import { TableCrews } from '../CrewBadge';
 import {
   type Action,
   actingPlayer,
@@ -18,8 +20,8 @@ import {
   type PlayerId,
   zoneOf,
 } from '@gumgum/engine';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, isAdmin, isTeam, type LiveRoom, type RoomDecks, seesHands } from '../../api';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isAdmin, isTeam, type LiveRoom, type RoomDecks } from '../../api';
 import { BotReport } from '../BotFeedback';
 import { CoachPanel } from '../CoachPanel';
 import { useAuth } from '../../auth';
@@ -33,23 +35,22 @@ import { enteredWithoutRush } from '../../game/freshCharacter';
 import { useMatchAudio } from '../../game/useMatchAudio';
 import { type OnlineGame } from '../../game/useOnlineGame';
 import { useSettings } from '../../settings';
-import { Board, HandFan, handIsKnown, vars } from '../Board';
-import { WideBoard } from '../WideBoard';
+import { Board, handIsKnown, vars, WatchHand } from '../Board';
+import { UprightBoard } from '../UprightBoard';
 import { BoardLayoutEditor } from '../BoardLayoutEditor';
-import { effectiveLayout, panelWidth } from '../../game/boardLayout';
+import { hasSidePanel, uprightModel } from '../../game/boardLayout';
 import { LateralBoard } from '../LateralBoard';
 import { StaticCardZoom } from '../CardInfo';
+import { QueueChip } from '../QueueDock';
 import { CardView, type Highlight, PickOrderContext } from '../CardView';
 import { DiceRoll } from '../DiceRoll';
 import { GameResult } from '../GameResult';
 import { Icon } from '../Icons';
 import { useBoardMotion } from '../Motion';
 import { ReplayBar } from '../ReplayBar';
-import { PlayHighlight } from '../PlayHighlight';
 import { ReplayCue } from '../ReplayCue';
 import { ReportModal } from '../ReportModal';
 import {
-  BroadcastTag,
   ChatBar,
   ChatBubbles,
   HandsSharedTag,
@@ -65,8 +66,10 @@ import { type Drag, type Mode, type Panel, promptText, type Sheet, useMediaQuery
 import { AttackArrow, BattleInfo, CenterBand, CoachTipPill, DonBar } from './CenterBand';
 import { CancelButton, DecisionButton, TargetRequest, targetsOnTable, UndoPill } from './decisions';
 import { Prompt } from './Prompt';
-import { CardDetail, CardZoom, HoverTip, RevealedCards, SheetFrame } from './CardZoom';
+import { useArrange } from './ArrangeCards';
+import { CardDetail, CardZoom, RevealedCards, SheetFrame } from './CardZoom';
 import { LogPanel } from './LogPanel';
+import { SpectatorChat, useSpectatorChatUnread } from './SpectatorChat';
 import { TableMenu } from './TableMenu';
 import { TableSidePanels } from './TableSidePanels';
 import { useBotCoach } from './useBotCoach';
@@ -75,7 +78,7 @@ import { useOpenHands } from './useOpenHands';
 import { useTableGestures } from './useTableGestures';
 import { useTableNotices } from './useTableNotices';
 import { useTableShortcuts } from './useTableShortcuts';
-import type { TableBroadcast, TableEmbed, TableGame, TableKind, TableTutorial } from '../GameScreen';
+import type { TableEmbed, TableGame, TableKind, TableTutorial } from '../GameScreen';
 
 /** Decklist de um jogador no fim da partida: desenhada em canvas, fora do bundle principal (junto com o kit de divulgação). */
 const MatchDeck = lazy(() => import('../MatchDeck'));
@@ -92,7 +95,6 @@ export function Table({
   onRematch,
   rematchLabel,
   spectator,
-  broadcast,
   startNotice,
   tutorial,
   matchId,
@@ -101,6 +103,7 @@ export function Table({
   botDeckName,
   embed,
   ownDeck,
+  crews,
 }: {
   game: TableGame;
   kind: TableKind;
@@ -123,8 +126,6 @@ export function Table({
     roomId?: string;
     onSwitchRoom?: (room: LiveRoom) => void;
   };
-  /** Tela de transmissão (fonte do OBS): sem menus nem botões, com o destaque da carta jogada. */
-  broadcast?: TableBroadcast;
   /** Aviso na mesa ao começar (some sozinho em 10 s). */
   startNotice?: string;
   /** Lição do tutorial: treinador, destaques e menos controles (sem Auto, desfazer, replay). */
@@ -140,11 +141,13 @@ export function Table({
   embed?: TableEmbed;
   /** Partida no navegador: o deck de quem joga, para o painel de decklist (online vem da sala). */
   ownDeck?: () => Promise<RoomDecks>;
+  /** Replay: o bando de cada lado na época da partida (online vem da sala). */
+  crews?: ReadonlyArray<CrewBadgeInfo | null>;
 }) {
   const { state, dispatch, human } = game;
   const t = useT();
   const tryT = useTryT();
-  const { notice, setNotice, reveals, setReveals } = useTableNotices({ game, tryT, startNotice, tutorial: Boolean(tutorial), broadcast: Boolean(broadcast), spectator });
+  const { notice, setNotice, reveals, setReveals } = useTableNotices({ game, tryT, startNotice, tutorial: Boolean(tutorial), spectator });
   const isOnline = kind === 'online';
   const watching = Boolean(spectator);
   // Partida de torneio: "voltar" leva para a página do torneio.
@@ -163,31 +166,32 @@ export function Table({
   const wide = useMediaQuery('(min-width: 1000px)');
   /**
    * Visão do Streamer (quem assiste, no desktop): a mesa em pé como num tablet, a Vida grande na
-   * lateral, o histórico junto do menu e as mãos minimizadas, abertas só ao clicar (sem o olho).
+   * lateral, o histórico junto do menu e as mãos em leques de verso, viradas só por quem pode vê-las.
    */
   // O replay embutido com `layout=` usa a mesma visão (em pé ou lateral, conforme o link).
-  const streamer = (watching || Boolean(embed?.layout)) && !broadcast && wide;
-  const { quickCounter: quickCounterOn, confirmActions, donQuickPick, shortcuts, animations, replayCues, coachTips, locale, streamerLayout, streamerPlaymat, sidePanel, showImages, boardStyle, boardLayout, update: updateSettings } = useSettings();
+  const streamer = (watching || Boolean(embed?.layout)) && wide;
+  const { quickCounter: quickCounterOn, confirmActions, donQuickPick, shortcuts, animations, replayCues, coachTips, locale, streamerLayout, streamerPlaymat, sidePanel, showImages, boardStyle, update: updateSettings } = useSettings();
   /**
    * "Confirmar ações" desligado: a escolha de alvos sai assim que estiver completa (sem o botão "Confirmar") e o
    * Counter é usado no toque. No tutorial as lições descrevem o botão: ali a confirmação fica sempre.
    */
   const quickChoice = !confirmActions && !tutorial;
   const quickCounter = quickCounterOn || quickChoice;
-  /** Atalhos de teclado (ver `onShortcut`). No tutorial as lições descrevem os toques; na transmissão ninguém joga. */
-  const shortcutsOn = shortcuts && !tutorial && !broadcast;
+  /** Atalhos de teclado (ver `onShortcut`). No tutorial as lições descrevem os toques. */
+  const shortcutsOn = shortcuts && !tutorial;
   /** Visão do Streamer: a mesa lateral (jogadores à esquerda e à direita, vista de cima) é o padrão; o menu troca para a mesa em pé. */
   const lateral = streamer && (embed?.layout ? embed.layout === 'lateral' : streamerLayout === 'lateral');
-  /** Visão do Streamer: as mãos minimizadas abrem ao clicar quando são conhecidas (no replay, as duas). */
+  /** Visão do Streamer: quem assiste pode pedir as mãos ao servidor ("Ver mãos"), ou elas já vêm (no replay, as duas). */
   const canOpenHands = Boolean(online?.hands || spectator?.canHands || kind === 'replay');
+  /** O leque de `p` vira para a frente: dá para pedir as mãos, ou a dele já veio (o Judge do torneio as recebe ao vivo). */
+  const canOpenHand = (p: PlayerId) => canOpenHands || handIsKnown(state, p);
   const bare = Boolean(embed?.bare);
   /**
-   * Quem joga no desktop escolhe a mesa em Configurações › Layout da mesa: a clássica (o padrão) ou a mesa
-   * larga, bloco a bloco. Streamer, transmissão, tutorial e replay embutido ficam sempre com a clássica.
+   * Quem joga no desktop escolhe a mesa em Configurações › Layout da mesa: a padrão ou um dos três modelos da
+   * mesa em pé (`upright`). Streamer, tutorial e replay embutido ficam sempre com a padrão.
    */
-  const layoutChoice = wide && !streamer && !broadcast && !tutorial && !embed;
-  const wideBoard = layoutChoice && boardStyle === 'custom';
-  const layout = useMemo(() => effectiveLayout(boardLayout), [boardLayout]);
+  const layoutChoice = wide && !streamer && !tutorial && !embed;
+  const upright = layoutChoice ? uprightModel(boardStyle) : null;
   // Só a opção do app decide: muitos celulares ligam "reduzir movimento" sozinhos
   // (economia de bateria) e as animações e os dados sumiriam sem o jogador saber por quê.
   const animate = animations !== 'off';
@@ -248,7 +252,7 @@ export function Table({
    * Quem joga, no desktop: o painel lateral com o histórico e a própria decklist, que dá para esconder
    * para jogar com a mesa na tela toda (a escolha vale para as próximas partidas).
    */
-  const playerPanel = wide && !tutorial && !broadcast && !streamer;
+  const playerPanel = wide && !tutorial && !streamer;
   /** O deck de quem joga, para a decklist do painel: online vem da sala (pelo token); no navegador, da configuração. */
   const loadOwnDeck = human === null || tutorial ? undefined : online ? (watching ? undefined : online.loadMyDeck) : ownDeck;
   /**
@@ -260,8 +264,8 @@ export function Table({
     setPanelState(p);
     if (playerPanel) updateSettings({ sidePanel: p !== null });
   };
-  /** Na mesa larga o histórico e o hover só moram no painel se o layout os puser lá; sem nada nele, o painel fecha. */
-  const panelLogOn = !wideBoard || layout.panelOn;
+  /** Com as mãos nos cantos, o histórico e a carta em detalhe ficam ao lado da mesa: o painel não os mostra. */
+  const panelLogOn = !layoutChoice || hasSidePanel(boardStyle);
   /** O painel na tela agora (no celular não há painel: o histórico abre numa folha). */
   const shownPanel = streamer || playerPanel ? (panel === 'log' && !panelLogOn ? null : panel) : null;
   const openPanel = (p: Panel) => {
@@ -281,7 +285,7 @@ export function Table({
   /** Decklist aberta no resumo do fim (o jogador cujo deck aparece). */
   const [deckOf, setDeckOf] = useState<PlayerId | null>(null);
   const recorded = isOnline ? (online?.room?.result?.matchId ?? null) : (matchId ?? null);
-  const reportMatch = human !== null && !watching && !tutorial && !broadcast && kind !== 'replay' && !sandbox ? recorded : null;
+  const reportMatch = human !== null && !watching && !tutorial && kind !== 'replay' && !sandbox ? recorded : null;
   // Bot do Time: a nota e as marcações, para quem é do Time, numa partida contra o bot (no navegador ou na sala do servidor).
   const botMatch = kind === 'bot' || online?.room?.queue === 'bot';
   const effectiveBotLevel: BotLevel | undefined = isOnline ? online?.room?.botLevel : botLevel;
@@ -308,6 +312,17 @@ export function Table({
     if (sheet === 'log' || shownPanel === 'log' || logSeen > state.log.length) setLogSeen(state.log.length); // desfazer / replay encolhem o log
   }, [sheet, shownPanel, state.log.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const logNew = sheet === 'log' || shownPanel === 'log' ? 0 : Math.max(0, state.log.length - logSeen);
+  /**
+   * Chat de quem assiste: uma aba do painel lateral no desktop e uma folha no celular,
+   * com a conta das mensagens que chegaram com ele fechado.
+   */
+  const spectatorChat = watching ? online : undefined;
+  const chatNew = useSpectatorChatUnread(spectatorChat, sheet === 'chat' || shownPanel === 'chat');
+  const chatBadge = chatNew > 0 && (
+    <span className="corner-badge" aria-label={t('spectatorChat.unread', { n: chatNew })}>
+      {chatNew > 99 ? '99+' : chatNew}
+    </span>
+  );
   /** Carta da mão erguida sob o dedo. */
   const [liftedUid, setLifted] = useState<string | null>(null);
 
@@ -327,12 +342,14 @@ export function Table({
     () => (myPending?.kind === 'selectTargets' && myPending.ordered ? new Map(picked.map((u, i) => [u, i + 1])) : null),
     [myPending, picked],
   );
+  // Escolha só da ordem (as cartas que voltam para o fundo do deck…): a ordem arrastada na janela da pergunta.
+  const arrange = useArrange(myPending, picked, setPicked);
   const legal = useMemo(() => (human !== null ? legalActions(state, human) : []), [state, human]);
   const myTurnIdle =
     human !== null && !game.auto && !pending && state.activePlayer === human && state.phase === 'main' && !state.stack.length;
   const acting = actingPlayer(state);
   // Espectador com a visão de um jogador (o streamer que transmite a própria partida): a mão dele embaixo.
-  const bottom: PlayerId = human ?? online?.room?.pov ?? 0;
+  const bottom: PlayerId = human ?? 0;
   // Trecho do replay em vídeo/GIF (F2): não no replay embutido nem no tutorial.
   const noClip = Boolean(embed) || Boolean(tutorial);
   const clipInitial = replay?.initial;
@@ -352,18 +369,6 @@ export function Table({
   const { marks, toggleMark, updateMark, coachEntries, buildBotReport, coachReport } = useBotCoach({
     game, t, locale, isOnline, online, botDeckId, botDeckName, reportMatch, effectiveBotLevel, coachOn,
   });
-  /** Streamer, Organizador e Admin mandam a partida aberta para a tela de transmissão (menu da partida). */
-  const canBroadcast = Boolean(online?.room && !broadcast && !tutorial && user && seesHands(user.role));
-  const sendToBroadcast = () =>
-    api.broadcast.choose(online!.room!.id).then(
-      () => {
-        const msg = t('broadcast.sent');
-        setSheet(null);
-        setNotice(msg);
-        setTimeout(() => setNotice((n) => (n === msg ? null : n)), 4000);
-      },
-      (e: unknown) => game.setError(e instanceof Error ? e.message : String(e)),
-    );
 
   // As mãos ficam viradas até o vencedor do sorteio escolher quem começa: ver a mão pesaria na escolha.
   const handsSecret = state.pending?.kind === 'chooseFirst';
@@ -429,6 +434,11 @@ export function Table({
 
   // Mostra o resumo logo após o último golpe.
   const over = state.phase === 'gameover';
+  /**
+   * De volta à mesa depois do fim: a mão do oponente fica de frente quando a visão a traz (nas partidas comuns o
+   * fim revela tudo; nas de torneio, só com a série decidida), junto com a Vida e o topo do deck (`shownAtEnd`).
+   */
+  const endHand = over && handIsKnown(state, bottom === 0 ? 1 : 0);
   useEffect(() => {
     if (!over) {
       setShowResult(false);
@@ -630,7 +640,7 @@ export function Table({
     // Carta escondida (mão do oponente) não abre.
     if (state.cards[uid]?.cardId === HIDDEN_CARD) return;
     const owner = state.cards[uid]?.owner;
-    if (owner !== undefined && owner !== human && zoneOf(state, uid) === 'hand' && !showBotHand) return;
+    if (owner !== undefined && owner !== human && zoneOf(state, uid) === 'hand' && !showBotHand && !endHand) return;
     setSelected(uid);
     setZoom(uid);
   };
@@ -680,6 +690,38 @@ export function Table({
 
   const gameRef = useRef<HTMLDivElement>(null);
   /**
+   * Celular, com `tutorial.reserve`: a mesa guarda em cima o espaço do treinador recolhido (`--coach-reserve`, a
+   * altura dele) e a coluna encolhe (o useBoardSize refaz o tamanho das cartas). Aberto, o treinador fica por cima
+   * e a medida do recolhido continua valendo.
+   */
+  const coachFloat = useRef<HTMLDivElement>(null);
+  const reserveCoach = Boolean(tutorial?.reserve) && (tutorial?.floatAt ?? 'top') === 'top' && !wide;
+  useLayoutEffect(() => {
+    const el = coachFloat.current;
+    const root = gameRef.current;
+    if (!reserveCoach || !el || !root) return;
+    const measure = () => {
+      if (el.querySelector('.coach.collapsed')) root.style.setProperty('--coach-reserve', `${el.offsetHeight}px`);
+    };
+    measure();
+    // Em um frame à parte: a reserva muda o tamanho da mesa, que tem o próprio observer (useBoardSize); medir
+    // dentro do aviso deixava o WebKit acusar o loop do observer quando a mesa abre direto (`/?desafio`).
+    let frame = 0;
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(measure);
+          });
+    ro?.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro?.disconnect();
+      root.style.removeProperty('--coach-reserve');
+    };
+  }, [reserveCoach]);
+  /**
    * Janelas por cima da mesa com as próprias teclas (o menu, o histórico, o resumo do fim, o relato, a carta
    * ampliada do histórico, as cartas reveladas…): enquanto uma delas está aberta, os atalhos não valem. Com a
    * pesquisa do histórico (a lupa) aberta também não, mesmo com o foco fora do campo.
@@ -697,6 +739,7 @@ export function Table({
     sheet === 'menu' ||
     sheet === 'layout' ||
     sheet === 'log' ||
+    sheet === 'chat' ||
     sheet === 'coach';
   const shortcutsActive = shortcutsOn && !covered;
   shortcutsLive.current = shortcutsActive;
@@ -750,9 +793,7 @@ export function Table({
       p === human && drag?.kind === 'hand' && drag.uid !== null && (canPlay(drag.uid) || canCounter(drag.uid)),
   };
 
-  const corner = broadcast && online ? (
-    <BroadcastTag online={online} />
-  ) : (
+  const corner = (
     <>
       <div className="corner-row">
         {!bare && (
@@ -773,8 +814,23 @@ export function Table({
             {logNew > 0 && <span className="corner-badge">{logNew > 99 ? '99+' : logNew}</span>}
           </button>
         )}
+        {/* Quem assiste no desktop: o chat dos espectadores é uma aba do mesmo painel. */}
+        {streamer && spectatorChat && (
+          <button
+            className={['round-btn', 'watch-chat-btn', shownPanel === 'chat' ? 'on' : ''].join(' ')}
+            onClick={() => setPanel(panel === 'chat' ? null : 'chat')}
+            aria-label={t('spectatorChat.title')}
+            aria-pressed={panel === 'chat'}
+            title={t('spectatorChat.title')}
+          >
+            <Icon name="chat" size={20} />
+            {chatBadge}
+          </button>
+        )}
       </div>
       {spectator && online && <SpectatorBar online={online} canHands={spectator.canHands} onToggleHands={spectator.onToggleHands} onJudge={spectator.onJudge} />}
+      {/* Replay aberto por quem espera na fila: a busca minimizada (ao assistir, ela fica na barra do espectador). */}
+      {!(spectator && online) && <QueueChip />}
       {online && !watching && <SpectatorCount online={online} />}
       {online && !watching && <HandsSharedTag online={online} />}
       {human !== null && !isOnline && !tutorial && (
@@ -792,7 +848,7 @@ export function Table({
 
   // Histórico e chat ficam ao lado do seu deck e lixo, perto de onde o olho repousa.
   const sideTools =
-    !broadcast && (!wide || (online && !watching) || coachOn) ? (
+    !wide || (online && !watching) || coachOn ? (
       <>
         {!wide && (
           <button className="round-btn log-btn" onClick={() => setSheet('log')} aria-label={t('game.logLabel')} title={t('game.log')}>
@@ -800,9 +856,16 @@ export function Table({
             {logNew > 0 && <span className="corner-badge">{logNew > 99 ? '99+' : logNew}</span>}
           </button>
         )}
+        {/* Quem assiste no celular: o chat dos espectadores abre numa folha. */}
+        {!wide && spectatorChat && (
+          <button className="round-btn watch-chat-btn" onClick={() => setSheet('chat')} aria-label={t('spectatorChat.title')} title={t('spectatorChat.title')}>
+            <Icon name="chat" size={20} />
+            {chatBadge}
+          </button>
+        )}
         {/*
           Painel do treinador (marcar jogada errada do bot): em toda mesa, ao lado do chat. No desktop com o painel
-          lateral ele abre a aba do painel; na mesa larga sem painel lateral (onde a aba não tinha como abrir), a folha.
+          lateral ele abre a aba do painel; na mesa de mãos nos cantos, sem painel lateral (onde a aba não tinha como abrir), a folha.
         */}
         {coachOn && (
           <button
@@ -839,6 +902,8 @@ export function Table({
           onEnd={() => dispatch({ type: 'endTurn', player: human! })}
           onCancelMode={() => setMode(null)}
           onTogglePause={() => game.setPaused((p) => !p)}
+          // Nas lições o treinador aponta para a decisão no lugar de sempre; quem só assiste não tem o que decidir.
+          movable={human !== null && !tutorial && !lateral && Boolean(state.battle || decision)}
           request={targets ? <TargetRequest state={state} pending={targets} picked={picked} hint={cancelHint} /> : !mode && undoName ? <UndoPill name={undoName} onUndo={cancelAction} /> : undefined}
           decision={
             decision ? (
@@ -853,6 +918,18 @@ export function Table({
               />
             ) : mode && human !== null ? (
               <CancelButton sub={mode.kind === 'attack' ? t('game.cancelAttackSub') : t('game.cancelDonSub')} onClick={() => setMode(null)} />
+            ) : over && !showResult && !tutorial ? (
+              // De volta à mesa depois do fim: o botão de sempre (o de "Encerrar turno") reabre o resumo.
+              <button className="end-turn" onClick={() => setShowResult(true)}>
+                {t('game.showResult')
+                  .split('\n')
+                  .map((line, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && <br />}
+                      {line}
+                    </Fragment>
+                  ))}
+              </button>
             ) : null
           }
         />
@@ -860,7 +937,10 @@ export function Table({
 
   const detailUid = hovered ?? selected;
 
+  // A mini logo do bando na faixa do nome: a sala diz quem é de qual bando agora; o replay, o da época.
+  const seatCrews = online?.room ? online.room.players.map((p) => p.crew ?? null) : (crews ?? null);
   return (
+    <TableCrews.Provider value={seatCrews}>
     <PickOrderContext.Provider value={pickOrder}>
     <div
       className={[
@@ -870,15 +950,14 @@ export function Table({
         drag ? 'dragging' : '',
         replay ? 'replaying' : '',
         tutorial ? 'lesson' : '',
-        broadcast ? 'broadcast' : '',
+        reserveCoach ? 'coach-reserve' : '',
         streamer ? 'streamer' : '',
         lateral ? `lateral playmat-${streamerPlaymat}` : '',
         playmatLogo ? 'custom-logo' : '',
         streamer && panel ? 'with-panel' : '',
         playerPanel && !shownPanel ? 'no-panel' : '',
-        wideBoard ? 'wide-board' : '',
       ].join(' ')}
-      style={wideBoard ? vars({ '--panel-w': `${panelWidth(layout)}px` }) : playmatLogo ? vars({ '--lat-logo': `url("${playmatLogo}")` }) : undefined}
+      style={playmatLogo ? vars({ '--lat-logo': `url("${playmatLogo}")` }) : undefined}
       ref={gameRef}
       onPointerDown={onPointerDown}
       onClickCapture={onClickCapture}
@@ -892,16 +971,16 @@ export function Table({
             corner={corner}
             center={centerBand}
             bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
-            miniHands={{ open: openHands, canOpen: canOpenHands, onToggle: toggleHand }}
+            miniHands={{ open: openHands, canOpen: canOpenHand, onToggle: toggleHand }}
             {...handlers}
           />
-        ) : wideBoard ? (
-          <WideBoard
+        ) : upright ? (
+          <UprightBoard
             state={state}
             bottom={bottom}
             revealBottom={!handsSecret}
-            revealTop={(showBotHand || Boolean(game.openOpponentHand)) && !handsSecret}
-            layout={layout}
+            revealTop={(showBotHand || endHand || Boolean(game.openOpponentHand)) && !handsSecret}
+            model={upright}
             corner={corner}
             tools={sideTools}
             bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
@@ -913,9 +992,10 @@ export function Table({
             lifted={lifted}
             ghost={drag?.kind === 'hand' ? drag.uid : null}
             center={centerBand}
-            sideLeft={layout.sideHover ? <CardDetail state={state} uid={detailUid} /> : undefined}
-            sideRight={layout.sideLog ? <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} /> : undefined}
-            overlay={layout.hover.show && layout.hover.position === 'center' && hovered ? <CardDetail state={state} uid={hovered} /> : undefined}
+            sideLeft={upright.hand === 'corner' ? <CardDetail state={state} uid={detailUid} /> : undefined}
+            sideRight={
+              upright.hand === 'corner' ? <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} /> : undefined
+            }
             {...handlers}
           />
         ) : (
@@ -923,11 +1003,11 @@ export function Table({
           state={state}
           bottom={bottom}
           revealBottom={!handsSecret}
-          revealTop={(showBotHand || Boolean(game.openOpponentHand)) && !handsSecret}
+          revealTop={(showBotHand || endHand || Boolean(game.openOpponentHand)) && !handsSecret}
           corner={corner}
           sideTools={sideTools}
           bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
-          miniHands={streamer ? { open: openHands, canOpen: canOpenHands, onToggle: toggleHand } : undefined}
+          miniHands={streamer ? { open: openHands, canOpen: canOpenHand, onToggle: toggleHand } : undefined}
           lifeAside={streamer}
           handOrder={handView}
           onExpandHand={human !== null && !handsSecret ? () => setSheet('hand') : undefined}
@@ -942,22 +1022,25 @@ export function Table({
         )}
 
         {streamer &&
-          fanPlayers.map(
-            (p) =>
-              handIsKnown(state, p) && (
-                <HandFan
-                  key={p}
-                  state={state}
-                  player={p}
-                  position={lateral ? (p === bottom ? 'left' : 'right') : p === bottom ? 'bottom' : 'top'}
-                  closing={!openHands.includes(p)}
-                  highlight={highlight}
-                  onCard={onCard}
-                  onCardDouble={onCardDouble}
-                  onHover={setHovered}
-                />
-              ),
-          )}
+          ([bottom, bottom === 0 ? 1 : 0] as PlayerId[]).map((p) => {
+            const known = handIsKnown(state, p);
+            return (
+              <WatchHand
+                key={p}
+                state={state}
+                player={p}
+                position={lateral ? (p === bottom ? 'left' : 'right') : p === bottom ? 'bottom' : 'top'}
+                open={known && openHands.includes(p)}
+                faces={known && fanPlayers.includes(p)}
+                onToggle={canOpenHand(p) ? () => toggleHand(p) : undefined}
+                still={!animate}
+                highlight={highlight}
+                onCard={onCard}
+                onCardDouble={onCardDouble}
+                onHover={setHovered}
+              />
+            );
+          })}
 
         {banner && state.phase === 'main' && (
           <div key={banner.key} className={['turn-banner', banner.mine ? 'mine' : 'theirs', showy ? 'sweep' : ''].join(' ')}>
@@ -969,8 +1052,6 @@ export function Table({
         )}
 
         {motion.layer}
-
-        {broadcast && <PlayHighlight state={state} lastAction={allActions[allActions.length - 1]} bottom={bottom} />}
 
         {replay && cue && game.speed < 8 && !showResult && (
           <ReplayCue
@@ -984,19 +1065,18 @@ export function Table({
           />
         )}
 
-        {online && (!broadcast || broadcast.chat) && <ChatBubbles online={online} bottom={bottom} />}
+        {online && <ChatBubbles online={online} bottom={bottom} />}
         {online && <OnlineStatus online={online} />}
-        {online && !broadcast && <PauseBanner online={online} />}
+        {online && <PauseBanner online={online} />}
         {online && spectator?.judge && <JudgePanel online={online} />}
         {online && calling && !online.room?.pause && <CallJudgeSheet online={online} onClose={() => setCalling(false)} />}
 
-        {/* Na transmissão ninguém clica para fechar o aviso: os erros ficam fora da tela. */}
-        {game.error && !broadcast && (
+        {game.error && (
           <div className="toast error" onClick={() => game.setError(null)}>
             {game.error}
           </div>
         )}
-        {notice && (!game.error || broadcast) && (
+        {notice && !game.error && (
           <div className="toast notice" role="status" onClick={() => setNotice(null)}>
             {notice}
           </div>
@@ -1021,17 +1101,17 @@ export function Table({
           state={state}
           human={human}
           picked={picked}
+          arrange={arrange}
           onDispatch={dispatch}
           onCancel={canCancel ? cancelAction : undefined}
           cancelHint={cancelHint}
           quick={quickChoice}
           onCard={onCard}
           highlight={highlight}
+          fixed={Boolean(tutorial)}
         />
 
         <AttackArrow state={state} drag={drag} mode={mode} hovered={hovered} legal={legal} />
-
-        {wideBoard && layout.hover.show && layout.hover.position === 'tooltip' && hovered && !drag && <HoverTip state={state} uid={hovered} />}
 
         {drag && drag.kind !== 'attacker' && (
           <div
@@ -1094,8 +1174,7 @@ export function Table({
             panelLogOn={panelLogOn}
             layoutChoice={layoutChoice}
             hasOwnDeck={Boolean(loadOwnDeck)}
-            canBroadcast={canBroadcast}
-            sendToBroadcast={sendToBroadcast}
+            spectatorChat={Boolean(spectatorChat)}
             callJudge={callJudge}
             showBotHand={showBotHand}
             setShowBotHand={setShowBotHand}
@@ -1160,6 +1239,11 @@ export function Table({
             <LogPanel state={state} fresh={replay?.logFrom} onCardZoom={setLogCard} onSearching={onLogSearching} />
           </SheetFrame>
         )}
+        {sheet === 'chat' && spectatorChat && (
+          <SheetFrame title={t('spectatorChat.title')} onClose={() => setSheet(null)}>
+            <SpectatorChat online={spectatorChat} />
+          </SheetFrame>
+        )}
         {sheet === 'coach' && coachOn && (
           <SheetFrame title={t('coach.panel')} onClose={() => setSheet(null)}>
             <CoachPanel state={state} entries={coachEntries} marks={marks} report={coachReport} onToggle={toggleMark} onUpdate={updateMark} />
@@ -1187,7 +1271,11 @@ export function Table({
 
         {tutorial?.overlay}
         {kind === 'bot' && !replay && !tutorial && coachTips && human !== null && !intro && !zoom && !logCard && !sheet && <CoachTipPill state={state} human={human} />}
-        {tutorial && !wide && <div className={['coach-float', tutorial.floatAt ?? 'top'].join(' ')}>{tutorial.coach}</div>}
+        {tutorial && !wide && (
+          <div className={['coach-float', tutorial.floatAt ?? 'top'].join(' ')} ref={coachFloat}>
+            {tutorial.coach}
+          </div>
+        )}
 
         {state.phase === 'gameover' && showResult && !tutorial && (
           <GameResult
@@ -1210,7 +1298,9 @@ export function Table({
             }
             onReplay={online?.room?.tournament || bare || sandbox ? undefined : game.downloadReplay}
             onLog={() => setSheet('log')}
-            onClose={replay ? () => setShowResult(false) : undefined}
+            // Volta à mesa como ela terminou (no replay, para rever a partida voltando as ações).
+            onClose={() => setShowResult(false)}
+            closeLabel={replay ? t('result.review') : t('result.backToTable')}
             extra={online ? <OnlineResultInfo online={online} /> : undefined}
             onReport={reportMatch !== null ? () => setReporting(true) : undefined}
             onDeck={setDeckOf}
@@ -1246,13 +1336,14 @@ export function Table({
         kind={kind}
         wide={wide}
         tutorial={tutorial}
-        broadcast={Boolean(broadcast)}
         streamer={streamer}
         playerPanel={playerPanel}
         panel={panel}
         shownPanel={shownPanel}
         setPanel={setPanel}
         spectator={spectator}
+        spectatorChat={spectatorChat}
+        chatNew={chatNew}
         onExit={onExit}
         exitTo={exitTo}
         bare={bare}
@@ -1268,8 +1359,6 @@ export function Table({
         coachReport={coachReport}
         toggleMark={toggleMark}
         updateMark={updateMark}
-        wideBoard={wideBoard}
-        layout={layout}
       />
 
       {replay && (
@@ -1286,5 +1375,6 @@ export function Table({
       )}
     </div>
     </PickOrderContext.Provider>
+    </TableCrews.Provider>
   );
 }

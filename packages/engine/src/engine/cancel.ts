@@ -30,9 +30,16 @@ export function makeCheckpoint(state: GameState): Checkpoint {
 export function settleCancel(state: GameState, actor: PlayerId) {
   const info = state.cancel;
   if (!info) return;
-  const choosing = state.phase !== 'gameover' && state.pending !== null && state.pending.player === info.player && actor === info.player;
+  const pending = state.pending;
+  const choosing =
+    state.phase !== 'gameover' &&
+    pending !== null &&
+    pending.player === info.player &&
+    actor === info.player &&
+    // "Pagar e usar" de um efeito: só as escolhas desse efeito (a etapa de Counter que vem depois já não).
+    (info.source === undefined || ('source' in pending && pending.source === info.source));
   // Pagou um custo e a ação terminou na própria vez: dá para desfazer até a próxima ação.
-  const done = !choosing && Boolean(info.paid) && actor === info.player && isIdle(state) && state.activePlayer === info.player;
+  const done = !choosing && info.source === undefined && Boolean(info.paid) && actor === info.player && isIdle(state) && state.activePlayer === info.player;
   if ((!choosing && !done) || (done && info.blocked)) {
     delete state.cancel;
     delete state.checkpoint;
@@ -87,8 +94,19 @@ export function restoreCheckpoint(state: GameState, p: PlayerId) {
             ? ['cancelAttack', `o ataque de ${name(a.attacker)}`, name(a.attacker)]
             : a.type === 'endTurn'
               ? ['cancelEndTurn', 'o fim do turno']
-              : ['cancelAction', 'a ação'];
-  const named = a.type === 'playCard' || a.type === 'activate' ? a.uid : a.type === 'attachDon' ? a.target : a.type === 'attack' ? a.attacker : undefined;
+              : info.source !== undefined && state.cards[info.source]
+                ? ['cancelEffect', `o uso do efeito de ${name(info.source)}`, name(info.source)]
+                : ['cancelAction', 'a ação'];
+  const named =
+    a.type === 'playCard' || a.type === 'activate'
+      ? a.uid
+      : a.type === 'attachDon'
+        ? a.target
+        : a.type === 'attack'
+          ? a.attacker
+          : info.source !== undefined && state.cards[info.source]
+            ? info.source
+            : undefined;
   log(state, p, lg(key, `${player} cancela ${what}.`, { player, ...(card !== undefined ? { card } : {}) }), named !== undefined ? { cards: [named] } : undefined);
 }
 

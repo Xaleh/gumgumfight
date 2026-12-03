@@ -2,7 +2,7 @@
 // e a visão do oponente não revela a arte (nem a carta) do que ele não vê.
 
 import { describe, expect, it } from 'vitest';
-import { applyFirstArts, artImage, cardImage, cardsWithArts, cleanArts, parseArts, withArt } from '../src/art';
+import { applyFirstArts, artImage, cardImage, cardsWithArts, cleanArts, findArt, parseArts, withArt } from '../src/art';
 import { applyAction, createGame } from '../src/engine';
 import type { CardData, DeckList, GameState } from '../src/types';
 import { createAliases, HIDDEN_CARD, viewFor } from '../src/view';
@@ -36,6 +36,17 @@ describe('escolha de artes no deck', () => {
     const arts = { 'ST01-001': 'nao-existe', 'ST01-012': 'ST01-012_p1', 'ST02-001': 'ST01-001_p1' };
     expect(cleanArts({ ...luffy, arts }, byId)).toEqual({ 'ST01-012': 'ST01-012_p1' });
     expect(cleanArts({ ...luffy, arts: { 'ST01-001': 'x' } }, byId)).toBeUndefined();
+  });
+
+  it('escolha feita com o id antigo da mesma imagem (apelido) vale e passa para o id atual', () => {
+    const merged = new Map(byId);
+    merged.set('ST01-001', { ...byId.get('ST01-001')!, arts: [{ id: 'ST01-001_P1', imageUrl: IMG('ST01-001_p1'), label: 'Parallel', aliases: ['ST01-001_p1'] }] });
+    const card = merged.get('ST01-001')!;
+    expect(findArt(card, 'ST01-001_p1')?.id).toBe('ST01-001_P1');
+    expect(findArt(card, 'ST01-001_P1')?.id).toBe('ST01-001_P1');
+    expect(findArt(card, 'ST01-001_p2')).toBeUndefined();
+    expect(artImage(card, 'ST01-001_p1')).toBe(IMG('ST01-001_p1'));
+    expect(cleanArts({ ...luffy, arts: { 'ST01-001': 'ST01-001_p1' } }, merged)).toEqual({ 'ST01-001': 'ST01-001_P1' });
   });
 
   it('aceita de fora só pares de texto', () => {

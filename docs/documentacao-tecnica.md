@@ -152,7 +152,7 @@ gumgumfight/
 │   ├── src/config.ts, env.ts, paths.ts   variáveis de ambiente e caminhos
 │   ├── src/optcgapi.ts          mapeamento da optcgapi → CardData
 │   ├── src/card-import.ts, import-cards.ts   CLI de importação
-│   ├── src/card-sources/                     cadeia de fontes (optcgapi, optcgleaks, cardkaizoku) e resolução por carta
+│   ├── src/card-sources/                     cadeia de fontes (optcgapi, punkrecords, optcgleaks, cardkaizoku) e resolução por carta
 │   ├── src/card-cdn/                         CDN própria das imagens (Cloudflare R2, SigV4 sem SDK), index.json e
 │   │                                         imagens oficiais da Bandai (official.ts: listas EN, Ásia e JP)
 │   ├── src/spoiler-feed.ts, spoiler-sync.ts  optcgleaks + troca por cartas oficiais
@@ -164,18 +164,21 @@ gumgumfight/
 │   ├── src/oauth-client-cli.ts  cadastro dos clientes OAuth (npm run oauth:client)
 │   ├── src/decisions/           extrator de decisões dos replays (extract.ts), ajuste de pesos por imitação (tune.ts);
 │   │                            CLIs decisions-cli.ts e decisions-tune-cli.ts (npm run decisions, decisions:tune)
-│   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), broadcast.ts (modo transmissão)
+│   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), hands-delay.ts (atraso de quem vê as mãos)
 │   ├── src/stats/               catalog.ts (tiers, Elo), derive.ts (refaz replay), store.ts (SQL), routes.ts,
 │   │                            global.ts e global-routes.ts (meta global: TCG Matchmaking pela OPTCG Logpose API)
 │   │                            handguess.ts (o deck provável de cada Líder para o bot deduzir a mão do oponente, D2)
 │   ├── src/profiles/            perfil público do jogador: store.ts (SQL, regras do replay), routes.ts
-│   ├── src/tournaments/         pairing.ts (suíço, chave), store.ts (SQL), routes.ts
+│   ├── src/tournaments/         pairing.ts (suíço, chave), store.ts (SQL), chat.ts (chat do lobby), routes.ts
 │   ├── src/push/                webpush.ts (VAPID + RFC 8291), store.ts (SQL), messages.ts (textos), routes.ts (Notifier)
 │   ├── src/friends/             store.ts (código de amigo e amizades), routes.ts (lista, pedidos, status online e convite para sala privada ou mesa do Yonko)
+│   ├── src/crews/               store.ts (bandos, passagens e a mini logo em memória), routes.ts (lista, criar, entrar, capitão, logo)
+│   ├── src/leagues/             store.ts (liga, regras, torneios, ajustes, resultado final e troféus, SQL), points.ts (a classificação refeita dos fatos gravados), clock.ts (avisos e congelamento do fim), weekly.ts (torneio da semana), routes.ts
 │   ├── src/monitor/             store.ts (erros agrupados e horas dos canais SSE, SQL), sse.ts (SseMetrics), routes.ts (onError, relato do navegador, painel)
 │   └── test/                    9 arquivos de teste + fixtures da optcgapi/optcgleaks
 ├── apps/web/                    React + Vite
 │   ├── src/App.tsx              seleção de tela (useState<Screen>, sem roteador)
+│   ├── src/pageTurn.ts, screenTurn.ts   a dobra da virada de página (a conta e o desenho) e a tela virando como página
 │   ├── src/api.ts               todos os fetches, header x-deck-owner, URLs de SSE
 │   ├── src/auth.tsx, settings.tsx   contexts (login; configurações, inclusive o idioma `locale`)
 │   ├── src/i18n/                idiomas da interface: index.ts (t/useT, plural), pt-BR.ts (chaves), en.ts, es.ts, ja.ts, fr.ts, de.ts, format.ts
@@ -203,7 +206,7 @@ gumgumfight/
 ├── deploy/                      bootstrap-hostinger.sh, setup-vm.sh, remote-deploy.sh, ecosystem.config.cjs, HOSTINGER.md
 ├── e2e/                         testes de ponta a ponta (Playwright): playwright.config.ts, serve.ts (servidor com banco
 │                                temporário), support/ (textos pela chave do pt-BR, fixture de erros e de mais jogadores,
-│                                contas de teste no banco temporário, passos comuns, da fila online e do torneio),
+│                                contas de teste e spoilers novos no banco temporário, passos comuns, da fila online e do torneio),
 │                                *.spec.ts (bot, boosters, fila online, torneio)
 ├── scripts/build-release.sh     monta release/
 ├── docs/rules/                  base de regras (CR v1.2.1), interações, divergências do motor, mapeamento da DSL
@@ -292,6 +295,13 @@ O Sandbox usa uma `SandboxSpec` (turno, de quem é a vez e, por lado, o Líder e
   um Personagem da cor do Líder). Não segue as regras de construção: é só o estoque do `createScenario`.
 - `sandboxConfig(spec, cards, names, seed)` dá a `GameConfig` (os dois lados humanos, só as cartas usadas) e
   `createSandbox(spec, config)` a mesa na Main Phase do jogador ativo.
+- `replayTurnStarts(initial, actions)` refaz um replay (o roteiro já convertido) e devolve o começo de cada turno: o
+  primeiro estado em que o jogador do turno age livre na Main Phase (depois da compra, dos DON!! e dos efeitos de
+  começo de turno). Para na primeira ação que o motor recusar.
+- `sandboxFromState(state)` transforma esse estado numa `SandboxSpec`: as áreas de cada lado, a Vida exata, o deck
+  inteiro na ordem (em `deckTop`, então as compras seguintes são as da partida) e os DON!!. `lingering` avisa que
+  havia efeitos em andamento que a mesa não descreve (modificadores com duração, "uma vez por turno" já usado,
+  restrições, Vida virada para cima, turno extra…). Por isso `SANDBOX_LIMITS.zone` é o tamanho do deck (50).
 
 A partida do Sandbox roda só no navegador (`useGame` no modo `sandbox`) e não é gravada: não decide resultado nem
 recompensa, e a pessoa vê as duas mãos de propósito (joga os dois lados).
@@ -311,7 +321,22 @@ que o motor recusar vira a resposta passiva. Assim a mesma lista de jogadas semp
 enunciado livre por idioma) o motor não lê.
 `runChallenge(início, spec, ações, traduzir)` aplica as jogadas do jogador (só as de jogo: nada de ferramentas manuais
 ou desistência), com as do oponente entre elas, e para no fim do desafio ou na primeira jogada recusada.
-`resolveMove`/`playMoves` jogam uma solução escrita por número de carta (usadas nos testes do catálogo).
+`resolveMove`/`playMoves` jogam uma solução escrita por número de carta (usadas nos testes do catálogo); com duas
+cópias da mesma carta na mesa, vale a que pode fazer a jogada, e `'ST04-011#2'` numa escolha é a segunda cópia.
+`revealLife` abre a Vida de quem apanha no turno do desafio (a do oponente no letal, a de quem resolve no
+"sobreviva"): `buildChallenge` a põe em `lifeFaceUp`, porque a carta que sai vai para a mão e conta como Counter.
+`hint` e `explain` (dica e explicação por idioma) o motor não lê.
+
+O analisador (`challenge-solver.ts`, `analyzeChallenge`) joga todas as linhas de quem resolve, com o oponente
+respondendo pelas regras do desafio, e guarda cada mesa visitada (a chave é a mesa sem o histórico, em dois números de
+32 bits). Devolve as decisões da linha mais curta (`steps`), as armadilhas no caminho (`traps`), a chance de resolver
+ao acaso (`luck`), as soluções de fato diferentes (`plans`: conjuntos de jogadas sem contar DON!! nem a ordem, até
+`PLAN_CAP`), a linha mais curta e o nível pela régua (`measuredLevel`). Duas podas tiram o que ninguém faria: DON!!
+numa carta virada, e DON!! numa carta seguido de outra coisa que não seja mais DON!! nela ou a jogada dela (pôr o DON!!
+antes da hora não ganha nada, e assim a ordem de espalhar os DON!! não multiplica as linhas). A busca é um gerador:
+`analyzeChallenge` roda de uma vez, e `analyzeChallengeAsync` roda em fatias de 12 ms cedendo a vez, com tempo máximo,
+para o servidor medir um desafio sem parar de atender as partidas. Passou do limite de mesas ou de tempo, a medida
+sai com `complete: false` e sem nível.
 
 No servidor (`apps/server/src/daily/`), a fila (`challenges.ts`, `allChallenges`) é o catálogo em código
 (`catalog.ts`, com a solução e uma linha errada escritas por número de carta) seguido dos desafios montados na
@@ -319,12 +344,27 @@ Administração (tabela `daily_challenges`). O editor (`DailyEditor.tsx`) monta 
 (`game/dailyEditor.ts`), joga na mesa com `runChallenge` (o oponente responde como no servidor) e manda a solução e a
 linha errada como ações com os uids reais; `verifyChallenge` congela as listas dos dois decks, recusa cartas ⚙ na mesa
 sem `allowManual`, monta a mesa com as cartas do servidor e exige que a solução resolva e a linha errada falhe. As
-soluções nunca saem do servidor.
+soluções nunca saem do servidor. Os textos do catálogo (enunciado, dica e explicação nos seis idiomas) ficam em
+`catalog-texts.ts` e entram em `allChallenges`, que também aplica o nível corrigido e a aposentadoria marcados na
+Administração (`daily_queue.level` e `retired`; `baseLevel` guarda o nível com que o desafio foi escrito).
+
+A dica e a explicação só saem do servidor na hora certa (`unlocked`, em `routes.ts`): a dica para quem a pediu em
+`POST /api/daily/hint` (só depois de uma tentativa terminada sem resolver; marca `daily_results.hinted`) ou já
+resolveu, e a explicação para quem resolveu. O cartão da home (`brief`) nunca leva nenhuma das duas.
 
 A ordem da fila (`store.ts`, `queueOrder`): primeiro os que ainda não saíram, na ordem manual (`daily_queue.position`)
 e, sem ela, na da lista; depois os que já saíram, do mais antigo para o mais recente. Os que têm data fixa por vir ficam
-fora: `publish` usa o desafio fixado no dia, se houver, e senão o primeiro da fila. A visão vai com apelidos de carta (HMAC com o segredo `daily` e o dia), e as jogadas voltam
-traduzidas por `actionFromView`; com `revealHand`, a mão inicial do oponente entra como cartas visíveis (`extra`). A
+fora, e os aposentados também (a não ser que só sobrem eles). `publish` usa o desafio fixado no dia, se houver, e
+senão `pickForLevel`: o primeiro da fila no nível que o ritmo da semana pede (`WEEK_LEVELS`, `weekRhythm`: segunda e
+terça Fácil, quarta a sexta Médio, sábado e domingo Difícil) ou, sem nenhum desse nível, o primeiro da fila.
+Antes de publicar, a rota confere o desafio da vez (`stillSolves`, em `challenges.ts`): monta a mesa com as cartas do
+servidor e joga a solução guardada; o que não resolve é pulado, com um aviso no log, e sai o seguinte.
+`forecast` repete a mesma conta dia a dia para a Administração ver os próximos 60 dias. `challengeStats` soma os
+números de cada desafio em todos os dias em que saiu, e `calibrate` diz o nível que eles indicam (a parte dos
+jogadores que resolve de primeira: 60% ou mais é Fácil, menos de 25% é Difícil) a partir de `STATS_MIN_PLAYERS`.
+A visão vai com apelidos de carta (HMAC com o segredo `daily` e o dia), e as jogadas voltam
+traduzidas por `actionFromView`; com `revealHand`, a mão inicial do oponente entra como cartas visíveis (`extra`), e
+com `revealLife` no letal a Vida inicial dele também (continua à vista depois de ir para a mão). A
 cada pedido o servidor refaz a tentativa inteira a partir da mesa montada (guardada na memória por 10 minutos).
 
 ### Formatos (`formats.ts`)
@@ -369,8 +409,10 @@ coleção, o Líder é um dos que saíram ou o de 6 cores, que vale em todos.
 
 A busca e os filtros de cartas são um componente só (`apps/web/src/components/CardFilterBar.tsx`), usado no construtor
 de decks e na montagem do Selado: `CardFilterBar` (a barra, com o painel de atalhos), `CardFilters` (o estado, guardado
-por quem usa), `matchesCardFilters` (cores, categoria, custo, coleção e a busca de `cardSearch.ts`) e `useSearchAliases`
-(nomes de cores e categorias no idioma em vigor). O construtor acrescenta as caixas dele como `children`.
+por quem usa), `matchesCardFilters` (cores, categoria, custo, raridade, coleção e a busca de `cardSearch.ts`) e `useSearchAliases`
+(nomes de cores e categorias no idioma em vigor). A raridade é comparada pelo código curto do motor (`rarityCode`:
+"PR" e "P" são promo); o seletor mostra só as raridades que existem entre as cartas (`cardRarities`), sem o Líder,
+e some quando há menos de duas (na escolha do Líder do construtor, por exemplo). O construtor acrescenta as caixas dele como `children`.
 
 ### Draft (`draft.ts`)
 
@@ -599,7 +641,8 @@ de todas as rotas e o `SseMetrics` que vai para as rotas online e do Yonko; ver 
 `registerPushRoutes` (devolve o `Notifier`), `registerStatsRoutes` (que registra também as rotas do meta global,
 `stats/global-routes.ts`), `registerPartnerMatchRoutes`,
 `registerTokenRoutes`, `registerOAuthRoutes`, `registerOnlineRoutes` (devolve o `Lobby`; recebe o
-`Notifier`), `registerTournamentRoutes` (recebe o `Lobby` e o `Notifier`),
+`Notifier`), `registerFriendRoutes`, `registerCrewRoutes` e `registerLeagueRoutes` (bandos e liga por pontos),
+`registerTournamentRoutes` (recebe o `Lobby` e o `Notifier`),
 `/api/matches`, e por fim o static + fallback para `index.html`. A tabela completa de rotas está no
 [Apêndice B](#b-rotas-da-api).
 
@@ -614,7 +657,9 @@ de todas as rotas e o `SseMetrics` que vai para as rotas online e do Yonko; ver 
 - Rate limit nas ações das salas (60 ações / 10 s por assento), nos emotes (1 / 3 s) e no chat (1 / 1,5 s e 10 / min por
   assento). O chat (`Room.chat`) limpa o texto (sem controle/quebras, até 120 caracteres) e censura palavrões em PT/EN
   (`online/profanity.ts`: palavra inteira, sem acentos, com trocas de letra por número/símbolo, repetição e soletrado) antes
-  de repassar; nada fica gravado.
+  de repassar; nada fica gravado. As regras do texto e do ritmo ficam em `online/chat-rules.ts` (`chatText`, `chatPace`)
+  e valem também para o chat do lobby do torneio (até 240 caracteres, por conta e por torneio; ver "Chat do lobby") e
+  para o chat de quem assiste (até 200 caracteres, por conta e por sala; ver "Chat de quem assiste").
 - **Tetos de salas** (`online/lobby.ts`, `DEFAULT_LIMITS`, conferidos em `lobby.admit` antes de criar sala, entrar numa,
   entrar na fila ou abrir treino contra o bot): 400 salas ativas no servidor (`ONLINE_MAX_ROOMS`, 503 acima), 100 salas de
   bot (`ONLINE_MAX_BOT_ROOMS`, 503; o menu cai para o treino no navegador), 16 salas ou lugares na fila por IP ao mesmo tempo (429) e 60 criações por IP a cada
@@ -645,30 +690,57 @@ partida, torneio ou nome de jogador) não muda, com TTL de segurança (30 s e 5 
 ### Telas
 
 `App.tsx` mantém `useState<Screen>`: `menu`, `builder`, `coverage` (Dev), `stats`, `admin` (Admin), `watch-list`,
-`watch`, `tournaments`, `game` (contra o bot / replay), `online` e `profile` (perfil público, `PublicProfile.tsx`). As telas `online` e `watch` ficam em
+`watch`, `tournaments`, `game` (contra o bot / replay), `online`, `profile` (perfil público, `PublicProfile.tsx`), `league`
+(liga por pontos, `League.tsx`) e `crews` (bandos, `Crews.tsx`). As telas `online` e `watch` ficam em
 `sessionStorage.gumgum.openMatch` para sobreviver a recarga. Parâmetros de URL, lidos uma vez e removidos com
 `history.replaceState`: `?sala=CÓDIGO` (convite de sala privada), `?partida=<sala>` e `?torneio=<id>` (abertos ao tocar
-numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio), `?perfil=<id>`
-(perfil público de um jogador; `profileLink.ts` só aceita um id `p-` + 12 hex) e `?sandbox=<mesa em base64url>` (abre
-o Sandbox de regras com a mesa do link; `game/sandboxLink.ts`).
+numa notificação: a partida online, se ainda estiver em `/api/online/active`, ou a página do torneio; com
+`&acesso=<código>`, o link de convite de um torneio privado, que fica no endereço enquanto a página está aberta), `?perfil=<id>`
+(perfil público de um jogador; `profileLink.ts` só aceita um id `p-` + 12 hex), `?liga=<id>` (a liga; sem id, a que
+está em andamento) e `?bando=<id ou código>` (a página de um bando, o convite de 8 letras ou, sem valor, a lista;
+`crewLink.ts`) e `?sandbox=<mesa em base64url>` (abre o Sandbox de regras com a mesa do link; `game/sandboxLink.ts`).
+
+**A tela vira como página** (`screenTurn.ts`): entrar em Aprender, Montar decks, Torneios e Estatísticas a partir do
+menu, e voltar delas para o menu, troca a tela com a dobra de papel de `pageTurn.ts` (a mesma do gibi das lições, ver
+`docs/tutorial.md`), em cerca de meio segundo e sem o dedo. No celular a tela inteira é a folha; a partir de 1000 px a
+tela é um livro aberto e só a metade direita vira, por cima do meio. Vale só com as **Animações** completas (e sem o
+sistema pedindo menos movimento): com as suaves e as desligadas, e em todas as outras trocas de tela (entrar numa
+partida, numa lição, num torneio), a tela troca na hora. É o `flip` do `App.tsx` que decide, e só é chamado de cliques.
+A dobra usa cópias paradas do `#root` (o que estava na tela e, onde a folha cobre, o que vai ficar), numa camada fixa por
+cima do app (`.screen-turn`); onde a folha só descobre a tela nova não há cópia, e aparece a tela de verdade, que
+continua carregando por baixo. Um `<canvas>` não viria na cópia: as cinco telas de hoje não têm nenhum.
 
 **Sandbox de regras** (`components/Sandbox.tsx`, tela `sandbox`): editor da mesa; "Jogar" abre a tela `game` com
 `GameSetup.mode = 'sandbox'` e `setup.sandbox` (a mesa), e a volta da mesa leva de novo ao editor. No modo `sandbox`
 o `useGame` cria a partida com `createSandbox`, `human` é sempre quem tem de agir (`actingPlayer`), o desfazer volta
 uma ação de qualquer lado, e o `GameScreen` abre as duas mãos e não grava a partida, não oferece replay nem relato.
+"Mesa de um replay" (`components/SandboxReplay.tsx`) lê o mesmo .json de "Assistir replay" (`setupFromReplayText`),
+lista o começo de cada turno (`replayTurnStarts`) e põe o turno escolhido no editor (`sandboxFromState`), com o lado A
+sendo o primeiro jogador do arquivo. A Vida exata fica no editor como `lifeCards` (a de cima primeiro), com
+"Sortear do deck" para voltar a só a quantidade.
+
+O editor é desenhado como a mesa (`.sandbox-table`, sobre o tapete `--mat-*`): o lado B em cima, a faixa do turno no
+meio e o lado A embaixo. Cada lado (`.sandbox-side.p0` / `.p1`) tem o painel de quem joga (`.sandbox-rail`: Líder,
+Vida e DON!!, com os DON!! mostrados um a um, de `donDeckOf` no motor), o campo numa linha (`.sandbox-top`: as cinco
+vagas de Personagem e o Stage; a vaga livre com "+" adiciona) e as pilhas em bandejas (`.sandbox-piles`). O que impede a
+mesa e os botões ficam numa barra presa embaixo (`.sandbox-dock`). Até 760 px aparece um lado de cada vez (as abas
+`.sandbox-tabs`; o outro lado continua no DOM, só escondido). A raiz leva `anim-full` / `anim-soft` / `anim-off`, e com
+`anim-off` nada no editor faz transição.
 
 ### Dados no navegador
 
 | Chave | Conteúdo |
 |---|---|
 | `localStorage.gumgum.owner` | token do dono dos decks/perfil (sem login) |
-| `localStorage.gumgum.settings` | `{locale, images, confirmActions (desligado: a escolha de alvos sai sem o botão "Confirmar" e o Counter é usado no toque), quickCounter, shortcuts (atalhos de teclado na mesa, desligados por padrão; as teclas em `game/shortcuts.ts`, o que cada uma faz em `onShortcut` no `GameScreen.tsx`), animations (`'full' \| 'soft' \| 'off'`; o `true`/`false` antigo é migrado), replayCues, theme, opponentChat, sfxVolume, musicVolume, keepAwake, notify, notifyMatches, notifyTournaments}` (`lang: 'pt'\|'en'` antigo é migrado para `locale`) |
+| `localStorage.gumgum.settings` | `{locale, images, confirmActions (desligado: a escolha de alvos sai sem o botão "Confirmar" e o Counter é usado no toque), quickCounter, shortcuts (atalhos de teclado na mesa, desligados por padrão; as teclas em `game/shortcuts.ts`, o que cada uma faz em `onShortcut` no `GameScreen.tsx`), animations (`'full' \| 'soft' \| 'off'`; o `true`/`false` antigo é migrado), replayCues, theme, opponentChat, sfxVolume, musicVolume, battleTrack (`'adventure' \| 'storm' \| 'lofi'`: a faixa da partida), keepAwake, notify, notifyMatches, notifyTournaments}` (`lang: 'pt'\|'en'` antigo é migrado para `locale`) |
 | `localStorage.gumgum.installDismissed` | quando o convite de instalação foi dispensado ("Agora não" esconde por 30 dias) |
 | Cache Storage `gumgum-<versão>` | casca do app guardada pelo service worker |
 | `localStorage.gumgum.lastDecks`, `gumgum.format` | últimos decks e formato escolhidos |
 | `localStorage.gumgum.watchHands`, `gumgum.watchChatOff`, `gumgum.statsFilters`, `gumgum.statsMin` | preferências de espectador e estatísticas |
 | `sessionStorage.gumgum.openMatch` | partida/transmissão aberta |
+| `sessionStorage.gumgum.lobbyChatSeen.<torneio>` | a última mensagem do chat do lobby que a pessoa já viu (a contagem de não lidas da barra do celular) |
 | `localStorage.gumgum.sandbox` | última mesa montada no Sandbox de regras (`SandboxSpec`) |
+| `localStorage.gumgum.balloonSpots` | onde o jogador deixou os balões de decisão da mesa: `{band?, pill?}` (o grupo da faixa central e o balão das perguntas), cada um `{x, y}` em fração da área onde o balão pode ficar; sem a chave, no lugar de origem (`game/movable.ts`, `components/table/Movable.tsx`) |
 
 Nada de cache de cartas: o construtor baixa `GET /api/cards` inteiro toda vez que abre.
 
@@ -751,33 +823,43 @@ configuração `replayCues` ("Cliques no replay", em `settings.tsx`; também na 
 
 ### Layout da mesa (desktop)
 
-No PC (`wide`, ≥ 1000 px) quem joga escolhe a mesa em Configurações › Layout da mesa (`boardStyle`, em
-`settings.tsx`). O padrão é a **mesa clássica** (`classic`): a `Board.tsx` deitada (`[data-landscape]`), cada lado
-numa faixa só (você = Vida · Stage · Líder · Deck, os cinco Personagens, os DON!!; o oponente espelhado), a mão
-embaixo e o painel lateral com a carta em detalhe e o histórico. Ela não tem ajustes. A outra é a **mesa larga**
-(`custom`, `WideBoard.tsx`), montada bloco a bloco. Celular, tutorial, transmissão, replay embutido e visão do
-Streamer ficam sempre com a `Board.tsx`. `parseStyle` lê a escolha salva; quem salvou as configurações quando a mesa
-larga era a única do desktop só continua nela se tinha mexido no layout (quem estava no padrão volta à clássica).
+No PC (`wide`, ≥ 1000 px) quem joga escolhe a mesa em Configurações › Layout da mesa, entre **quatro modelos prontos**
+(`boardStyle`, em `settings.tsx`; tipos e medidas em `game/boardLayout.ts`). Não há ajustes por bloco: cada modelo tem
+proporções fixas, conferidas para nenhuma zona sair da tela nem da própria área. Celular, tutorial,
+replay embutido e visão do Streamer ficam sempre com a `Board.tsx`.
 
-Na mesa larga, cada metade tem os
-Personagens (com a Vida numa coluna ao lado), a fileira do Líder (área de custo dos DON!!, Stage, Deck, Descarte) e,
-se o jogador quiser, uma fileira de DON!! própria; as mãos ficam nos cantos, fora da mesa, e o hover de carta e o
-histórico moram no painel lateral ou nas laterais da mesa. O que fica onde, e de que tamanho, é o `boardLayout` das
-configurações (`game/boardLayout.ts`): dez blocos (DON!!, mão, Vida, Líder, Stage, Descarte, deck de DON!!, Deck,
-histórico, hover), cada um com tamanho (P · M · G = 0,8× · 1× · 1,25×), posição por encaixe e, nos dois de que o jogo
-não depende (histórico e hover), se aparece. `parseLayout` valida campo a campo o que está salvo; `effectiveLayout`
-aplica as regras de conflito (se o histórico ou o hover está no painel, o outro "ao lado da mesa" entra nele; com a
-fileira de DON!! abaixo do Líder a mão não fica embaixo da mesa); `measureLayout` estima `rows`/`cols` em larguras de
-carta e o CSS faz `--cw = min((altura - fixa) / rows, largura / cols, 150px)`, então nada sai da tela; a mesa ainda mede
-a própria caixa depois de renderizar e aperta a conta se algo passou (até três vezes). O markup das zonas é o mesmo da
-mesa em coluna (`LifeZone`, `DonRow`, `DeckPile`... exportados de `Board.tsx`), então as animações (`data-anchor`), a
-seta de ataque e o arrasto (`data-drop`, `.don-row.bottom`, `.hand.bottom`) não mudam. A tela de personalização
-(`BoardLayoutEditor.tsx`, em Configurações › Layout da mesa › Personalizar e no menu da partida) mostra a prévia viva
-(a própria partida, ou uma de exemplo montada com `createScenario` a partir do primeiro deck pronto) e, nas
-predefinições, a **Clássica** e as quatro da mesa larga (Mesa larga, Compacta, Cartas grandes, Mesa aberta). Com a
-clássica escolhida não há cartões de bloco, só o botão que leva à mesa larga; nela, um cartão por bloco, e as opções
-que outra escolha bloqueia ficam desabilitadas com o motivo no `title`. "Restaurar padrão" volta à mesa clássica (o
-layout da mesa larga fica guardado para quando a pessoa voltar a ela).
+1. **Clássica** (`classic`, o padrão e a identidade do app): a `Board.tsx` deitada (`[data-landscape]`), cada lado
+   numa faixa só (você = Vida · Stage · Líder · Deck, os cinco Personagens, os DON!!; o oponente espelhado), a mão
+   embaixo e o painel lateral com a carta em detalhe e o histórico.
+2. **Em pé** (`upright`): a mesa em pé (`UprightBoard.tsx`), como um playmat. Cada metade tem três fileiras: os cinco
+   Personagens; a do Líder (Líder na coluna do meio, Stage ao lado); e a de DON!! (deck de DON!!, área de custo com
+   os dez DON!! lado a lado, Descarte). A Vida ocupa uma ponta, na altura das duas primeiras fileiras; na outra ponta
+   ficam os contadores de DON!! e o Deck. O oponente é a mesma mesa girada 180°. A sua mão fica embaixo de tudo, num
+   leque cortado pela borda da tela (a carta sob o mouse sobe inteira), e a ponta da mão do oponente em cima; as
+   faixas dos jogadores ficam junto das mãos e o painel lateral é o mesmo da clássica.
+3. **Líder à frente** (`leader`): a mesma, com a fileira do Líder (Líder, Stage e Deck) junto do centro da mesa e os
+   Personagens atrás dela, nas duas metades (`.leader-front` troca as duas fileiras na grade).
+4. **Mão na lateral** (`side`): a mesma mesa, com a sua mão no canto de baixo à esquerda e a do oponente no canto de
+   cima à direita, fora da mesa. A carta em detalhe fica na lateral esquerda (acima da sua mão) e o histórico na
+   direita (abaixo da mão do oponente); não há painel lateral (`hasSidePanel`). Com muitas cartas, o leque do canto
+   abre por cima da mesa enquanto o mouse está nele.
+
+`uprightModel(style)` diz o que muda entre os três modelos da mesa em pé (`hand`: `bottom` ou `corner`;
+`leaderFront`). `measureUpright` dá `rows`/`cols` em larguras de carta e as folgas fixas em px, e o CSS faz
+`--cw = min((altura - fixedPx) / rows, (largura - fixedW) / cols, 150px)`: a altura é o que limita o tamanho das
+cartas (a mesa tem 10 cartas de largura e cada metade 4,39 de altura; ver `UPRIGHT`, com os mesmos números do CSS
+`.up-*`). A mesa ainda mede a própria caixa depois de renderizar e aperta a conta se algo passou (até quatro vezes),
+sem `scrollHeight` (que contaria a carta erguida da mão). Com a mão embaixo, numa janela estreita a mesa cede o lugar
+dos botões do canto (menu, histórico, Auto) indo um pouco para a direita. O markup das zonas é o mesmo da mesa
+clássica (`LifeZone`, `DonRow`, `DeckPile`... exportados de `Board.tsx`), então as animações (`data-anchor`), a seta de
+ataque e o arrasto (`data-drop`, `.don-row.bottom`, `.hand.bottom`) não mudam.
+
+A tela de escolha (`BoardLayoutEditor.tsx`, em Configurações › Layout da mesa e no menu da partida) mostra a prévia
+viva (a própria partida, ou uma de exemplo montada com `createScenario` a partir do primeiro deck pronto) e um cartão
+por modelo, com o desenho dele (`ModelThumb`); a escolha só vale ao salvar. `parseStyle` lê o que está salvo: um valor
+desconhecido volta à clássica, e quem tinha a mesa montada bloco a bloco de antes (`custom`, com o `boardLayout` dos
+blocos) passa ao modelo mais parecido (a mão embaixo da mesa vira **Em pé**; senão, **Mão na lateral**). O teste
+`e2e/board-layout.spec.ts` abre uma partida em cada modelo e falha se alguma zona sair da tela ou da própria metade.
 
 ### Partida online e espectador
 
@@ -786,6 +868,52 @@ acumula `defs` e `log` incrementalmente, envia ações por `POST /action` com `s
 mostra relógio local (`clock.remaining` − tempo desde o último snapshot, descontada a espera da animação `clock.hold`). Reconexão: se o `EventSource` fecha e a
 partida não acabou, espera 3 s, consulta `/api/online/active` (jogador) ou `/api/online/rooms/:id` (espectador) e
 reabre; watchdog de 10 s reconecta se não chega nada há 50 s. Detalhes do protocolo na seção 11.
+
+### Espera por oponente (fila e sala privada)
+
+O estado da fila mora na raiz do app, não na tela inicial: `MainApp` (`App.tsx`) chama `useQueue`
+(`components/OnlineMenu.tsx`) e entrega a busca aos componentes por contexto (`QueueProvider` / `useAppQueue`, em
+`components/QueueDock.tsx`). As telas ficam num componente à parte (`Pages`, com `memo`), para a consulta à fila (a cada
+1,5 s) não redesenhar a tela aberta; só quem lê o contexto (a tela inicial) redesenha.
+
+- **`QueueDock`** desenha a busca por cima de qualquer tela, em três formas: a janela "Procurando oponente" (com o
+  cartão de dicas, "Mão de teste", "Minimizar" e "Cancelar"), a pílula minimizada (presa embaixo; com ela aberta, o
+  `#root` ganha um espaço no fim para o último conteúdo da página rolar por cima dela) e a folha da mão de teste.
+  Trocar de tela minimiza. Nas telas de mesa (`queueChipInTable`: assistir e replay) não há pílula solta, que
+  encostaria nos controles da partida: a busca minimizada é a etiqueta `QueueChip`, dentro do canto da própria mesa
+  (na barra do espectador, onde a etiqueta "Assistindo · N" encolhe para "👁 N", ou sob o botão do menu no replay).
+  Como a mesa também é usada fora do app principal (replay embutido), a etiqueta lê o contexto sem
+  exigir o provedor. A forma da busca (`view`) mora no `MainApp` e vai no mesmo contexto.
+- **Quais telas mantêm a fila** (`queueScreens.ts`, `queuePolicy`): `keep` nas telas de navegar (`menu`, `stats`,
+  `profile`, `learn`, `tournaments`, `watch-list`, `watch` e `game` em modo replay); `leave` em `online` e
+  `yonko-online` (o jogador já tem um lugar numa sala, e o servidor tirou o bilhete: `lobby.leaveQueue`); `ask` em todas
+  as outras, inclusive uma tela nova ainda sem regra. O `setScreen` que as telas recebem passa por essa política: em
+  `ask`, a tela pedida fica guardada até o "Sair da fila e abrir" (`QueueLeaveConfirm`).
+- **Partida encontrada**: o `onEnter` do `useQueue` toca o efeito `turn`, vibra (`navigator.vibrate`, onde existe) e
+  abre a tela `online`. A recusa do servidor que encerra a busca aparece junto dos modos na tela inicial e, nas outras
+  telas, num aviso (`QueueStopped`).
+- **Cartão de dicas** (`components/WaitTips.tsx`, lógica em `waitTips.ts`): duas dicas de regra (`RULE_TIPS`, textos
+  em `i18n/wait`, embaralhadas a cada espera) e um item de dados, em ciclo. Os dados vêm de duas consultas feitas uma
+  vez ao abrir o cartão: `GET /api/stats?days=7` (os 3 Líderes mais jogados) e `GET /api/stats?mine=1&leader=&opponent=human`
+  (o histórico com o Líder do deck: o total a partir de 5 partidas, e o melhor e o pior confronto entre os que têm 3
+  ou mais). Sem resposta, o cartão fica só com as dicas.
+- **Imagens do cartão**: a dica de regra leva a ilustração dela (`components/TipArt.tsx`: uma cena em SVG por chave
+  de `RULE_TIPS`, o TypeScript falha se faltar alguma; arte original, de cores fixas sobre um fundo creme, só com
+  números e termos do jogo que não se traduzem). O meta e o histórico levam a arte dos Líderes (`LeaderArt`), com o
+  nome, as cores e a imagem que já vêm em `cards` nas respostas de `/api/stats` (`TipLeader`, em `waitTips.ts`).
+- **Spoilers novos**: a terceira consulta do cartão é `GET /api/spoilers/recent` (as cartas ainda não lançadas que
+  entraram no banco nos últimos 7 dias, até 40, da mais nova para a mais antiga, com `addedAt`). Havendo alguma, o
+  `nextTip` alterna: um item do ciclo de dicas e dados, um spoiler, cada lista no seu contador. O item mostra a
+  miniatura (`StaticCard`), o nome e há quantos dias do calendário do jogador a carta chegou (`daysAgo`); tocar abre o
+  `StaticCardZoom`, e o temporizador para enquanto ele está aberto. A data vem de `cards.added_at` (seção 7): o feed de
+  spoilers não traz o dia da revelação, então vale o dia em que a carta entrou neste servidor.
+- **Mão de teste** (`components/WaitHandTest.tsx`): o `HandTestPanel` do construtor com o deck da espera
+  (`GET /api/decks/:id`). Simulação local, sem relação com a mão da partida.
+- **Sala privada à espera** (`OnlineWaiting`, em `Online.tsx`): o mesmo cartão e, quando a sala foi aberta pela tela
+  inicial nesta aba, a mão de teste. O servidor não devolve o id do deck de quem espera, então o navegador guarda o par
+  sala/deck em `sessionStorage.gumgum.roomDeck` (`roomDeck.ts`). A sala de torneio à espera tem só o cartão.
+- **Animações** (`settings.animations`): em `full` e `soft` o cartão troca sozinho a cada 9 s, com uma entrada curta; a
+  barrinha do tempo e o pulso do ponto da pílula, que se repetem, só existem em `full`; em `off` nada troca sozinho.
 
 ### Polling (todas as consultas periódicas)
 
@@ -802,7 +930,7 @@ voltava (23/10/2026).
 | Menu (bloco "ao vivo") | `GET /api/online/live` | 15 s | aba visível |
 | Menu (bloco meta) | `GET /api/stats?days=7` | 5 min | aba visível |
 | Assistir partidas | `GET /api/online/live` | 5 s | sempre, enquanto a lista está aberta (cache no servidor + ETag/304) |
-| Fila casual/ranqueada | `GET /api/online/queue/:ticket` | 1,5 s | enquanto está na fila |
+| Fila casual/ranqueada | `GET /api/online/queue/:ticket` | 1,5 s | enquanto está na fila, em qualquer tela (`MainApp`) |
 | Página do torneio | `GET /api/tournaments/:id` | 5 s | torneio `running` (304 sem corpo quando nada mudou) |
 | Partida online | `ping` SSE (servidor → cliente) | 20 s | canal aberto |
 
@@ -817,7 +945,7 @@ As URLs apontam para `https://optcgapi.com/media/static/Card_Images/<ID>.jpg` (o
 ### Áudio
 
 `audio.ts` (Web Audio API) tem dois canais com volume próprio, efeitos e música, ligados às configurações
-`sfxVolume` e `musicVolume`. O primeiro toque ou tecla destrava o áudio (os navegadores exigem um gesto) e
+`sfxVolume` e `musicVolume` (os dois começam em 20%). O primeiro toque ou tecla destrava o áudio (os navegadores exigem um gesto) e
 pré-carrega os efeitos; a música só é baixada quando pedida e toca num `AudioBufferSourceNode` em loop (emenda
 sem corte), com crossfade na troca. Com a aba escondida o contexto é suspenso; na volta, e a cada gesto enquanto não
 estiver `running`, o `resume()` é tentado de novo, e a recusa do aparelho é engolida (no iPhone, com uma ligação em
@@ -825,9 +953,13 @@ curso ou outro app segurando o áudio, o WebKit rejeita com `InvalidStateError: 
 Com o contexto suspenso os efeitos são descartados, para não tocarem todos juntos na volta. `game/useMatchAudio.ts` deriva os sons da diferença entre o estado anterior e o
 novo da partida (como `Motion.tsx` faz com as animações), então valem para a partida contra o bot, online,
 espectador e replay (mudos nos pulos e no replay em 8×); `App.tsx` toca a música do menu fora da mesa e a mesa troca
-para a da partida. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a licença de cada um em
-`assets/audio/CREDITS.md`: efeitos CC0 do Kenney e do OpenGameArt e duas músicas originais ("Brisa do Leste" no menu,
-"Valsa do Mar" na partida) geradas em MIDI por `scripts/audio/compose.py` e renderizadas com FluidSynth;
+para a da partida: a faixa da configuração `battleTrack` (`BATTLE_TRACKS` em `audio.ts`), escolhida no `BattleTrackSeg`
+(Configurações, menu da mesa e opções do Yonko). Mudar a faixa no meio da partida troca na hora; fora da mesa,
+`audio.preview` toca a faixa escolhida no lugar da música do menu até as Configurações fecharem. Os arquivos (MP3) ficam em `assets/audio`, com a origem e a licença de cada um em
+`assets/audio/CREDITS.md`: efeitos CC0 do Kenney e do OpenGameArt, quatro músicas ("Maré Mansa" no menu e as três
+da partida, `battle-<faixa>.mp3`) geradas com o Eleven Music e cortadas em loop sem emenda por `scripts/audio/loop.py`
+(acha o ponto de loop, funde a cauda, confere a emenda e grava o MP3 com o número exato de amostras), e as vinhetas do
+resultado, escritas em MIDI por `scripts/audio/compose.py` e renderizadas com FluidSynth;
 `scripts/audio/sfx.py` refaz a conversão dos efeitos.
 
 ### PWA: instalação, tela acesa e notificações
@@ -871,26 +1003,29 @@ baixadas quando tocam) + `public/`.
   isso sobrevive a deploys.
 - **Migrações**: não há ferramenta; `db.ts` roda `CREATE TABLE IF NOT EXISTS` e `ALTER TABLE ADD COLUMN` quando a
   coluna não existe (`PRAGMA table_info`). Toda SQL fica em 4 arquivos: `db.ts`, `stats/store.ts`, `auth/store.ts`,
-  `tournaments/store.ts` (o comentário do `db.ts` diz que uma migração para Postgres mexeria só neles).
+  `tournaments/store.ts` (o comentário do `db.ts` diz que uma migração para Postgres mexeria só neles), mais os
+  `store.ts` dos módulos mais novos (`friends/`, `sealed/`, `monitor/`, `crews/`, `leagues/`), que trazem a própria migração.
 - **Backup**: cron diário às 04:15 (`sqlite3 ... ".backup"`, 7 cópias rotativas em `~gumgum/backups/gumgum-<dia>.db`)
   mais o backup semanal da Hostinger. Restaurar = parar o pm2, copiar o arquivo, subir.
 - **Transações**: `transaction(db, fn)` (BEGIN/COMMIT/ROLLBACK) nas gravações compostas (importar cartas, gravar
   partida, iniciar torneio, migrar dados do navegador para a conta).
 
-### Tabelas (44)
+### Tabelas (53)
 
 | Tabela | Chave | Conteúdo | Quem escreve |
 |---|---|---|---|
-| `cards` | `id` (ex. `OP01-001`) | `set_code`, `name`, `category`, **`data` (JSON `CardData`)**, `provisional` (0/1), `source`, `raw` (JSON da API), `updated_at`. Índice `cards_set`. | importador, seed, sync de spoilers |
+| `cards` | `id` (ex. `OP01-001`) | `set_code`, `name`, `category`, **`data` (JSON `CardData`)**, `provisional` (0/1), `source`, `raw` (JSON da API), `updated_at`, `added_at` (quando a carta entrou no banco pela primeira vez; as regravações não mexem nela, e é NULL nas cartas anteriores à coluna). Índice `cards_set`. | importador, seed, sync de spoilers; `added_at` é lida por `/api/spoilers/recent` |
 | `set_releases` | `set_code` | Coleções que viraram oficiais pela lista oficial da Bandai no dia do lançamento e que a optcgapi ainda não publicou: `source` (domínio da lista), `released_at` | `syncSpoilers` (entra quando a lista torna oficial, sai quando a API publica) |
 | `card_translations` | `(card_id, lang)` | `text`, `trigger` revisados à mão | seed (de `data/translations`) |
 | `card_engine_texts` | `card_id` | Texto para o motor: `text`, `trigger`, `base_key` (hash do texto oficial quando foi escrito; diferente = não vale), `author_id`, `author_name`, `updated_at` | `PUT/DELETE /api/dev/engine-texts/:id` |
 | `card_engine_text_history` | `id` | Cada gravação (`action = set`, com o texto) e remoção (`remove`) do texto para o motor, com quem e quando | idem |
 | `card_gaps` | `card_id` | Cartas ⚙ (efeito parcial ou manual): `text_key` (hash do texto quando entrou), `first_seen`, `reviewed_at` (null = nova para o Dev). Na criação da tabela, as ⚙ que o banco já tinha entram como vistas | `recordCardGaps` (ao subir o servidor, na sincronização dos spoilers e no `cards:import`), `POST /api/dev/card-gaps/reviewed` |
+| `card_images` | `source_url` | CDN própria (`card-cdn/`): endereço de origem da imagem → `object_key`, `hash` (o `?v=`), `lang`, `content_type`, `bytes`; `hash = rejected` = não era imagem | `mirrorCardImages` (importação, sincronização dos spoilers, `--images`) |
+| `card_official_images`, `card_official_checks` | `(card_id, variant, region)`, `(region, series)` | Impressões vistas nas listas oficiais da Bandai (`image_url`, `lang`, `label`) e quando cada série foi consultada | `fillOfficialImages` (`card-cdn/official.ts`) |
+| `card_local_images` | `object_key` | Imagens que vieram por fora (`--images-from`): `card_id`, `art_id`, `lang`, `hash`, `main` (1 = impressão base), `label`, `content_type`, `bytes`. Reaplicadas nas cartas em toda rodada da CDN | `importLocalImages` / `applyLocalImages` (`card-cdn/local.ts`) |
 | `decks` | `id` (`st01-luffy`, `u-xxxxxxxx`) | `name`, `leader`, **`cards` (JSON `[{id,count}]`)**, `kind` (`builtin`/`user`), `owner_hash`, `updated_at` | seed (builtin), `POST/PUT /api/decks` |
-| `users` | `id` (`u-` + 12 hex) | `google_sub` (único), `email`, `name`, `picture`, `role` (`player/streamer/organizer/admin/dev`), `playmat_logo` + `playmat_logo_type` + `playmat_logo_at` (logo de quem transmite no playmat; a versão em ms entra no endereço), `created_at`, `last_login_at` | login Google, admin |
+| `users` | `id` (`u-` + 12 hex) | `google_sub` (único), `email`, `name`, `picture`, `role` (`player/streamer/organizer/admin/dev`), `playmat_logo` + `playmat_logo_type` + `playmat_logo_at` (logo de quem transmite no playmat; a versão em ms entra no endereço), `hands_delay_s` (atraso de quem vê as mãos, 0–600; null = 3 min), `created_at`, `last_login_at` | login Google, admin |
 | `sessions` | `token_hash` | `user_id`, `created_at`, `expires_at` (60 dias) | login/logout |
-| `broadcasts` | `user_id` | `key` (único: segredo do link do OBS, guardado como está para o streamer copiar de novo), `room_id` (partida na transmissão), opções `delay_s` (0–600), `hands_players`, `hands_own`, `delay_tournaments`, `chat` (0/1), `rev` (sobe a cada troca), `updated_at` | `/api/broadcast/*` |
 | `players` | `id` (`p-` + 12 hex) | `owner_hash` (único: `sha256(navegador)` ou `user:<id>`), `name` (público, "Pirata XXXX"), `bounty` (Beries), `ranked_games` | primeira partida/consulta, ranqueada, `PUT /api/players/me` |
 | `player_profiles` | `player_id` (FK `players`, `ON DELETE CASCADE`) | Perfil público: `visible`, `leaders`, `matches`, `replays` (0/1), `decks` (JSON com até 6 ids de decks do próprio jogador), `updated_at`. Sem linha = os padrões (visível, com Líderes e partidas, sem replays e sem decks) | `PUT /api/players/me/profile` |
 | `deck_lists` | `hash` (16 hex) | `leader`, `cards` (JSON) — lista **exata** e imutável usada numa partida ou salva como versão de um deck | gravação de partida, `upsertDeck` |
@@ -900,20 +1035,31 @@ baixadas quando tocam) + `public/`.
 | `match_cards` | `(match_id, seat, card_id)` `WITHOUT ROWID` | `copies`, `opening`, `drawn`, `played` por carta do deck. Índice `match_cards_card`. | gravação de partida |
 | `live_matches` | `id` (sala) | **`data` (JSON `RoomData`)**: tudo para refazer uma sala online após reinício (inclui `engineTexts`, os textos para o motor do começo da partida, para refazer e derivar as estatísticas com as mesmas regras) | lobby (a cada ação) |
 | `yonko_tables` | `id` (mesa) | **`data` (JSON `YonkoTableData`)**: regras, lugares (com os decks), seed de 128 bits e ações de uma mesa do Yonko aberta ou em andamento, para refazê-la após reinício | `YonkoTables` (a cada mudança; apagada quando a mesa fecha) |
-| `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
+| `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends`, `league` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
 | `friend_codes` | `user_id` | `code` (único: 8 letras do alfabeto das salas, sem 0/O e 1/I), `created_at`. Nasce na primeira vez que a conta abre a lista de amigos | `GET /api/friends` |
 | `friendships` | `(user_low, user_high)` (`user_low < user_high`) | Um par de contas: `requested_by` (quem pediu), `status` (`pending`/`accepted`), `created_at`, `accepted_at`. Recusar, cancelar ou desfazer apaga a linha. Índice por `user_high` | `/api/friends/*` |
+| `crews` | `id` (`c-` + 10 hex) | Bandos (os times dos jogadores): `name`, `name_key` (sem acentos e em minúsculas; índice único só entre os ativos), `description`, `emblem` (símbolo da lista `CREW_EMBLEMS`), `color` (da paleta `CREW_COLORS`), `logo` (BLOB) + `logo_type` + `logo_at` (logo enviada; a versão em ms entra no endereço), `open` (1 = entra pela lista; 0 = só com convite), `code` (único: convite de 8 letras), `captain_id`, `created_at`, `disbanded_at` (NULL = ativo), `verified` (selo de bando de loja ou clube, dado pelo admin) e `store_id` (a loja parceira do bando verificado) | `/api/crews/*` |
+| `crew_members` | `id` autoincrement | Passagens pelos bandos: `crew_id`, `user_id`, `joined_at`, `left_at` (NULL = ainda no bando). Índice único parcial `crew_members_active` (`user_id` com `left_at IS NULL`): uma conta, um bando por vez. A liga atribui os pontos ao bando da passagem em que a atividade caiu | `/api/crews/*` (entrar, sair, remover, desfazer) |
+| `leagues` | `id` (`l-` + 10 hex) | Liga por pontos: `name`, `description`, `starts_on` e `ends_on` (AAAA-MM-DD, horário de Brasília, inclusive), `tournaments_planned` (NULL = sem número), **`rules` (JSON `LeagueRules`: pontos de cada atividade, `rankedWinsPerDay`, `crewTop`)**, `published` (0 = rascunho), `created_by`, `created_at`, `updated_at`, **`final` (JSON: o resultado congelado no fim, as 100 primeiras linhas de cada classificação; NULL = não terminou ou foi mexida depois)**, `organizer_id` (a conta Organizador responsável, liga de loja), `sponsor_id` (a loja parceira do cabeçalho) e **`weekly` (JSON `WeeklyTemplate`: o modelo do torneio da semana)**. A classificação ao vivo não é gravada | `/api/admin/leagues*` |
+| `league_tournaments` | `(league_id, tournament_id)` `WITHOUT ROWID` | Torneios que contam para a liga (`ON DELETE CASCADE` dos dois lados), `added_at`, `auto` (1 = criado pelo torneio da semana). Índice por torneio | `POST/DELETE /api/admin/leagues/:id/tournaments` |
+| `league_adjustments` | `id` autoincrement | Ajuste manual de pontos: `league_id`, `user_id` **ou** `crew_id` (`CHECK`: um dos dois), `points` (pode ser negativo), `reason`, `created_by`, `created_at` | `POST/DELETE /api/admin/leagues/:id/adjustments` |
+| `league_trophies` | `(league_id, user_id, kind)` `WITHOUT ROWID` | Troféus do fim da liga: `kind` (`player` = pódio individual; `crew` = pontuou por um bando do pódio), `rank` (1 a 3), `points`, e o bando como era no fim (`crew_id`, `crew_name`, `crew_emblem`, `crew_color`). Índice por conta | `leagues/clock.ts` (congelamento); lido no perfil público |
+| `league_notices` | `(league_id, key)` `WITHOUT ROWID` | Avisos da liga já mandados, cada um uma vez: `started`, `lastWeek`, `final`, `over:<conta>:<dia>`, `crew:<bando>:<dia>`, e `ranks` (as posições já foram anotadas), `sent_at` | relógio da liga |
+| `league_ranks` | `(league_id, kind, id)` `WITHOUT ROWID` | A última posição vista de cada jogador (`player`) e bando (`crew`), para o aviso de ultrapassagem | relógio da liga |
 | `server_keys` | `name` | `value`: par de chaves VAPID gerado na primeira vez (`vapid`), segredo do link do replay (`replay_link`) e dos apelidos de carta do Desafio do dia (`daily`) | servidor |
 | `daily_schedule` | `day` (AAAA-MM-DD, horário de Brasília) | Desafio do dia publicado: `challenge_id` (id em `daily/catalog.ts`), `number` (único: o "#N"), `published_at`. Fixo depois de publicado | `GET /api/daily` (publica o próximo da fila na primeira consulta do dia) |
-| `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `updated_at`. Índice por dia. A sequência de dias seguidos sai daqui | `POST /api/daily/play` |
+| `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `hinted` (pediu a dica antes de resolver), `updated_at`. Índice por dia. A sequência de dias seguidos e a taxa de acerto por desafio saem daqui | `POST /api/daily/play`, `POST /api/daily/hint` |
 | `daily_challenges` | `id` (`a-` + 10 hex) | Desafio montado na Administração: `spec` (JSON `ChallengeSpec` com as listas dos dois decks congeladas), `solution` e `wrong` (JSON: ações com os uids reais da mesa montada), `note`, `created_by`, `created_at`. Entra na fila depois do catálogo, na ordem de criação | `POST /api/admin/daily/challenges` (depois de conferido); `DELETE` enquanto não saiu |
-| `daily_queue` | `challenge_id` | Fila arrumada na Administração (catálogo e banco): `position` (ordem manual dos que ainda não saíram; NULL = depois deles, na ordem padrão) e `pinned_day` (único: o dia em que o desafio sai; uma data que passou sem publicação deixa de valer) | `PUT /api/admin/daily/queue`, `PUT /api/admin/daily/challenges/:id/pin` |
+| `daily_queue` | `challenge_id` | Fila arrumada na Administração (catálogo e banco): `position` (ordem manual dos que ainda não saíram; NULL = depois deles, na ordem padrão) e `pinned_day` (único: o dia em que o desafio sai; uma data que passou sem publicação deixa de valer); `level` (nível corrigido pela Administração; NULL = o do desafio) e `retired` (1 = fora da fila automática, 0 = de volta, NULL = o padrão do desafio) | `PUT /api/admin/daily/queue`, `PUT /api/admin/daily/challenges/:id/pin`, `PUT /api/admin/daily/challenges/:id/meta` |
 | `tournaments` | `id` (`t-` + 10 hex) | configuração, `status`, `round`, `organizer_id` | organizador |
 | `tournament_players` | `(tournament_id, user_id)` | `name`, `deck_id`, **`deck` (JSON `DeckList` congelado)**, `seed`, `dropped` | inscrição, início, drop |
 | `tournament_virtuals` | `(tournament_id, id)` | Sala do Tempo: `name`, `leader`, `deck_id`, `skill`, `seed` dos jogadores virtuais (`id` = `v:17`, usado em `tournament_matches`) | início da Sala do Tempo |
 
 | `supporter_payments` | `id` (`apoiase:<conta>:<mês>` ou transação do Ko-fi) | `email`, `kind`, `tier`, `amount`, `currency`, `paid_at`, `user_id` | consulta à Apoia.se, webhook do Ko-fi |
-| `tournament_quota` | `tournament_id` | `organizer_id`, `created_at`: torneios criados pela cota de apoiador | criação de torneio |
+| `pot_tournaments` | `month` | `tournament_id`: o torneio ligado ao pote do mês (inscrição só de Almirantes) | admin, pote |
+| `pot_payouts` | `month`, `place` | `user_id`, `name`, `amount`, `paid_at`: prêmios do pote já pagos (Pix) | admin, pote |
+| `tournament_quota` | `tournament_id` | `organizer_id`, `created_at`: torneios criados pela cota de apoiador (legado; a cota acabou) | criação de torneio |
+| `tournament_invites` | `(tournament_id, user_id)` | `accepted_at`: quem aceitou o convite de um torneio privado (vê o torneio e pode se inscrever) | aceitar o convite; o organizador remove |
 | `sponsors` | `id` (`sp-` + 8 hex) | `name`, `url`, `offer`, `placements`, `starts_at`, `ends_at`, `sort`, `logo` (BLOB), `logo_type` | admin |
 | `tournament_matches` | `id` autoincrement | `round`, `stage` (`swiss`/`elim`), `table_no`, `p1`, `p2` (null = bye), `best_of`, `wins1`, `wins2`, `result`, `next_first`, `room_id`, `match_id`, `reported_by` | avanço de rodada, fim de jogo online, organizador |
 | `api_tokens` | `id` (`tk-` + 12 hex) | `token_hash` (sha256, único), `user_id`, `client_id` (null = pessoal), `kind` (`personal/access/refresh`), `name`, `scopes`, `parent_id` (access → refresh), `expires_at`, `last_used_at`, `revoked_at`. Índice por conta. | `/api/tokens`, `/api/oauth/token`, revogações |
@@ -933,6 +1079,9 @@ Diagrama das relações principais:
 ```
 users 1──n sessions            users 1──n tournaments (organizer_id)
 users 1──1 friend_codes        users n──n users (friendships: user_low, user_high)
+users 1──n crew_members n──1 crews (captain_id → users)
+leagues 1──n league_tournaments n──1 tournaments      leagues 1──n league_adjustments (user_id | crew_id)
+leagues 1──n league_trophies n──1 users                leagues 1──n league_notices, league_ranks
 users 1──n api_tokens ──(client_id)──> oauth_clients 1──n oauth_codes
 users 1──n tournament_players n──1 tournaments 1──n tournament_matches ──(match_id)──> matches
 players (owner_hash = user:<id> | sha256(navegador))
@@ -1030,7 +1179,7 @@ compartilhado) ou pelo input `import_sets` do workflow (`remote-deploy.sh` chama
 **Provisórias** (`data/cards`): copiadas de memória antes de a coleção ser importada; entram a cada início
 (`seed`) com `provisional = 1` e são puladas quando a carta já veio da API.
 
-**Spoilers** (coleções ainda não lançadas; hoje EB05 e OP18, `data/spoilers/<set>.json`):
+**Spoilers** (coleções ainda não lançadas; hoje EB06 e OP19, `data/spoilers/<set>.json`):
 
 - Arquivo: `{set, title, release, feed: true, source, url, cards: []}` (`feed: "optcgleaks"` dos arquivos antigos também liga). `cards` aceita cartas escritas à mão
   (mesmo `CardData`), com prioridade sobre o feed; cartas sem id válido (`/^[A-Z]+\d*-\d+$/`), nome ou categoria são
@@ -1184,7 +1333,7 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   desconhecido) e confere assinatura, `iss`, `aud = GOOGLE_CLIENT_ID`, `exp`/`iat` (tolerância 60 s), `sub`.
 - **Sessão**: cookie `gg_session` (`HttpOnly; SameSite=Lax; Path=/; Secure` em HTTPS), 60 dias; no banco só
   `sha256(token)`. Login apaga a sessão anterior e as expiradas.
-- **Perfis** (`users.role`): `player`, `streamer` (vê mãos ao assistir, com atraso, usa o modo transmissão e troca a logo do playmat), `organizer` (tudo do `streamer`, e cria/gerencia torneios), `admin`
+- **Perfis** (`users.role`): `player`, `streamer` (vê mãos ao assistir, com atraso, e troca a logo do playmat), `organizer` (tudo do `streamer`, e cria/gerencia torneios), `admin`
   (gerencia tudo, muda perfis), `dev` (admin + telas de desenvolvimento). `ADMIN_EMAILS` promove a admin no login com
   e-mail verificado. **Judge** não é perfil da conta: é um papel por torneio (`tournament_judges`, seção 12).
 - **Migração do navegador para a conta** (`claimBrowserData`): no primeiro login, decks `user` do `owner_hash` do
@@ -1198,14 +1347,19 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   servidor consulta `GET https://api.apoia.se/backers/charges/<e-mail>` no login, em `POST /api/support/apoiase/sync`
   e a cada 6 h para quem tem plano de lá; o plano sai do valor pago no mês e vale até o dia 10 do mês seguinte. Também
   pode vir do webhook do Ko-fi (opcional, `POST /api/support/kofi`) ou ser dado à mão pelo admin.
-  O que cada plano libera: Capitão e Almirante,
-  Estatísticas Pro (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e
-  5 torneios por mês de até 64 jogadores (`tournament_quota`); Almirante, inscrição antecipada de 48 h nos torneios
-  do time (`tournaments.priority_until`).
+  O que cada plano libera (cada um inclui os de baixo): Grumete (R$ 5), o uso de cartas de arte alternativa (AA) no
+  construtor de decks; ao salvar (`POST`/`PUT /api/decks`), o servidor tira as artes novas de quem não tem o plano,
+  mas mantém as que o deck já tinha (copiar um deck não leva as artes); com o apoio desligado, as artes ficam livres; Capitão (R$ 10), Estatísticas Pro
+  (`/api/stats*` restringe a `queue=casual` sem o plano, salvo `mine=1`) e detalhamento dos decks (`/api/decks/:id/details`, `decks/details.ts`); Almirante (R$ 15),
+  o torneio mensal premiado pelo pote (R$ 10 de cada apoio; ver `support/pot.ts` e `docs/apoio/README.md`). A cota de torneios dos apoiadores (públicos ou privados) foi removida: `tournament_quota` fica só como legado
+  (torneios antigos da cota seguem geridos por quem os criou; ninguém mais cria torneio pelo plano). A inscrição
+  antecipada de 48 h dos Almirantes também saiu; a coluna `tournaments.priority_until` é apagada na migração.
   Admins têm todos os benefícios. Sem nenhuma variável `SUPPORT_*`, nada disso é exigido (estatísticas abertas).
 - **Lojas parceiras** (`sponsors`, logo em BLOB validado pelos bytes, só PNG/JPEG/WebP): `GET /api/sponsors`,
-  cadastro em `/api/admin/sponsors`. O torneio do time (`tournaments.official`, `prize`, `sponsor_id`) é marcado só
-  por admin. Partidas de torneio só entram nas estatísticas de todos depois que o torneio termina.
+  cadastro em `/api/admin/sponsors`. O prêmio anunciado e a loja patrocinadora de um torneio (`tournaments.prize`,
+  `sponsor_id`) são campos só do admin (seção "Prêmio e loja" do formulário). `tournaments.official` é o selo do antigo
+  torneio do time (Torneio da Tripulação): ninguém mais o marca, e só os torneios de antes o mostram. Partidas de torneio
+  só entram nas estatísticas de todos depois que o torneio termina (as de torneio privado, nunca).
 
 ### API para parceiros (`partners/`)
 
@@ -1316,7 +1470,10 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
    traduz apelidos (`actionFromView`), aplica (`applyAction`), empilha em `data.actions`, regrava `live_matches`,
    **faz broadcast** (um `state` por conexão, cada um com a própria visão).
 4. **Relógio**: 17:30 por jogador, corre só para `actingPlayer`. Um `setTimeout` por sala agenda o próximo vencimento
-   (tempo ou abandono: 2 min sem conexão do jogador da vez). Vencimento aplica a ação `timeout`.
+   (tempo ou abandono: 2 min sem conexão do jogador da vez, `Room.abandonMs`). Vencimento aplica a ação `timeout`.
+   **Partidas de torneio não têm o limite de 2 min** (`abandonMs` = `RoomTournament.disconnectMs`, o tempo que o
+   organizador marcou, ou null: sem derrota automática); ver "Oponente desconectado" nos torneios. A sala guarda
+   desde quando cada jogador está sem conexão, seja a vez de quem for (`gone`, em memória).
    **Espera da animação**: a cada jogada o servidor calcula quanto a mesa leva animando a passagem de um estado ao
    outro (`motionHoldMs`, `packages/engine/src/motion.ts`: as mesmas contas do plano de `Motion.tsx`, só pelo estado)
    e o tempo de quem fica na vez só volta a contar depois disso (`Room.since` no futuro; `clock.hold` diz quanto
@@ -1370,6 +1527,66 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
 - Pedido de amizade e aceite também geram push (`friends`, `/?amigos=1` abre a folha). Endereços lidos em
   `apps/web/src/friendLink.ts`; a folha e a faixa em `components/Friends.tsx`.
 
+### Bandos e liga por pontos (`crews/`, `leagues/`)
+
+Plano e fases em [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md).
+
+- **Bando** (`crews`): o time dos jogadores ("Time" já é a equipe do projeto, `users.team`). Só contas: quem cria é o
+  capitão; entra-se pela lista (bando aberto) ou pelo convite (`code`, 8 letras, `/?bando=CÓDIGO`); uma conta, um
+  bando por vez (índice único parcial em `crew_members`); até 50 membros. Capitão e admins editam, removem, passam o
+  posto, trocam o código e desfazem. Se o capitão sai, assume o membro mais antigo; se era o último, o bando é desfeito
+  (`disbanded_at`) e o nome fica livre. Nome com 3 a 24 letras, único sem acentos nem maiúsculas (`name_key`), sem
+  palavrões (`online/profanity.ts`); 3 criações por conta a cada 24 h (em memória).
+- **Mini logo**: `crewBadges(db)` monta em memória o bando atual de cada conta (uma consulta, refeita só quando
+  `crewVersion` muda) e `crewBadgeOf` / `crewBadgeOfOwner` a entregam às rotas que mostram nomes: torneio (inscritos,
+  mesas, classificação), amigos, perfil público e liga. Toda gravação nos bandos também sobe o `dataVersion`, para o
+  cache da página do torneio refletir a troca. A logo enviada (`PUT /api/crews/:id/logo`, data URL conferida pelos
+  primeiros bytes com o `readImage` das fotos, até 128 KB) é **pública** (`GET /api/crews/:id/logo`, `immutable` com
+  `?v=`): ela acompanha o nome em telas sem login.
+- **Liga** (`leagues`): só `isAdmin` cria, edita, publica e apaga (`/api/admin/leagues*`); o rascunho responde 404 para
+  os outros. A situação (`upcoming`/`running`/`finished`) sai das datas no fuso do desafio do dia (UTC−3).
+- **Classificação derivada** (`leagues/points.ts`, `computeLeague`): nada é gravado. As atividades saem de
+  `tournament_players`/`tournament_matches` dos torneios marcados e terminados (`standings` dá o campeão, o vice e o
+  3º/4º; `tournamentParticipants` tira quem só levou W.O.; vice a partir de 4 jogadores, 3º/4º a partir de 8),
+  `daily_results` do período (com o bônus a cada 7 dias seguidos) e `match_seats` do período (humano x humano, filas
+  `ranked` e `casual`, que junta a partida rápida e a sala privada, com o teto de vitórias por dia e a primeira partida do dia; índice `seats_played`), mais os
+  `league_adjustments`. Só donos `user:<id>` pontuam. Cada atividade tem um instante (`at`), e é ele que escolhe a
+  passagem de `crew_members` que recebe os pontos pelo bando; com `crewTop`, contam só os N que mais pontuaram.
+  Empates dividem a posição (1, 1, 3). Bando desfeito sai da classificação de bandos.
+- **Cache**: `registerLeagueRoutes` guarda a tabela de cada liga por 15 s, ou até `leaguesVersion()` ou
+  `crewsVersion()` mudarem. Uma partida ou um desafio novo aparece em até 15 s; uma edição do admin, na hora.
+- **O que cada um vê**: as classificações e as regras são públicas; o extrato de atividades (`me.events`) só vai para
+  a própria conta; os ajustes (com o alvo) só para admins. A classificação mostra o nome público de jogador.
+- **Mini logo na mesa** (fase 2): `RoomDeps.crewOf` / `YonkoDeps.crewOf` (`crewBadgeOf`) põem `crew` em cada jogador do
+  resumo da sala online e da mesa do Yonko; o replay gravado (`finishMatch`) e o de `Room.replay()` guardam `crews` (o
+  bando no fim da partida), e `matchReplay` os devolve. O chat do lobby (`chatView`) e o kit (`RecapPlayer.crew`) também.
+  No navegador, `TableCrews` (contexto do React) leva os bandos por assento até a faixa do nome (`PlayerBanner`) e à
+  mesa do Yonko; o motor não sabe de bandos.
+- **Relógio da liga** (`leagues/clock.ts`, `leagueTick`, a cada 10 min; `tickMs: 0` nos testes, que chamam
+  `app.leagueTick()`): em cada liga publicada em andamento manda "começou" (nos 2 primeiros dias) e "última semana" (a
+  7 dias do fim, ligas de 14+ dias) para `{ everyone: true }` (todas as inscrições com `league = 1`), e compara as
+  posições com `league_ranks` para "você foi ultrapassado" (quem estava entre os 10 primeiros) e "seu bando subiu" (ao
+  pódio; aos membros de agora), um por pessoa ou bando por dia. Numa liga encerrada, `ensureFinal` congela
+  (`freezeLeague`: `leagues.final` e `league_trophies`) e o aviso do resultado sai uma vez para cada linha do resultado
+  congelado. A página também chama `ensureFinal` (quem abre a liga antes da próxima volta já vê o pódio). Toda
+  gravação de admin na liga (`updateLeague`, torneios, ajustes) apaga o congelamento, que é refeito sem novo aviso.
+- **Convite de amigos para o bando** (`POST /api/crews/:id/invite`): qualquer membro, só amigos aceitos fora do bando,
+  20 por hora por conta e o mesmo amigo a cada 6 h (em memória); push da categoria `friends` com `/?bando=<código>`.
+- **Torneio da semana** (fase 3, `leagues/weekly.ts`): `weeklyTick` roda no começo de cada volta do relógio da liga.
+  Em cada liga publicada em andamento ou por começar, com o modelo ligado, sem torneio do modelo aberto e abaixo do
+  número de torneios previsto, calcula o próximo dia e hora (`nextOccurrence`, Brasília, dentro do período e a pelo
+  menos `MIN_LEAD_MS` = 1 h), valida o formulário guardado com `parseInput` (o mesmo de `POST /api/tournaments`),
+  cria o torneio (`createTournament`, com `checkIn` e `autoStart`, a loja da liga como `sponsorId`) em nome do
+  Organizador responsável (ou de quem salvou o modelo, se ainda tiver o perfil) e o marca com `auto = 1`. Salvar o
+  modelo (`PUT /api/leagues/:id/weekly`) roda uma volta na hora.
+- **Liga de loja** (fase 3): o admin define `organizer_id` (precisa de `createsTournaments`) e `sponsor_id`
+  (`PUT /api/admin/leagues/:id/shop`). O responsável passa em `organizing` (admin ou ele) nas rotas do torneio da
+  semana e dos torneios da liga, e nestas só vê, marca e tira os torneios que ele organiza; o resto das rotas de
+  `/api/admin/leagues` continua só para admin. A página da liga traz `sponsor`, `organizer`, `weekly` (a visão
+  pública) e, para quem cuida dele, `weeklyTemplate`.
+- **Bando verificado** (fase 3): `PUT /api/crews/:id/verified` (admin). `badgeOf` acrescenta `verified: true` à mini
+  logo quando é (ausente nos outros), e a página do bando traz `store` (a loja parceira, `publicSponsor`).
+
 ### Eventos SSE (servidor → navegador)
 
 | Evento | Payload | Quando |
@@ -1378,21 +1595,35 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
 | `presence` | `{connected: [bool, bool], spectators}` | alguém conecta/desconecta |
 | `emote` | `{seat, emote}` | emote de um jogador (lista fixa de 8) |
 | `chat` | `{seat, text}` | mensagem do chat já censurada (todas as conexões, espectadores também) |
+| `spectatorChat` | `{id, userId, name, crew, text, at}` | mensagem do chat de quem assiste (só espectadores; nunca os assentos) |
+| `spectatorChatLog` | lista de mensagens | ao conectar como espectador: as últimas mensagens do chat de quem assiste |
 | `dice` | `{seat, vx, vy}` | lançamento do dado do sorteio (só animação) |
 | `rematch` | `{roomId, token?}` | revanche aceita (espectador recebe só o `roomId`) |
 | `closed` | `{}` | sala cancelada/expirada (não reconectar) |
 | `ping` | `{}` | a cada 20 s (keep-alive) |
 
-`room` inclui: id, código, fila, formato, torneio (nome, fase, jogo, placar), `status`, `you`, jogadores (nome, bounty,
-tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, total, awaySince, paused, hold}`, `result`, `rematch`.
+`room` inclui: id, código, fila, formato, torneio (nome, fase, jogo, placar e, na sala de torneio, `awayNoticeMs` e
+`abandonMs`), `status`, `you`, jogadores (nome, `crew` = a mini logo do bando, bounty, tier, Líder, conectado, `awayMs` = há quanto tempo está sem
+conexão, bot), espectadores, `clock {remaining[2], running, total, awaySince, paused, hold}`, `result`, `rematch`. O
+evento `presence` leva `connected[2]`, `away[2]` (os mesmos `awayMs`) e `spectators`; o navegador converte `awayMs`
+para o próprio relógio (`useOnlineGame`: `awaySince`).
 
 ### Espectador ("transmissão")
 
 - `GET /api/online/live` lista as salas `playing` das filas casual, ranqueada, torneio e bot (privadas só pelo código,
-  `GET /api/online/watch/:code`), com Líderes, Vida, cartas na mão, turno, espectadores. A tela "Assistir" consulta a
+  `GET /api/online/watch/:code`; as mesas de um torneio privado ficam fora, e só as assiste quem vê o torneio), com
+  Líderes, Vida, cartas na mão, turno, espectadores. A tela "Assistir" consulta a
   cada 5 s.
 - `GET /api/online/rooms/:id/watch` abre o SSE do espectador com `viewFor(state, null)`: campo, lixo, Vida virada para
   cima, cartas reveladas e log público. Mãos, decks e Vida virada chegam como `?`.
+- **As mãos na mesa de quem assiste** (visão do Streamer, no desktop; `WatchHand` em `Board.tsx`): cada mão é um leque
+  de cartas **de verso** sempre na tela (dá para ver quantas cartas cada jogador tem, nunca quais), no lugar em que o
+  leque abre para quem transmite: nas bordas esquerda e direita na mesa lateral e, na mesa em pé, só a ponta em cima e
+  embaixo. Quem recebe as mãos (`?hands=1`, o Judge, o replay) vira as cartas para a frente pelo botão "Ver mão" ou
+  clicando no leque (`useOpenHands`); a virada é uma transição CSS que respeita a opção "Animações" (`still`). Na mesa
+  lateral as bordas ficam reservadas para os leques (`--fan-w`) e as zonas ficam mais juntas, perto do meio (espaços
+  de 0,8 a 1 carta entre as colunas, fileira de Vida mais curta); as três caixas de cada jogador no HUD (faixa,
+  contadores de DON!! e botão da mão) têm a mesma altura e a mesma curva.
 - `?judge=1` (**Judge do torneio**, organizador ou admin, via `actsAsJudge`): entra em qualquer sala do torneio (até em
   espera) vendo as duas mãos **ao vivo**, sem atraso (`Connection.judge`, `lateDelay` = 0), com o log inteiro desde o
   começo (toda conexão nova recebe o log do 0). Fora de sala de torneio, `judge` é ignorado. Cada entrada vai para o log do servidor.
@@ -1400,9 +1631,9 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   ou sala privada com `RoomData.showHands`, marcado por quem criou em `POST /api/online/rooms {showHands}` e mantido na
   revanche): `extra` = as duas mãos + a carta da Vida sendo olhada. Recusado (403) fora disso (`handsTournamentOnly`) e
   para quem joga a própria partida. A `Room` também garante a regra: sem `handsAllowed`, `hands` é ignorado ao
-  conectar e nunca entra no `extra`. `room.handsAllowed` (e `handsAllowed` na lista) avisa jogadores e espectadores. Decks e Vida virada continuam escondidos. O atraso é o `delay_s` da conta (padrão 3 min),
+  conectar e nunca entra no `extra`. `room.handsAllowed` (e `handsAllowed` na lista) avisa jogadores e espectadores. Decks e Vida virada continuam escondidos. O atraso é o `hands_delay_s` da conta (padrão 3 min),
   nunca abaixo de `Room.minHandsDelay` (1 min; 0 em torneio com `live_hands`, ver abaixo).
-- **Mesa atrasada** (`Connection.delay`, ms; `lateDelay` aplica as regras: jogadores sempre ao vivo, quem vê as duas
+- **Mesa atrasada** (`Connection.delay`, ms; `lateDelay` aplica as regras: jogadores e quem assiste sem as mãos sempre ao vivo, quem vê as duas
   mãos nunca abaixo de `MIN_HANDS_DELAY_MS` = 1 min, teto `MAX_DELAY_MS` = 10 min): a partida pode estar numa live, e
   o oponente não pode ver a mão do outro pela transmissão. **Mãos ao vivo** (`tournaments.live_hands`, opção do
   organizador no formulário do torneio, copiada para `RoomTournament.liveHands` ao abrir cada sala; `Room.handsLive`
@@ -1413,25 +1644,17 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   (`lates`: estado + quantas ações aplicadas + fila de eventos + timer), criada quando chega o primeiro espectador com
   aquele atraso (`createGame` + as ações com instante ≤ agora − atraso) e descartada quando sai o último. Um
   `setTimeout` aplica cada ação quando ela completa o atraso, e cada uma vira um `state` (as animações acompanham).
-  Emotes, chat, dados do sorteio e o aviso de revanche ficam em `recentEvents` (últimos 10 min, só em memória) e na
+  Emotes, chat (o da partida e o de quem assiste), dados do sorteio e o aviso de revanche ficam em `recentEvents` (últimos 10 min, só em memória) e na
   fila de cada mesa, e saem com o mesmo atraso, depois das ações que vieram antes deles. No `room` dessa conexão,
   `status`, `result`, `rematch` e o relógio (`lateClock`, refeito da `timeline`) são os daquele momento, e `delay` é
   o atraso (0 ao vivo). As mãos dos dois só saem da mesa atrasada. Sala gravada sem `timeline` (de antes do campo, ou
   com as ações refeitas por uma versão nova do motor): as ações contam como feitas na hora em que a sala foi refeita,
   então a mesa atrasada nunca mostra o presente antes da hora.
-- **Visão do streamer que joga** (`Connection.as`): a conexão de espectador recebe `viewFor` do assento dele (a mão
-  dele, nunca a do oponente) e `room.pov` = esse assento, para a mesa pôr a mão dele embaixo.
-- **Modo transmissão** (`online/broadcast.ts`, tabela `broadcasts`): `POST /api/broadcast/key` gera a chave
-  (24 bytes, base64url); `PUT /api/broadcast/room` escolhe a partida (a lista "Assistir" e o menu da partida);
-  `PUT /api/broadcast/settings` grava as opções. A tela `/?transmissao=<chave>` (componente `Broadcast`) consulta
-  `GET /api/broadcast/:key` a cada 3 s e abre o canal com `k=<chave>`; o servidor decide o que a conexão vê
-  (`broadcastView`): partida de outros com `handsAllowed` → as duas mãos (`handsPlayers`, atraso ≥ 1 min, ou o
-  escolhido, até 0, em torneio com `handsLive`) ou a pública; outras partidas de outros → sempre a pública; partida dele →
-  `as` (`handsOwn`, o atraso escolhido, até 0) ou a pública; sem mãos, ao vivo, exceto torneio com
-  `delayTournaments`. A tela só reconecta quando `rev` muda (outra partida ou outra opção), então segue a revanche no
-  ritmo da mesa atrasada sem voltar para a sala velha. O perfil do dono é conferido a cada pedido. A mesa em modo
-  transmissão (`Table` com `broadcast`) esconde menus, botões e avisos de erro, esconde o chat se `chat` estiver
-  desligado e mostra `PlayHighlight`: a carta de `playCard`, `counter` ou `activate`, grande, por 2,8 s.
+- **Atraso das mãos** (`online/hands-delay.ts`, `users.hands_delay_s`): quem vê as mãos escolhe o atraso da própria
+  mesa na tela "Assistir" (`GET`/`PUT /api/online/hands-delay { delayS }`, de 0 a 600 s; sem escolha, 3 min). A rota
+  `/watch?hands=1` lê o valor ao abrir o canal (`handsDelayFor`), então a troca vale para as mesas abertas dali em
+  diante. O modo transmissão (um link secreto com a mesa pronta para a fonte de navegador do OBS) foi aposentado: quem
+  transmite compartilha a tela do app. A migração leva o `delay_s` da tabela `broadcasts` para a conta e apaga a tabela.
 - **Logo de quem transmite no playmat** (mesa lateral da visão do Streamer): o centro do playmat mostra a logo do
   Uai Uai no Mi (`.lat-center::before`). Os perfis Streamer, Organizador, Admin e Dev trocam por uma logo própria no menu da
   partida (Playmat → Logo no playmat, `PlaymatLogoField` em `table/TableMenu.tsx`): o navegador reduz a imagem
@@ -1440,8 +1663,23 @@ tier, Líder, conectado, bot), espectadores, `clock {remaining[2], running, tota
   pelos primeiros bytes). A logo é da conta e **só aparece na tela dela**: `User.playmatLogo` vem em `/api/auth/me`
   (null sem logo ou sem o perfil; a imagem fica guardada se o perfil voltar) e a `Table` põe a classe `custom-logo`
   e a variável `--lat-logo` na mesa lateral. Os outros espectadores e o replay embutido seguem com a padrão.
-- **Espectador no app**: amplia cartas à vista, abre o descarte e o histórico; o botão **Chat** da faixa do espectador
+- **Espectador no app**: amplia cartas à vista, abre o descarte e o histórico; o botão **Balões** da faixa do espectador
   silencia o chat dos jogadores só para ele (`localStorage.gumgum.watchChatOff`).
+- **Chat de quem assiste** (`Room.spectatorSay`, `POST /api/online/rooms/:id/spectator-chat { text }` → 201 com a
+  mensagem): uma conversa só entre os espectadores da sala. Ler é de qualquer espectador, pelo canal `/watch`; escrever
+  pede a conta (401 `loginRequired`), e o nome é o do perfil público (`ensurePlayer`), com a mini logo do bando da hora.
+  **Os assentos nunca recebem** os eventos `spectatorChat*` (`Room.hears`), nem a conexão de espectador da conta que
+  joga a sala (`Connection.noSpectatorChat`, marcado na rota `/watch`); a conta que joga
+  também não escreve (403 `spectatorChatOwnMatch`). Motivo: quem assiste vendo as mãos comentaria a mão de um para o
+  outro. O texto e o ritmo são os de `online/chat-rules.ts` (até `SPECTATOR_CHAT_MAX_LENGTH` = 200, por conta e por
+  sala). A sala guarda as últimas `SPECTATOR_CHAT_HISTORY` (50) mensagens em memória (`spectatorLog`, nada no banco) e
+  as manda a quem chega (`spectatorChatLog`); o `id` é único e crescente (parte do instante da mensagem), então o
+  navegador junta o que chega duas vezes (`mergeSpectatorChat`, em `useOnlineGame.ts`). As mensagens passam por
+  `emit`, como o chat da partida: ao vivo na hora e, na mesa atrasada, depois do atraso dela (quem chega atrasado
+  recebe em `spectatorChatLog` só o que a mesa dele já mostrou); quem escreveu vê a própria mensagem na hora, pela
+  resposta do envio. No web: `components/table/SpectatorChat.tsx` (a conversa e `useSpectatorChatUnread`, a conta das
+  mensagens novas), a aba `chat` do painel de quem assiste (`TableSidePanels.tsx`, `Panel` em `table/shared.ts`) e, na
+  tela estreita, a folha `chat` (`Sheet`). A conversa é por sala: na revanche e no jogo seguinte de uma série, recomeça.
 - Limite **100 espectadores por sala** (429 acima). Espectadores não se identificam: entram só como número.
 - Na revanche de sala privada, os espectadores seguem para a sala nova automaticamente.
 - Cada espectador recebe o **mesmo volume** de dados que um jogador (um `state` completo por ação, ~9,5 KB), mas o
@@ -1504,7 +1742,7 @@ tem, e `lastAction`.
   está), `auto_hold_round` (rodada completa cuja próxima o início automático deixou à espera e cujo aviso já saiu), `max_warnings` (warnings por
   jogador até o organizador ter de decidir a eliminação; null = sem regra), `checkin_notice` (`starts_at` cujo aviso de check-in já saiu por
   notificação), `late_entry` (inscrição atrasada liberada: `*` = qualquer um, ou o id da conta; null = fechada),
-  `organizer_id`.
+  `organizer_id`, `private` (torneio privado) e `invite_code` (o código do link de convite; ver "Torneio privado").
 - **`tournament_players`**: `deck` é o `DeckList` **congelado** na inscrição (validado com `playableDeck` no formato),
   `seed` = ordem sorteada no início, `dropped`, `checked_in_at`, `warnings_reviewed_at` (o organizador decidiu manter o
   jogador depois do limite de warnings).
@@ -1513,14 +1751,45 @@ tem, e `lastAction`.
   relato do Judge ao organizador). **`tournament_warnings`**: `user_id`, `given_by`, `given_at`, `round`, `match_id`,
   `call_id` (o chamado de origem, se houver), `reason`, `revoked_at`/`revoked_by` (anulado pelo organizador).
   **`tournament_interventions`**: a auditoria do modo manual (`match_id`, `room_id`, `game`, `user_id`, `role` =
-  `admin | dev | organizer | judge` no momento, `kind` = `manual_on | manual_off | undo | judge_action`, `payload` JSON
-  (a ação `judge`/a resposta no lugar do jogador, ou `{ to }` no desfazer), `removed` JSON (as ações desfeitas), `note`, `at`).
+  `admin | dev | organizer | judge` no momento, `kind` = `manual_on | manual_off | judge_action | loss` (e `undo` nos
+  registros antigos: o desfazer do Judge não existe mais), `payload` JSON (a ação `judge`/a resposta no lugar do jogador,
+  ou `{ userId, name }` na derrota aplicada a um desconectado), `removed` JSON (as ações desfeitas, só nos antigos), `note`, `at`).
+  **`tournament_chat`**: o chat do lobby (`user_id`, `name` e `role` = `organizer | judge | player` na hora da
+  mensagem, `text` já censurado, `sent_at`, `removed_at`/`removed_by` da mensagem apagada, que fica na tabela).
 - **`tournament_matches`**: uma linha por série (`best_of`, `wins1`, `wins2`, `result` ∈ `p1 | p2 | bye | none | loss`
   (`none` = derrota dupla: W.O. duplo ou lançada pelo organizador, os dois perdem; `loss` = derrota sem oponente da
   inscrição atrasada, o espelho do bye), nunca empate), `next_first` (quem perdeu começa o próximo jogo), `room_id`
   (sala do jogo atual), `match_id` (última partida em `matches`), `reported_by` (`game`, `bye`, `drop`, `noshow`,
   `late` ou id do organizador), `p1_in`/`p2_in` (quando cada jogador entrou na sala da série), `p1_ready`/`p2_ready`
   ("Estou pronto" de cada um, sinal para o organizador iniciar a rodada).
+
+### Torneio privado
+
+Qualquer um que cria torneios (Organizador, Admin ou apoiador pela cota) pode marcar **Torneio privado** no formulário
+(`tournaments.private`; só muda com as inscrições abertas). O privado some para quem não foi convidado:
+
+- **Quem vê** (`seesTournament`, em `tournaments/store.ts`): quem aceitou o convite (`tournament_invites`), quem está
+  inscrito, os Judges, o organizador e quem administra o site. Para os outros, com ou sem login, o torneio não existe.
+- **Convite**: o torneio ganha um código de 12 caracteres (`invite_code`, 72 bits) e o organizador copia o link
+  `/?torneio=<id>&acesso=<código>` no painel "Convite" da página. Quem abre o link logado chama
+  `POST /api/tournaments/:id/invite/accept { code }` (a página faz isso sozinha quando o `GET` responde 404) e entra em
+  `tournament_invites`; sem login, a página pede a conta primeiro (o login por redirecionamento volta para o mesmo
+  endereço). O parâmetro é `acesso` porque `convite` já é o convite de amigo para a sala privada (`friendLink.ts`).
+  `POST …/invite/regenerate` troca o código (o link antigo para de valer; quem já aceitou continua) e
+  `DELETE …/invites/:userId` tira a pessoa: ela deixa de ver o torneio e, com as inscrições abertas, a inscrição sai
+  junto (com o torneio em andamento, quem está jogando sai pela lista de inscritos, e a rota responde 409).
+- **A porta**: um gancho `onRequest` em `tournaments/routes.ts` responde `404 tourNotFound` em **toda** rota
+  `/api/tournaments/:id…` (as dos ingressos também) para quem não vê o torneio; só a de aceitar o convite passa, e ela
+  confere o código (comparação em tempo constante). Rota nova de torneio já nasce fechada.
+- **Onde ele não aparece**: `GET /api/tournaments` (só para quem o vê), o painel do meta (`listFinished`/`listOpen`),
+  a lista "Assistir" (`RoomTournament.private` tira a sala de `lobby.live`), as rotas de espectador pelo id da sala
+  (`mayWatch`, em `online/routes.ts`: resumo, SSE, decks e chat de quem assiste), as estatísticas (as partidas são gravadas com `match_seats.listed = 0`, como as do Livre)
+  e o perfil público dos jogadores (`NOT_LIVE_TOURNAMENT`, em `profiles/store.ts`). Quem tem o convite assiste às mesas
+  pela página do torneio.
+- **Ligas**: são públicas, então um torneio privado não entra em liga (`leaguePrivateTournament`), um torneio de liga
+  não fica privado (`tourPrivateInLeague`) e o torneio da semana é sempre público.
+- Editar um torneio público com inscritos para privado põe os inscritos em `tournament_invites`. Voltar a público
+  guarda o código e a lista para a próxima vez.
 
 ### Judge, chamados e warnings
 
@@ -1530,21 +1799,23 @@ tem, e `lastAction`.
   nas rotas, `judged()` faz as vezes de `managed()` para o que o Judge pode fazer. O detalhe traz `isJudge` e `judges`.
 - **Chamar o Judge** (`POST …/matches/:m/call {reason?, details?, logIndex?}`, por um dos jogadores, pelo Judge ou pelo
   organizador, com a sala em jogo). O jogador conta o que aconteceu com um toque (`reason` ∈ `CALL_REASONS`: `effect`,
-  `choice`, `misclick`, `stuck`, `rules`, `conduct`, `other`), um texto opcional e a jogada do problema, tocando numa
+  `choice`, `stuck`, `rules`, `conduct`, `other`; `disconnect` vem do aviso de oponente desconectado; `misclick`,
+  "quero voltar a jogada", saiu da tela junto com o desfazer e fica só nos chamados antigos), um texto opcional e a jogada do problema, tocando numa
   linha do próprio histórico (`logIndex`: o log da visão tem as mesmas linhas, na mesma ordem); `Room.playAtLine` acha a
   jogada que gerou a linha e o chamado guarda `play`/`play_turn` e `play_text` (a jogada e as 3 seguintes em texto,
-  porque o Judge pode desfazê-las). Tudo opcional (cliente antigo chama sem nada).
+  como estavam ao chamar). Tudo opcional (cliente antigo chama sem nada).
   `Room.pause(by)` congela a sala (`RoomData.pause`, gravado em `live_matches`: sobrevive a reinício): o relógio de quem
   jogava para (`settle` não desconta, `schedule` não agenda), o abandono não conta, toda jogada é recusada (409
   `roomPaused`); **chat e emotes continuam**. `tournament_calls` ganha o chamado e os Judges + o organizador recebem a
   notificação (`judgeCallBody`, abre `?torneio=…&lobby=1`). `GET …/matches/:m/call` (Judge/organizador): o chamado
-  aberto (`byName`, `byPlayer`, `reason`, `details`, `play`, `playTurn`) e o que o Judge já fez desde então (`undone`,
-  `fixes`, das intervenções). `POST …/matches/:m/resume {outcome?, note?}` (só Judge/organizador): `Room.resume()` volta
-  o relógio de onde parou, dá 2 min novos de abandono e fecha o chamado com o desfecho (`outcome` ∈ `CALL_OUTCOMES`:
-  `no_issue`, `misclick`, `app_fixed`, `app_unfixed`, `rules`, `conduct`, `other`; `other` pede a `note`) e a nota.
+  aberto (`byName`, `byPlayer`, `reason`, `details`, `play`, `playTurn`) e quantas correções o Judge já fez na mesa desde
+  então (`fixes`, das intervenções). `POST …/matches/:m/resume {outcome?, note?}` (só Judge/organizador): `Room.resume()` volta
+  o relógio de onde parou, recomeça do zero a contagem do abandono (onde ela existe) e fecha o chamado com o desfecho
+  (`outcome` ∈ `CALL_OUTCOMES`: `no_issue`, `app_fixed`, `app_unfixed`, `rules`, `conduct`, `disconnect_back`, `other`;
+  `other` pede a `note`; `disconnect_loss` fecha sozinho quando o Judge aplica a derrota e `misclick` é dos chamados antigos) e a nota.
   **Chamado de ajuste da plataforma**: com erro do app (`APP_OUTCOMES`; também quando a correção do Judge termina a
   partida, como `app_fixed`), `fixTicket` (`tournaments/calls.ts`) monta o texto (desfecho, relato do jogador, a jogada
-  apontada com a pergunta, as opções e o histórico, as seguintes, o que o Judge voltou e corrigiu, a nota) e a carta
+  apontada com a pergunta, as opções e o histórico, as seguintes, o que o Judge corrigiu, a nota) e a carta
   suspeita, guardados em `tournament_calls.fix`. Como `match_reports` precisa da partida gravada (o replay),
   `fileFixReports` cria o relato (`source = 'judge'`, `play`, `reporter_id` = o Judge; um por Judge e partida, um segundo
   chamado soma o texto) assim que o jogo da sala do chamado está em `tournament_games` (ao fechar o chamado e em
@@ -1552,8 +1823,8 @@ tem, e `lastAction`.
   torneio, com "⚖ Chamado de ajuste (Judge)", "Jogada #N" e "📜 Jogadas" (aberta na jogada).
   Web: "Chamar o Judge" abre `CallJudgeSheet` (`Judge.tsx`); o painel do Judge mostra o chamado (`CallBox`, com
   "📜 Ver a jogada", que abre a lista de jogadas destacando a apontada) e o desfecho em botões, com o sugerido marcado
-  (`suggestedOutcome`: depois de voltar jogadas ou corrigir, `app_fixed`, ou `misclick` se o jogador disse que clicou
-  errado e só houve desfazer). O lobby mostra o motivo; as Ocorrências, o motivo, a jogada, o desfecho e o relato aberto. Resultado
+  (`suggestedOutcome`: depois de corrigir a mesa, `app_fixed`; num chamado por oponente desconectado,
+  `disconnect_back`). O lobby mostra o motivo; as Ocorrências, o motivo, a jogada, o desfecho e o relato aberto. Resultado
   lançado, derrota dupla ou desistência numa partida com sala pausada (`releaseRoom`) retoma a sala e fecha o chamado.
   A mesa atrasada desconta as pausas no relógio (`RoomData.pauses`, `lateClock`).
 - **Warnings** (`POST …/players/:userId/warnings {reason, matchId?}`, Judge ou organizador; motivo obrigatório; nunca a
@@ -1562,8 +1833,43 @@ tem, e `lastAction`.
   decisão **pendente** (`warningsPending` no detalhe) e **`next` recusa (409 `warningsPending`)** até o organizador
   **manter** (`POST …/players/:userId/warnings/keep` → `warnings_reviewed_at`; um warning novo pede decisão de novo),
   **anular** um warning (`DELETE …/warnings/:id`) ou **eliminar** (`drop`). Só o organizador elimina; o Judge relata.
-- **Modo manual** (enquanto nem toda carta faz exatamente o que deveria): quem responde pela partida desfaz jogadas e
-  corrige a mesa, para o jogador não perder por falta de automação. **Quem**: Admin e Dev em qualquer torneio, o
+- **Oponente desconectado** (só nas salas de torneio, `queue === 'tournament'`; a Sala do Tempo é contra o bot e segue
+  com os 2 min). A sala não aplica mais a derrota sozinha: com o oponente sem conexão há `AWAY_NOTICE_MS` (30 s,
+  `room.tournament.awayNoticeMs`), a mesa de quem ficou troca o aviso "desconectou" por um com o botão
+  **⚖ Chamar o Judge** (`OpponentAway` em `Online.tsx`), que abre o chamado na hora com `reason: 'disconnect'` (a partida
+  pausa; os Judges recebem `judgeCallAwayBody`, com o nome de quem saiu). O painel do Judge mostra quem está fora e há
+  quanto tempo (`AwayPlayers` em `Judge.tsx`, pelo `awaySince` de `useOnlineGame`) e ele decide: **esperar** (pausada,
+  o relógio do jogador não corre; retomada, corre) ou **aplicar a derrota** (`POST …/matches/:m/loss {userId, note?}`,
+  Judge ou organizador: `Room.judgeLoss(seat)` encerra o jogo com `timeout`/`abandoned` do jogador, solta a pausa, a
+  auditoria ganha a intervenção `loss`, o chamado aberto fecha com `disconnect_loss` e o jogador recebe
+  `judgeLossBody`). `judgeLoss` só aceita com o jogador ainda sem conexão (409 `playerBackOnline`) e só em sala de
+  torneio (`judgeLossTournamentOnly`). É a derrota **no jogo**: numa série, o resultado entra como o de qualquer jogo.
+  **Opção do organizador** (`tournaments.disconnect_min`, `disconnectMin` no formulário: vazio, o padrão, ou 1 a 30
+  minutos; 400 `invalidDisconnectMin`): com um tempo marcado, a sala leva `disconnectMs` e o jogador que ficar esse
+  tempo desconectado **na própria vez** perde o jogo sozinho (o mesmo mecanismo do abandono das outras filas); o aviso
+  e a decisão do Judge continuam valendo antes disso.
+- **Derrota por decisão do Judge** (`POST …/matches/:m/game-loss {userId, note}`, Judge ou organizador; `note` com 3+
+  letras, senão 400 `gameLossReasonRequired`): o jogador perde o jogo em andamento esteja ele conectado ou não.
+  `Room.judgeLoss(seat, judge)` (com o nome público de quem decidiu) não confere a conexão e encerra o jogo com
+  `{ type: 'timeout', player, judge }`: o motor escreve `log.winJudgeLoss` ("{judge} (Judge) aplicou a derrota a
+  {player}.") e o replay mostra "Derrota aplicada pelo Judge" (`replay.judgeLoss`/`replay.judgeDecision`). A auditoria
+  ganha a intervenção `game_loss` (`payload`: `{ userId, name, opponent }`, `note`: o motivo, `game`: o jogo da
+  série), que as Ocorrências mostram como "aplicou a derrota a X no jogo N (decisão do Judge)" com o motivo embaixo; o
+  chamado aberto fecha com o desfecho `game_loss` (como `disconnect_loss`, não se escolhe ao retomar) e o jogador
+  recebe `judgeGameLossBody` com o motivo. Web: botões **🏳 Derrota: {nome}** no painel (`GameLoss` em `Judge.tsx`),
+  com o campo do motivo, a confirmação e o aviso de que não há volta. É a derrota **no jogo**: a série segue.
+  **Match loss** (`POST …/matches/:m/match-loss {userId, note}`, mesmo handler `judgeDecisionLoss`, mesmas regras):
+  `Room.judgeLoss(seat, judge, true)` anota `tournament.matchLoss = seat` na sala (exposto em `info().tournament.matchLoss`
+  só com o jogo encerrado, para a mesa atrasada não adiantar o fim) e encerra com `{ type: 'timeout', player, judge,
+  match: true }` (`log.winJudgeMatchLoss`, `replay.judgeMatchLoss`). O fim do jogo passa por `reportFromGame` (síncrono,
+  soma a vitória); se a série ainda não fechou, a rota grava o placar com o oponente nos jogos que faltavam
+  (`setMatchScore`, o placar do jogador fica como estava). Intervenção `match_loss` (`payload` com `wins`, o placar final
+  p1/p2), desfecho `match_loss` no chamado, aviso `judgeMatchLossBody`. Web: numa série (`bestOf > 1`) o formulário da
+  derrota mostra "A derrota vale: só este jogo / a partida inteira"; `seriesAfter` (`Online.tsx`) dá a série por
+  decidida com `matchLoss`, então a tela de fim não oferece o próximo jogo.
+- **Modo manual** (enquanto nem toda carta faz exatamente o que deveria): quem responde pela partida corrige a mesa e
+  responde no lugar do jogador, para ele não perder por falta de automação. **Não há desfazer**: a rota `…/undo` e
+  `Room.judgeUndo` saíram (pedido dos organizadores: jogada feita não volta). **Quem**: Admin e Dev em qualquer torneio, o
   organizador no dele e os Judges da lista só no torneio deles (`judged()`), sempre com o torneio em `running` e a
   partida da rodada atual em jogo (`liveMatch`): a permissão do Judge acaba sozinha quando o torneio termina ou quando ele
   sai da lista. Só em partidas de torneio (`Room.enterManual` recusa as outras filas, `manualTournamentOnly`), e **os
@@ -1572,7 +1878,7 @@ tem, e `lastAction`.
     pelo Judge) e grava `RoomData.manual = {by, name, at}` (sobrevive a reinício; `room.manual` vai para todos, a faixa
     "X está corrigindo a mesa"). `on: false` (`leaveManual`) sai, e a partida continua pausada; `resume` também sai.
   - `GET …/matches/:m/plays` (**não** precisa do modo manual nem pausa a mesa; os jogadores recebem 403): `Room.plays()`
-    devolve **todas** as jogadas, para conferir o que cada jogador fez e escolheu e, no modo manual, até onde voltar:
+    devolve **todas** as jogadas, para conferir o que cada jogador fez e escolheu:
     `plays[]` = `{count, turn, player, action, pending, lines, by?}` (`action` com os uids reais; `pending` = a pergunta
     aberta antes dela, completa: as opções que havia, as cartas vistas, a carta da Vida; `lines` = as linhas do log que
     ela gerou, com as secretas; `by` = o Judge que respondeu no lugar do jogador, de `RoomData.answeredBy`), o `pending`
@@ -1580,30 +1886,25 @@ tem, e `lastAction`.
     para prever o deck). As jogadas são registradas pela própria mesa, enquanto ela anda (`rebuild` e `commit`), e não
     refeitas depois: refazer a partida com as cartas como estão no banco naquele momento podia dar outra mesa (uma carta
     corrigida no meio do jogo) e o motor recusava uma jogada gravada ("Aguardando o outro jogador.").
-  - `POST …/matches/:m/undo {seq, to, note}`: `Room.judgeUndo` corta `actions`/`timeline` nas primeiras `to` e chama
-    `rebuild()` (mesmos apelidos, mesma seed: refazer a jogada dá o mesmo resultado, inclusive compras e embaralhamentos).
-    O relógio fica como está. Os clientes recebem o estado com `actionCount` menor e o log encolhe sozinho
-    (`log.from` = o tamanho novo); as mesas atrasadas que passaram do novo fim são refeitas.
   - `POST …/matches/:m/judge-action {seq, player, op | action, note}`: `Room.judgeAct` aplica `{type:'judge', player, op, by}`
     ou, no lugar do jogador, a resposta à pergunta aberta (`JUDGE_ANSWERS`): `choose {uids}` (alvos, bloqueador),
     `answer {yes}` (sim/não, carta da Vida), `option {index}`, `pass` (Counter), `manualDone` ou `endTurn`. As cartas vêm
     pelo apelido da visão do Judge, pela posição de uma carta virada (`~0:life:2`) ou pelo uid de `plays` (as opções de
-    uma escolha podem estar no deck). A resposta fica marcada em `RoomData.answeredBy` (posição → nome; o desfazer tira
-    as marcas que passaram do novo fim). Se a correção terminar a partida, a sala sai da pausa e o chamado fecha.
+    uma escolha podem estar no deck). A resposta fica marcada em `RoomData.answeredBy` (posição → nome). Se a correção
+    terminar a partida, a sala sai da pausa e o chamado fecha.
   - `seq` é a versão da mesa que o Judge viu (409 `boardChanged` se mudou); `note` é obrigatória (≥ 3 caracteres,
-    `manualNoteRequired`) no desfazer e nas correções. Tudo vai para `tournament_interventions`.
+    `manualNoteRequired`) nas correções. Tudo vai para `tournament_interventions`.
   - Web: painel do Judge (`Judge.tsx`) com "📜 Jogadas e escolhas" sempre à mão (`JudgePlays.tsx`, `PlaysSheet`: da mais
     recente para a mais antiga, por turno, com a pergunta, as opções com ✔ no que foi escolhido, as cartas vistas, as
     linhas do log e o aviso quando uma escolha não gerou linha nenhuma; filtro por carta/jogador e "só escolhas"; o texto
     de cada jogada é o `describeReplayAction` dos replays, sobre o pedaço do estado que veio em `plays`), o guia
-    "O que posso fazer como Judge?" e o "🛠 Modo manual" (`ManualTools`): um motivo só para tudo, "Escolher a jogada
-    para voltar" (a mesma lista, com "Voltar para antes desta" em cada jogada), "No lugar de" (`OnBehalf`, conforme o
-    `pending` de `plays`) e as ferramentas por lado (comprar, embaralhar, DON!!) e por carta (mover, K.O., virar,
+    "O que posso fazer como Judge?" e o "🛠 Modo manual" (`ManualTools`): um motivo só para tudo, "No lugar de"
+    (`OnBehalf`, conforme o `pending` de `plays`) e as ferramentas por lado (comprar, embaralhar, DON!!) e por carta (mover, K.O., virar,
     ±1000, dar DON!!). Quem é Judge/organizador e abriu a mesa como espectador comum (lista "Ao vivo") vê
     "⚖ Entrar como Judge" na faixa do espectador. Na página do torneio, cada jogo gravado tem "📜 Jogadas" para o Judge
     e o organizador (o replay gravado refeito no navegador, `playsFromSetup`).
-- **Ocorrências** (`GET …/incidents`, Judge/organizador): chamados (com nota), warnings e intervenções do modo manual
-  (`interventions`: quem, com que papel, o quê, `removedCount`, nota), com nomes.
+- **Ocorrências** (`GET …/incidents`, Judge/organizador): chamados (com nota), warnings e intervenções do Judge na mesa
+  (`interventions`: modo manual e derrotas aplicadas; quem, com que papel, o quê, `removedCount` nos desfazer antigos, nota), com nomes.
 
 ### Início das rodadas e lobby
 
@@ -1617,6 +1918,72 @@ tem, e `lastAction`.
   Judge/organizador** (`viewer.judge`): `remaining`/`running` (relógio de cada jogador, de `Room.clock()`), `connected`,
   quem abriu o chamado (`call.byName`), `calls` (salas pedindo presença) e `warningsPending`. Jogadores recebem `null`
   nesses campos: nunca veem o relógio dos outros.
+
+### Ingressos (`tickets/`)
+
+Torneio com ingresso (`tournaments.ticketed`): a inscrição e o lobby são só de quem tem ingresso ou está na lista de
+convidados. O ingresso é um produto da loja Shopify do organizador; o site só recebe os avisos (webhooks) que a loja
+manda, assinados. Fluxo para o usuário: README, "Torneio com ingresso (Shopify)".
+
+- **Arquivos**: `tickets/shopify.ts` (assinatura do aviso, leitura do pedido e do reembolso, link de compra, consulta do
+  produto), `tickets/store.ts` (SQL e regras: de quem é cada ingresso), `tickets/config.ts` (o ingresso no formulário do
+  torneio), `tickets/routes.ts` (rotas). A trava fica em `tournaments/routes.ts` (`ticketAccess` na inscrição,
+  `lobbyAllowed` no lobby e no chat). No web, `TournamentTickets.tsx` e `i18n/tickets/`.
+- **Tabelas**: `ticket_stores` (`owner_id`, `name`, `domain`, `secret` = segredo dos webhooks colado pelo organizador,
+  `link_key` = chave do servidor para o código da conta, `last_event_at`/`last_topic` = último aviso válido);
+  `tickets`, uma linha por unidade comprada (`code` único, `store_id`, `order_id`, `order_name`, `line_item_id`, `unit`,
+  `product_id`, `variant_id`, `email`, `buyer_id` = quem comprou, `holder_id` = quem joga com ele, `tournament_id` = onde
+  foi usado, `revoked_at`; `UNIQUE (store_id, line_item_id, unit)` torna o reenvio do aviso inócuo);
+  `tournament_guests` (`tournament_id`, `email`). Em `tournaments`: `ticketed`, `ticket_store_id`, `ticket_product_id`,
+  `ticket_variant_id`, `ticket_url`, `ticket_title`.
+- **Aviso da loja**: `POST /api/tickets/shopify/:storeId`, num escopo do Fastify que recebe o corpo cru (a assinatura é
+  `X-Shopify-Hmac-Sha256` = HMAC-SHA256 do corpo, em base64, com o segredo da loja). Assinatura errada: 401; certa:
+  sempre 200. `orders/paid` cria os ingressos das linhas cujo produto é o ingresso de algum torneio da loja
+  (`isTicketLine`: o resto do pedido não é guardado); `orders/cancelled` e `refunds/create` os revogam (a inscrição feita
+  com eles cai se o torneio está em `registration`; em `running`, o jogador fica e `revokedEntrants` o marca, com aviso
+  no celular ao organizador e aos Judges, `ticketRevokedBody`). Outros tópicos só marcam a loja como ligada.
+- **De quem é o ingresso**: o link de compra é `https://<loja>/cart/<variante>:1?attributes[gumgumfight]=<conta>.<hmac>`
+  (cart permalink do Shopify; o atributo volta em `note_attributes`). Sem o código, vale o e-mail do pedido contra o
+  e-mail verificado de uma conta, na hora ou no login seguinte (`afterLogin` → `claimByEmail`). Comprou com outro
+  e-mail: o ingresso fica sem dono e o organizador passa o código (`redeemCode`, 8 tentativas a cada 10 min por conta).
+  Não há resgate por número do pedido + e-mail: os dois são fáceis de saber para quem não comprou. O comprador
+  fica com uma unidade (`settleBuyer`); as outras ficam sem `holder_id` e o código delas aparece para ele.
+- **Uso**: a inscrição nova marca `tickets.tournament_id` (`useTicket`; o convidado da lista não gasta ingresso);
+  cancelar a inscrição ou apagar o torneio antes do início solta (`releaseTicket`, `releaseTournamentTickets`).
+- **Produto**: o organizador cola o link da página; o servidor lê `https://<loja>/products/<handle>.js` para achar o id
+  do produto e a variante. O endereço vem do usuário: só https, domínio público (o DNS é resolvido e endereços
+  internos são recusados, `isPrivateAddress`), sem seguir redirecionamentos, e da resposta só saem os ids e o título.
+  O número da variante, informado direto, dispensa a consulta.
+- **Resposta do torneio**: `ticket` (`{ title, url, store, online }` ou null), `myTicket` (`{ has, guest, spare, buyUrl }`),
+  `lobbyAllowed` e, para quem gerencia, `ticketStoreId`/`ticketProduct`; em cada inscrito, `ticketRevoked` (só para o
+  organizador e os Judges). `GET …/tickets` traz também `revokedPlayers`.
+
+### Chat do lobby (`tournaments/chat.ts`)
+
+Uma conversa por torneio, mostrada no lobby (`LobbyChat.tsx`; a resposta do lobby traz `chat: true`). A Sala do Tempo
+não tem (`hasLobbyChat`: `chat: false` e as rotas respondem 404 `lobbyChatOff`).
+
+- **Rotas**: `GET /api/tournaments/:id/chat` (pública) devolve `{ rev, post, moderate, max, messages }`, com as últimas
+  `LOBBY_CHAT_WINDOW` (100) mensagens não apagadas (`{ id, userId, name, role, text, at }`); `post` diz se quem pede pode
+  escrever (`ok`) ou por que não (`login`, `participants`, `closed`) e `moderate`, se pode apagar as mensagens dos
+  outros. `POST …/chat { text }` (201) e `DELETE …/chat/:messageId` devolvem a conversa já atualizada.
+- **Quem escreve** (`chatRole`): o organizador (`organizer`), um Judge da lista (`judge`), um inscrito, mesmo eliminado ou
+  desistente (`player`), e um Admin/Dev que não seja nenhum dos três (`judge`). Os outros recebem 403
+  `lobbyChatParticipantsOnly`. O nome é o do perfil público na hora da mensagem. **Quem apaga**: o autor, um Judge ou
+  quem gerencia o torneio (403 `lobbyChatCannotRemove`); a mensagem ganha `removed_at`/`removed_by` e some da conversa.
+- **Texto e ritmo**: os do chat da partida (`online/chat-rules.ts`), com até `LOBBY_CHAT_MAX_LENGTH` (240) caracteres;
+  o ritmo é por conta e por torneio, em memória.
+- **Aberto até quando** (`lobbyChatOpen`): durante as inscrições e o torneio, e por `LOBBY_CHAT_AFTER_MS` (2 h) depois de
+  `finished_at`; depois disso, 409 `lobbyChatClosed` (ler e apagar continuam valendo).
+- **Consulta**: o lobby não tem canal aberto com o servidor, então a tela consulta o chat a cada 2,5 s (`poll`). A
+  conversa de cada torneio fica pronta em memória (`LobbyChat.feed`) com uma versão `rev`, refeita só quando alguém
+  escreve ou apaga (o prefixo sorteado ao subir impede que um reinício repita uma versão antiga). O ETag é
+  `rev:post:moderate`: a consulta sem novidade sai como 304 e custa só a sessão, o torneio e o papel de quem pede. As
+  gravações do chat **não** mexem em `dataVersion` (não invalidam o cache das outras respostas).
+- **Tela**: a partir de 1100 px o chat é uma coluna ao lado das mesas; abaixo disso, uma barra presa embaixo com a
+  última mensagem e a contagem das que chegaram com ela fechada (o que já foi visto fica em
+  `sessionStorage.gumgum.lobbyChatSeen.<torneio>`). A resposta de um envio já traz a conversa, e uma consulta que
+  saiu antes do envio é descartada (`epoch`), para a mensagem não sumir e voltar. Sem animações.
 
 ### Check-in e relógio (`tournaments/clock.ts`)
 
@@ -1637,10 +2004,31 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
   devolve `autoNextHold` (para Judge e organizador) com os motivos. Sem `auto_start`, o relógio não gera rodadas.
 - **W.O. por ausência**: `round_started_at + tolerance_min` depois de cada rodada **iniciada**, cada partida pendente com placar 0 x 0 é
   conferida: presença = entrou na sala (`p1_in`/`p2_in`, gravado em `play`) ou, na rodada 1, fez check-in. O ausente
-  perde (`reported_by = noshow`) e sai (`dropped`); os dois ausentes = `result = none` e os dois saem. A sala em espera
-  é fechada (`lobby.closeIfWaiting`). A varredura roda uma vez por rodada (`round_wo`), então o organizador pode
-  zerar/corrigir depois sem que o W.O. volte. Na chave, `singleNextRound` dá bye a quem avançaria contra uma mesa sem
+  perde (`reported_by = noshow`) e, na segunda derrota por ausência no torneio (`NO_SHOW_LIMIT`, contada por
+  `noShowCount` nas partidas `noshow` que ele perdeu), sai (`dropped`); os dois ausentes = `result = none`, e a
+  ausência conta para os dois. A sala em espera é fechada (`lobby.closeIfWaiting`, com o desfecho no aviso `closed`:
+  `{ ended: { winner, reason } }`, que a tela de espera mostra a quem estava nela). A varredura roda uma vez por
+  rodada (`round_wo`), então o organizador pode zerar/corrigir depois sem que o W.O. volte. Na chave, `singleNextRound` dá bye a quem avançaria contra uma mesa sem
   vencedor; sem ninguém para avançar, `next` encerra.
+- **W.O. à mão e vencedor sem jogo** (Judge ou organizador): `POST /matches/:matchId/decide` (`{ winner, noShow?,
+  note? }`) fecha uma partida pendente da rodada atual sem jogo em andamento (com jogo, 409 `matchPlayingUseJudge`: a
+  derrota é aplicada na sala); `noShow` só vale para quem não está na sala e conta como ausência. `POST
+  /rounds/noshow` dá o W.O. a todos os que ainda não entraram na sala (aqui o check-in da rodada 1 não é presença:
+  `absentSides(..., strict)`) e devolve `{ tables, players, removed }`. Os dois gravam a intervenção (`walkover` ou
+  `winner`). O lobby (`GET /lobby`) marca `missing` por lado e soma `missing: { tables, players }` para quem é Judge,
+  e aceita `?q=` (Judge): a busca pelo e-mail e pelo nome da conta é feita no servidor e só os ids voltam (`search`).
+- **Ausência por inatividade** (só salas `tournament`; `INACTIVE_MS` = 5 min, ou `TOURNAMENT_IDLE_SECONDS`): a sala
+  guarda o último sinal de vida de cada assento (uma jogada, ou `POST /api/online/rooms/:id/activity`, que o navegador
+  manda no máximo a cada 20 s quando o jogador da vez toca na tela) e desde quando a mesa espera quem está na vez.
+  Passado o tempo sem sinal, `Room.idle` marca o assento (`room.idle = { seat, ms }` no estado, para os dois e para o
+  Judge) e o evento `idle` sai uma vez: notificação ao jogador e ao organizador e Judges (`idleNotice`). Nada pausa;
+  uma jogada, um toque dele ou a pausa do Judge desfazem. O lobby do Judge lista as mesas em `idles` (e `idle` na
+  mesa), e `POST /matches/:matchId/loss` aceita o ausente por inatividade além do desconectado (intervenção `loss`
+  com `payload.idle`). Só em memória: reiniciar o servidor recomeça a contagem.
+- **Mesa final**: a sala de torneio terminada dura `TOURNAMENT_FINISHED_TTL_MS` (1 h). Com a série decidida
+  (`Room.seriesOver`), a visão dos dois assentos e do Judge passa a incluir as mãos, a Vida e o topo de cada deck
+  (`finalCardsOf`); o resto segue fechado (`sealed`). `POST /matches/:matchId/final` devolve o assento de quem jogou
+  (ou só a sala, para o Judge) enquanto a sala existe (`finalRoom` na mesa do lobby).
 - **Notificações** (para quem ligou os avisos de torneios): check-in aberto (uma vez por `starts_at`, só para quem não
   confirmou), rodada nova em `start`, `next` e no início automático (oponente e prazo de tolerância, ou bye), rodada
   completa à espera no início automático (para o organizador e os Judges, com os motivos) e, em `play`, "oponente
@@ -1722,13 +2110,18 @@ Ferramentas de mesa (só quem gerencia; cada ação vai para o log do servidor):
 ### Kit de divulgação
 
 Com o torneio `finished`, quem gerencia abre "Kit de divulgação" e baixa as peças para redes sociais, em
-1080×1350 (feed/carrossel) ou 1080×1920 (stories): campeão, campanha do campeão (uma linha por rodada, com play/draw
-por jogo), decklists do top 4 (arte das cartas, líder primeiro, depois por custo, quantidade em selo e código), pizza
+1080×1350 (feed/carrossel) ou 1080×1920 (stories): campeão, campanha do campeão (uma linha por rodada; fundo puxando
+para a cor do resultado da série; por jogo, uma linha com três selinhos: o dado, aceso se o campeão venceu o sorteio e
+translúcido se perdeu (só nos jogos com sorteio), a curva de DON!! em que jogou, ímpar começando ou par em segundo, e
+W/L verde ou vermelho com o resultado do jogo; a série melhor de 3 empilha os jogos e ganha altura), decklists do top 4 (arte das cartas, líder primeiro, depois por custo, quantidade em selo e código), pizza
 dos líderes do top 8 (só com mais de 8 inscritos) e de todos os inscritos (fatias com a arte do líder). Cada peça sai
 em PNG; "Baixar tudo" gera um ZIP numerado na ordem do carrossel e "Baixar PDF", um A4 com uma peça por página.
 
-- **Dados:** `GET /api/tournaments/:id/recap` (`tournaments/recap.ts`; só quem gerencia, 409 antes do fim). Play/draw
-  vem de `tournament_games.stats_match_id` → `match_seats.went_first` da conta; jogos lançados pelo organizador ou por
+- **Dados:** `GET /api/tournaments/:id/recap` (`tournaments/recap.ts`; só quem gerencia, 409 antes do fim). A curva
+  vem de `tournament_games.stats_match_id` → `match_seats.went_first` da conta; o dado (`wonRoll`), do replay gravado em
+  `matches.replay`: com `firstPlayer` fixo (jogos 2+ da série, quem perdeu o anterior começa) não houve sorteio (null);
+  senão, quem venceu é o autor da primeira ação, a resposta "primeiro ou segundo?", ou, sem ela, o sorteado
+  (`matches.first_player`). Jogos lançados pelo organizador ou por
   W.O. não têm o dado e aparecem como "Resultado lançado"/"W.O.". Encerrado por `finish` → `earlyFinish` (aviso na peça).
 - **Desenho:** no navegador de quem organiza, em canvas (`apps/web/src/recap/draw.ts`), sem custo na VPS. O
   componente (`TournamentRecap.tsx`), o desenho e os geradores de ZIP e PDF (`recap/export.ts`, sem dependências:
@@ -1857,7 +2250,7 @@ importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/h
 | Banco | `~gumgum/apps/gumgumfight/shared/gumgum.db`; backup diário 04:15 (7 cópias) |
 | Logs | `pm2 logs gumgumfight` (Fastify com logger JSON em produção) |
 
-### Monitoramento (`monitor/`, `apps/web/src/monitor.ts`, `.github/workflows/uptime.yml`)
+### Monitoramento (`monitor/`, `apps/web/src/monitor.ts`)
 
 - **Erros do servidor**: hook `onError` do Fastify (exceção numa rota que vira 5xx; a resposta não muda) e
   `watchProcess` (exceções sem tratamento). **Do navegador**: `installMonitor()` no `main.tsx` escuta `error` e
@@ -1873,12 +2266,11 @@ importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/h
   token; espectador: sala + IP) em até 2 min. Totais desde que o processo subiu em memória; por hora em
   `monitor_sse_hours`, somados a cada minuto e no `onClose`.
 - **Painel**: Administração → Monitoramento (`components/Monitor.tsx`), atualiza a cada 15 s.
-- **Site fora do ar**: o workflow **Site no ar** roda no GitHub a cada 5 min (de fora da VPS, então pega também a VPS
-  inteira fora). 3 falhas seguidas em `/api/health` (`UPTIME_URL` troca o endereço) → issue "Site fora do ar"
-  (rótulo `site-fora-do-ar`, atribuída ao dono; o run fica vermelho só nessa primeira vez) e, com o secret
-  `ALERT_WEBHOOK_URL`, um POST para Discord/Slack (`{content, text}`) ou ntfy.sh (texto). Na volta: comentário com o
-  tempo fora e a issue fechada. *Run workflow* com uma `url` que falha simula a queda. Complementa o
-  `gumgum-watchdog` da VPS (que reinicia o Nginx, mas não avisa ninguém).
+- **Site fora do ar**: o monitor "GumGum Fight (site)" no **UptimeRobot** (serviço externo, plano gratuito,
+  configurado na conta do UptimeRobot, fora deste repositório) faz um GET em `https://gumgumfight.app/api/health` a
+  cada 5 min, de fora da VPS (então pega também a VPS inteira fora), e avisa por e-mail ao dono da conta. Complementa
+  o `gumgum-watchdog` da VPS (que reinicia o Nginx, mas não avisa ninguém). Não há workflow de monitoramento no
+  GitHub Actions: o agendamento (`schedule`) de 5 min rodava só 2 ou 3 vezes por dia.
 
 ### Servidor que já roda outros apps (alternativa)
 
@@ -2108,7 +2500,7 @@ Quem chama, na coluna da direita:
 - **Sessão**: login com Google (cookie `gg_session`); 401 sem ele.
 - **Assento**: o token `t` do assento da sala (`{ roomId, token }` devolvido ao criar/entrar).
 - **Jogou**: uma das contas da partida (replay de torneio só depois que ele termina).
-- **Organizador**: organizador do torneio (perfil Organizador ou cota de apoiador) ou Admin.
+- **Organizador**: organizador do torneio (perfil Organizador; torneios antigos da cota de apoiador seguem com quem os criou) ou Admin.
 - **Judge**: Judge do torneio, o organizador ou Admin.
 - **Streamer**: perfil Streamer, Organizador ou Admin (`seesHands`: o Organizador tem tudo o que o Streamer tem).
 - **Admin**: perfis Admin e Dev.
@@ -2121,6 +2513,7 @@ Quem chama, na coluna da direita:
 | GET | `/api/health` | Verificação de saúde | Pública |
 | GET | `/api/config` | Configurações públicas (imagens, Client ID do Google, chave das notificações, apoio) | Pública |
 | GET | `/api/cards?set=` · `/api/cards/:id` | Cartas (por coleção) e uma carta | Pública |
+| GET | `/api/spoilers/recent` | Spoilers novos: `{ days: 7, cards }`, as cartas ainda não lançadas que entraram no banco nos últimos 7 dias (até 40, da mais nova para a mais antiga), cada uma com `addedAt` (ISO, UTC) | Pública |
 | GET | `/api/coverage` | Cobertura dos efeitos automatizados por coleção | Pública |
 | GET | `/api/translations/pending` | Cartas com tradução automática parcial | Pública |
 | GET | `/api/dev/card-gaps` | Lacunas do leitor: cartas ⚙ por coleção e por parte do leitor, ranking das frases que faltam (até 300) e o número de novas | Dev |
@@ -2132,7 +2525,7 @@ Quem chama, na coluna da direita:
 | POST | `/api/dev/engine-texts/preview` | `{ cardId, text, trigger }`: o que o leitor faria, sem gravar | Dev |
 | PUT · DELETE | `/api/dev/engine-texts/:id` | Grava (`{ text, trigger }`) / apaga o texto para o motor (recusa carta com script e texto igual ao oficial) | Dev |
 | GET | `/card-img/:origin/*` | Imagens das cartas pelo mesmo domínio (em produção o Nginx atende antes) | Pública |
-| PUT · DELETE | `/api/push/subscription` | Liga (`{ subscription, locale, matches, tournaments, friends }`) / desliga (`{ endpoint }`) as notificações do navegador | Navegador |
+| PUT · DELETE | `/api/push/subscription` | Liga (`{ subscription, locale, matches, tournaments, friends, league }`) / desliga (`{ endpoint }`) as notificações do navegador | Navegador |
 | GET | `/api/auth/me` | Usuário logado (`{ user }` com `role`; `null` sem sessão). Com token: só `{ id, role: 'player' }` e o perfil público | Pública; Token (`profile`) |
 | POST | `/api/auth/google` | Login: `{ credential }` (ID token do Google); abre a sessão em cookie | Pública |
 | POST | `/api/auth/logout` | Sai (apaga a sessão) | Sessão |
@@ -2162,6 +2555,9 @@ Quem chama, na coluna da direita:
 | POST · DELETE | `/api/admin/monitor/errors/:id/resolve` · `/api/admin/monitor/errors?all=1` | Marca um erro como resolvido; apaga os resolvidos (ou todos) | Admin |
 | GET · POST · PUT · DELETE | `/api/admin/sponsors`, `/api/admin/sponsors/:id`, `/api/admin/sponsors/:id/logo` | Lojas parceiras | Admin |
 | GET | `/api/admin/support/payments` | Pagamentos recebidos (Apoia.se, Ko-fi) | Admin |
+| GET | `/api/decks/:id/details` | Detalhamento do deck: partidas, taxa de vitória por carta (comprada, não comprada, jogada) e contra cada Líder (começando e em segundo) | Plano Capitão ou acima (com o apoio ligado) |
+| GET | `/api/support/pot` | Pote do torneio mensal: regras, mês atual, plano de prêmios, prêmios pagos (nomes públicos) e últimos meses | Público |
+| GET · PUT · POST · DELETE | `/api/admin/support/pot/:month` · `/tournament` · `/payouts` · `/payouts/:place` | Vê o mês; liga ou desliga o torneio; registra o prêmio pago de uma colocação (valor do plano do pote); desfaz | Admin |
 | GET | `/api/decks?mine=1` | Lista decks com validação (os de quem pede trazem `cards`); `mine=1`: só os de quem pede | Pública; Token (`decks:read`) |
 | GET | `/api/decks/:id` | Deck + definições das cartas usadas (com token: só os próprios e os prontos) | Pública; Token (`decks:read`) |
 | POST | `/api/decks` | Cria um deck (`{ name, leader, cards, arts? }`) | Navegador; Token (`decks:write`) |
@@ -2206,14 +2602,17 @@ Quem chama, na coluna da direita:
 | POST | `/api/draft/pods/:id/leave` | Sai do pod (no meio do draft, o lugar passa a escolher sozinho) | Quem está no pod |
 | GET | `/api/tutorial/progress` · PUT | Progresso do tutorial (`{ done, dismissed, completed, reset? }`) | Navegador |
 | POST | `/api/tutorial/events` | Evento anônimo de lição (`{ lesson, step?, event }`) | Pública |
-| GET | `/api/daily[?brief=1]` | Desafio do dia: número, enunciado (objetivo, nível, roteiro de ataques, mão revelada, defesa do oponente e texto livre por idioma), a mesa como o jogador a vê (sem `brief`), quantos resolveram, e o resultado, a sequência e os últimos 7 dias de quem pede. Publica o dia na primeira consulta | Pública (com o código do navegador, o resultado de quem pede) |
-| POST | `/api/daily/play` | Tentativa (`{ day, actions }`, as jogadas sobre a visão): o servidor refaz o desafio, joga pelo oponente e devolve `status` (`playing/solved/failed`), a nova visão, o resultado e a sequência. Vale hoje e ontem; grava a tentativa quando ela termina | Navegador |
+| GET | `/api/daily[?brief=1]` | Desafio do dia: número, enunciado (objetivo, nível, roteiro de ataques, mão e Vida reveladas, defesa do oponente, texto livre por idioma e se há dica), a mesa como o jogador a vê (sem `brief`), quantos resolveram, e o resultado (com `hinted`), a sequência e os últimos 7 dias de quem pede; sem `brief`, também a dica (para quem já a pediu ou resolveu) e a explicação (para quem resolveu). Publica o dia na primeira consulta, no nível do dia da semana | Pública (com o código do navegador, o resultado de quem pede) |
+| POST | `/api/daily/play` | Tentativa (`{ day, actions }`, as jogadas sobre a visão): o servidor refaz o desafio, joga pelo oponente e devolve `status` (`playing/solved/failed`), a nova visão, o resultado e a sequência. Vale hoje e ontem; grava a tentativa quando ela termina. Ao resolver, a resposta leva a explicação | Navegador |
+| POST | `/api/daily/hint` | A dica do desafio (`{ day }`), por idioma: só depois de uma tentativa terminada sem resolver (409 `hintTooEarly`; 404 `noHint` se o desafio não tem). Marca `hinted` no resultado de quem ainda não resolveu | Navegador |
 | GET | `/api/admin/daily` | A fila: dias publicados (com quantos jogaram e resolveram) e os próximos do catálogo | Admin |
-| GET | `/api/admin/daily/challenges` | Todos os desafios (catálogo e Administração, sem as soluções), com a posição na fila, a data fixa, os Líderes e os dias em que saíram; a fila automática, as datas fixas por vir e os últimos 30 dias publicados com os números (abriram, tentaram, resolveram, média de tentativas) | Admin |
+| GET | `/api/admin/daily/challenges` | Todos os desafios (catálogo e Administração, sem as soluções), com a posição na fila, a data fixa, os Líderes e os dias em que saíram; a fila automática, as datas fixas por vir e os últimos 30 dias publicados com os números (abriram, tentaram, resolveram, média de tentativas). De cada desafio, também o nível (`level`) e o nível com que foi escrito (`baseLevel`), se está fora da fila (`retired`) e os números somados (`stats`: jogaram, resolveram, de primeira, dica, média, o nível que os números indicam e `tooEasy`/`tooHard`); mais `upcoming` (o desafio previsto para cada um dos próximos 60 dias) e `weekLevels` | Admin |
 | POST | `/api/admin/daily/challenges` | Salva um desafio do editor (`{ spec, solution, wrong?, note?, allowManual? }`) depois de conferir (`challengeInvalid`, `challengeDeck`, `challengeBoard`, `challengeManualCards`, `challengeNotSolved`, `challengeWrongSolves`) | Admin |
 | GET | `/api/admin/daily/challenges/:id` | Um desafio inteiro, para editar ou duplicar: o `spec` (sem as listas congeladas) e, nos da Administração, a solução e a linha errada gravadas | Admin |
 | PUT | `/api/admin/daily/challenges/:id` | Troca um desafio da Administração que ainda não saiu (mesmo corpo e mesma conferência do POST; 409 `challengePublished`) | Admin |
 | PUT | `/api/admin/daily/challenges/:id/pin` | Fixa (`{ day }`) ou solta (`{ day: null }`) o dia em que o desafio sai; recusa dia passado (`pinPast`), já publicado (`pinPublished`) ou com outro desafio (`pinTaken`) | Admin |
+| PUT | `/api/admin/daily/challenges/:id/meta` | Recalibra sem mexer na mesa (`{ level?: 1\|2\|3\|null, retired?: boolean\|null }`): corrige o nível e tira ou devolve da fila automática; `null` volta ao padrão do desafio. Vale para o catálogo e para o que já saiu | Admin |
+| POST | `/api/admin/daily/measure` | Mede a mesa do editor (`{ spec }`) com o analisador do motor, em fatias (até 60 000 mesas ou 20 s; uma medida por vez, 429 `measureBusy`): decisões, armadilhas, acaso, soluções diferentes e o nível medido, sem a linha que resolve | Admin |
 | PUT | `/api/admin/daily/queue` | Ordem manual dos que ainda não saíram (`{ order: ids }`); devolve a fila | Admin |
 | DELETE | `/api/admin/daily/challenges/:id` | Apaga um desafio da Administração que ainda não saiu (409 `challengePublished`) | Admin |
 | GET | `/api/stats/meta` | Opções dos filtros: formatos, filas, tiers, Líderes e o perfil de quem pede | Pública; Token (`stats:read`) |
@@ -2230,20 +2629,46 @@ Quem chama, na coluna da direita:
 | POST · DELETE | `/api/friends/:id/accept` · `/api/friends/:id` | Aceita o pedido recebido / recusa, cancela ou desfaz a amizade | Sessão |
 | POST | `/api/friends/:id/invite` | Convida o amigo para a sala privada que acabei de criar (`{ roomId, token }`: lugar de quem criou, sala à espera; push com `/?convite=CÓDIGO`) ou para a mesa do Yonko em que tenho lugar (`{ tableId, token }`: mesa à espera com lugar vago; push com `/?yonko=CÓDIGO&convite=1`). Um convite a cada 15 s por amigo | Sessão + Assento |
 | DELETE | `/api/friends/invites/:code` | Recusa o convite (some da tela inicial; a sala de quem convidou continua) | Sessão |
+| GET | `/api/crews?q=` | Bandos ativos (dos maiores para os menores, com busca pelo nome), o id do meu bando e as listas de símbolos, cores e limites | Pública |
+| POST | `/api/crews` | Cria um bando (`{ name, description, emblem, color, open }`); quem cria é o capitão. 3 por conta a cada 24 h | Sessão |
+| GET | `/api/crews/:id` · `/api/crews/code/:code` | A página do bando (membros pelo nome público; `mine`, `canManage`, `canJoin`; o `code` só para membros) pelo id ou pelo convite | Pública |
+| PUT · DELETE | `/api/crews/:id` | Edita (o que falta no corpo fica como está) / desfaz o bando | Capitão ou Admin |
+| PUT · DELETE | `/api/crews/:id/logo` | Envia a logo (`{ image }` data URL PNG, JPEG ou WebP, até 128 KB) / volta para o emblema | Capitão ou Admin |
+| GET | `/api/crews/:id/logo` | A logo do bando (`immutable`, com `?v=`) | Pública |
+| POST | `/api/crews/:id/join` · `/api/crews/:id/leave` | Entra (`{ code }` só é exigido no bando fechado) / sai (o posto passa ou o bando é desfeito) | Sessão |
+| DELETE · PUT · POST | `/api/crews/:id/members/:userId` · `/api/crews/:id/captain` · `/api/crews/:id/code` | Remove um membro / passa o posto (`{ userId }`) / troca o código de convite | Capitão ou Admin |
+| GET | `/api/leagues` · `/api/leagues/:id` | Ligas publicadas (admins veem os rascunhos) e uma liga: regras, torneios, classificações de jogadores e de bandos; com login, `me` (posição, bando e extrato) | Pública |
+| POST · PUT · DELETE | `/api/admin/leagues` · `/api/admin/leagues/:id` | Cria / edita / apaga a liga (`{ name, description, startsOn, endsOn, tournamentsPlanned, rules, published }`) | Admin |
+| GET · POST · DELETE | `/api/admin/leagues/:id/tournaments[/:tid]` | Torneios que podem entrar / marca (`{ tournamentId }`) / tira um torneio da liga | Admin (o Organizador da liga: só os torneios dele) |
+| POST · DELETE | `/api/admin/leagues/:id/adjustments[/:adjId]` | Ajuste de pontos (`{ userId \| playerId \| crewId, points, reason }`) / desfaz | Admin |
+| GET | `/api/crews/:id/league` | O bando nas ligas em andamento: posição, pontos, ajuste e quem pontuou por ele (`member` falso = saiu) | Pública |
+| POST | `/api/crews/:id/invite` | Chama um amigo para o bando (`{ userId }`; push com o link do convite; 20 por hora, o mesmo amigo a cada 6 h) | Sessão (membro) |
+| PUT | `/api/crews/:id/verified` | Selo de bando verificado de loja ou clube (`{ verified, storeId? }`) | Admin |
+| PUT · DELETE | `/api/leagues/:id/weekly` | O modelo do torneio da semana (`{ enabled, weekday, time, name, tournament }`; devolve `nextAt`) / apaga o modelo | Admin ou o Organizador da liga |
+| PUT | `/api/admin/leagues/:id/shop` | Liga de loja: a conta Organizador responsável e a loja parceira (`{ organizerId, sponsorId }`, null = nenhuma) | Admin |
 | POST | `/api/online/rooms` · `/api/online/rooms/join` · `/api/online/queue` | Cria uma sala privada; entra numa; entra na fila (`{ deckId, format, queue }`; ranqueada exige login) | Navegador |
 | GET · DELETE | `/api/online/queue/:ticket` | Consulta a fila / sai dela | Quem tem o ticket |
 | POST | `/api/online/bot` | Treino contra o bot transmitido (`{ deckId, botDeckId \| random, format, first?, level?, personality? }`) | Sessão |
 | GET | `/api/online/rooms/:id/events?t=` | Canal SSE do jogador | Assento |
 | POST | `/api/online/rooms/:id/{action,dice,emote,chat,focus,rematch,leave}` | Ação, dado, emote, chat (censurado), presença, revanche, sair | Assento |
+| POST | `/api/online/rooms/:id/spectator-chat` | Mensagem no chat de quem assiste (`{ text }`, censurado; os jogadores da sala não escrevem nem leem) | Sessão |
 | GET | `/api/online/rooms/:id/replay` | Replay completo da sala (depois do fim; nunca de torneio) | Pública |
 | GET | `/api/online/live` · `/api/online/watch/:code` · `/api/online/rooms/:id` | Partidas para assistir; sala privada pelo código; resumo de uma sala | Pública |
-| GET | `/api/online/rooms/:id/watch?hands=1` · `?k=` · `?judge=1` | Canal SSE do espectador (`hands`: mesa atrasada com as mãos; `k`: tela de transmissão; `judge`: o Judge vê as mãos ao vivo) | Pública; `hands`: Streamer; `k`: chave; `judge`: Judge |
+| GET | `/api/online/rooms/:id/watch?hands=1` · `?judge=1` | Canal SSE do espectador (`hands`: mesa atrasada com as mãos; `judge`: o Judge vê as mãos ao vivo) | Pública; `hands`: Streamer; `judge`: Judge |
 | GET | `/api/online/rooms/:id/decks` | Decks dos jogadores de uma sala (painel de quem transmite) | Streamer |
-| GET · POST · PUT | `/api/broadcast`, `/api/broadcast/key`, `/api/broadcast/room`, `/api/broadcast/settings` | Modo transmissão: link do OBS, partida escolhida e opções | Streamer |
-| GET | `/api/broadcast/:key` | O que a tela de transmissão mostra (a chave faz as vezes do login) | Chave |
+| GET · PUT | `/api/online/hands-delay` | Atraso com que a conta assiste vendo as mãos (`{ delayS }`, 0–600 s) | Streamer |
 | GET | `/api/tournaments` · `/api/tournaments/:id` · `/api/tournaments/:id/lobby` | Torneios, detalhe e lobby (o que quem pede pode fazer vem na resposta) | Pública |
 | GET | `/api/tournaments/me` | Torneios em que a conta está em jogo agora | Sessão |
-| POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, … }`) | Organizador ou apoiador Capitão/Almirante (cota) |
+| GET · POST · DELETE | `/api/tournaments/:id/chat` · `/chat/:messageId` | Chat do lobby: lê (qualquer pessoa; no torneio com ingresso, quem abre o lobby); escreve `{ text }` (inscrito, Judge ou organizador); apaga (o autor, um Judge ou o organizador) | Pública · Sessão |
+| GET · POST · PUT · DELETE | `/api/ticket-stores` · `/api/ticket-stores/:id` | Lojas de ingressos de quem organiza (`{ name, domain, secret }`; o segredo nunca volta) | Organizador ou Admin |
+| POST | `/api/tickets/shopify/:storeId` | Aviso da loja (webhook do Shopify): pedido pago, cancelado ou reembolsado | Assinatura HMAC da loja |
+| GET | `/api/tournaments/:id/ticket` | O ingresso do torneio e o de quem pede (`{ ticket, myTicket }`) | Pública |
+| POST | `/api/tournaments/:id/ticket/redeem` | Resgata um ingresso por código (`{ code }`) | Sessão |
+| GET | `/api/tournaments/:id/tickets` | Ingressos vendidos e lista de convidados | Organizador |
+| PUT · DELETE | `/api/tournaments/:id/guests` | Inclui (`{ emails }`) ou tira (`?email=`) convidados | Organizador |
+| POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, private, … }`; `prize` e `sponsorId` só valem vindos do admin) | Organizador ou Admin |
+| POST | `/api/tournaments/:id/invite/accept` | Torneio privado: aceita o convite (`{ code }`, o do link); devolve o torneio | Sessão |
+| POST · DELETE | `/api/tournaments/:id/invite/regenerate` · `/invites/:userId` | Torneio privado: gera um link de convite novo; tira uma pessoa (o acesso e, antes do início, a inscrição) | Organizador |
 | PUT · DELETE | `/api/tournaments/:id` | Edita (só com inscrições abertas) / apaga | Organizador |
 | POST · DELETE | `/api/tournaments/:id/register` · POST `/checkin` | Inscreve ou troca o deck (`{ deckId }`); cancela ou desiste; check-in | Sessão |
 | PUT | `/api/tournaments/:id/matches/:m/ready` · POST `/play` | "Estou pronto"; abre ou entra na sala do jogo atual | Sessão (jogador da mesa) |
@@ -2255,7 +2680,8 @@ Quem chama, na coluna da direita:
 | GET | `/api/tournaments/:id/matches/:m/call` | O chamado aberto (motivo, texto, jogada apontada, o que o Judge já fez) | Judge |
 | POST | `/api/tournaments/:id/matches/:m/manual` | Entra/sai do modo manual (`{ on, note? }`) | Judge (torneio em andamento) |
 | GET | `/api/tournaments/:id/matches/:m/plays` | Todas as jogadas da partida em andamento, com a pergunta aberta e o que foi escolhido (sem a seed) | Judge (torneio em andamento) |
-| POST | `/api/tournaments/:id/matches/:m/undo` · `/judge-action` | Desfaz jogadas (`{ seq, to, note }`); corrige a mesa ou responde no lugar do jogador (`{ seq, player, op \| action, note }`) | Judge (torneio em andamento) |
+| POST | `/api/tournaments/:id/matches/:m/judge-action` | Corrige a mesa ou responde no lugar do jogador (`{ seq, player, op \| action, note }`) | Judge (torneio em andamento) |
+| POST | `/api/tournaments/:id/matches/:m/loss` | Aplica a derrota no jogo ao jogador desconectado (`{ userId, note? }`) | Judge (torneio em andamento) |
 | DELETE | `/api/tournaments/:id/warnings/:w` · POST `/players/:userId/warnings/keep` | Anula um warning; mantém o jogador no limite | Organizador |
 | PUT | `/api/tournaments/:id/matches/:m/result` | Placar da série (`{ wins }` ou `{ result }`) | Organizador |
 | POST | `/api/tournaments/:id/players/:userId/{drop,reinstate}` · PUT `/late` | Tira / devolve um jogador; libera a inscrição atrasada | Organizador |
@@ -2276,6 +2702,8 @@ npm run typecheck && npm test              # tipos; testes do motor (com 200 par
 npm run cards:import -- ST-01 OP-01        # importar coleções da optcgapi
 npm run cards:import -- --all              # tudo
 npm run cards:import -- --spoilers         # buscar spoilers e trocar por oficiais
+npm run cards:import -- --images           # copiar para a CDN própria as imagens que ainda estão fora
+npm run cards:import -- --images-from ./promos-cn --images-lang cn   # subir imagens de uma pasta para a CDN própria
 npm run db:seed                            # reaplicar decks prontos / cartas provisórias / traduções
 npm run oauth:client -- add sweetapp "sweetapp" --redirect https://… [--scopes "…"] [--webhook https://…]  # cliente OAuth (parceiros)
 npm run translations:check -w @gumgum/server

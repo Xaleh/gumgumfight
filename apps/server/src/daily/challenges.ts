@@ -10,7 +10,9 @@ import {
   type ChallengeSpec,
   type ChallengeStatus,
   type DeckList,
+  type GameState,
   needsManual,
+  playMoves,
   runChallenge,
   type ScenarioCard,
   type ScenarioSide,
@@ -18,11 +20,17 @@ import {
 } from '@gumgum/engine';
 import type { DB } from '../db';
 import { DAILY_CATALOG } from './catalog';
+import { CATALOG_TEXTS } from './catalog-texts';
+import { queueMeta } from './store';
 
 export interface DailyChallenge extends ChallengeSpec {
   /** Listas dos dois decks congeladas quando o desafio foi salvo (desafios da Administração). */
   lists?: [DeckList, DeckList];
   source: 'catalog' | 'admin';
+  /** Nível com que o desafio foi escrito (o `level` já leva a correção da Administração, se houver). */
+  baseLevel: 1 | 2 | 3;
+  /** Fora da fila automática: só sai com data fixa. */
+  retired: boolean;
   note?: string;
   createdBy?: string | null;
   createdAt?: string;
@@ -30,7 +38,9 @@ export interface DailyChallenge extends ChallengeSpec {
 
 type Row = { id: string; spec: string; note: string | null; created_by: string | null; created_at: string };
 
-function fromRow(r: Row): DailyChallenge | null {
+type Stored = Omit<DailyChallenge, 'baseLevel' | 'retired'> & { retired?: boolean };
+
+function fromRow(r: Row): Stored | null {
   try {
     const spec = JSON.parse(r.spec) as ChallengeSpec & { lists: [DeckList, DeckList] };
     return { ...spec, id: r.id, source: 'admin', note: r.note ?? undefined, createdBy: r.created_by, createdAt: r.created_at };
@@ -39,11 +49,21 @@ function fromRow(r: Row): DailyChallenge | null {
   }
 }
 
-/** Todos os desafios da fila: o catálogo, depois os da Administração na ordem em que foram salvos. */
+/** Um desafio do catálogo como a fila o vê: sem a solução e com os textos (enunciado, dica e explicação). */
+const fromCatalog = ({ solution: _s, wrong: _w, ...c }: (typeof DAILY_CATALOG)[number]): Stored => ({ ...c, ...CATALOG_TEXTS[c.id], source: 'catalog' });
+
+/**
+ * Todos os desafios: o catálogo, depois os da Administração na ordem em que foram salvos, já com o nível corrigido e a
+ * aposentadoria que a Administração marcou (`daily_queue`).
+ */
 export function allChallenges(db: DB): DailyChallenge[] {
   const rows = db.prepare('SELECT id, spec, note, created_by, created_at FROM daily_challenges ORDER BY created_at, id').all() as Row[];
-  const catalog = DAILY_CATALOG.map(({ solution: _s, wrong: _w, ...c }): DailyChallenge => ({ ...c, source: 'catalog' }));
-  return [...catalog, ...rows.map(fromRow).filter((c): c is DailyChallenge => c !== null)];
+  const meta = queueMeta(db);
+  return [...DAILY_CATALOG.map(fromCatalog), ...rows.map(fromRow).filter((c): c is Stored => c !== null)].map((c) => {
+    const m = meta.get(c.id);
+    const baseLevel = c.level ?? 1;
+    return { ...c, baseLevel, level: m?.level ?? baseLevel, retired: m?.retired ?? Boolean(c.retired) };
+  });
 }
 
 /** Dias em que cada desafio saiu. */
@@ -120,6 +140,22 @@ function side(v: unknown, i: number): ScenarioSide {
   return out;
 }
 
+/** Tamanho máximo da dica e da explicação, por idioma. */
+export const HINT_MAX = 300;
+export const EXPLAIN_MAX = 1200;
+
+/** Um texto por idioma da interface (dica, explicação): os em branco caem fora; sem nenhum, `undefined`. */
+function localized(v: unknown, max: number, what: string): Record<string, string> | undefined {
+  if (v === undefined || v === null) return undefined;
+  need(typeof v === 'object' && !Array.isArray(v), what);
+  const out: Record<string, string> = {};
+  for (const [lang, text] of Object.entries(v as Record<string, unknown>)) {
+    need(INTRO_LOCALES.includes(lang) && typeof text === 'string' && text.length <= max, what);
+    if ((text as string).trim()) out[lang] = (text as string).trim();
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** Lê o desafio enviado pelo editor (lança `Invalid` com o campo que não vale). */
 export function parseSpec(input: unknown): Omit<ChallengeSpec, 'id'> {
   const b = (input ?? {}) as Record<string, unknown>;
@@ -128,6 +164,7 @@ export function parseSpec(input: unknown): Omit<ChallengeSpec, 'id'> {
   need(Array.isArray(b.decks) && b.decks.length === 2 && b.decks.every((d) => typeof d === 'string' && d.length > 0 && d.length <= 64), 'decks');
   need(isInt(b.seed, 0, 2 ** 31 - 1), 'semente');
   need(optBool(b.revealHand), 'mão revelada');
+  need(optBool(b.revealLife), 'Vida revelada');
   const sc = (b.scenario ?? {}) as Record<string, unknown>;
   need(isInt(sc.turn, 1, 30), 'turno');
   need(Array.isArray(sc.sides) && sc.sides.length === 2, 'lados');
@@ -171,9 +208,13 @@ export function parseSpec(input: unknown): Omit<ChallengeSpec, 'id'> {
     }
     if (Object.keys(out).length) intro = out;
   }
+  const hint = localized(b.hint, HINT_MAX, 'dica');
+  const explain = localized(b.explain, EXPLAIN_MAX, 'explicação');
   return {
     ...(defense ? { defense } : {}),
     ...(intro ? { intro } : {}),
+    ...(hint ? { hint } : {}),
+    ...(explain ? { explain } : {}),
     goal: b.goal as ChallengeSpec['goal'],
     level: (b.level ?? 1) as 1 | 2 | 3,
     decks: b.decks as [string, string],
@@ -181,6 +222,7 @@ export function parseSpec(input: unknown): Omit<ChallengeSpec, 'id'> {
     scenario,
     ...(attacks ? { attacks } : {}),
     ...(b.revealHand && b.goal === 'lethal' ? { revealHand: true } : {}),
+    ...(b.revealLife ? { revealLife: true } : {}),
   };
 }
 
@@ -213,54 +255,74 @@ export interface Verified {
   wrong: Action[] | null;
 }
 
-/**
- * Confere o que veio do editor: monta a mesa com as listas atuais dos decks e as cartas deste servidor, recusa cartas
- * ⚙ na mesa sem `allowManual`, joga a solução (tem que resolver) e a linha errada (tem que terminar sem resolver).
- */
-export function verifyChallenge(
-  body: { spec?: unknown; solution?: unknown; wrong?: unknown; allowManual?: unknown },
-  deps: { deck: (id: string) => DeckList | null; cards: (ids: string[]) => CardData[] },
-): Verified | VerifyError {
-  let spec: Omit<ChallengeSpec, 'id'>;
-  let solution: Action[];
-  let wrong: Action[] | null;
+type Deps = { deck: (id: string) => DeckList | null; cards: (ids: string[]) => CardData[] };
+
+export interface Prepared {
+  spec: ChallengeSpec;
+  lists: [DeckList, DeckList];
+  cards: CardData[];
+  start: GameState;
+}
+
+/** Lê o desafio do editor e monta a mesa com as listas atuais dos decks e as cartas deste servidor. */
+export function prepareChallenge(input: unknown, deps: Deps): Prepared | VerifyError {
+  let parsed: Omit<ChallengeSpec, 'id'>;
   try {
-    spec = parseSpec(body.spec);
-    solution = actionsOf(body.solution, 'solução');
-    wrong = body.wrong === undefined || body.wrong === null ? null : actionsOf(body.wrong, 'linha errada');
+    parsed = parseSpec(input);
   } catch (e) {
     if (e instanceof Invalid) return { code: 'challengeInvalid', field: e.message };
     throw e;
   }
   const lists: DeckList[] = [];
-  for (const id of spec.decks) {
+  for (const id of parsed.decks) {
     const d = deps.deck(id);
     if (!d) return { code: 'challengeDeck', deck: id };
     lists.push({ id: d.id, name: d.name, leader: d.leader, cards: d.cards.map((c) => ({ id: c.id, count: c.count })) });
   }
   const frozen = lists as [DeckList, DeckList];
   const cards = deps.cards([...new Set(frozen.flatMap((d) => [d.leader, ...d.cards.map((c) => c.id)]))]);
-  const byId = new Map(cards.map((c) => [c.id, c]));
-  const manual = tableCards(spec, frozen).filter((id) => {
+  const spec = { ...parsed, id: 'check' } as ChallengeSpec;
+  try {
+    const start = buildChallenge({ seed: spec.seed, cards, players: [{ name: '1', deck: frozen[0] }, { name: '2', deck: frozen[1] }] }, spec);
+    return { spec, lists: frozen, cards, start };
+  } catch (e) {
+    return { code: 'challengeBoard', reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Confere o que veio do editor: monta a mesa com as listas atuais dos decks e as cartas deste servidor, recusa cartas
+ * ⚙ na mesa sem `allowManual`, joga a solução (tem que resolver) e a linha errada (tem que terminar sem resolver).
+ */
+export function verifyChallenge(body: { spec?: unknown; solution?: unknown; wrong?: unknown; allowManual?: unknown }, deps: Deps): Verified | VerifyError {
+  let solution: Action[];
+  let wrong: Action[] | null;
+  try {
+    // O desafio é lido antes das jogadas: campo inválido do desafio aparece primeiro.
+    parseSpec(body.spec);
+    solution = actionsOf(body.solution, 'solução');
+    wrong = body.wrong === undefined || body.wrong === null ? null : actionsOf(body.wrong, 'linha errada');
+  } catch (e) {
+    if (e instanceof Invalid) return { code: 'challengeInvalid', field: e.message };
+    throw e;
+  }
+  const p = prepareChallenge(body.spec, deps);
+  if ('code' in p) return p;
+  const byId = new Map(p.cards.map((c) => [c.id, c]));
+  const manual = tableCards(p.spec, p.lists).filter((id) => {
     const c = byId.get(id);
     return c && needsManual(c);
   });
   // Efeito ⚙ não roda sozinho (nem para o oponente): só entra com a confirmação de quem montou, que jogou a solução e viu.
   if (manual.length && body.allowManual !== true) return { code: 'challengeManualCards', cards: manual };
-  const full = { ...spec, id: 'check' } as ChallengeSpec;
-  let start;
-  try {
-    start = buildChallenge({ seed: spec.seed, cards, players: [{ name: '1', deck: frozen[0] }, { name: '2', deck: frozen[1] }] }, full);
-  } catch (e) {
-    return { code: 'challengeBoard', reason: e instanceof Error ? e.message : String(e) };
-  }
-  const ok = runChallenge(start, full, solution);
+  const { id: _id, ...spec } = p.spec;
+  const ok = runChallenge(p.start, p.spec, solution);
   if (ok.status !== 'solved' || ok.error) return { code: 'challengeNotSolved', status: ok.status, ...(ok.error ? { reason: ok.error.message } : {}) };
   if (wrong) {
-    const bad = runChallenge(start, full, wrong);
+    const bad = runChallenge(p.start, p.spec, wrong);
     if (bad.status !== 'failed' || bad.error) return { code: 'challengeWrongSolves', status: bad.status, ...(bad.error ? { reason: bad.error.message } : {}) };
   }
-  return { spec: { ...spec, lists: frozen }, solution, wrong };
+  return { spec: { ...spec, lists: p.lists }, solution, wrong };
 }
 
 export function saveChallenge(db: DB, v: Verified, note: string | null, userId: string | null): string {
@@ -316,7 +378,7 @@ export interface ChallengeDetail {
 
 /** Um desafio inteiro, para editar ou duplicar no editor (só a Administração lê). */
 export function challengeDetail(db: DB, id: string): ChallengeDetail | null {
-  const strip = ({ id: _i, lists: _l, source: _s, note: _n, createdBy: _b, createdAt: _a, ...spec }: DailyChallenge) => spec;
+  const strip = ({ id: _i, lists: _l, source: _s, note: _n, createdBy: _b, createdAt: _a, retired: _r, ...spec }: Stored) => spec;
   const r = db.prepare('SELECT spec, solution, wrong, note FROM daily_challenges WHERE id = ?').get(id) as
     | { spec: string; solution: string; wrong: string | null; note: string | null }
     | undefined;
@@ -335,6 +397,31 @@ export function challengeDetail(db: DB, id: string): ChallengeDetail | null {
   }
   const c = DAILY_CATALOG.find((x) => x.id === id);
   if (!c) return null;
-  const { solution: _s, wrong: _w, ...rest } = c;
-  return { id, source: 'catalog', spec: strip({ ...rest, source: 'catalog' }), solution: null, wrong: null, note: null, published: isPublished(db, id) };
+  return { id, source: 'catalog', spec: strip(fromCatalog(c)), solution: null, wrong: null, note: null, published: isPublished(db, id) };
+}
+
+/**
+ * O desafio ainda resolve com as cartas deste servidor? Monta a mesa e joga a solução guardada (a escrita, nos do
+ * catálogo; a gravada, nos da Administração). As cartas de produção vêm da importação e podem mudar depois de o
+ * desafio ser escrito: um desafio que deixou de resolver não pode ser publicado.
+ */
+export function stillSolves(db: DB, c: DailyChallenge, deps: Deps): boolean {
+  try {
+    const decks = c.lists ?? (c.decks.map((id) => deps.deck(id)) as Array<DeckList | null>);
+    if (decks.some((d) => !d)) return false;
+    const lists = decks as [DeckList, DeckList];
+    const cards = deps.cards([...new Set(lists.flatMap((d) => [d.leader, ...d.cards.map((x) => x.id)]))]);
+    const start = buildChallenge({ seed: c.seed, cards, players: [{ name: '1', deck: lists[0] }, { name: '2', deck: lists[1] }] }, c);
+    const written = DAILY_CATALOG.find((x) => x.id === c.id);
+    if (c.source === 'catalog' && written) {
+      const run = playMoves(start, c, written.solution);
+      return run.status === 'solved' && !run.error;
+    }
+    const row = db.prepare('SELECT solution FROM daily_challenges WHERE id = ?').get(c.id) as { solution: string } | undefined;
+    if (!row) return false;
+    const run = runChallenge(start, c, JSON.parse(row.solution) as Action[]);
+    return run.status === 'solved' && !run.error;
+  } catch {
+    return false;
+  }
 }

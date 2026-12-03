@@ -88,20 +88,34 @@ export {
   challengeStatus,
   playMoves,
   resolveMove,
+  revealedLifeOf,
   runChallenge,
   type ScriptedAttack,
   SOLVER,
 } from './challenge';
+export {
+  type AnalyzeAsyncOptions,
+  type AnalyzeOptions,
+  analyzeChallenge,
+  analyzeChallengeAsync,
+  type ChallengeAnalysis,
+  measuredLevel,
+  PLAN_CAP,
+} from './challenge-solver';
 export { applyErrata, errataFor, ERRATA, type Errata, fixCard } from './errata';
 export { applySourceFixes, SOURCE_FIXES, SOURCE_TEXT_FIXES, type SourceFix } from './source-fixes';
 export { freshTrigger, MOTION_SPOT_MS, motionHoldMs, type TriggerHit } from './motion';
 export {
   createSandbox,
+  donDeckOf,
   parseSandboxSpec,
+  replayTurnStarts,
+  type ReplayTurnStart,
   SANDBOX_LIMITS,
   sandboxCards,
   sandboxConfig,
   sandboxDeck,
+  sandboxFromState,
   type SandboxIssue,
   type SandboxIssueCode,
   sandboxIssues,

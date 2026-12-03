@@ -9,7 +9,8 @@ import { validateDeck } from '../src/deck';
 import { applyAction, createGame, getCost, getPower, hasKeyword } from '../src/engine';
 import { fixCard } from '../src/errata';
 import { translateCardPt } from '../src/i18n/render';
-import type { CardData, DeckList, GameState, PlayerId } from '../src/types';
+import { upgradeReplayActions } from '../src/replay';
+import type { Action, CardData, DeckList, GameState, PlayerId } from '../src/types';
 import { cards as baseCards, toTurn } from './helpers';
 
 const fixture = JSON.parse(readFileSync(join(__dirname, 'fixtures/op18-oficial.json'), 'utf8')) as {
@@ -177,6 +178,126 @@ describe('OP18 com o texto da carta impressa', () => {
     if (s.pending?.kind === 'confirm' && s.pending.player === 0) s = applyAction(s, { type: 'answer', player: 0, yes: true });
     if (s.pending?.kind === 'selectTargets' && s.pending.player === 0) s = applyAction(s, { type: 'choose', player: 0, uids: [s.players[0].hand[0]] });
     expect(getPower(s, leader)).toBe(5000);
+  });
+
+  /** Joga o Mr.0 da mão com 9 DON!! ativos (ficam 9 virados para o [On Play]) e `others` Personagens já em campo. */
+  const playMr0 = (others: number) => {
+    let s = toTurn(game(['OP18-041', 'ST02-001']), 3);
+    const chars = Array.from({ length: others }, () => field(s, 0, 'ST01-006'));
+    const mr0 = hand(s, 0, 'OP18-046');
+    s.players[0].donActive = 9;
+    s.players[0].donRested = 0;
+    const before = s.players[0].hand.length;
+    s = applyAction(s, { type: 'playCard', player: 0, uid: mr0 });
+    // "Draw 2 cards" já aconteceu quando a pergunta dos DON!! abre.
+    expect(s.players[0].hand).toHaveLength(before - 1 + 2);
+    return { s, leader: s.players[0].leader.uid, chars, mr0 };
+  };
+  const donOf = (s: GameState, uid: string) => (uid === s.players[0].leader.uid ? s.players[0].leader : fc(s, 0, uid)).don;
+  const option = (s: GameState, index: number) => applyAction(s, { type: 'option', player: 0, index });
+
+  it('Mr.0 & Ms. All Sunday (OP18-046): com DON!! para todos, "dar o máximo a todas" dá 2 ao Líder e a cada Personagem', () => {
+    let { s, leader, chars, mr0 } = playMr0(1);
+    expect(s.pending).toMatchObject({
+      kind: 'option',
+      player: 0,
+      promptKey: 'engine.howToGiveDonToEach',
+      promptParams: { n: 2, cards: 3 },
+      optionKeys: ['engine.optGiveDonMaxToEach', 'engine.optGiveDonChooseEach'],
+    });
+    s = option(s, 0);
+    expect(s.pending).toBeNull();
+    expect([leader, chars[0], mr0].map((u) => donOf(s, u))).toEqual([2, 2, 2]);
+    expect(s.players[0].donRested).toBe(3);
+  });
+
+  it('Mr.0 & Ms. All Sunday (OP18-046): quem joga escolhe quanto cada carta recebe (0, 1 ou 2), carta a carta', () => {
+    let { s, leader, chars, mr0 } = playMr0(1);
+    s = option(s, 1);
+    // Líder: 2, 1 ou 0; a pergunta mostra a carta e quantos DON!! restam.
+    expect(s.pending).toMatchObject({ kind: 'option', promptKey: 'engine.howManyDonToGiveOf', promptParams: { left: 9 }, options: ['2', '1', '0'], shown: [leader] });
+    s = option(s, 2);
+    expect(s.pending).toMatchObject({ promptParams: { left: 9 }, shown: [chars[0]] });
+    s = option(s, 1);
+    expect(s.pending).toMatchObject({ promptParams: { left: 8 }, shown: [mr0] });
+    s = option(s, 0);
+    expect(s.pending).toBeNull();
+    expect([leader, chars[0], mr0].map((u) => donOf(s, u))).toEqual([0, 1, 2]);
+    expect(s.players[0].donRested).toBe(6);
+  });
+
+  it('Mr.0 & Ms. All Sunday (OP18-046): sem DON!! para 2 em cada carta, a escolha é carta a carta e respeita o que resta', () => {
+    // Líder + 4 Personagens = 5 cartas; 9 DON!! virados não dão 2 para cada.
+    let { s, leader, chars, mr0 } = playMr0(3);
+    expect(s.pending).toMatchObject({ kind: 'option', promptKey: 'engine.howManyDonToGiveOf', options: ['2', '1', '0'], shown: [leader] });
+    // Nada ao Líder; 2 a cada Personagem que já estava em campo e ao Mr.0.
+    s = option(s, 2);
+    for (const u of chars) {
+      expect(s.pending).toMatchObject({ shown: [u] });
+      s = option(s, 0);
+    }
+    expect(s.pending).toMatchObject({ promptParams: { left: 3 }, options: ['2', '1', '0'], shown: [mr0] });
+    s = option(s, 0);
+    expect(s.pending).toBeNull();
+    expect([leader, ...chars, mr0].map((u) => donOf(s, u))).toEqual([0, 2, 2, 2, 2]);
+    expect(s.players[0].donRested).toBe(1);
+  });
+
+  it('Mr.0 & Ms. All Sunday (OP18-046): a última carta só pode receber o DON!! que sobrou, e sem sobra não há pergunta', () => {
+    let { s, leader, chars, mr0 } = playMr0(3);
+    s.players[0].donRested = 7;
+    for (const u of [leader, chars[0], chars[1]]) {
+      expect(s.pending).toMatchObject({ shown: [u] });
+      s = option(s, 0);
+    }
+    // Sobrou 1: o próximo Personagem recebe 1 ou 0.
+    expect(s.pending).toMatchObject({ promptParams: { left: 1 }, options: ['1', '0'], shown: [chars[2]] });
+    s = option(s, 0);
+    // Acabaram os DON!! virados: o Mr.0 fica sem, sem pergunta.
+    expect(s.pending).toBeNull();
+    expect([leader, ...chars, mr0].map((u) => donOf(s, u))).toEqual([2, 2, 2, 1, 0]);
+    expect(s.players[0].donRested).toBe(0);
+  });
+
+  it('Mr.0 & Ms. All Sunday (OP18-046): a redação dos spoilers ("give up to 2 rested DON!! cards to your Leader and all of your Characters") é lida igual', () => {
+    const spoiler = support.find((c) => c.id === 'OP18-046') ?? { ...official('OP18-046'), text: '[On Play] Draw 2 cards and give up to 2 rested DON!! cards to your Leader and all of your Characters.' };
+    const onPlay = (c: CardData) => buildCardDef(fixCard(c)).abilities.find((a) => a.timing === 'onPlay')?.steps;
+    expect(spoiler.text).toContain('give up to 2 rested DON!! cards to your Leader and all of your Characters');
+    expect(onPlay(spoiler)).toEqual(onPlay(official('OP18-046')));
+    expect(onPlay(spoiler)).toEqual([
+      { do: 'draw', count: 2 },
+      { do: 'giveRestedDon', target: { side: 'own', kinds: ['leader', 'character'], upTo: 99, all: true }, count: 2 },
+    ]);
+  });
+
+  it('replay antigo com o Mr.0 (OP18-046): as perguntas novas recebem o máximo, como o motor fazia', () => {
+    const mr0s: DeckList = { id: 'm', name: 'm', leader: 'ST01-001', cards: [{ id: 'OP18-046', count: 50 }] };
+    const config = {
+      seed: 5,
+      firstPlayer: 0 as PlayerId,
+      cards,
+      players: [
+        { name: 'A', deck: mr0s },
+        { name: 'B', deck: deck('ST02-001') },
+      ] as [{ name: string; deck: DeckList }, { name: string; deck: DeckList }],
+    };
+    const opening: Action[] = [
+      { type: 'mulligan', player: 0, redraw: false },
+      { type: 'mulligan', player: 1, redraw: false },
+      // Turno 9: o 5º do jogador 0, com 9 DON!!.
+      ...Array.from({ length: 8 }, (_, i): Action => ({ type: 'endTurn', player: (i % 2) as PlayerId })),
+    ];
+    let s = createGame(config);
+    for (const a of opening) s = applyAction(s, a);
+    expect(s.players[0].donActive).toBe(9);
+    // Roteiro gravado até a versão 14: jogar o Mr.0, sem pergunta nenhuma.
+    const old: Action[] = [...opening, { type: 'playCard', player: 0, uid: s.players[0].hand[0] }];
+    const upgraded = upgradeReplayActions(config, old);
+    expect(upgraded).toEqual([...old, { type: 'option', player: 0, index: 0 }]);
+    for (const a of upgraded.slice(opening.length)) s = applyAction(s, a);
+    expect(s.pending).toBeNull();
+    expect(s.players[0].leader.don).toBe(2);
+    expect(s.players[0].characters.map((c) => c.don)).toEqual([2]);
   });
 
   it('Trebol (OP18-071): com o Líder [Sugar], [Blocker] e +2000 no turno do oponente', () => {

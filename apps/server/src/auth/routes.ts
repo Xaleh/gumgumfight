@@ -6,7 +6,7 @@ import { fail } from '../errors';
 import { areFriends } from '../friends/store';
 import { tierFor } from '../stats/catalog';
 import { findPlayer } from '../stats/store';
-import { type GoogleKeys, LoginError, verifyGoogleIdToken } from './google';
+import { type GoogleIdentity, type GoogleKeys, LoginError, verifyGoogleIdToken } from './google';
 import {
   accountOwnerKey,
   claimBrowserData,
@@ -32,6 +32,15 @@ import {
 } from './store';
 
 const COOKIE = 'gg_session';
+/** Rota que recebe o formulário do Google no login por redirecionamento (cadastrada no Google Cloud). */
+export const GOOGLE_REDIRECT_PATH = '/api/auth/google/redirect';
+/**
+ * Cookie que a página grava antes de ir ao Google: o `nonce` pedido ao Google, a página para onde
+ * voltar e o código do navegador (para levar os decks dele para a conta). Só vai para a rota acima.
+ */
+export const LOGIN_COOKIE = 'gg_login';
+/** Cookie (legível pela página, de vida curta) com o resultado do login por redirecionamento. */
+export const LOGIN_RESULT_COOKIE = 'gg_login_result';
 
 interface Deps {
   db: DB;
@@ -40,6 +49,8 @@ interface Deps {
   keys: GoogleKeys;
   /** Hash do código do navegador (header x-deck-owner), para levar os dados dele para a conta. */
   browserHash: (req: FastifyRequest) => string | null;
+  /** Hash de um código de navegador (o mesmo de `browserHash`), ou null se o código não vale. */
+  ownerHash: (token: unknown) => string | null;
   /** E-mails que viram admin ao entrar (ADMIN_EMAILS). */
   adminEmails?: string[];
   /**
@@ -55,6 +66,17 @@ function readCookie(req: FastifyRequest, name: string): string | null {
     if (k === name) return decodeURIComponent(v.join('='));
   }
   return null;
+}
+
+/**
+ * Página do próprio site para onde voltar depois do login. Só caminhos locais ("/…"): nada de
+ * outro domínio ("//x", "/\\x"), de rota da API nem de caracteres de controle.
+ */
+export function safeNext(next: unknown): string {
+  if (typeof next !== 'string' || next.length > 2048) return '/';
+  if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\') || next.startsWith('/api/')) return '/';
+  if (/[\u0000-\u001f\u007f\\]/.test(next)) return '/';
+  return next;
 }
 
 function setSessionCookie(req: FastifyRequest, reply: FastifyReply, token: string, maxAge: number) {
@@ -86,7 +108,7 @@ export const MAX_PLAYMAT_LOGO_BYTES = 512 * 1024;
  * Imagem enviada como data URL (JPEG, PNG ou WebP; o tipo vem dos primeiros bytes, não do que o
  * navegador diz), ou a resposta de erro (400 imagem inválida, 413 grande demais).
  */
-function readImage(image: unknown, maxBytes: number): { data: Buffer; type: PictureType } | { code: 400 | 413; body: ReturnType<typeof fail> } {
+export function readImage(image: unknown, maxBytes: number): { data: Buffer; type: PictureType } | { code: 400 | 413; body: ReturnType<typeof fail> } {
   const invalid = { code: 400 as const, body: fail('pictureInvalid', 'Imagem inválida. Use JPG, PNG ou WebP.') };
   const m = typeof image === 'string' ? /^data:image\/[a-z+.-]+;base64,([A-Za-z0-9+/]+={0,2})$/.exec(image) : null;
   if (!m) return invalid;
@@ -96,7 +118,7 @@ function readImage(image: unknown, maxBytes: number): { data: Buffer; type: Pict
   return type ? { data, type } : invalid;
 }
 
-export function registerAuth(app: FastifyInstance, { db, clientId, keys, browserHash, adminEmails = [], afterLogin = [] }: Deps) {
+export function registerAuth(app: FastifyInstance, { db, clientId, keys, browserHash, ownerHash, adminEmails = [], afterLogin = [] }: Deps) {
   const cache = new WeakMap<FastifyRequest, User | null>();
   /**
    * Usuário logado nesta requisição: a conta do token de parceiro (`Authorization: Bearer`,
@@ -125,6 +147,26 @@ export function registerAuth(app: FastifyInstance, { db, clientId, keys, browser
   });
 
   /**
+   * Abre a sessão da conta Google já conferida: cria a conta se for nova, traz os decks e o perfil
+   * deste navegador (`browser` = hash do código dele) e roda as tarefas de depois do login.
+   */
+  const openSession = async (req: FastifyRequest, reply: FastifyReply, identity: GoogleIdentity, browser: string | null) => {
+    const user = upsertGoogleUser(db, identity, adminEmails);
+    const claimed = browser ? claimBrowserData(db, browser, user.id) : { decks: 0 };
+    const old = readCookie(req, COOKIE);
+    if (old) deleteSession(db, old);
+    setSessionCookie(req, reply, createSession(db, user.id), SESSION_DAYS * 86_400);
+    for (const task of afterLogin) {
+      try {
+        await task(user);
+      } catch (e) {
+        req.log.warn({ err: e }, 'tarefa depois do login falhou');
+      }
+    }
+    return { user: getUser(db, user.id) ?? user, claimedDecks: claimed.decks };
+  };
+
+  /**
    * Recebe o ID token entregue pelo botão do Google, confere e abre a sessão.
    * Os decks e o perfil criados neste navegador antes do login passam para a conta.
    */
@@ -143,20 +185,68 @@ export function registerAuth(app: FastifyInstance, { db, clientId, keys, browser
       if (e instanceof LoginError) return reply.code(401).send(fail(e.errorCode, e.message, e.errorParams));
       return reply.code(401).send(e instanceof Error ? { error: e.message } : fail('loginInvalid', 'Login inválido.'));
     }
-    const user = upsertGoogleUser(db, identity, adminEmails);
-    const browser = browserHash(req);
-    const claimed = browser ? claimBrowserData(db, browser, user.id) : { decks: 0 };
-    const old = readCookie(req, COOKIE);
-    if (old) deleteSession(db, old);
-    setSessionCookie(req, reply, createSession(db, user.id), SESSION_DAYS * 86_400);
-    for (const task of afterLogin) {
-      try {
-        await task(user);
-      } catch (e) {
-        req.log.warn({ err: e }, 'tarefa depois do login falhou');
-      }
+    const r = await openSession(req, reply, identity, browserHash(req));
+    return { user: publicUser(r.user), claimedDecks: r.claimedDecks };
+  });
+
+  // O Google manda o login por redirecionamento como formulário (o Ko-fi e o OAuth dos parceiros usam o mesmo parser).
+  if (!app.hasContentTypeParser('application/x-www-form-urlencoded')) {
+    app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (_req, body, done) => {
+      done(null, Object.fromEntries(new URLSearchParams(String(body))));
+    });
+  }
+
+  /**
+   * Login por redirecionamento (sem popup): a página vai ao Google, que volta para cá com um
+   * formulário (`credential` = ID token, `g_csrf_token`). O popup ficava em branco em navegadores
+   * de dentro de apps (WhatsApp, Instagram) e em alguns celulares.
+   *
+   * Contra login forjado (um site de fora mandando o token de outra conta), vale uma das duas
+   * provas de que foi este navegador que pediu o login: o `nonce` do token igual ao do cookie
+   * `gg_login` que a página gravou, ou o `g_csrf_token` do formulário igual ao cookie que o
+   * script do Google gravou. Responde sempre com um redirecionamento de volta à página, com o
+   * resultado no cookie `gg_login_result`, que a página lê e apaga.
+   */
+  app.post<{ Body: { credential?: unknown; g_csrf_token?: unknown } | undefined }>(GOOGLE_REDIRECT_PATH, async (req, reply) => {
+    let login: { n?: unknown; next?: unknown; o?: unknown } = {};
+    try {
+      const raw = readCookie(req, LOGIN_COOKIE);
+      if (raw) login = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) ?? {};
+    } catch {
+      login = {};
     }
-    return { user: publicUser(getUser(db, user.id) ?? user), claimedDecks: claimed.decks };
+    const secure = req.protocol === 'https';
+    const cookie = (name: string, value: string, path: string, maxAge: number) =>
+      [`${name}=${value}`, `Path=${path}`, `Max-Age=${maxAge}`, 'SameSite=Lax', ...(secure ? ['Secure'] : [])].join('; ');
+    const done = (result: { decks: number } | { errorCode: string; error: string }) => {
+      reply.header('set-cookie', cookie(LOGIN_COOKIE, '', '/api/auth/google', 0));
+      reply.header('set-cookie', cookie(LOGIN_RESULT_COOKIE, encodeURIComponent(JSON.stringify(result)), '/', 120));
+      reply.header('cache-control', 'no-store');
+      return reply.redirect(safeNext(login.next), 303);
+    };
+    const refuse = (e: LoginError) => done({ errorCode: e.errorCode, error: e.message });
+
+    if (!clientId) return refuse(new LoginError('googleLoginOff', 'Login com Google não configurado neste servidor.'));
+    const credential = req.body?.credential;
+    if (typeof credential !== 'string' || credential.length > 4096) {
+      return refuse(new LoginError('googleCredentialMissing', 'Credencial do Google ausente.'));
+    }
+    let identity: GoogleIdentity;
+    try {
+      identity = await verifyGoogleIdToken(credential, clientId, keys);
+    } catch (e) {
+      req.log.warn({ err: e }, 'login com Google recusado');
+      return refuse(e instanceof LoginError ? e : new LoginError('loginInvalid', 'Login inválido.'));
+    }
+    const nonce = typeof login.n === 'string' && login.n.length >= 16 ? login.n : null;
+    const csrf = readCookie(req, 'g_csrf_token');
+    const sameBrowser = (nonce !== null && identity.nonce === nonce) || (!!csrf && req.body?.g_csrf_token === csrf);
+    if (!sameBrowser) {
+      req.log.warn('login com Google recusado: sem prova de que este navegador pediu o login');
+      return refuse(new LoginError('loginCsrf', 'Não deu para confirmar o login neste navegador. Tente de novo.'));
+    }
+    const r = await openSession(req, reply, identity, ownerHash(login.o));
+    return done({ decks: r.claimedDecks });
   });
 
   app.post('/api/auth/logout', async (req, reply) => {

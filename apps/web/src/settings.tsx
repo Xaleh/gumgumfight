@@ -1,13 +1,14 @@
 import { registerCardCdn } from '@gumgum/engine';
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import { audio } from './audio';
+import { audio, BATTLE_TRACKS, type BattleTrack } from './audio';
 import { BoardLayoutEditor } from './components/BoardLayoutEditor';
 import { ConnectedApps } from './components/ConnectedApps';
 import { Flag } from './components/Flags';
 import { InstallButton } from './components/Install';
+import { useMediaQuery } from './components/table/shared';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
-import { type BoardLayout, type BoardStyle, DEFAULT_LAYOUT, DEFAULT_STYLE, parseLayout, parseStyle } from './game/boardLayout';
+import { type BoardStyle, DEFAULT_STYLE, parseStyle } from './game/boardLayout';
 import { DEFAULT_LOCALE, detectLocale, I18nProvider, isLocale, type Locale, LOCALES, type MessageKey, useT } from './i18n';
 import { notificationPermission, pushSupport, syncPush, useInstallMode, wakeLockSupported } from './pwa';
 
@@ -64,23 +65,28 @@ export interface Settings {
   streamerPlaymat: Playmat;
   /** Partida no desktop: o painel lateral (histórico e decklist) aberto; fechado, a mesa ocupa a tela toda. */
   sidePanel: boolean;
-  /** Partida no desktop: a mesa clássica (padrão) ou a mesa larga, personalizada pelo `boardLayout`. */
+  /** Partida no desktop: a mesa padrão ou um dos três modelos da mesa em pé; ver `game/boardLayout.ts`. */
   boardStyle: BoardStyle;
-  /** Partida no desktop, mesa larga: bloco a bloco (tamanho, posição, o que aparece); ver `game/boardLayout.ts`. */
-  boardLayout: BoardLayout;
   /** Volume dos efeitos sonoros (0 = mudo … 1). */
   sfxVolume: number;
   /** Volume da música de fundo (0 = mudo … 1). */
   musicVolume: number;
+  /** A faixa que toca durante a partida. */
+  battleTrack: BattleTrack;
   /** Tela do celular sempre acesa durante a partida (Wake Lock). */
   keepAwake: boolean;
-  /** Notificações no celular. Desligadas até a pessoa ligar (e o navegador pedir a permissão). */
+  /**
+   * Notificações no celular. Ligadas por padrão (e em quem já usava o app, ver `PLAYER_DEFAULTS`); o
+   * navegador ainda pede a permissão no primeiro toque (ver `usePushSync`).
+   */
   notify: boolean;
   /** Avisos de partidas online (oponente entrou, sua vez) e de torneios (check-in, rodada, oponente na sala). */
   notifyMatches: boolean;
   notifyTournaments: boolean;
   /** Avisos dos amigos: pedido de amizade, aceite e convite para partida. */
   notifyFriends: boolean;
+  /** Avisos da liga por pontos: começo, última semana, ultrapassagens e o resultado final. */
+  notifyLeague: boolean;
   /** Chave pública das notificações no servidor (null = desligadas lá). */
   pushKey: string | null;
 }
@@ -103,14 +109,15 @@ const EDITABLE: Editable[] = [
   'streamerPlaymat',
   'sidePanel',
   'boardStyle',
-  'boardLayout',
   'sfxVolume',
   'musicVolume',
+  'battleTrack',
   'keepAwake',
   'notify',
   'notifyMatches',
   'notifyTournaments',
   'notifyFriends',
+  'notifyLeague',
 ];
 
 interface Ctx extends Settings {
@@ -127,11 +134,11 @@ const DEFAULTS: Settings = {
   serverImages: false,
   confirmActions: true,
   quickCounter: false,
-  donQuickPick: false,
-  shortcuts: false,
+  donQuickPick: true,
+  shortcuts: true,
   animations: 'full',
   replayCues: true,
-  coachTips: false,
+  coachTips: true,
   theme: 'system',
   opponentChat: true,
   confirmDeck: true,
@@ -139,14 +146,15 @@ const DEFAULTS: Settings = {
   streamerPlaymat: 'navy',
   sidePanel: true,
   boardStyle: DEFAULT_STYLE,
-  boardLayout: DEFAULT_LAYOUT,
-  sfxVolume: 0.8,
-  musicVolume: 0.5,
+  sfxVolume: 0.2,
+  musicVolume: 0.2,
+  battleTrack: 'adventure',
   keepAwake: true,
-  notify: false,
+  notify: true,
   notifyMatches: true,
   notifyTournaments: true,
   notifyFriends: true,
+  notifyLeague: true,
   pushKey: null,
 };
 
@@ -175,7 +183,63 @@ function savedAnimations(v: unknown): Animations {
   return v === false || v === 'off' ? 'off' : v === 'soft' ? 'soft' : 'full';
 }
 
+/** Grava as escolhas da pessoa neste navegador (só as editáveis). */
+function save(next: Settings) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(EDITABLE.map((k) => [k, next[k]]))));
+  } catch {
+    /* armazenamento indisponível: vale só nesta sessão */
+  }
+}
+
+/**
+ * Padrões de dezembro de 2026, valendo para todos: quem abre o app pela primeira vez já começa assim, e quem já
+ * tinha escolhas salvas recebe estes valores uma vez por navegador (depois disso vale o que a pessoa mudar nas
+ * configurações). Ficam de fora o idioma, os volumes, a Visão do Streamer e o painel lateral; o layout da mesa
+ * volta à clássica.
+ * A marca substitui a antiga `gumgum.notifyDefaults`, que só ligava as notificações. O `index.html` lê a mesma
+ * marca para não pintar o tema antigo antes deste ajuste.
+ */
+const PLAYER_DEFAULTS = 'gumgum.playerDefaults';
+const PLAYER_DEFAULTS_VERSION = '2026-12';
+const PLAYER_DEFAULTS_PATCH = {
+  theme: 'system',
+  images: true,
+  confirmActions: true,
+  quickCounter: false,
+  donQuickPick: true,
+  shortcuts: true,
+  animations: 'full',
+  replayCues: true,
+  coachTips: true,
+  boardStyle: DEFAULT_STYLE,
+  confirmDeck: true,
+  opponentChat: true,
+  keepAwake: true,
+  notify: true,
+  notifyMatches: true,
+  notifyTournaments: true,
+  notifyFriends: true,
+  notifyLeague: true,
+} satisfies Partial<Settings>;
+
+function withPlayerDefaults(s: Settings): Settings {
+  try {
+    if (localStorage.getItem(PLAYER_DEFAULTS) === PLAYER_DEFAULTS_VERSION) return s;
+    const next: Settings = { ...s, ...PLAYER_DEFAULTS_PATCH };
+    if (localStorage.getItem(KEY)) save(next);
+    localStorage.setItem(PLAYER_DEFAULTS, PLAYER_DEFAULTS_VERSION);
+    return next;
+  } catch {
+    return s;
+  }
+}
+
 function load(): Settings {
+  return withPlayerDefaults(loadSaved());
+}
+
+function loadSaved(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...DEFAULTS, locale: detectLocale() };
@@ -191,13 +255,14 @@ function load(): Settings {
       streamerPlaymat: PLAYMATS.includes(saved.streamerPlaymat as Playmat) ? (saved.streamerPlaymat as Playmat) : 'navy',
       sidePanel: saved.sidePanel !== false,
       confirmActions: saved.confirmActions !== false,
-      shortcuts: saved.shortcuts === true,
-      boardStyle: parseStyle(saved.boardStyle, saved.boardLayout),
-      boardLayout: parseLayout(saved.boardLayout),
+      shortcuts: saved.shortcuts !== false,
+      // `boardLayout`: os blocos da mesa montada peça a peça, de antes dos modelos prontos (só para converter).
+      boardStyle: parseStyle(saved.boardStyle, (saved as { boardLayout?: unknown }).boardLayout),
       serverImages: false,
       pushKey: null,
       sfxVolume: volume(saved.sfxVolume, DEFAULTS.sfxVolume),
       musicVolume: volume(saved.musicVolume, DEFAULTS.musicVolume),
+      battleTrack: BATTLE_TRACKS.includes(saved.battleTrack as BattleTrack) ? (saved.battleTrack as BattleTrack) : DEFAULTS.battleTrack,
     };
   } catch {
     return { ...DEFAULTS, locale: detectLocale() };
@@ -277,11 +342,7 @@ export function SettingsProvider({ children, locale }: { children: ReactNode; lo
   const update: Ctx['update'] = (patch) =>
     setSettings((s) => {
       const next = { ...s, ...patch };
-      try {
-        localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(EDITABLE.map((k) => [k, next[k]]))));
-      } catch {
-        /* armazenamento indisponível: vale só nesta sessão */
-      }
+      save(next);
       return next;
     });
 
@@ -417,6 +478,36 @@ export function VolumeControl({ kind }: { kind: 'sfxVolume' | 'musicVolume' }) {
   );
 }
 
+const TRACK_LABEL: Record<BattleTrack, MessageKey> = { adventure: 'settings.trackAdventure', storm: 'settings.trackStorm', lofi: 'settings.trackLofi' };
+const TRACK_TITLE: Record<BattleTrack, MessageKey> = {
+  adventure: 'settings.trackAdventureTitle',
+  storm: 'settings.trackStormTitle',
+  lofi: 'settings.trackLofiTitle',
+};
+
+/**
+ * Música da partida: uma das três faixas. Quem escolhe ouve a faixa na hora, mesmo fora da mesa (prévia);
+ * ao fechar as Configurações a música do lugar volta. Na partida, a mesa já troca para a faixa escolhida.
+ */
+export function BattleTrackSeg() {
+  const s = useSettings();
+  const t = useT();
+  useEffect(() => () => audio.preview(null), []);
+  const pick = (track: BattleTrack) => {
+    s.update({ battleTrack: track });
+    audio.preview(`battle-${track}`);
+  };
+  return (
+    <div className="seg small" role="group" aria-label={t('settings.battleTrack')}>
+      {BATTLE_TRACKS.map((track) => (
+        <button key={track} type="button" className={s.battleTrack === track ? 'on' : ''} aria-pressed={s.battleTrack === track} onClick={() => pick(track)} title={t(TRACK_TITLE[track])}>
+          {t(TRACK_LABEL[track])}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** "Ver atalhos": abre a lista dos atalhos de teclado por cima de onde estiver (Configurações ou o menu da partida). */
 function ShortcutsButton({ className }: { className: string }) {
   const s = useSettings();
@@ -433,9 +524,24 @@ function ShortcutsButton({ className }: { className: string }) {
 }
 
 /** Uma opção do modal: título e explicação à esquerda, controle à direita. */
-function OptionRow({ title, hint, disabled, children }: { title: string; hint?: string; disabled?: boolean; children?: ReactNode }) {
+function OptionRow({
+  id,
+  title,
+  hint,
+  disabled,
+  spotlight,
+  children,
+}: {
+  id?: string;
+  title: string;
+  hint?: string;
+  disabled?: boolean;
+  /** Em destaque (a opção que a janela abriu para mostrar). */
+  spotlight?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <div className={['option-row', disabled ? 'disabled' : ''].join(' ')}>
+    <div id={id} className={['option-row', disabled ? 'disabled' : '', spotlight ? 'focused' : ''].join(' ')}>
       <div className="option-text">
         <div className="option-title">{title}</div>
         {hint && <div className="option-hint">{hint}</div>}
@@ -600,15 +706,22 @@ export function SettingsControls() {
         <label className="sheet-label">{t('settings.music')}</label>
         <VolumeControl kind="musicVolume" />
       </div>
+      <div className="setting track-setting" title={t('settings.battleTrackHint')}>
+        <label className="sheet-label">{t('settings.battleTrack')}</label>
+        <BattleTrackSeg />
+      </div>
     </div>
   );
 }
 
 /**
- * Notificações: desligadas até a pessoa ligar. Ligar pede a permissão do navegador (precisa
- * ser num toque) e inscreve este navegador; desligar cancela a inscrição (ver `usePushSync`).
+ * Notificações: ligadas por padrão, mas só valem com a permissão do navegador. Sem ela, o interruptor
+ * aparece desligado; ligar pede a permissão (precisa ser num toque) e inscreve este navegador;
+ * desligar cancela a inscrição (ver `usePushSync`). `spotlight`: a janela abriu para mostrar os avisos.
  */
-function NotificationRows() {
+const NOTIFICATIONS_ROW = 'settings-notifications';
+
+function NotificationRows({ spotlight }: { spotlight?: boolean }) {
   const s = useSettings();
   const t = useT();
   const [problem, setProblem] = useState<MessageKey | null>(null);
@@ -630,7 +743,7 @@ function NotificationRows() {
     setProblem(null);
     try {
       if ((await Notification.requestPermission()) !== 'granted') return setProblem('settings.notificationsDenied');
-      await syncPush(s.pushKey!, { locale: s.locale, matches: s.notifyMatches, tournaments: s.notifyTournaments, friends: s.notifyFriends });
+      await syncPush(s.pushKey!, { locale: s.locale, matches: s.notifyMatches, tournaments: s.notifyTournaments, friends: s.notifyFriends, league: s.notifyLeague });
       s.update({ notify: true });
     } catch {
       setProblem('settings.notificationsError');
@@ -638,10 +751,10 @@ function NotificationRows() {
       setBusy(false);
     }
   };
-  const on = s.notify && !unavailable;
+  const on = s.notify && !unavailable && notificationPermission() === 'granted';
   return (
     <>
-      <OptionRow title={t('settings.notifications')} hint={t(hint)} disabled={unavailable}>
+      <OptionRow id={NOTIFICATIONS_ROW} title={t('settings.notifications')} hint={t(hint)} disabled={unavailable} spotlight={spotlight}>
         <Switch
           on={on}
           disabled={unavailable || busy}
@@ -659,6 +772,9 @@ function NotificationRows() {
           </OptionRow>
           <OptionRow title={t('settings.notifyFriends')} hint={t('settings.notifyFriendsHint')}>
             <Switch on={s.notifyFriends} label={t('settings.notifyFriends')} onChange={(v) => s.update({ notifyFriends: v })} />
+          </OptionRow>
+          <OptionRow title={t('settings.notifyLeague')} hint={t('settings.notifyLeagueHint')}>
+            <Switch on={s.notifyLeague} label={t('settings.notifyLeague')} onChange={(v) => s.update({ notifyLeague: v })} />
           </OptionRow>
         </>
       )}
@@ -687,17 +803,31 @@ function InstallRow() {
  * Modal de configurações (aberto no menu): cada opção de jogo com uma explicação e um interruptor
  * ou seletor. As escolhas ficam guardadas neste navegador (`localStorage`).
  */
-export function SettingsModal({ onClose }: { onClose: () => void }) {
+export function SettingsModal({ onClose, focus }: { onClose: () => void; focus?: 'notifications' }) {
   const s = useSettings();
   const t = useT();
+  // Aberta para mostrar os avisos (faixa da primeira notificação): rola até eles.
+  useEffect(() => {
+    if (focus === 'notifications') document.getElementById(NOTIFICATIONS_ROW)?.scrollIntoView({ block: 'start' });
+  }, [focus]);
   /** Layout da mesa: a tela de personalização por cima das configurações (Esc fecha só ela). */
   const [layoutOpen, setLayoutOpen] = useState(false);
+  /**
+   * O layout da mesa só vale no desktop (a mesma largura em que a partida o usa, ver `layoutChoice` em
+   * `Table`): no celular a opção fica desabilitada e a tela de personalização não abre.
+   */
+  const layoutAvailable = useMediaQuery('(min-width: 1000px)');
+  const layoutShown = layoutOpen && layoutAvailable;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !layoutOpen && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !layoutShown && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, layoutOpen]);
-  if (layoutOpen) return <BoardLayoutEditor onClose={() => setLayoutOpen(false)} />;
+  }, [onClose, layoutShown]);
+  // A tela estreitou com a personalização aberta: ela fecha (não volta sozinha se a tela alargar de novo).
+  useEffect(() => {
+    if (!layoutAvailable) setLayoutOpen(false);
+  }, [layoutAvailable]);
+  if (layoutShown) return <BoardLayoutEditor onClose={() => setLayoutOpen(false)} />;
   return (
     <div className="modal-backdrop sheet-backdrop page-sheet centered" onClick={onClose}>
       <div className="sheet settings-sheet" role="dialog" aria-label={t('settings.dialog')} onClick={(e) => e.stopPropagation()}>
@@ -751,8 +881,12 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             <OptionRow title={t('settings.coachTips')} hint={t('settings.coachTipsHint')}>
               <Switch on={s.coachTips} label={t('settings.coachTips')} onChange={(on) => s.update({ coachTips: on })} />
             </OptionRow>
-            <OptionRow title={t('settings.boardLayout')} hint={t('settings.boardLayoutHint')}>
-              <button type="button" className="btn small" onClick={() => setLayoutOpen(true)}>
+            <OptionRow
+              title={t('settings.boardLayout')}
+              hint={t(layoutAvailable ? 'settings.boardLayoutHint' : 'settings.boardLayoutMobile')}
+              disabled={!layoutAvailable}
+            >
+              <button type="button" className="btn small" disabled={!layoutAvailable} onClick={() => setLayoutOpen(true)}>
                 {t('settings.boardLayoutBtn')}
               </button>
             </OptionRow>
@@ -768,6 +902,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             <OptionRow title={t('settings.music')} hint={t('settings.musicHint')}>
               <VolumeControl kind="musicVolume" />
             </OptionRow>
+            <OptionRow title={t('settings.battleTrack')} hint={t('settings.battleTrackHint')}>
+              <BattleTrackSeg />
+            </OptionRow>
             <OptionRow
               title={t('settings.keepAwake')}
               hint={t(wakeLockSupported() ? 'settings.keepAwakeHint' : 'settings.keepAwakeUnsupported')}
@@ -780,7 +917,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 onChange={(on) => s.update({ keepAwake: on })}
               />
             </OptionRow>
-            <NotificationRows />
+            <NotificationRows spotlight={focus === 'notifications'} />
             <InstallRow />
             <OptionRow title={t('settings.apps')} hint={t('settings.appsHint')} />
             <ConnectedApps />

@@ -27,8 +27,7 @@ export function TableMenu({
   panelLogOn,
   layoutChoice,
   hasOwnDeck,
-  canBroadcast,
-  sendToBroadcast,
+  spectatorChat,
   callJudge,
   showBotHand,
   setShowBotHand,
@@ -54,8 +53,8 @@ export function TableMenu({
   layoutChoice: boolean;
   /** Há a decklist de quem joga para o painel. */
   hasOwnDeck: boolean;
-  canBroadcast: boolean;
-  sendToBroadcast: () => void;
+  /** Quem assiste tem o chat dos espectadores (aba do painel no desktop, folha no celular). */
+  spectatorChat: boolean;
   callJudge?: () => void;
   showBotHand: boolean;
   setShowBotHand: (show: boolean) => void;
@@ -86,6 +85,11 @@ export function TableMenu({
         <button className="btn" onClick={() => (streamer || (playerPanel && panelLogOn) ? openPanel('log') : setSheet('log'))}>
           {t('game.logBtn')}
         </button>
+        {spectatorChat && (
+          <button className="btn" onClick={() => (streamer ? openPanel('chat') : setSheet('chat'))}>
+            {t('spectatorChat.btn')}
+          </button>
+        )}
         {layoutChoice && (
           <button className="btn" onClick={() => setSheet('layout')}>
             {t('game.layoutBtn')}
@@ -109,11 +113,6 @@ export function TableMenu({
         {streamer && spectator?.roomId && (
           <button className="btn" onClick={() => openPanel('deck')}>
             {t('game.decklistBtn')}
-          </button>
-        )}
-        {canBroadcast && (
-          <button className="btn" onClick={sendToBroadcast}>
-            {t('broadcast.sendThis')}
           </button>
         )}
         {sandbox && onRematch && (

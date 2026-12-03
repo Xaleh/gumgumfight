@@ -1,4 +1,4 @@
-// Blocos de baixo da Home: partidas ao vivo, torneios e Líderes mais jogados da semana.
+// Blocos da Home: partidas ao vivo (no alto), torneios e Líderes mais jogados da semana.
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -13,11 +13,14 @@ import {
   type TournamentSummary,
   type WatchTarget,
 } from '../api';
+import { daysLeft, fmtLeagueDay, fmtPoints, leagueToday } from '../crewLink';
 import { type Locale, type MessageKey, type Translate, useLocale, useT } from '../i18n';
 import { fmtTime, fmtWeekdayTime } from '../i18n/format';
 import { poll } from '../poll';
+import { CrewBadge, CrewName } from './CrewBadge';
 import { Icon } from './Icons';
 import { LeaderArt } from './LeaderArt';
+import type { PendingTour } from '../tourPending';
 
 /**
  * Busca `load` agora e a cada `ms` enquanto a aba está visível (e de novo ao voltar
@@ -63,51 +66,62 @@ function LiveRow({ room, onWatch }: { room: LiveRoom; onWatch: (t: WatchTarget) 
   const [a, b] = room.players;
   const name = (p: LiveRoom['players'][number]) => p.leaderName ?? p.name;
   const where = room.tournament ? `${room.tournament.name} · ${room.tournament.label}` : t(QUEUE_KEY[room.queue]);
+  const versus = t('home.versus', { a: name(a), b: name(b) });
+  // A linha inteira é o botão de assistir (alvo grande, cabe na coluna estreita do topo).
   return (
-    <div className="live-row">
-      <div className="live-leaders">
+    <button type="button" className="live-row" onClick={() => onWatch({ roomId: room.id, hands: false })} aria-label={`${t('home.watch')}: ${versus}`}>
+      <span className="live-leaders" aria-hidden="true">
         {room.players.map((p, i) => (
           <LeaderArt key={i} name={name(p)} image={p.leaderImage} colors={p.colors} size="tiny" />
         ))}
-      </div>
-      <div className="live-info">
-        <strong>{t('home.versus', { a: name(a), b: name(b) })}</strong>
+      </span>
+      <span className="live-info">
+        <strong>{versus}</strong>
         <span>{t('home.whereTurn', { where, turn: room.turn })}</span>
-      </div>
+      </span>
       {room.spectators > 0 && (
         <span className="eyes" title={t('home.watching', { n: room.spectators })}>
           <Icon name="eye" size={14} />
           {room.spectators}
         </span>
       )}
-      <button type="button" className="small-btn" onClick={() => onWatch({ roomId: room.id, hands: false })}>
-        {t('home.watch')}
-      </button>
-    </div>
+      <span className="live-go" aria-hidden="true">
+        <Icon name="chevron" size={16} />
+      </span>
+    </button>
   );
 }
 
+/**
+ * "Ao vivo agora" (sugestão da comunidade: quem chega já vê alguém jogando): quadro da coluna
+ * da direita do topo da Home, entre os números ao vivo e o desafio do dia. Até 2 partidas públicas
+ * (com 3, a coluna passava da altura do card "Escolha seu modo").
+ */
 export function LiveNow({ onWatch, onAll }: { onWatch: (t: WatchTarget) => void; onAll: () => void }) {
   const t = useT();
   const live = usePoll(() => api.online.live(), 15_000);
-  const rooms = (live?.rooms ?? []).filter((r) => !r.mine && r.players.length === 2).slice(0, 3);
+  const rooms = (live?.rooms ?? []).filter((r) => !r.mine && r.players.length === 2).slice(0, 2);
   return (
-    <section className="home-block" aria-labelledby="home-live">
-      <div className="block-head">
+    <section id="home-live-block" className="hero-live" aria-labelledby="home-live">
+      <div className="hero-live-head">
         <h2 id="home-live">
-          <span className="rec-dot" />
+          <span className="rec-dot" aria-hidden="true" />
           {t('home.liveNow')}
         </h2>
-        <button type="button" className="text-link" onClick={onAll}>
+        <button type="button" className="hero-live-all" onClick={onAll}>
           {t('home.seeAllMatches')}
         </button>
       </div>
       {live === null ? (
-        <p className="block-empty">{t('common.loading')}</p>
+        <p className="hero-live-empty">{t('common.loading')}</p>
       ) : rooms.length ? (
-        rooms.map((r) => <LiveRow key={r.id} room={r} onWatch={onWatch} />)
+        <div className="live-list">
+          {rooms.map((r) => (
+            <LiveRow key={r.id} room={r} onWatch={onWatch} />
+          ))}
+        </div>
       ) : (
-        <p className="block-empty">{t('home.noLive')}</p>
+        <p className="hero-live-empty">{t('home.noLive')}</p>
       )}
     </section>
   );
@@ -208,6 +222,31 @@ export function TournamentBanner({
   );
 }
 
+/**
+ * Inscrição deixada pela metade (tourPending.ts): o jogador foi montar o deck para um torneio e ainda
+ * não confirmou. Some quando ele se inscreve, quando o torneio fecha as inscrições ou ao dispensar.
+ */
+export function PendingTourBanner({ pending, onOpen, onDismiss }: { pending: PendingTour; onOpen: () => void; onDismiss: () => void }) {
+  const t = useT();
+  return (
+    <div className="home-banner tournament pending" role="status">
+      <span className="play-ico">
+        <Icon name="deck" size={16} />
+      </span>
+      <div className="home-banner-text">
+        <strong>{t('home.pendingTour', { name: pending.name })}</strong>
+        <span>{t(pending.deckId ? 'home.pendingTourConfirm' : 'home.pendingTourBuild')}</span>
+      </div>
+      <button type="button" className="btn primary" onClick={onOpen}>
+        {t('home.pendingTourContinue')}
+      </button>
+      <button type="button" className="btn" onClick={onDismiss}>
+        {t('home.pendingTourDismiss')}
+      </button>
+    </div>
+  );
+}
+
 function when(iso: string | null, locale: Locale) {
   if (!iso) return null;
   const d = new Date(iso);
@@ -277,6 +316,9 @@ export function TournamentsBlock({
   );
 }
 
+/** As seis cores de carta (com nome traduzido em `deck.color.*`). */
+const CARD_COLORS = new Set(['red', 'green', 'blue', 'purple', 'black', 'yellow']);
+
 export function MetaBlock({ onStats }: { onStats: () => void }) {
   const t = useT();
   const stats = usePoll(() => api.stats({ days: '7' }), 5 * 60_000);
@@ -298,11 +340,21 @@ export function MetaBlock({ onStats }: { onStats: () => void }) {
         top.map((l, i) => {
           const info = stats.cards[l.leader];
           const color = info?.colors[0] === 'blue' ? 'blue-card' : (info?.colors[0] ?? 'red');
+          const colorNames = (info?.colors ?? []).filter((c) => CARD_COLORS.has(c)).map((c) => t(`deck.color.${c}` as MessageKey));
           return (
             <div key={l.leader} className="meta-row" style={{ ['--card-color' as string]: `var(--${color})` }}>
               <span className="meta-rank">{i + 1}</span>
               <div className="meta-name">
-                <span>{info?.name ?? l.leader}</span>
+                <span className="meta-name-line">
+                  <span className="meta-leader">{info?.name ?? l.leader}</span>
+                  {/* Com a cor ao lado: o mesmo Líder aparece em cores diferentes (Luffy Roxo, Luffy Verde). */}
+                  {colorNames.length > 0 && (
+                    <span className="meta-color">
+                      <i aria-hidden="true" />
+                      {colorNames.join('/')}
+                    </span>
+                  )}
+                </span>
                 <div className="meta-bar">
                   <i style={{ width: `${Math.max(4, Math.round((l.games / max) * 100))}%` }} />
                 </div>
@@ -314,6 +366,55 @@ export function MetaBlock({ onStats }: { onStats: () => void }) {
       ) : (
         <p className="block-empty">{t('home.noMeta')}</p>
       )}
+    </section>
+  );
+}
+
+/**
+ * A liga em andamento (ou a próxima) na tela inicial: a posição de quem está logado, o líder e o melhor bando.
+ * Sem liga publicada, o bloco não aparece.
+ */
+export function LeagueBlock({ onOpen, onCrews }: { onOpen: (id?: string) => void; onCrews: () => void }) {
+  const t = useT();
+  const locale = useLocale();
+  const list = usePoll(() => api.leagues.list(), 5 * 60_000);
+  const league = list?.leagues.find((l) => l.status === 'running') ?? list?.leagues.find((l) => l.status === 'upcoming');
+  if (!league) return null;
+  return (
+    <section className="home-block league-block" aria-labelledby="home-league">
+      <div className="block-head">
+        <h2 id="home-league">{t('league.home.title')}</h2>
+        <button type="button" className="text-link" onClick={() => onOpen(league.id)}>
+          {t('league.home.open')}
+        </button>
+      </div>
+      <p className="block-sub">
+        <b>{league.name}</b> ·{' '}
+        {league.status === 'running' ? t('league.daysLeft', { n: daysLeft(league.endsOn, leagueToday()) }) : t('league.startsOn', { date: fmtLeagueDay(league.startsOn, locale) })}
+        {league.tournamentsPlanned ? ` · ${t('league.tournamentsOf', { done: league.tournamentsDone, planned: league.tournamentsPlanned })}` : ''}
+      </p>
+      {league.status === 'running' && (
+        <>
+          {league.me ? (
+            <p className="league-block-me">{t('league.home.me', { rank: league.me.rank, points: fmtPoints(league.me.points, locale) })}</p>
+          ) : (
+            <p className="block-empty">{league.leader ? t('league.home.meNone') : t('league.home.noPoints')}</p>
+          )}
+          {league.leader && (
+            <p className="league-block-line">
+              <CrewBadge crew={league.leader.crew} /> {t('league.home.leader', { name: league.leader.name, points: fmtPoints(league.leader.points, locale) })}
+            </p>
+          )}
+          {league.leaderCrew && (
+            <p className="league-block-line">
+              <CrewName crew={league.leaderCrew.crew}>{t('league.home.leaderCrew', { name: league.leaderCrew.crew.name, points: fmtPoints(league.leaderCrew.points, locale) })}</CrewName>
+            </p>
+          )}
+        </>
+      )}
+      <button type="button" className="text-link league-block-crews" onClick={onCrews}>
+        {t('league.seeCrews')}
+      </button>
     </section>
   );
 }

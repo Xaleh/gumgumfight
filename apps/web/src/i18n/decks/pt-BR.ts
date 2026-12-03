@@ -66,6 +66,8 @@ const decksPtBR = {
   'decks.leaderLine': '{colors} · {life|# vida|# vidas}',
   'decks.loading': 'Carregando o deck…',
   'decks.pickHint': 'Toque num deck para ver a prévia; dois cliques usam o deck.',
+  'decks.refresh': 'Atualizar',
+  'decks.refreshTitle': 'Buscar a lista de novo (um deck montado em outra aba ou em outro aparelho aparece aqui)',
 
   // ---- visualizador de deck ----
   'decks.viewer.copy': 'Copiar lista',
@@ -110,6 +112,7 @@ const decksPtBR = {
   'decks.builder.mode.hand': 'Mão de teste',
   'decks.builder.mode.tips': 'Sugestões',
   'decks.builder.mode.versions': 'Versões',
+  'decks.builder.mode.details': 'Detalhes',
   'decks.versions.intro': 'Cada lista salva deste deck é uma versão. Veja o que entrou e saiu e como cada uma foi nas partidas.',
   'decks.versions.unsaved': 'Há mudanças não salvas: a versão atual é a última salva.',
   'decks.versions.number': 'Versão {n}',
@@ -220,6 +223,25 @@ const decksPtBR = {
   'errors.deckLeaderRequired': 'Escolha um Líder antes de salvar o deck.',
   'errors.deckLeaderInvalid': '{id} não é um Líder.',
   'errors.deckDuplicate': 'Esta lista é igual ao deck "{name}".',
+  'decks.details.loading': 'Carregando o detalhamento…',
+  'decks.details.error': 'Não foi possível carregar o detalhamento do deck.',
+  'decks.details.locked': 'A taxa de vitória por carta e contra cada Líder é do plano Capitão (R$ 10/mês) para cima.',
+  'decks.details.summary': '{n|# partida|# partidas} com este deck · {pct} de vitórias',
+  'decks.details.empty': 'Jogue partidas com este deck salvo para ver os números.',
+  'decks.details.vsLeaders': 'Contra cada Líder',
+  'decks.details.byCard': 'Por carta',
+  'decks.details.byCardHelp': 'Taxa de vitória nas partidas em que a carta passou pela mão, em que não passou e em que foi jogada. Comprada bem acima de não comprada: a carta puxa o resultado.',
+  'decks.details.colLeader': 'Líder',
+  'decks.details.colCard': 'Carta',
+  'decks.details.colGames': 'Partidas',
+  'decks.details.colWinRate': 'Vitórias',
+  'decks.details.colFirst': 'Começando',
+  'decks.details.colSecond': 'Segundo',
+  'decks.details.colDrawn': 'Comprada',
+  'decks.details.colNotDrawn': 'Não comprada',
+  'decks.details.colPlayed': 'Jogada',
+  'decks.details.smallSample': '* Menos de {n} partidas: a taxa ainda muda muito com poucos jogos.',
+  'decks.details.rateTitle': '{n|# partida|# partidas}',
 } as const;
 
 export type DecksKey = keyof typeof decksPtBR;

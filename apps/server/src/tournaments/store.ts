@@ -2,7 +2,7 @@
 
 import { randomBytes } from 'node:crypto';
 import type { DeckList } from '@gumgum/engine';
-import { isAdmin, type User } from '../auth/store';
+import { createsTournaments, isAdmin, type User } from '../auth/store';
 import { dataVersion } from '../cache';
 import { type DB, transaction } from '../db';
 import { createJudgeReport } from '../reports/store';
@@ -45,15 +45,23 @@ export interface Tournament {
   startsAt: string | null;
   /**
    * Torneio com hora marcada: check-in 30 min antes e, em cada rodada iniciada, quem não
-   * entra na sala em `toleranceMin` minutos perde por W.O. (ver clock.ts).
+   * entra na sala em `toleranceMin` minutos perde por W.O. (ver clock.ts); na segunda ausência, sai do torneio.
    */
   checkIn: boolean;
   /** Com check-in: começa sozinho em `startsAt` (para quando o organizador não está presente). */
   autoStart: boolean;
   /** Warnings que um jogador pode receber antes de o organizador decidir eliminá-lo (null = sem regra). */
   maxWarnings: number | null;
+  /**
+   * Jogador desconectado no meio de um jogo: minutos fora, na própria vez, até a derrota automática naquele
+   * jogo. null (o padrão) = não há derrota automática: o oponente chama o Judge, que decide se espera ou
+   * aplica a derrota (ver `Room.judgeLoss`).
+   */
+  disconnectMin: number | null;
   /** Minutos para entrar na sala em cada rodada (W.O. depois disso). */
   toleranceMin: number;
+  /** Relógio de cada jogador em cada jogo, em minutos: quem zera o tempo perde o jogo. */
+  clockMin: number;
   status: TournamentStatus;
   round: number;
   /** Quando a rodada atual foi gerada (os pareamentos aparecem; as salas ainda não abrem). */
@@ -71,14 +79,19 @@ export interface Tournament {
   checkInNotice: string | null;
   organizerId: string;
   organizerName: string | null;
-  /** Torneio do time (Torneio da Tripulação). */
+  /** O antigo torneio do time (Torneio da Tripulação): ninguém marca mais, só os torneios antigos guardam o selo. */
   official: boolean;
   /** Prêmio anunciado (null = sem prêmio). */
   prize: string | null;
   /** Loja patrocinadora. */
   sponsorId: string | null;
-  /** Até quando só Almirantes se inscrevem (null = sem inscrição antecipada). */
-  priorityUntil: string | null;
+  /**
+   * Torneio privado: fica fora das listas, do meta, das estatísticas e da lista "Assistir", e só o vê quem
+   * aceitou o convite, quem está inscrito, os Judges e o organizador (ver `seesTournament`).
+   */
+  private: boolean;
+  /** O código do link de convite do torneio privado (null = nunca foi privado). */
+  inviteCode: string | null;
   /** Criado pela cota de apoiador. */
   quota: boolean;
   /**
@@ -90,6 +103,16 @@ export interface Tournament {
   chamber: string | null;
   /** Sala do Tempo: jogadores do evento simulado (humanos + virtuais). */
   chamberSize: number | null;
+  /** Torneio com ingresso: a inscrição e o lobby são só para quem tem ingresso ou está na lista de convidados (ver tickets/store.ts). */
+  ticketed: boolean;
+  /** Loja de ingressos (Shopify) do organizador; null = só a lista de convidados. */
+  ticketStoreId: string | null;
+  /** O produto (todas as variantes) e a variante que valem como ingresso; a variante é a do link de compra. */
+  ticketProductId: string | null;
+  ticketVariantId: string | null;
+  /** Página e nome do produto na loja (para mostrar no torneio). */
+  ticketUrl: string | null;
+  ticketTitle: string | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -140,11 +163,12 @@ export type TournamentInput = Pick<
   | 'checkIn'
   | 'autoStart'
   | 'maxWarnings'
+  | 'disconnectMin'
   | 'toleranceMin'
-  | 'official'
+  | 'clockMin'
   | 'prize'
   | 'sponsorId'
-  | 'priorityUntil'
+  | 'private'
 >;
 
 type TournamentRow = {
@@ -166,7 +190,9 @@ type TournamentRow = {
   check_in: number;
   auto_start: number;
   max_warnings: number | null;
+  disconnect_min: number | null;
   tolerance_min: number;
+  clock_min: number;
   status: TournamentStatus;
   round: number;
   round_at: string | null;
@@ -179,11 +205,18 @@ type TournamentRow = {
   official: number;
   prize: string | null;
   sponsor_id: string | null;
-  priority_until: string | null;
+  private: number;
+  invite_code: string | null;
   quota: number;
   late_entry: string | null;
   chamber: string | null;
   chamber_size: number | null;
+  ticketed: number;
+  ticket_store_id: string | null;
+  ticket_product_id: string | null;
+  ticket_variant_id: string | null;
+  ticket_url: string | null;
+  ticket_title: string | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -208,7 +241,9 @@ const toTournament = (r: TournamentRow): Tournament => ({
   checkIn: Boolean(r.check_in),
   autoStart: Boolean(r.auto_start),
   maxWarnings: r.max_warnings ?? null,
+  disconnectMin: r.disconnect_min ?? null,
   toleranceMin: r.tolerance_min,
+  clockMin: r.clock_min,
   status: r.status,
   round: r.round,
   roundAt: r.round_at,
@@ -221,11 +256,18 @@ const toTournament = (r: TournamentRow): Tournament => ({
   official: Boolean(r.official),
   prize: r.prize,
   sponsorId: r.sponsor_id,
-  priorityUntil: r.priority_until,
+  private: Boolean(r.private),
+  inviteCode: r.invite_code ?? null,
   quota: Boolean(r.quota),
   lateEntry: r.late_entry ?? null,
   chamber: r.chamber ?? null,
   chamberSize: r.chamber_size ?? null,
+  ticketed: Boolean(r.ticketed),
+  ticketStoreId: r.ticket_store_id ?? null,
+  ticketProductId: r.ticket_product_id ?? null,
+  ticketVariantId: r.ticket_variant_id ?? null,
+  ticketUrl: r.ticket_url ?? null,
+  ticketTitle: r.ticket_title ?? null,
   createdAt: r.created_at,
   startedAt: r.started_at,
   finishedAt: r.finished_at,
@@ -250,10 +292,10 @@ export function createTournament(
   const id = `t-${randomBytes(5).toString('hex')}`;
   db.prepare(
     `INSERT INTO tournaments (id, name, description, format, structure, rounds, swiss_best_of, top_cut, bo3_from, bo5_from,
-       max_players, starts_at, check_in, tolerance_min, official, prize, sponsor_id, priority_until, spoilers, auto_start, max_warnings,
-       live_hands, organizer_id, quota, chamber, chamber_size)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, ...inputValues(input), organizerId, quota ? 1 : 0, chamber?.preset ?? null, chamber?.size ?? null);
+       max_players, starts_at, check_in, tolerance_min, prize, sponsor_id, private, spoilers, auto_start, max_warnings,
+       live_hands, disconnect_min, clock_min, organizer_id, quota, chamber, chamber_size, invite_code)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, ...inputValues(input), organizerId, quota ? 1 : 0, chamber?.preset ?? null, chamber?.size ?? null, input.private ? newInviteCode() : null);
   if (quota) db.prepare('INSERT INTO tournament_quota (tournament_id, organizer_id, created_at) VALUES (?, ?, ?)').run(id, organizerId, quota.at);
   return getTournament(db, id)!;
 }
@@ -275,10 +317,12 @@ export function updateTournament(db: DB, id: string, input: TournamentInput) {
   db.prepare(
     `UPDATE tournaments SET name = ?, description = ?, format = ?, structure = ?, rounds = ?, swiss_best_of = ?, top_cut = ?,
        bo3_from = ?, bo5_from = ?, max_players = ?, starts_at = ?, check_in = ?, tolerance_min = ?,
-       official = ?, prize = ?, sponsor_id = ?, priority_until = ?, spoilers = ?, auto_start = ?, max_warnings = ?,
-       live_hands = ?
+       prize = ?, sponsor_id = ?, private = ?, spoilers = ?, auto_start = ?, max_warnings = ?,
+       live_hands = ?, disconnect_min = ?, clock_min = ?
      WHERE id = ?`,
   ).run(...inputValues(input), id);
+  // Virou privado agora: ganha o código do convite (o que já tinha um, de outra vez, fica com ele).
+  if (input.private) db.prepare('UPDATE tournaments SET invite_code = ? WHERE id = ? AND invite_code IS NULL').run(newInviteCode(), id);
 }
 
 const inputValues = (i: TournamentInput) =>
@@ -296,15 +340,35 @@ const inputValues = (i: TournamentInput) =>
     i.startsAt,
     i.checkIn ? 1 : 0,
     i.toleranceMin,
-    i.official ? 1 : 0,
     i.prize,
     i.sponsorId,
-    i.priorityUntil,
+    i.private ? 1 : 0,
     i.spoilers ? 1 : 0,
     i.autoStart ? 1 : 0,
     i.maxWarnings,
     i.liveHands ? 1 : 0,
+    i.disconnectMin,
+    i.clockMin,
   ] as const;
+
+/** O ingresso do torneio (ver tickets/config.ts): exigido ou não, a loja e o produto que valem. */
+export type TicketConfig = Pick<Tournament, 'ticketed' | 'ticketStoreId' | 'ticketProductId' | 'ticketVariantId' | 'ticketUrl' | 'ticketTitle'>;
+
+export const NO_TICKET: TicketConfig = { ticketed: false, ticketStoreId: null, ticketProductId: null, ticketVariantId: null, ticketUrl: null, ticketTitle: null };
+
+export function setTournamentTicket(db: DB, id: string, c: TicketConfig) {
+  dataVersion.bump();
+  db.prepare(
+    'UPDATE tournaments SET ticketed = ?, ticket_store_id = ?, ticket_product_id = ?, ticket_variant_id = ?, ticket_url = ?, ticket_title = ? WHERE id = ?',
+  ).run(c.ticketed ? 1 : 0, c.ticketStoreId, c.ticketProductId, c.ticketVariantId, c.ticketUrl, c.ticketTitle, id);
+}
+
+/**
+ * Quem gerencia o torneio: quem administra o site e o criador, se é Organizador ou se o criou pela cota de
+ * apoiador (mesmo que o plano vença depois, para não deixar o torneio sem dono). A Sala do Tempo é de quem a abriu.
+ */
+export const managesTournament = (t: Pick<Tournament, 'organizerId' | 'quota' | 'chamber'>, u: Pick<User, 'id' | 'role'> | null | undefined): boolean =>
+  Boolean(u && (isAdmin(u.role) || (u.id === t.organizerId && (createsTournaments(u.role) || t.quota || t.chamber !== null))));
 
 export function deleteTournament(db: DB, id: string): boolean {
   dataVersion.bump();
@@ -316,7 +380,10 @@ export function getTournament(db: DB, id: string): Tournament | null {
   return r ? toTournament(r) : null;
 }
 
-/** Torneios para a lista: inscrições abertas e em andamento primeiro; depois os encerrados mais recentes. */
+/**
+ * Torneios para a lista: inscrições abertas e em andamento primeiro; depois os encerrados mais recentes.
+ * Vêm também os privados: quem lista filtra pelo que a conta pode ver (`seesTournament`).
+ */
 export function listTournaments(db: DB, limit = 100): Array<Tournament & { players: number }> {
   const rows = db
     .prepare(
@@ -334,12 +401,13 @@ export function listTournaments(db: DB, limit = 100): Array<Tournament & { playe
  * Torneios encerrados (painel do meta), do mais recente ao mais antigo. `since`: encerrados a partir desta data do SQLite.
  * Só Standard e EGB puros: o Livre e os torneios com spoilers ficam fora do meta, como das estatísticas.
  * A Sala do Tempo (torneio simulado) também fica fora: os resultados das mesas virtuais são sorteados.
+ * Os torneios privados também: só quem tem o convite sabe deles.
  */
 export function listFinished(db: DB, opts: { format?: FormatId; since?: string } = {}): Tournament[] {
   const rows = db
     .prepare(
       `SELECT ${TOURNAMENT_COLS} ${TOURNAMENT_FROM}
-       WHERE t.status = 'finished' AND t.format IN ('standard', 'egb') AND t.spoilers = 0 AND t.chamber IS NULL
+       WHERE t.status = 'finished' AND t.format IN ('standard', 'egb') AND t.spoilers = 0 AND t.chamber IS NULL AND t.private = 0
          AND (? IS NULL OR t.format = ?) AND (? IS NULL OR t.finished_at >= ?)
        ORDER BY t.finished_at DESC, t.rowid DESC`,
     )
@@ -347,15 +415,14 @@ export function listFinished(db: DB, opts: { format?: FormatId; since?: string }
   return rows.map(toTournament);
 }
 
-/** Torneios em andamento e com inscrições abertas (painel do meta): os em andamento primeiro, depois pela hora marcada. */
+/** Torneios públicos em andamento e com inscrições abertas (painel do meta): os em andamento primeiro, depois pela hora marcada. */
 export function listOpen(db: DB, opts: { format?: FormatId; limit: number }): Array<Tournament & { players: number }> {
   const rows = db
     .prepare(
       `SELECT ${TOURNAMENT_COLS}, (SELECT COUNT(*) FROM tournament_players tp WHERE tp.tournament_id = t.id) AS players
        ${TOURNAMENT_FROM}
-       WHERE t.status <> 'finished' AND t.chamber IS NULL AND (? IS NULL OR t.format = ?)
+       WHERE t.status <> 'finished' AND t.chamber IS NULL AND t.private = 0 AND (? IS NULL OR t.format = ?)
        ORDER BY CASE t.status WHEN 'running' THEN 0 ELSE 1 END, t.starts_at IS NULL, t.starts_at, t.created_at
-
        LIMIT ?`,
     )
     .all(opts.format ?? null, opts.format ?? null, opts.limit) as Array<TournamentRow & { players: number }>;
@@ -386,6 +453,75 @@ export function listAutomatic(db: DB): Tournament[] {
   return (
     db.prepare(`SELECT ${TOURNAMENT_COLS} ${TOURNAMENT_FROM} WHERE t.check_in = 1 AND t.status <> 'finished'`).all() as TournamentRow[]
   ).map(toTournament);
+}
+
+// ------------------------------------------------------------------ torneio privado: convite
+
+/** Código do link de convite: 12 caracteres de URL (72 bits), impossível de adivinhar. */
+const newInviteCode = () => randomBytes(9).toString('base64url');
+
+/** Troca o código do convite: o link antigo para de valer (quem já aceitou continua com o acesso). */
+export function regenerateInvite(db: DB, tournamentId: string): string {
+  dataVersion.bump();
+  const code = newInviteCode();
+  db.prepare('UPDATE tournaments SET invite_code = ? WHERE id = ?').run(code, tournamentId);
+  return code;
+}
+
+/** A conta aceitou o convite (abriu o link logada). */
+export function acceptInvite(db: DB, tournamentId: string, userId: string, at: string) {
+  dataVersion.bump();
+  db.prepare('INSERT OR IGNORE INTO tournament_invites (tournament_id, user_id, accepted_at) VALUES (?, ?, ?)').run(tournamentId, userId, at);
+}
+
+export function removeInvite(db: DB, tournamentId: string, userId: string): boolean {
+  dataVersion.bump();
+  return Number(db.prepare('DELETE FROM tournament_invites WHERE tournament_id = ? AND user_id = ?').run(tournamentId, userId).changes) > 0;
+}
+
+export function isInvited(db: DB, tournamentId: string, userId: string): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id = ? AND user_id = ?').get(tournamentId, userId));
+}
+
+/** Ids dos torneios cujo convite a conta aceitou. */
+export function invitedTournaments(db: DB, userId: string): Set<string> {
+  const rows = db.prepare('SELECT tournament_id FROM tournament_invites WHERE user_id = ?').all(userId) as Array<{ tournament_id: string }>;
+  return new Set(rows.map((r) => r.tournament_id));
+}
+
+export interface TournamentInvite {
+  userId: string;
+  /** Nome público (perfil de estatísticas), nunca o da conta Google. */
+  name: string;
+  acceptedAt: string;
+}
+
+/** Quem aceitou o convite, na ordem em que aceitou. */
+export function listInvites(db: DB, tournamentId: string): TournamentInvite[] {
+  const rows = db
+    .prepare(
+      `SELECT i.user_id, p.name, i.accepted_at FROM tournament_invites i LEFT JOIN players p ON p.owner_hash = 'user:' || i.user_id
+       WHERE i.tournament_id = ? ORDER BY i.accepted_at, i.rowid`,
+    )
+    .all(tournamentId) as Array<{ user_id: string; name: string | null; accepted_at: string }>;
+  return rows.map((r) => ({ userId: r.user_id, name: r.name ?? '?', acceptedAt: r.accepted_at }));
+}
+
+/**
+ * A conta vê o torneio? O público, todos (inclusive sem login). O privado, só quem aceitou o convite, quem
+ * está inscrito, os Judges, o organizador e quem administra o site: para os outros, é como se ele não existisse.
+ */
+export function seesTournament(db: DB, t: Pick<Tournament, 'id' | 'organizerId' | 'private'>, user: Pick<User, 'id' | 'role'> | null | undefined): boolean {
+  if (!t.private) return true;
+  if (!user) return false;
+  if (actsAsJudge(db, t, user) || isInvited(db, t.id, user.id)) return true;
+  return Boolean(db.prepare('SELECT 1 FROM tournament_players WHERE tournament_id = ? AND user_id = ?').get(t.id, user.id));
+}
+
+/** O torneio é privado? (Consulta leve, para a porta das rotas `/api/tournaments/:id`.) */
+export function isPrivateTournament(db: DB, tournamentId: string): boolean {
+  const r = db.prepare('SELECT private FROM tournaments WHERE id = ?').get(tournamentId) as { private: number } | undefined;
+  return Boolean(r?.private);
 }
 
 // ------------------------------------------------------------------ inscritos
@@ -447,6 +583,17 @@ export function registerPlayer(db: DB, tournamentId: string, userId: string, nam
 export function unregisterPlayer(db: DB, tournamentId: string, userId: string): boolean {
   dataVersion.bump();
   return Number(db.prepare('DELETE FROM tournament_players WHERE tournament_id = ? AND user_id = ?').run(tournamentId, userId).changes) > 0;
+}
+
+/**
+ * As contas dos inscritos (o e-mail e o nome da conta Google), para a busca do lobby do Judge e do
+ * organizador: a busca é feita no servidor e só os ids saem daqui (ver a rota do lobby).
+ */
+export function playerAccounts(db: DB, tournamentId: string): Array<{ userId: string; email: string | null; name: string | null }> {
+  const rows = db
+    .prepare('SELECT tp.user_id, u.email, u.name FROM tournament_players tp JOIN users u ON u.id = tp.user_id WHERE tp.tournament_id = ?')
+    .all(tournamentId) as Array<{ user_id: string; email: string | null; name: string | null }>;
+  return rows.map((r) => ({ userId: r.user_id, email: r.email, name: r.name }));
 }
 
 export function countPlayers(db: DB, tournamentId: string): number {
@@ -699,23 +846,47 @@ export function markEntered(db: DB, tournamentId: string, id: number, side: 'p1'
   db.prepare(`UPDATE tournament_matches SET ${col} = COALESCE(${col}, ?) WHERE tournament_id = ? AND id = ?`).run(at, tournamentId, id);
 }
 
+/** Derrotas por ausência (W.O.) que tiram o jogador do torneio: na primeira ele só perde a partida. */
+export const NO_SHOW_LIMIT = 2;
+
+/** Derrotas por ausência (W.O.) do jogador no torneio, contando os W.O. duplos. */
+export function noShowCount(db: DB, tournamentId: string, userId: string): number {
+  const r = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM tournament_matches WHERE tournament_id = ? AND reported_by = 'noshow'
+         AND ((p1 = ? AND result IN ('p2', 'none')) OR (p2 = ? AND result IN ('p1', 'none')))`,
+    )
+    .get(tournamentId, userId, userId) as { n: number };
+  return Number(r.n);
+}
+
 /**
- * W.O. por ausência: quem não apareceu perde e sai do torneio. Com os dois ausentes,
- * a partida fica sem vencedor (`none`) e os dois saem.
+ * W.O. por ausência: quem não apareceu perde a partida; na segunda derrota por ausência no torneio
+ * (`NO_SHOW_LIMIT`), sai dele. Com os dois ausentes, a partida fica sem vencedor (`none`) e a derrota
+ * conta para os dois. Devolve quem saiu do torneio agora.
  */
-export function noShow(db: DB, tournamentId: string, m: TournamentMatch, absent: Array<'p1' | 'p2'>) {
-  if (!absent.length || !m.p2) return;
+export function noShow(db: DB, tournamentId: string, m: TournamentMatch, absent: Array<'p1' | 'p2'>): string[] {
+  if (!absent.length || !m.p2) return [];
   dataVersion.bump();
   const result: MatchResult = absent.length === 2 ? 'none' : absent[0] === 'p1' ? 'p2' : 'p1';
-  const wins: [number, number] = result === 'p1' ? [winsNeeded(m.bestOf), 0] : result === 'p2' ? [0, winsNeeded(m.bestOf)] : [0, 0];
+  // Quem vence fica com os jogos que faltavam; o placar do ausente fica como estava (0, no W.O. do relógio).
+  const wins: [number, number] = result === 'p1' ? [winsNeeded(m.bestOf), m.wins[1]] : result === 'p2' ? [m.wins[0], winsNeeded(m.bestOf)] : [0, 0];
+  const removed: string[] = [];
   transaction(db, () => {
-    db.prepare(
-      `UPDATE tournament_matches SET wins1 = ?, wins2 = ?, result = ?, reported_by = 'noshow', room_id = NULL, updated_at = datetime('now')
-       WHERE tournament_id = ? AND id = ? AND result IS NULL`,
-    ).run(wins[0], wins[1], result, tournamentId, m.id);
-    const drop = db.prepare('UPDATE tournament_players SET dropped = 1 WHERE tournament_id = ? AND user_id = ?');
-    for (const side of absent) drop.run(tournamentId, side === 'p1' ? m.p1 : m.p2);
+    const changed = db
+      .prepare(
+        `UPDATE tournament_matches SET wins1 = ?, wins2 = ?, result = ?, reported_by = 'noshow', room_id = NULL, updated_at = datetime('now')
+         WHERE tournament_id = ? AND id = ? AND result IS NULL`,
+      )
+      .run(wins[0], wins[1], result, tournamentId, m.id).changes;
+    if (!Number(changed)) return;
+    const drop = db.prepare('UPDATE tournament_players SET dropped = 1 WHERE tournament_id = ? AND user_id = ? AND dropped = 0');
+    for (const side of absent) {
+      const userId = side === 'p1' ? m.p1 : m.p2!;
+      if (noShowCount(db, tournamentId, userId) >= NO_SHOW_LIMIT && Number(drop.run(tournamentId, userId).changes)) removed.push(userId);
+    }
   });
+  return removed;
 }
 
 export function finishTournament(db: DB, id: string) {
@@ -911,8 +1082,12 @@ export function actsAsJudge(db: DB, t: Pick<Tournament, 'id' | 'organizerId'>, u
 
 // ------------------------------------------------------------------ chamados de Judge
 
-/** O que o jogador relata ao chamar o Judge (um toque, em vez de escrever). */
-export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'other'] as const;
+/**
+ * O que o jogador relata ao chamar o Judge (um toque, em vez de escrever). `disconnect` = o oponente
+ * desconectou e não voltou (o chamado do aviso da mesa). `misclick` ("quero voltar a jogada") não é mais
+ * oferecido desde que o desfazer saiu: fica para os chamados antigos.
+ */
+export const CALL_REASONS = ['effect', 'choice', 'misclick', 'stuck', 'rules', 'conduct', 'disconnect', 'other'] as const;
 export type CallReason = (typeof CALL_REASONS)[number];
 
 /**
@@ -920,8 +1095,12 @@ export type CallReason = (typeof CALL_REASONS)[number];
  * (erro de escolha do jogador), `misclick` = o jogador errou e o Judge voltou a jogada para ele refazer,
  * `app_fixed`/`app_unfixed` = erro do app, com ou sem correção na mesa (os dois abrem o chamado de ajuste
  * da plataforma, `APP_OUTCOMES`), `rules` = dúvida de regra, `conduct` = conduta, `other` = outro (com o relato).
+ * Oponente desconectado: `disconnect_back` = o Judge esperou e a partida seguiu; `disconnect_loss` = o Judge
+ * aplicou a derrota no jogo a quem não voltou (o chamado fecha sozinho com ele). `game_loss` = o Judge aplicou a
+ * derrota no jogo a um jogador por decisão dele (também fecha sozinho, com o motivo na nota); `match_loss` = o
+ * mesmo, na partida inteira.
  */
-export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'other'] as const;
+export const CALL_OUTCOMES = ['no_issue', 'misclick', 'app_fixed', 'app_unfixed', 'rules', 'conduct', 'disconnect_back', 'disconnect_loss', 'game_loss', 'match_loss', 'other'] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 export const APP_OUTCOMES: readonly CallOutcome[] = ['app_fixed', 'app_unfixed'];
 
@@ -1079,7 +1258,16 @@ export function fileFixReports(db: DB, tournamentId: string, matchId: number) {
 
 // ------------------------------------------------------------------ modo manual do Judge (auditoria)
 
-export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action';
+/**
+ * `loss` = derrota no jogo aplicada a um jogador desconectado (`payload`: `{ userId, name }`); `game_loss` = derrota
+ * no jogo por decisão do Judge (`payload`: `{ userId, name, opponent }`, `note`: o motivo, sempre); `undo` só existe
+ * nos registros antigos. `match_loss` = o mesmo, na partida inteira (`payload` também com `wins`, o placar final
+ * da série na ordem p1, p2). `walkover` = derrota por ausência (W.O.) dada à mão a quem não entrou na sala
+ * (`payload`: `{ userId, name, opponent, removed }`; `removed` = saiu do torneio, pela segunda ausência);
+ * `winner` = vencedor da partida definido sem jogo (`payload`: `{ userId, name, winner, wins }`, com `userId` e
+ * `name` de quem perdeu).
+ */
+export type InterventionKind = 'manual_on' | 'manual_off' | 'undo' | 'judge_action' | 'loss' | 'game_loss' | 'match_loss' | 'walkover' | 'winner';
 /** Papel de quem interveio naquele momento (o Judge da lista perde o modo manual quando o torneio termina). */
 export type InterventionRole = 'admin' | 'dev' | 'organizer' | 'judge';
 
@@ -1091,9 +1279,9 @@ export interface TournamentIntervention {
   userId: string;
   role: InterventionRole;
   kind: InterventionKind;
-  /** A correção (ação do motor) ou `{ to }` no desfazer. */
+  /** A correção (ação do motor); `{ to }` no desfazer (que não existe mais: só nos registros antigos). */
   payload: unknown;
-  /** As ações desfeitas. */
+  /** As ações desfeitas (registros antigos). */
   removed: unknown[] | null;
   note: string | null;
   at: string;

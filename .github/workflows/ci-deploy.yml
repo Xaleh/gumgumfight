@@ -74,7 +74,9 @@ jobs:
     # intermitente destes testes não pode segurar o deploy da main.
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Os testes levam de 16 a 24 minutos e a instalação dos navegadores, de 1 a 8 (as bibliotecas do sistema):
+    # com 25 minutos o job era cancelado com os testes passando.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 

@@ -290,7 +290,7 @@ a proposta é 25 minutos por jogador (hoje são 17:30 no 1x1), correndo só nas 
 - **Motor (`packages/engine`):** feito na fase 1 (ver abaixo).
 - **Servidor (`online/room.ts`, `lobby.ts`):** a sala assume 2 lugares (`seats.length !== 2`). Passa a N lugares, com
   relógio, reconexão, abandono que elimina em vez de encerrar, e a gravação para retomar depois de deploy.
-- **Interface:** uma mesa nova (`YonkoBoard`), não uma adaptação de `Board`/`WideBoard`: três oponentes compactos em
+- **Interface:** uma mesa nova (`YonkoBoard`), não uma adaptação de `Board`/`UprightBoard`: três oponentes compactos em
   cima, a sua mesa embaixo, alvos acesos nas três mesas ao atacar. No celular, os oponentes viram abas. `GameScreen.tsx`
   (3.800 linhas) concentra muita lógica de dois lados e é onde mora a maior parte do trabalho de interface.
 - **Replay e espectador:** o formato do replay e o modo espectador passam a aceitar N jogadores.

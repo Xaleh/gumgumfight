@@ -18,6 +18,7 @@ import {
   ReplayCursor,
   type SandboxSpec,
 } from '@gumgum/engine';
+import type { CrewBadge } from '../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CoachEntry, PlayFormat } from '../api';
 import { t } from '../i18n';
@@ -51,6 +52,8 @@ export interface GameSetup {
   notice?: string;
   /** Sandbox de regras: a mesa montada (a partida começa dela, não do `createGame`). */
   sandbox?: SandboxSpec;
+  /** Replay de partida online: o bando de cada lado na época (a mini logo na faixa do nome). */
+  crews?: Array<CrewBadge | null>;
 }
 
 export interface ReplayFile {
@@ -76,8 +79,10 @@ export interface ReplayFile {
    * 13: "set up to N of your DON!! cards as active" pergunta quantos (`option`); nos antigos, o máximo.
    * 14: "look at N … place them at the top or bottom" pergunta topo ou fundo para todas (`option`) e depois a
    *    ordem; nos antigos, a escolha de "quais vão para o fundo" vira "fundo" (todas) ou "topo" (as demais).
+   * 15: "give … up to N rested DON!! cards" a mais de uma carta (Mr.0 & Ms. All Sunday OP18-046) pergunta quanto
+   *    cada carta recebe (`option`); nos antigos, o máximo a cada uma, na ordem do campo.
    */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
   seed: number;
   /** Partidas online: seed de 128 bits. */
   seed128?: number[];
@@ -87,6 +92,8 @@ export interface ReplayFile {
   /** O vencedor do sorteio escolheu quem começa: `firstPlayer` é só informativo. */
   chooseFirst?: boolean;
   names: [string, string];
+  /** Partidas online: o bando de cada lado no fim da partida (a mini logo na faixa do nome). */
+  crews?: Array<CrewBadge | null>;
   deckIds: [string, string];
   actions: Action[];
   /**

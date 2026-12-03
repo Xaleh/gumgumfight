@@ -743,6 +743,15 @@ export function parseCondition(text: string): Condition | null {
   if ((m = t.match(/^there is a Character with (\d+) base power or more$/i))) return { anyCharacterMinBasePower: Number(m[1]) };
   if (/^your opponent's Character has been K\.O\.'d during this turn$/i.test(t)) return { opponentCharacterKOThisTurn: true };
   if ((m = t.match(/^you have (\d+) \{([^}]+)\} type Characters with different card names$/i))) return { distinctTyped: { type: m[2], count: Number(m[1]) } };
+  // "5 Characters with different card names that each have both the {East Blue} and {Straw Hat Crew} types" (EB06-001):
+  // cada Personagem contado precisa ter os dois tipos.
+  if (
+    (m =
+      t.match(/^you have (\d+) Characters with different card names that each have both the \{([^}]+)\} and \{([^}]+)\} types$/i) ??
+      t.match(/^you have (\d+) \{([^}]+)\} and \{([^}]+)\} type Characters with different card names$/i))
+  ) {
+    return { distinctTyped: { type: m[2], alsoType: m[3], count: Number(m[1]) } };
+  }
   if ((m = t.match(/^you have \[([^\]]+)\] and \[([^\]]+)\] Characters with (\d+) base power$/i))) {
     return { haveNamed: [m[1], m[2]], haveNamedBasePower: Number(m[3]) };
   }
@@ -845,7 +854,8 @@ export function parseCondition(text: string): Condition | null {
   if (/^this Character is rested$/i.test(t)) return { selfRested: true };
   if ((m = t.match(/^you have (\d+) or more DON!! cards on your field$/i))) return { minDonOnField: Number(m[1]) };
   if (/^your opponent has more DON!! cards on their field than you$/i.test(t)) return { opponentMoreDon: true };
-  if ((m = t.match(/^your Leader has the \{([^}]+)\} type$/i))) return { leaderHasType: m[1] };
+  // "your Leader has the type {Alabasta}" (ST37-005 Nami, redação do site de spoilers) é a mesma condição.
+  if ((m = t.match(/^your Leader has the \{([^}]+)\} type$/i) ?? t.match(/^your Leader has the type \{([^}]+)\}$/i))) return { leaderHasType: m[1] };
   if ((m = t.match(/^your Leader is \[([^\]]+)\]$/i))) return { leaderName: m[1] };
   if ((m = t.match(/^you have (\d+) or less cards in your hand$/i))) return { handMax: Number(m[1]) };
   if ((m = t.match(/^you have (\d+) or less Life cards$/i))) return { lifeMax: Number(m[1]) };
@@ -1457,6 +1467,17 @@ const CLAUSES: ClauseRule[] = [
       { do: 'basePower', target: 'ownLeader', amount: Number(m[1]), duration: durationOf(m[2]) },
       { do: 'basePower', target: 'self', amount: Number(m[1]), duration: durationOf(m[2]) },
     ],
+  ],
+  [
+    // "set the base power of all your Characters to the same as your opponent's Leader's power during this turn"
+    // (EB06-001, redação do site de spoilers); na das cartas impressas, "all of your Characters' base power becomes
+    // the same as your opponent's Leader's power".
+    new RegExp(`^set the base power of (all (?:of )?your .+?) to the same as (?:the power of )?your opponent's Leader(?:'s power)? ${DUR}$`, 'i'),
+    (m) => withTarget(m[1].replace(/^all your /i, 'all of your '), (target) => ({ do: 'basePower', target, copy: 'opponentLeader', duration: durationOf(m[2]) })),
+  ],
+  [
+    new RegExp(`^(all of your .+?)(?:'s|') base power becomes the same as (?:the power of )?your opponent's Leader(?:'s power)? ${DUR}$`, 'i'),
+    (m) => withTarget(m[1], (target) => ({ do: 'basePower', target, copy: 'opponentLeader', duration: durationOf(m[2]) })),
   ],
   [
     new RegExp(`^(all of your .+?)(?:'s|') base power becomes (\\d+) ${DUR}$`, 'i'),

@@ -1,18 +1,22 @@
-import { useEffect, useState } from 'react';
-import { api, isAdmin, isDev, isTeam, type OnlineSeat, seesHands, type WatchTarget, type YonkoSeatRef } from './api';
+import { type Dispatch, memo, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
+import { api, isAdmin, isDev, isTeam, seesHands } from './api';
 import { audio } from './audio';
 import { useAuth } from './auth';
 import { Admin } from './components/Admin';
-import { Broadcast } from './components/Broadcast';
+import { type NavItem, PageNavContext } from './components/AppShell';
 import { Coverage } from './components/Coverage';
+import { Crews } from './components/Crews';
 import { DeckBuilder } from './components/DeckBuilder';
 import { GameScreen, OnlineGameScreen, WatchGameScreen } from './components/GameScreen';
+import { League } from './components/League';
 import { Learn } from './components/Learn';
 import { DailyChallenge } from './components/DailyChallenge';
-import { DAILY_PARAM } from './game/daily';
 import { Lesson } from './components/Lesson';
 import { Draft } from './components/Draft';
 import { Menu } from './components/Menu';
+import { useQueue } from './components/OnlineMenu';
+import { PushIntroBanner, pushIntroSeen } from './components/PushIntroBanner';
+import { QueueDock, QueueLeaveConfirm, QueueProvider, QueueStopped, type QueueView } from './components/QueueDock';
 import { Sandbox } from './components/Sandbox';
 import { Sealed } from './components/Sealed';
 import { OAuthConsent } from './components/OAuthConsent';
@@ -25,60 +29,16 @@ import { Yonko } from './components/Yonko';
 import { YonkoOnline } from './components/YonkoOnline';
 import { LocalYonkoTable } from './components/YonkoTable';
 import { Watch } from './components/Watch';
-import { type FriendLink, friendLinkFrom } from './friendLink';
-import { DECK_LINK_PARAMS, type DeckLink, parseDeckLink } from './deeplink';
+import { friendLinkFrom } from './friendLink';
 import { isReplayPath } from './embed';
-import { parseSandboxLink, SANDBOX_PARAM } from './game/sandboxLink';
-import { PROFILE_PARAM, parseProfileParam } from './profileLink';
+import { parseCrewParam, parseLeagueParam } from './crewLink';
+import { queuePolicy } from './queueScreens';
+import { holdsBack, isTable, ROOM_PARAM, sameScreen, type Screen, screenFromUrl, screenSearch, TOURNAMENT_PARAM } from './screenRoute';
 import { syncTutorialProgress } from './game/tutorial/progress';
-import type { GameSetup } from './game/useGame';
-import type { YonkoSetup } from './game/useYonkoGame';
-import type { SandboxSpec } from '@gumgum/engine';
-import { usePushSync, useWakeLock } from './pwa';
+import { openedFromPush, usePushSync, useWakeLock } from './pwa';
+import { canTurnScreen, turnScreen } from './screenTurn';
 import { useSettings } from './settings';
-
-type Screen =
-  /** `friendLink`: veio de um link de amigo ou de um aviso de pedido ou convite (Friends.tsx). */
-  | { name: 'menu'; friendLink?: FriendLink }
-  /** `link`: lista vinda de um deep link (`/?deck=`); `linkInvalid`: havia um link, mas sem lista legível. */
-  /** `open`: id de um deck salvo para abrir direto no editor (vindo do seletor de deck). */
-  | { name: 'builder'; link?: DeckLink; linkInvalid?: boolean; open?: string; yonko?: boolean; back?: Screen }
-  | { name: 'coverage' }
-  | { name: 'stats' }
-  /** Perfil público de um jogador (`/?perfil=<id>`); `back`: tela para onde "Voltar" leva. */
-  | { name: 'profile'; id: string; back?: Screen }
-  | { name: 'admin' }
-  | { name: 'team' }
-  | { name: 'watch-list' }
-  /** Tutorial "Aprender a jogar": a lista de lições e uma lição aberta. */
-  | { name: 'learn' }
-  | { name: 'lesson'; id: string }
-  /** Sandbox de regras: o editor da mesa (`spec`: a do link ou a que voltou da mesa; `linkInvalid`: link ilegível). */
-  | { name: 'sandbox'; spec?: SandboxSpec; linkInvalid?: boolean; from?: 'learn' }
-  /** Desafio do dia (`/?desafio` abre direto). */
-  | { name: 'daily' }
-  /**
-   * `tournament`: veio da página de um torneio (e volta para ela; `lobby`: para o lobby dele);
-   * `home`: veio do "Ao vivo agora" do menu.
-   */
-  | { name: 'watch'; target: WatchTarget; tournament?: string; lobby?: boolean; home?: boolean }
-  /** `lobby`: abre direto o lobby do torneio (chamado de Judge na notificação). */
-  | { name: 'tournaments'; id?: string; lobby?: boolean }
-  /** `back`: tela para onde "Voltar" leva (replay aberto da página de um torneio ou da administração). */
-  | { name: 'game'; setup: GameSetup; key: number; back?: Screen }
-  /** `sealed`: sala de Selado aberta pela tela do Selado (e volta para o deck dele). */
-  | { name: 'online'; seat: OnlineSeat; tournament?: string; lobby?: boolean; sealed?: string }
-  /** Selado (Pré-release): abrir boosters, montar o deck de 40 e jogar. `pool`: abre direto esse deck. */
-  | { name: 'sealed'; pool?: string; hub?: 'sealed' | 'draft' }
-  /** Pod de Draft: sala de espera, escolhas e, no fim, a ida para a montagem do deck (tela do Selado). */
-  | { name: 'draft'; pod: string }
-  /**
-   * Yonko: a entrada (`again`: volta de uma mesa local com o mesmo deck; `code`: convite para uma mesa online),
-   * a mesa local contra bots e a mesa online (sala de espera e partida).
-   */
-  | { name: 'yonko'; again?: YonkoSetup; code?: string }
-  | { name: 'yonko-online'; seat: YonkoSeatRef }
-  | { name: 'yonko-game'; setup: YonkoSetup; key: number };
+import { useT } from './i18n';
 
 /** Partida online aberta nesta aba: ao recarregar a página, volta direto para ela. */
 const OPEN_MATCH = 'gumgum.openMatch';
@@ -103,27 +63,210 @@ function savedScreen(): Screen {
   return { name: 'menu' };
 }
 
-/** Parâmetros dos endereços abertos pelas notificações: a partida online e a página do torneio. */
-const ROOM_PARAM = 'partida';
-const TOURNAMENT_PARAM = 'torneio';
-/** Tela de transmissão (fonte do OBS): `/?transmissao=<chave do streamer>`. */
-const BROADCAST_PARAM = 'transmissao';
+/**
+ * A tela ao abrir a página: a do endereço (link, notificação, recarregar), senão a partida online
+ * que estava aberta nesta aba. Os links de amigo abrem a home com o pedido (`friendLinkFrom`).
+ */
+function initialScreen(): Screen {
+  const url = new URL(location.href);
+  const friendLink = friendLinkFrom(url);
+  if (friendLink) return { name: 'menu', friendLink };
+  return screenFromUrl(url) ?? savedScreen();
+}
+
+/** O endereço da tela (o caminho fica; a busca é a da tela). */
+const screenHref = (s: Screen) => `${location.pathname}${screenSearch(s)}`;
+
+/** Marca das entradas do histórico deste app: a posição delas na pilha. */
+const navIndex = (state: unknown): number | null => {
+  const i = (state as { gg?: unknown } | null)?.gg;
+  return typeof i === 'number' && Number.isInteger(i) && i >= 0 ? i : null;
+};
 
 /** Tela de consentimento do OAuth dos apps parceiros (o servidor responde o index.html neste caminho). */
 const OAUTH_PATH = '/oauth/authorize';
 
 export function App() {
-  const [broadcastKey] = useState(() => new URL(location.href).searchParams.get(BROADCAST_PARAM));
   const [oauthQuery] = useState(() => (location.pathname === OAUTH_PATH ? location.search.replace(/^\?/, '') : null));
   const [replayPage] = useState(() => isReplayPath(location.pathname));
   if (oauthQuery !== null) return <OAuthConsent query={oauthQuery} />;
   // Replay embutido em apps parceiros (`/replay/<id>?t=`): só a mesa, em modo replay.
   if (replayPage) return <ReplayEmbed />;
-  return broadcastKey ? <Broadcast broadcastKey={broadcastKey} /> : <MainApp />;
+  return <MainApp />;
 }
 
+/** Partida encontrada com o jogador em outra tela (ou outra aba): um toque e, no celular, uma vibração. */
+function announceMatch() {
+  audio.play('turn');
+  try {
+    navigator.vibrate?.([120, 60, 120]);
+  } catch {
+    /* aparelho sem vibração */
+  }
+}
+
+/**
+ * A raiz do app: a tela aberta e a busca por oponente, que acompanha o jogador pelas telas de navegar
+ * (`queueScreens.ts`). Abrir, com a fila aberta, uma tela onde se joga ou se edita algo pede confirmação.
+ */
 function MainApp() {
-  const [screen, setScreen] = useState<Screen>(savedScreen);
+  const [screen, setScreenNow] = useState<Screen>(initialScreen);
+  const [queueError, setQueueError] = useState<unknown>(null);
+  const [queueView, setQueueView] = useState<QueueView>('wait');
+  /** Tela pedida com a fila aberta e que tira o jogador dela: espera o "Sair da fila e abrir". */
+  const [pending, setPending] = useState<Screen | null>(null);
+  const { queue, enqueue, cancel } = useQueue((seat) => {
+    announceMatch();
+    setPending(null);
+    setScreenNow({ name: 'online', seat });
+  }, setQueueError);
+
+  // `setScreen` não muda entre renders (as telas não redesenham a cada consulta à fila): lê o estado por refs.
+  const live = useRef({ screen, queued: Boolean(queue), cancel });
+  live.current = { screen, queued: Boolean(queue), cancel };
+  const setScreen = useCallback<Dispatch<SetStateAction<Screen>>>((action) => {
+    const { screen: from, queued, cancel: leaveQueue } = live.current;
+    const next = typeof action === 'function' ? action(from) : action;
+    if (next === from) return;
+    if (queued) {
+      const policy = queuePolicy(next.name, next.name === 'game' && next.setup.mode === 'replay');
+      if (policy === 'ask') return setPending(next);
+      if (policy === 'leave') leaveQueue();
+    }
+    setScreenNow(next);
+  }, []);
+  // A busca acabou (partida, cancelamento ou recusa) com a pergunta aberta: não há mais do que sair.
+  useEffect(() => {
+    if (!queue) setPending(null);
+  }, [queue]);
+
+  /**
+   * Histórico do navegador: cada tela de navegar ganha uma entrada (com o endereço dela), e o Voltar do
+   * navegador volta de tela em vez de sair do site. As telas guardadas aqui valem só nesta página; uma
+   * entrada de antes de recarregar volta pelo endereço (`screenFromUrl`).
+   * - Ir para a tela da entrada anterior (o "Voltar" da própria tela) é o Voltar do histórico.
+   * - Sair de uma mesa troca a entrada dela (não se volta para uma partida que acabou).
+   * - Numa mesa em que se joga, o Voltar do navegador não faz nada: sai-se pelos botões da mesa.
+   */
+  const nav = useRef({ idx: 0, entries: [] as (Screen | undefined)[], synced: null as Screen | null, fromPop: false, ignorePops: 0 });
+  useEffect(() => {
+    const n = nav.current;
+    if (n.synced === null) {
+      n.idx = navIndex(history.state) ?? 0;
+      n.entries[n.idx] = screen;
+      n.synced = screen;
+      history.replaceState({ gg: n.idx }, '', screenHref(screen));
+      return;
+    }
+    if (n.synced === screen) return;
+    const from = n.synced;
+    n.synced = screen;
+    if (n.fromPop) {
+      n.fromPop = false;
+      n.entries[n.idx] = screen;
+      history.replaceState({ gg: n.idx }, '', screenHref(screen));
+      return;
+    }
+    const prev = n.entries[n.idx - 1];
+    if (n.idx > 0 && prev && sameScreen(prev, screen)) {
+      n.idx -= 1;
+      n.entries[n.idx] = screen;
+      n.ignorePops += 1;
+      history.back();
+    } else if (isTable(from) || (from.name === 'league' && screen.name === 'league')) {
+      n.entries[n.idx] = screen;
+      history.replaceState({ gg: n.idx }, '', screenHref(screen));
+    } else {
+      n.idx += 1;
+      n.entries.length = n.idx;
+      n.entries[n.idx] = screen;
+      history.pushState({ gg: n.idx }, '', screenHref(screen));
+    }
+  }, [screen]);
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const n = nav.current;
+      const to = navIndex(e.state);
+      if (n.ignorePops > 0) {
+        n.ignorePops -= 1;
+        if (to !== null) n.idx = to;
+        return;
+      }
+      const { screen: current, queued } = live.current;
+      /** Fica onde estava: devolve o histórico para a entrada da tela aberta. */
+      const stay = () => {
+        if (to === null || to === n.idx) return history.replaceState({ gg: n.idx }, '', screenHref(current));
+        n.ignorePops += 1;
+        history.go(n.idx - to);
+      };
+      if (holdsBack(current)) return stay();
+      const known = to === null ? undefined : n.entries[to];
+      // Uma mesa que ficou para trás (ou à frente) no histórico: não abre de novo; a entrada vira a tela aberta.
+      if (known && isTable(known)) {
+        n.idx = to!;
+        n.entries[n.idx] = current;
+        return history.replaceState({ gg: n.idx }, '', screenHref(current));
+      }
+      // A home volta sem o pedido do link de amigo (ele já foi atendido).
+      const found = known ?? screenFromUrl(new URL(location.href));
+      const target: Screen = found && found.name !== 'menu' ? found : { name: 'menu' };
+      if (to !== null && sameScreen(target, current)) {
+        n.idx = to;
+        n.entries[to] = current;
+        return;
+      }
+      // Com a fila aberta, a tela que pede para sair dela pergunta antes; a resposta abre a tela como um clique.
+      if (queued && queuePolicy(target.name, target.name === 'game' && target.setup.mode === 'replay') === 'ask') {
+        stay();
+        return setPending(target);
+      }
+      n.idx = to ?? n.idx;
+      n.fromPop = true;
+      setScreen(target);
+    };
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
+
+  return (
+    <QueueProvider
+      value={{
+        queue,
+        view: queueView,
+        setView: setQueueView,
+        enqueue: async (...args) => {
+          setQueueError(null);
+          // Toda busca nova abre na janela.
+          setQueueView('wait');
+          await enqueue(...args);
+        },
+        cancel,
+        error: queueError,
+        clearError: () => setQueueError(null),
+      }}
+    >
+      <Pages screen={screen} setScreen={setScreen} />
+      {queue && <QueueDock queue={queue} screen={screen.name} onCancel={cancel} />}
+      {/* Na tela inicial o erro aparece junto dos modos (`Menu`). */}
+      {!queue && queueError !== null && screen.name !== 'menu' && (
+        <QueueStopped reason={queueError instanceof Error ? queueError.message : String(queueError)} onClose={() => setQueueError(null)} />
+      )}
+      {queue && pending && (
+        <QueueLeaveConfirm
+          onStay={() => setPending(null)}
+          onLeave={() => {
+            cancel();
+            setScreenNow(pending);
+            setPending(null);
+          }}
+        />
+      )}
+    </QueueProvider>
+  );
+}
+
+/** As telas. `memo`: a fila consulta o servidor a cada 1,5 s, e isso não deve redesenhar a tela aberta. */
+const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setScreen: Dispatch<SetStateAction<Screen>> }) {
   useEffect(() => {
     try {
       if (screen.name === 'online' || screen.name === 'watch' || screen.name === 'yonko-online') sessionStorage.setItem(OPEN_MATCH, JSON.stringify(screen));
@@ -139,6 +282,7 @@ function MainApp() {
     if (!inMatch) audio.music('menu');
   }, [inMatch]);
   const settings = useSettings();
+  const t = useT();
   const user = useAuth().user;
   const role = user?.role;
   // Progresso do tutorial: junta navegador e servidor ao abrir e quando a conta muda.
@@ -150,10 +294,14 @@ function MainApp() {
   usePushSync({
     serverKey: settings.pushKey,
     enabled: settings.notify,
-    prefs: { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, friends: settings.notifyFriends },
+    prefs: { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, friends: settings.notifyFriends, league: settings.notifyLeague },
     userId: user?.id ?? null,
+    // O pedido de permissão do navegador não aparece no meio de uma partida.
+    canAsk: !inMatch,
     onRevoked: () => settings.update({ notify: false }),
   });
+  /** Primeira vez que a pessoa chega por uma notificação: a faixa que leva à escolha dos avisos (fora das mesas). */
+  const [pushIntro, setPushIntro] = useState(() => openedFromPush(location.href) && !pushIntroSeen());
 
   // Toque numa notificação: abre a partida online (se ainda estiver aberta) ou a página do
   // torneio. Com o app fechado, o endereço chega na URL; com ele aberto, numa mensagem do service worker.
@@ -175,268 +323,309 @@ function MainApp() {
       // (no meio de uma partida online ou de uma mesa do Yonko, fica nela).
       const friendLink = friendLinkFrom(url);
       if (friendLink) setScreen((s) => (s.name === 'online' || s.name === 'yonko-online' ? s : { name: 'menu', friendLink }));
+      // Avisos da liga (`/?liga=<id>`) e o convite para um bando (`/?bando=CÓDIGO`); no meio de uma partida, fica nela.
+      const league = parseLeagueParam(url.searchParams);
+      if (league) setScreen((s) => (s.name === 'online' || s.name === 'yonko-online' ? s : { name: 'league', ...league }));
+      const crew = parseCrewParam(url.searchParams);
+      if (crew) setScreen((s) => (s.name === 'online' || s.name === 'yonko-online' ? s : { name: 'crews', link: crew }));
     };
-    const here = new URL(location.href);
-    if (here.searchParams.has(ROOM_PARAM) || here.searchParams.has(TOURNAMENT_PARAM) || friendLinkFrom(new URL(here.href))) {
-      open(here.href);
-      friendLinkFrom(here);
-      here.searchParams.delete(ROOM_PARAM);
-      here.searchParams.delete(TOURNAMENT_PARAM);
-      here.searchParams.delete('lobby');
-      history.replaceState(null, '', here.toString());
-    }
-    // Convite para uma mesa do Yonko (`/?yonko=CODE`): abre a entrada do Yonko com o código preenchido.
-    const yonkoCode = here.searchParams.get('yonko');
-    if (yonkoCode) {
-      setScreen({ name: 'yonko', code: yonkoCode.slice(0, 6).toUpperCase() });
-      here.searchParams.delete('yonko');
-      history.replaceState(null, '', here.toString());
-    }
-    // Desafio do dia (`/?desafio`, o link do resultado compartilhado).
-    if (here.searchParams.has(DAILY_PARAM)) {
-      setScreen({ name: 'daily' });
-      here.searchParams.delete(DAILY_PARAM);
-      history.replaceState(null, '', here.toString());
-    }
-    // Perfil público (`/?perfil=<id>`): abre a página do jogador.
-    if (here.searchParams.has(PROFILE_PARAM)) {
-      const profile = parseProfileParam(here.searchParams);
-      if (profile) setScreen({ name: 'profile', id: profile });
-      here.searchParams.delete(PROFILE_PARAM);
-      history.replaceState(null, '', here.toString());
-    }
-    // Deep link do construtor (`/?deck=<lista>&name=&format=`): abre o construtor preenchido, sem salvar nada.
-    if (here.searchParams.has('deck')) {
-      const { link, invalid } = parseDeckLink(here.searchParams);
-      setScreen({ name: 'builder', ...(link ? { link } : {}), ...(invalid ? { linkInvalid: true } : {}) });
-      for (const p of DECK_LINK_PARAMS) here.searchParams.delete(p);
-      history.replaceState(null, '', here.toString());
-    }
-    // Link do Sandbox de regras (`/?sandbox=<mesa>`): abre o editor com a mesa, sem jogar nada sozinho.
-    if (here.searchParams.has(SANDBOX_PARAM)) {
-      const { spec, invalid } = parseSandboxLink(here.searchParams);
-      setScreen({ name: 'sandbox', ...(spec ? { spec } : {}), ...(invalid ? { linkInvalid: true } : {}) });
-      here.searchParams.delete(SANDBOX_PARAM);
-      history.replaceState(null, '', here.toString());
-    }
+    // As outras telas do endereço já abriram (`initialScreen`); a partida precisa do assento, que vem do servidor.
+    if (new URL(location.href).searchParams.has(ROOM_PARAM)) open(location.href);
     const onMessage = (e: MessageEvent) => {
-      if (e.data?.type === 'gumgum:open' && typeof e.data.url === 'string') open(e.data.url);
+      if (e.data?.type !== 'gumgum:open' || typeof e.data.url !== 'string') return;
+      open(e.data.url);
+      if (openedFromPush(e.data.url) && !pushIntroSeen()) setPushIntro(true);
     };
     navigator.serviceWorker?.addEventListener('message', onMessage);
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
   }, []);
   const dev = isDev(role);
-  if (screen.name === 'builder') {
+  const shown = useRef(screen);
+  shown.current = screen;
+  /**
+   * Entrar numa seção a partir do menu (`dir` 1) e voltar dela (−1): a tela vira como página (screenTurn.ts).
+   * Só com as animações completas; com as suaves e as desligadas a tela troca na hora, como as outras.
+   */
+  const flip = (dir: 1 | -1, next: Screen) => {
+    if (settings.animations !== 'full' || !canTurnScreen()) return setScreen(next);
+    // Com a fila aberta, abrir certas telas só pergunta antes (a tela não troca): aí não há o que virar.
+    const from = shown.current;
+    turnScreen(dir, () => setScreen(next), () => shown.current !== from);
+  };
+  /** O ☰ das páginas (PageMenu): as seções da barra do topo, com a tela aberta marcada. */
+  const pageNav: { nav: NavItem[]; extra: NavItem[] } = {
+    nav: [
+      { key: 'play', label: t('menu.navPlay'), icon: 'swords', onClick: () => flip(-1, { name: 'menu' }) },
+      { key: 'builder', label: t('menu.navMyDecks'), icon: 'deck', current: screen.name === 'builder', onClick: () => setScreen({ name: 'builder' }) },
+      { key: 'watch', label: t('menu.navWatch'), icon: 'eye', current: screen.name === 'watch-list', onClick: () => setScreen({ name: 'watch-list' }) },
+      { key: 'stats', label: t('menu.navStats'), icon: 'chart', current: screen.name === 'stats', onClick: () => setScreen({ name: 'stats' }) },
+      { key: 'learn', label: t('menu.navLearn'), icon: 'learn', current: screen.name === 'learn', onClick: () => setScreen({ name: 'learn' }) },
+      { key: 'daily', label: t('daily.nav'), icon: 'star', onClick: () => setScreen({ name: 'daily' }) },
+      { key: 'tournaments', label: t('menu.navTournaments'), icon: 'crown', current: screen.name === 'tournaments', onClick: () => setScreen({ name: 'tournaments' }) },
+      { key: 'league', label: t('league.nav'), icon: 'trophy', current: screen.name === 'league', onClick: () => setScreen({ name: 'league' }) },
+      { key: 'crews', label: t('crew.nav'), icon: 'flag', current: screen.name === 'crews', onClick: () => setScreen({ name: 'crews' }) },
+      // A folha de amigos mora na tela inicial: abre lá.
+      { key: 'friends', label: t('friends.nav'), icon: 'user', onClick: () => setScreen({ name: 'menu', friendLink: { open: true, at: Date.now() } }) },
+    ],
+    extra: [
+      { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: () => setScreen({ name: 'sandbox' }) },
+      ...(isAdmin(role) ? [{ key: 'admin', label: t('menu.navAdmin'), icon: 'shield' as const, onClick: () => setScreen({ name: 'admin' }) }] : []),
+      ...(isTeam(user) ? [{ key: 'teambot', label: t('menu.navTeamBot'), icon: 'bot' as const, onClick: () => setScreen({ name: 'team' }) }] : []),
+      ...(dev ? [{ key: 'coverage', label: t('menu.navCoverage'), icon: 'check' as const, onClick: () => setScreen({ name: 'coverage' }) }] : []),
+    ],
+  };
+  const view = () => {
+    if (screen.name === 'builder') {
+      return (
+        <DeckBuilder
+          onExit={() => (screen.back ? setScreen(screen.back) : flip(-1, { name: 'menu' }))}
+          link={screen.link}
+          linkInvalid={screen.linkInvalid}
+          openId={screen.open}
+          startYonko={screen.yonko}
+          tour={screen.tour}
+        />
+      );
+    }
+    if (screen.name === 'daily') return <DailyChallenge onExit={() => setScreen({ name: 'menu' })} />;
+    if (screen.name === 'learn') {
+      return (
+        <Learn
+          onExit={() => flip(-1, { name: 'menu' })}
+          onLesson={(id) => setScreen({ name: 'lesson', id })}
+          onSandbox={() => setScreen({ name: 'sandbox', from: 'learn' })}
+        />
+      );
+    }
+    if (screen.name === 'sandbox') {
+      const back: Screen = screen.from === 'learn' ? { name: 'learn' } : { name: 'menu' };
+      return (
+        <Sandbox
+          initial={screen.spec}
+          linkInvalid={screen.linkInvalid}
+          onExit={() => setScreen(back)}
+          onPlay={(setup, spec) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sandbox', spec, from: screen.from } })}
+        />
+      );
+    }
+    if (screen.name === 'lesson') {
+      return (
+        <Lesson
+          key={screen.id}
+          id={screen.id}
+          onHub={() => setScreen({ name: 'learn' })}
+          onLesson={(id) => setScreen({ name: 'lesson', id })}
+          onBuildDecks={() => setScreen({ name: 'builder' })}
+        />
+      );
+    }
+    if (screen.name === 'coverage' && dev) return <Coverage onExit={() => setScreen({ name: 'menu' })} />;
+    if (screen.name === 'stats') {
+      return (
+        <Stats
+          onExit={() => flip(-1, { name: 'menu' })}
+          onOpenDeck={(link) => setScreen({ name: 'builder', link })}
+          onProfile={(id) => setScreen({ name: 'profile', id, back: { name: 'stats' } })}
+        />
+      );
+    }
+    if (screen.name === 'profile') {
+      return (
+        <PublicProfile
+          key={screen.id}
+          id={screen.id}
+          onExit={() => setScreen(screen.back ?? { name: 'menu' })}
+          onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: screen })}
+          onOpenDeck={(link) => setScreen({ name: 'builder', link, back: screen })}
+          onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
+          onLeague={(id) => setScreen({ name: 'league', id })}
+        />
+      );
+    }
+    if (screen.name === 'league') {
+      return (
+        <League
+          initialId={screen.id}
+          onSelect={(id) => setScreen({ name: 'league', id })}
+          onExit={() => flip(-1, { name: 'menu' })}
+          onCrew={(id) => setScreen({ name: 'crews', link: { id }, back: screen })}
+          onCrews={() => setScreen({ name: 'crews', back: screen })}
+          onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
+          onTournament={(id) => setScreen({ name: 'tournaments', id })}
+        />
+      );
+    }
+    if (screen.name === 'crews') {
+      return (
+        <Crews
+          link={screen.link}
+          onOpen={(link) => setScreen({ name: 'crews', ...(link ? { link } : {}), ...(screen.back ? { back: screen.back } : {}) })}
+          onExit={() => (screen.back ? setScreen(screen.back) : flip(-1, { name: 'menu' }))}
+          onProfile={(id) => setScreen({ name: 'profile', id, back: screen })}
+          onLeague={(id) => setScreen({ name: 'league', ...(id ? { id } : {}) })}
+        />
+      );
+    }
+    if (screen.name === 'admin' && isAdmin(role)) {
+      return (
+        <Admin
+          onExit={() => setScreen({ name: 'menu' })}
+          onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'admin' } })}
+        />
+      );
+    }
+    if (screen.name === 'team' && isTeam(user)) {
+      return (
+        <TeamBot
+          admin={isAdmin(role)}
+          onExit={() => setScreen({ name: 'menu' })}
+          onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team' } })}
+        />
+      );
+    }
+    if (screen.name === 'tournaments') {
+      return (
+        <Tournaments
+          key={screen.lobby ? `lobby:${screen.id}` : 'tournaments'}
+          initialId={screen.id}
+          initialLobby={screen.lobby}
+          initialInvite={screen.invite}
+          onOpen={(id) => setScreen({ name: 'tournaments', ...(id ? { id } : {}) })}
+          onExit={() => flip(-1, { name: 'menu' })}
+          onPlay={(seat, tournament, lobby) => setScreen({ name: 'online', seat, tournament, ...(lobby ? { lobby } : {}) })}
+          onWatch={(target, tournament, lobby) => setScreen({ name: 'watch', target, tournament, ...(lobby ? { lobby } : {}) })}
+          onReplay={(setup, tournament) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'tournaments', id: tournament } })}
+          onLeague={(id) => setScreen({ name: 'league', id })}
+          onBuildDeck={(tour, open) => setScreen({ name: 'builder', tour, ...(open ? { open } : {}), back: { name: 'tournaments', id: tour.id } })}
+        />
+      );
+    }
+    if (screen.name === 'watch-list') {
+      return <Watch onExit={() => setScreen({ name: 'menu' })} onWatch={(target) => setScreen({ name: 'watch', target })} />;
+    }
+    if (screen.name === 'watch') {
+      return (
+        <WatchGameScreen
+          key={screen.target.roomId}
+          target={screen.target}
+          canHands={seesHands(role)}
+          exitTo={screen.tournament ? 'tournament' : screen.home ? 'menu' : 'back'}
+          onExit={() =>
+            setScreen(
+              screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.home ? { name: 'menu' } : { name: 'watch-list' },
+            )
+          }
+          onSwitch={(target) => setScreen({ ...screen, target })}
+        />
+      );
+    }
+    if (screen.name === 'online') {
+      return (
+        <OnlineGameScreen
+          key={screen.seat.roomId}
+          seat={screen.seat}
+          onExit={() =>
+            setScreen(
+              screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.sealed ? { name: 'sealed', pool: screen.sealed } : { name: 'menu' },
+            )
+          }
+          onSwitch={(seat) => setScreen({ ...screen, seat })}
+        />
+      );
+    }
+    if (screen.name === 'sealed') {
+      return (
+        <Sealed
+          key={screen.pool ?? `hub-${screen.hub ?? 'sealed'}`}
+          openId={screen.pool}
+          hub={screen.hub}
+          onExit={() => setScreen({ name: 'menu' })}
+          onStart={(setup, pool) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sealed', pool } })}
+          onOnline={(seat, pool) => setScreen({ name: 'online', seat, sealed: pool })}
+          onDraft={(pod) => setScreen({ name: 'draft', pod })}
+        />
+      );
+    }
+    if (screen.name === 'draft') {
+      return <Draft key={screen.pod} podId={screen.pod} onExit={() => setScreen({ name: 'sealed', hub: 'draft' })} onBuild={(pool) => setScreen({ name: 'sealed', pool })} />;
+    }
+    if (screen.name === 'yonko') {
+      return (
+        <Yonko
+          again={screen.again}
+          code={screen.code}
+          onOnline={(seat) => setScreen({ name: 'yonko-online', seat })}
+          onExit={() => setScreen({ name: 'menu' })}
+          onBuildDecks={() => setScreen({ name: 'builder', yonko: true, back: { name: 'yonko' } })}
+          onStart={(setup) => setScreen({ name: 'yonko-game', setup, key: Date.now() })}
+        />
+      );
+    }
+    if (screen.name === 'yonko-online') {
+      return (
+        <YonkoOnline
+          key={screen.seat.id}
+          seat={screen.seat}
+          onExit={() => setScreen({ name: 'yonko' })}
+          onBuildDecks={() => setScreen({ name: 'builder', yonko: true, back: { name: 'yonko-online', seat: screen.seat } })}
+        />
+      );
+    }
+    if (screen.name === 'yonko-game') {
+      const { setup } = screen;
+      return <LocalYonkoTable key={screen.key} setup={setup} onExit={() => setScreen({ name: 'yonko' })} onRematch={() => setScreen({ name: 'yonko', again: setup })} />;
+    }
+    if (screen.name === 'game') {
+      const { setup } = screen;
+      return (
+        <GameScreen
+          key={screen.key}
+          setup={setup}
+          onExit={() => setScreen(screen.back ?? { name: 'menu' })}
+          onRematch={
+            setup.mode === 'replay'
+              ? undefined
+              : (next) =>
+                  setScreen({
+                    name: 'game',
+                    key: Date.now(),
+                    setup: next ?? { ...setup, notice: undefined, config: { ...setup.config, seed: Math.floor(Math.random() * 1_000_000) } },
+                  })
+          }
+        />
+      );
+    }
     return (
-      <DeckBuilder
-        onExit={() => setScreen(screen.back ?? { name: 'menu' })}
-        link={screen.link}
-        linkInvalid={screen.linkInvalid}
-        openId={screen.open}
-        startYonko={screen.yonko}
+      <Menu
+        onStart={(setup) => setScreen({ name: 'game', setup, key: Date.now() })}
+        onBuildDecks={(id) => flip(1, { name: 'builder', ...(id ? { open: id } : {}) })}
+        onLearn={() => flip(1, { name: 'learn' })}
+        onSandbox={() => setScreen({ name: 'sandbox' })}
+        onDaily={() => setScreen({ name: 'daily' })}
+        onCoverage={dev ? () => setScreen({ name: 'coverage' }) : undefined}
+        onStats={() => flip(1, { name: 'stats' })}
+        onOnline={(seat) => setScreen({ name: 'online', seat })}
+        onWatch={() => setScreen({ name: 'watch-list' })}
+        onWatchRoom={(target) => setScreen({ name: 'watch', target, home: true })}
+        onTournaments={(id) => flip(1, { name: 'tournaments', id })}
+        onLeague={(id) => flip(1, { name: 'league', ...(id ? { id } : {}) })}
+        onCrews={() => flip(1, { name: 'crews' })}
+        onTournamentMatch={(seat, tournament) => setScreen({ name: 'online', seat, tournament })}
+        onAdmin={isAdmin(role) ? () => setScreen({ name: 'admin' }) : undefined}
+        onTeamBot={isTeam(user) ? () => setScreen({ name: 'team' }) : undefined}
+        onSealed={() => setScreen({ name: 'sealed', hub: 'sealed' })}
+        onDraft={() => setScreen({ name: 'sealed', hub: 'draft' })}
+        onYonko={(code) => setScreen({ name: 'yonko', ...(code ? { code } : {}) })}
+        onYonkoOnline={(seat) => setScreen({ name: 'yonko-online', seat })}
+        dev={dev}
+        friendLink={screen.name === 'menu' ? screen.friendLink : undefined}
       />
     );
-  }
-  if (screen.name === 'daily') return <DailyChallenge onExit={() => setScreen({ name: 'menu' })} />;
-  if (screen.name === 'learn') {
-    return (
-      <Learn
-        onExit={() => setScreen({ name: 'menu' })}
-        onLesson={(id) => setScreen({ name: 'lesson', id })}
-        onSandbox={() => setScreen({ name: 'sandbox', from: 'learn' })}
-      />
-    );
-  }
-  if (screen.name === 'sandbox') {
-    const back: Screen = screen.from === 'learn' ? { name: 'learn' } : { name: 'menu' };
-    return (
-      <Sandbox
-        initial={screen.spec}
-        linkInvalid={screen.linkInvalid}
-        onExit={() => setScreen(back)}
-        onPlay={(setup, spec) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sandbox', spec, from: screen.from } })}
-      />
-    );
-  }
-  if (screen.name === 'lesson') {
-    return (
-      <Lesson
-        key={screen.id}
-        id={screen.id}
-        onHub={() => setScreen({ name: 'learn' })}
-        onLesson={(id) => setScreen({ name: 'lesson', id })}
-        onBuildDecks={() => setScreen({ name: 'builder' })}
-      />
-    );
-  }
-  if (screen.name === 'coverage' && dev) return <Coverage onExit={() => setScreen({ name: 'menu' })} />;
-  if (screen.name === 'stats') {
-    return (
-      <Stats
-        onExit={() => setScreen({ name: 'menu' })}
-        onOpenDeck={(link) => setScreen({ name: 'builder', link })}
-        onProfile={(id) => setScreen({ name: 'profile', id, back: { name: 'stats' } })}
-      />
-    );
-  }
-  if (screen.name === 'profile') {
-    return (
-      <PublicProfile
-        key={screen.id}
-        id={screen.id}
-        onExit={() => setScreen(screen.back ?? { name: 'menu' })}
-        onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: screen })}
-        onOpenDeck={(link) => setScreen({ name: 'builder', link, back: screen })}
-      />
-    );
-  }
-  if (screen.name === 'admin' && isAdmin(role)) {
-    return (
-      <Admin
-        onExit={() => setScreen({ name: 'menu' })}
-        onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'admin' } })}
-      />
-    );
-  }
-  if (screen.name === 'team' && isTeam(user)) {
-    return (
-      <TeamBot
-        admin={isAdmin(role)}
-        onExit={() => setScreen({ name: 'menu' })}
-        onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team' } })}
-      />
-    );
-  }
-  if (screen.name === 'tournaments') {
-    return (
-      <Tournaments
-        key={`${screen.id ?? ''}:${screen.lobby ? 'lobby' : ''}`}
-        initialId={screen.id}
-        initialLobby={screen.lobby}
-        onExit={() => setScreen({ name: 'menu' })}
-        onPlay={(seat, tournament, lobby) => setScreen({ name: 'online', seat, tournament, ...(lobby ? { lobby } : {}) })}
-        onWatch={(target, tournament, lobby) => setScreen({ name: 'watch', target, tournament, ...(lobby ? { lobby } : {}) })}
-        onReplay={(setup, tournament) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'tournaments', id: tournament } })}
-      />
-    );
-  }
-  if (screen.name === 'watch-list') {
-    return <Watch onExit={() => setScreen({ name: 'menu' })} onWatch={(target) => setScreen({ name: 'watch', target })} />;
-  }
-  if (screen.name === 'watch') {
-    return (
-      <WatchGameScreen
-        key={screen.target.roomId}
-        target={screen.target}
-        canHands={seesHands(role)}
-        exitTo={screen.tournament ? 'tournament' : screen.home ? 'menu' : 'back'}
-        onExit={() =>
-          setScreen(
-            screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.home ? { name: 'menu' } : { name: 'watch-list' },
-          )
-        }
-        onSwitch={(target) => setScreen({ ...screen, target })}
-      />
-    );
-  }
-  if (screen.name === 'online') {
-    return (
-      <OnlineGameScreen
-        key={screen.seat.roomId}
-        seat={screen.seat}
-        onExit={() =>
-          setScreen(
-            screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.sealed ? { name: 'sealed', pool: screen.sealed } : { name: 'menu' },
-          )
-        }
-        onSwitch={(seat) => setScreen({ ...screen, seat })}
-      />
-    );
-  }
-  if (screen.name === 'sealed') {
-    return (
-      <Sealed
-        key={screen.pool ?? `hub-${screen.hub ?? 'sealed'}`}
-        openId={screen.pool}
-        hub={screen.hub}
-        onExit={() => setScreen({ name: 'menu' })}
-        onStart={(setup, pool) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sealed', pool } })}
-        onOnline={(seat, pool) => setScreen({ name: 'online', seat, sealed: pool })}
-        onDraft={(pod) => setScreen({ name: 'draft', pod })}
-      />
-    );
-  }
-  if (screen.name === 'draft') {
-    return <Draft key={screen.pod} podId={screen.pod} onExit={() => setScreen({ name: 'sealed', hub: 'draft' })} onBuild={(pool) => setScreen({ name: 'sealed', pool })} />;
-  }
-  if (screen.name === 'yonko') {
-    return (
-      <Yonko
-        again={screen.again}
-        code={screen.code}
-        onOnline={(seat) => setScreen({ name: 'yonko-online', seat })}
-        onExit={() => setScreen({ name: 'menu' })}
-        onBuildDecks={() => setScreen({ name: 'builder', yonko: true, back: { name: 'yonko' } })}
-        onStart={(setup) => setScreen({ name: 'yonko-game', setup, key: Date.now() })}
-      />
-    );
-  }
-  if (screen.name === 'yonko-online') {
-    return (
-      <YonkoOnline
-        key={screen.seat.id}
-        seat={screen.seat}
-        onExit={() => setScreen({ name: 'yonko' })}
-        onBuildDecks={() => setScreen({ name: 'builder', yonko: true, back: { name: 'yonko-online', seat: screen.seat } })}
-      />
-    );
-  }
-  if (screen.name === 'yonko-game') {
-    const { setup } = screen;
-    return <LocalYonkoTable key={screen.key} setup={setup} onExit={() => setScreen({ name: 'yonko' })} onRematch={() => setScreen({ name: 'yonko', again: setup })} />;
-  }
-  if (screen.name === 'game') {
-    const { setup } = screen;
-    return (
-      <GameScreen
-        key={screen.key}
-        setup={setup}
-        onExit={() => setScreen(screen.back ?? { name: 'menu' })}
-        onRematch={
-          setup.mode === 'replay'
-            ? undefined
-            : (next) =>
-                setScreen({
-                  name: 'game',
-                  key: Date.now(),
-                  setup: next ?? { ...setup, notice: undefined, config: { ...setup.config, seed: Math.floor(Math.random() * 1_000_000) } },
-                })
-        }
-      />
-    );
-  }
+  };
   return (
-    <Menu
-      onStart={(setup) => setScreen({ name: 'game', setup, key: Date.now() })}
-      onBuildDecks={(id) => setScreen({ name: 'builder', ...(id ? { open: id } : {}) })}
-      onLearn={() => setScreen({ name: 'learn' })}
-      onSandbox={() => setScreen({ name: 'sandbox' })}
-      onDaily={() => setScreen({ name: 'daily' })}
-      onCoverage={dev ? () => setScreen({ name: 'coverage' }) : undefined}
-      onStats={() => setScreen({ name: 'stats' })}
-      onOnline={(seat) => setScreen({ name: 'online', seat })}
-      onWatch={() => setScreen({ name: 'watch-list' })}
-      onWatchRoom={(target) => setScreen({ name: 'watch', target, home: true })}
-      onTournaments={(id) => setScreen({ name: 'tournaments', id })}
-      onTournamentMatch={(seat, tournament) => setScreen({ name: 'online', seat, tournament })}
-      onAdmin={isAdmin(role) ? () => setScreen({ name: 'admin' }) : undefined}
-      onTeamBot={isTeam(user) ? () => setScreen({ name: 'team' }) : undefined}
-      onSealed={() => setScreen({ name: 'sealed', hub: 'sealed' })}
-      onDraft={() => setScreen({ name: 'sealed', hub: 'draft' })}
-      onYonko={(code) => setScreen({ name: 'yonko', ...(code ? { code } : {}) })}
-      onYonkoOnline={(seat) => setScreen({ name: 'yonko-online', seat })}
-      dev={dev}
-      friendLink={screen.name === 'menu' ? screen.friendLink : undefined}
-    />
+    <PageNavContext.Provider value={pageNav}>
+      {view()}
+      {pushIntro && !inMatch && <PushIntroBanner onClose={() => setPushIntro(false)} />}
+    </PageNavContext.Provider>
   );
-}
+});

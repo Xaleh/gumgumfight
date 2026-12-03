@@ -1,7 +1,6 @@
 // "Jogadas e escolhas": a lista do Judge e do organizador com tudo o que cada jogador fez na partida,
 // a pergunta que estava aberta (o efeito, as opções que havia e as cartas vistas), o que ele escolheu
-// e as linhas do log que a jogada gerou. Serve para conferir se o problema foi do app ou do jogador
-// e, no modo manual, para escolher até onde voltar a partida.
+// e as linhas do log que a jogada gerou. Serve para conferir se o problema foi do app ou do jogador.
 
 import type { Action } from '@gumgum/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,15 +12,6 @@ import { useLocale, useT, useTryT } from '../i18n';
 
 /** Jogadas mostradas de cada vez (as mais recentes primeiro). */
 const PAGE = 120;
-
-/** Desfazer no modo manual: o motivo (o mesmo do painel) e o botão em cada jogada. */
-export interface PlaysUndo {
-  busy: boolean;
-  note: string;
-  setNote: (note: string) => void;
-  missing: boolean;
-  onUndo: (count: number) => void;
-}
 
 /** Cartas que a ação marcou entre as oferecidas (os alvos escolhidos, o bloqueador, o Counter). */
 function chosen(a: Action): string[] {
@@ -36,16 +26,14 @@ export function PlaysSheet({
   message,
   focus,
   onClose,
-  undo,
 }: {
   data: JudgePlays | null;
   error?: string | null;
-  /** Aviso do painel depois de agir (jogadas desfeitas, erro do servidor). */
+  /** Aviso do painel depois de agir (correção aplicada, erro do servidor). */
   message?: { ok: boolean; text: string } | null;
   /** A jogada apontada por quem chamou o Judge (`count`) e o nome dele: a lista abre nela, em destaque. */
   focus?: { count: number; by: string };
   onClose: () => void;
-  undo?: PlaysUndo;
 }) {
   const t = useT();
   const tryT = useTryT();
@@ -80,20 +68,6 @@ export function PlaysSheet({
         </div>
         <div className="sheet-body">
           <p className="muted small">{t('judge.playsHint')}</p>
-          {undo && (
-            <div className="plays-undo">
-              <p className="small">{t('judge.playsUndoHint')}</p>
-              <textarea
-                className={['admin-search', undo.missing ? 'invalid' : ''].join(' ')}
-                rows={2}
-                maxLength={300}
-                placeholder={t('judge.manualNote')}
-                value={undo.note}
-                onChange={(e) => undo.setNote(e.target.value)}
-              />
-              {undo.missing && <div className="error small">{t('judge.manualNoteMissing')}</div>}
-            </div>
-          )}
           {message && <div className={message.ok ? 'judge-done small' : 'error small'}>{message.text}</div>}
           <div className="plays-tools">
             <input className="admin-search" placeholder={t('judge.playsFilter')} value={filter} onChange={(e) => (setFilter(e.target.value), setShown(PAGE))} />
@@ -120,7 +94,6 @@ export function PlaysSheet({
                   sub={cue.sub}
                   turnStart={i === 0 || visible[i - 1].play.turn !== play.turn}
                   pointedBy={focus?.count === play.count ? focus.by : undefined}
-                  undo={undo}
                   logLine={(e) => logText(tryT, e)}
                 />
               ))}
@@ -145,7 +118,6 @@ function PlayRow({
   sub,
   turnStart,
   pointedBy,
-  undo,
   logLine,
 }: {
   data: JudgePlays;
@@ -155,7 +127,6 @@ function PlayRow({
   turnStart: boolean;
   /** A jogada apontada no chamado: o nome de quem chamou. */
   pointedBy?: string;
-  undo?: PlaysUndo;
   logLine: (e: JudgePlay['lines'][number]) => string;
 }) {
   const t = useT();
@@ -228,11 +199,6 @@ function PlayRow({
           (picked.size > 0 || (play.action.type === 'answer' && play.action.yes) || play.action.type === 'option') && (
             <div className="muted small">{t('judge.undoNoLog')}</div>
           )
-        )}
-        {undo && (
-          <button className="btn small" disabled={undo.busy} onClick={() => undo.onUndo(play.count)}>
-            {t('judge.undoTo')}
-          </button>
         )}
       </li>
     </>

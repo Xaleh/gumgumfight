@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { Switch, useSettings } from '../settings';
 import { useLessonText } from './Coach';
 import { Icon } from './Icons';
+import { PageMenu } from './AppShell';
 
 const CHAPTER_COLOR: Record<number, string> = { 1: 'red', 2: 'green', 3: 'blue-card', 4: 'purple' };
 
@@ -34,6 +35,7 @@ export function Learn({ onExit, onLesson, onSandbox }: { onExit: () => void; onL
           {t('common.back')}
         </button>
         <h2>{t('tutorial.title')}</h2>
+        <PageMenu />
       </header>
 
       <section className="learn-hero">

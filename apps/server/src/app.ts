@@ -20,7 +20,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { existsSync } from 'node:fs';
 import { type GoogleKeys, googleKeyStore } from './auth/google';
 import { registerAuth } from './auth/routes';
-import { accountOwnerKey, isAdmin, type User } from './auth/store';
+import { accountOwnerKey, hasSupporterPerk, isAdmin, type User } from './auth/store';
 import { type ServerOptions, serverOptions } from './config';
 import { fail, isPlayerError, type PlayerError } from './errors';
 import {
@@ -35,6 +35,7 @@ import {
   listCards,
   listDecks,
   recentMatches,
+  recentSpoilers,
   renameDeck,
   setDeckFavorite,
   type StoredDeck,
@@ -52,9 +53,12 @@ import type { LobbyLimits } from './online/lobby';
 import { registerYonkoRoutes } from './yonko/routes';
 import { registerOnlineRoutes } from './online/routes';
 import { registerFriendRoutes } from './friends/routes';
+import { registerCrewRoutes } from './crews/routes';
+import { registerLeagueRoutes } from './leagues/routes';
 import { type PushSender, registerPushRoutes } from './push/routes';
 import { vapidKeys } from './push/store';
 import { deckHash } from './stats/derive';
+import { deckDetails } from './decks/details';
 import { deckVersions } from './decks/versions';
 import { registerStatsRoutes } from './stats/routes';
 import { registerReportRoutes } from './reports/routes';
@@ -66,6 +70,8 @@ import { ChamberPresets } from './tournaments/chamber';
 
 import { registerTeamRoutes } from './team/routes';
 import { apoiaseSyncHours, registerSupportRoutes, supportEnabled } from './support/routes';
+import { registerTicketRoutes } from './tickets/routes';
+import type { ResolveHost } from './tickets/shopify';
 import { registerTournamentRoutes } from './tournaments/routes';
 import { registerEngineTextRoutes } from './card-engine-texts';
 import { registerCardGapRoutes } from './card-gaps';
@@ -75,10 +81,15 @@ import { registerDraftRoutes } from './draft/routes';
 import { registerSealedRoutes } from './sealed/routes';
 import { registerTutorialRoutes } from './tutorial/routes';
 import { registerDailyRoutes } from './daily/routes';
+import type { Rhythm } from './daily/store';
 import { registerMonitorRoutes } from './monitor/routes';
 import { SseMetrics } from './monitor/sse';
 import { reportFromGame } from './tournaments/store';
 import { currentSpoilerSet } from './spoiler-set';
+
+/** Por quantos dias um spoiler conta como novo (`/api/spoilers/recent`) e quantos a rota devolve no máximo. */
+const RECENT_SPOILER_DAYS = 7;
+const RECENT_SPOILER_LIMIT = 40;
 
 /** Objeto sem as chaves `undefined` (para não sobrescrever os padrões num spread). */
 const stripUndefined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
@@ -92,6 +103,8 @@ export function buildApp(
     googleKeys?: GoogleKeys;
     /** Testes: relógio, limite de ações, atraso do bot e tetos de salas nas partidas online. */
     now?: () => number;
+    /** Testes: o nível do desafio do dia de cada data (padrão: o ritmo da semana). */
+    dailyRhythm?: Rhythm;
     onlineRateLimit?: number;
     botDelayMs?: number;
     onlineLimits?: Partial<LobbyLimits>;
@@ -107,6 +120,8 @@ export function buildApp(
     chamberDir?: string;
     /** Testes: versão mostrada no monitoramento (sem ela, `currentRelease()`). */
     release?: string;
+    /** Testes: os endereços do domínio de uma loja de ingressos (sem ele, o DNS). */
+    resolveHost?: ResolveHost;
   } = {},
 ) {
   // trustProxy: em produção o servidor fica atrás do Nginx.
@@ -144,6 +159,16 @@ export function buildApp(
   }));
 
   app.get<{ Querystring: { set?: string } }>('/api/cards', async (req) => present(listCards(db, req.query.set)));
+
+  /**
+   * Spoilers novos: as cartas ainda não lançadas que chegaram nos últimos 7 dias, da mais nova para a mais antiga
+   * (o cartão de dicas da espera por oponente alterna entre elas).
+   */
+  app.get('/api/spoilers/recent', async () => {
+    const rows = recentSpoilers(db, RECENT_SPOILER_DAYS, RECENT_SPOILER_LIMIT);
+    const cards = present(rows.map((r) => r.card));
+    return { days: RECENT_SPOILER_DAYS, cards: cards.map((c, i) => ({ ...c, addedAt: rows[i].addedAt })) };
+  });
 
   app.get<{ Params: { id: string } }>('/api/cards/:id', async (req, reply) => {
     const [card] = present(getCards(db, [req.params.id]));
@@ -183,11 +208,11 @@ export function buildApp(
    * Código do navegador: cada navegador gera um código aleatório e o envia no
    * header x-deck-owner. Só guardamos o hash.
    */
-  const browserHash = (req: FastifyRequest): string | null => {
-    const token = req.headers['x-deck-owner'];
+  const ownerHash = (token: unknown): string | null => {
     if (typeof token !== 'string' || token.length < 16 || token.length > 128) return null;
     return createHash('sha256').update(token).digest('hex');
   };
+  const browserHash = (req: FastifyRequest): string | null => ownerHash(req.headers['x-deck-owner']);
   /** Tarefas depois do login (as rotas de apoio põem aqui a consulta à Apoia.se). */
   const afterLogin: Array<(user: User) => Promise<void>> = [];
   // API para parceiros: `Authorization: Bearer` vale como a conta dona do token (antes de todas as rotas).
@@ -197,6 +222,7 @@ export function buildApp(
     clientId: server.googleClientId ?? null,
     keys: opts.googleKeys ?? googleKeyStore(),
     browserHash,
+    ownerHash,
     adminEmails: server.adminEmails,
     afterLogin,
   });
@@ -327,6 +353,20 @@ export function buildApp(
     return deckVersions(db, deck);
   });
 
+  /**
+   * Detalhamento do deck (taxa de vitória por carta e contra cada Líder): benefício do plano Capitão para cima
+   * quando o apoio está ligado. Mesma regra de leitura das versões.
+   */
+  app.get<{ Params: { id: string } }>('/api/decks/:id/details', { config: { scope: 'decks:read' } }, async (req, reply) => {
+    const deck = getDeck(db, req.params.id);
+    if (!deck) return reply.code(404).send(fail('deckNotFound', 'Deck não encontrado'));
+    if (req.apiAuth && deck.kind === 'user' && !isMine(deck, viewerHash(req))) return reply.code(403).send(fail('deckNotMine', 'Este deck pertence a outro jogador.'));
+    if (supportEnabled(server.support) && !hasSupporterPerk(auth.viewer(req), 'capitao')) {
+      return reply.code(403).send(fail('deckDetailsNeedsPlan', 'O detalhamento dos decks é do plano Capitão (R$ 10/mês) para cima.'));
+    }
+    return deckDetails(db, deck.id);
+  });
+
   type DeckBody = { name?: unknown; leader?: unknown; cards?: unknown; arts?: unknown; expectedUpdatedAt?: unknown; checkDuplicate?: unknown };
   const parseDeckBody = (b: DeckBody | undefined): Omit<DeckList, 'id'> | PlayerError => {
     if (!b || typeof b !== 'object') return fail('invalidBody', 'Corpo inválido.');
@@ -352,6 +392,17 @@ export function buildApp(
     return { name, leader, cards, ...(arts ? { arts } : {}) };
   };
 
+  /**
+   * Artes alternativas (AA) são do plano Grumete para cima (com o apoio ligado). Sem o plano, o deck salvo
+   * só guarda as artes que já tinha (`kept`, o deck de antes): as novas, e as de um deck copiado, ficam de fora.
+   */
+  const allowedArts = (req: FastifyRequest, deck: Omit<DeckList, 'id'>, kept?: DeckList['arts']): Omit<DeckList, 'id'> => {
+    if (!deck.arts || !supportEnabled(server.support) || hasSupporterPerk(auth.viewer(req), 'grumete')) return deck;
+    const arts = Object.fromEntries(Object.entries(deck.arts).filter(([id, art]) => kept?.[id] === art));
+    const { arts: _drop, ...rest } = deck;
+    return Object.keys(arts).length ? { ...rest, arts } : rest;
+  };
+
   // Decks incompletos podem ser salvos (rascunho); só decks válidos aparecem para jogar.
   app.post<{ Body: DeckBody }>('/api/decks', { config: { scope: 'decks:write' } }, async (req, reply) => {
     const owner = viewerHash(req);
@@ -370,7 +421,7 @@ export function buildApp(
         });
       }
     }
-    const deck = { id: `u-${randomUUID().slice(0, 8)}`, ...parsed };
+    const deck = { id: `u-${randomUUID().slice(0, 8)}`, ...allowedArts(req, parsed) };
     upsertDeck(db, deck, 'user', owner);
     const stored = getDeck(db, deck.id)!;
     return reply.code(201).send(summarize(stored, cardsFor([stored]), owner));
@@ -403,7 +454,7 @@ export function buildApp(
     }
     const parsed = parseDeckBody(req.body);
     if (isPlayerError(parsed)) return reply.code(400).send(parsed);
-    upsertDeck(db, { id: existing.id, ...parsed }, 'user');
+    upsertDeck(db, { id: existing.id, ...allowedArts(req, parsed, existing.arts) }, 'user');
     const stored = getDeck(db, existing.id)!;
     return summarize(stored, cardsFor([stored]), viewer);
   });
@@ -458,7 +509,7 @@ export function buildApp(
     fetchImpl: opts.fetchImpl,
   });
   registerPartnerMatchRoutes(app, { db, user: auth.viewer });
-  registerProfileRoutes(app, { db, viewerHash, present });
+  registerProfileRoutes(app, { db, viewerHash, user: auth.viewer, present });
   registerTokenRoutes(app, { db, user: auth.viewer });
   const sendIndex = existsSync(WEB_DIST) ? (reply: FastifyReply) => reply.sendFile('index.html') : undefined;
   registerOAuthRoutes(app, { db, user: auth.viewer, now: opts.now, sendIndex });
@@ -492,6 +543,7 @@ export function buildApp(
     rateLimit: opts.onlineRateLimit,
     botRooms: server.onlineBotRooms ?? true,
     botDelayMs: opts.botDelayMs,
+    inactiveMs: server.tournamentIdleMs,
     limits: { ...stripUndefined(server.onlineLimits ?? {}), ...opts.onlineLimits },
     onTournamentGame: (game) => reportFromGame(db, game),
     onMatch: (id) => webhooks.matchFinished(id),
@@ -517,6 +569,10 @@ export function buildApp(
   app.decorate('yonkoTables', yonkoTables);
   // Amigos e convite direto para partida ou mesa do Yonko (só com login; o status vem do lobby e das mesas).
   registerFriendRoutes(app, { db, user: auth.viewer, lobby, yonko: yonkoTables, notifier, now: opts.now });
+  // Bandos (os times de jogadores) e a liga por pontos, que só admins configuram.
+  registerCrewRoutes(app, { db, user: auth.viewer, now: opts.now, notifier });
+  // Com relógio injetado (testes), o relógio da liga não roda sozinho: os testes chamam `app.leagueTick()`.
+  registerLeagueRoutes(app, { db, user: auth.viewer, now: opts.now, notifier, tickMs: opts.now ? 0 : undefined });
   // Com relógio injetado (testes), o relógio dos torneios não roda sozinho: os testes chamam `app.tournamentTick()`.
   registerTournamentRoutes(app, {
     db,
@@ -529,7 +585,10 @@ export function buildApp(
     notifier,
     botRooms: server.onlineBotRooms ?? true,
     ...(opts.chamberDir ? { chamberPresets: new ChamberPresets(opts.chamberDir) } : {}),
+    productLookup: { fetchImpl: opts.fetchImpl, resolveHost: opts.resolveHost },
   });
+  // Ingressos dos torneios: lojas dos organizadores (Shopify), aviso de pedido pago e lista de convidados.
+  registerTicketRoutes(app, { db, user: auth.viewer, afterLogin, notifier, now: opts.now });
 
   // Imagens das cartas pelo mesmo domínio (kit de divulgação; em produção o Nginx atende antes).
   // A CDN própria entra como origem "cdn" do /card-img/ (e das URLs reescritas do kit de divulgação).
@@ -551,7 +610,7 @@ export function buildApp(
     syncHours: opts.now ? 0 : apoiaseSyncHours(),
   });
   registerTutorialRoutes(app, { db, viewerHash, user: auth.viewer, now: opts.now });
-  registerDailyRoutes(app, { db, viewerHash, user: auth.viewer, present, now: opts.now });
+  registerDailyRoutes(app, { db, viewerHash, user: auth.viewer, present, now: opts.now, rhythm: opts.dailyRhythm });
   registerSealedRoutes(app, { db, viewerHash });
   // Exposto para os testes (os prazos das escolhas e os bots ficam na memória do servidor).
   app.decorate('draftPods', registerDraftRoutes(app, { db, viewerHash, now: opts.now }));

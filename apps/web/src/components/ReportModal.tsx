@@ -29,7 +29,7 @@ export function ReportModal({
   onClose: () => void;
 }) {
   const t = useT();
-  const { user, clientId, signIn } = useAuth();
+  const { user, clientId } = useAuth();
   const settings = useSettings();
   const ids = useId();
   const [card, setCard] = useState('');
@@ -54,7 +54,7 @@ export function ReportModal({
     try {
       if (!settings.pushKey || pushSupport() !== 'ok' || notificationPermission() === 'denied') throw new Error('push');
       if ((await Notification.requestPermission()) !== 'granted') throw new Error('push');
-      await syncPush(settings.pushKey, { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, friends: settings.notifyFriends });
+      await syncPush(settings.pushKey, { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, friends: settings.notifyFriends, league: settings.notifyLeague });
       settings.update({ notify: true });
     } catch {
       setPushProblem(true);
@@ -101,7 +101,7 @@ export function ReportModal({
           ) : !user ? (
             <>
               <p className="muted small">{t('reports.loginFirst')}</p>
-              {clientId && <GoogleButton clientId={clientId} onCredential={(c) => void signIn(c)} />}
+              {clientId && <GoogleButton clientId={clientId} popup />}
               <div className="btn-row">
                 <button className="btn" onClick={onClose}>
                   {t('common.cancel')}

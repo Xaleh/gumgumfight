@@ -1,5 +1,5 @@
 import { type BotLevel, type BotPersonality, cardLegality, FORMATS, hasRanked, isFormat, PLAY_FORMATS, type PlayerId, playMode, type PlayMode, spoilerRule } from '@gumgum/engine';
-import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type ActiveRoom,
   api,
@@ -18,6 +18,7 @@ import {
   whyNotPlayable,
   type YonkoSeatRef,
 } from '../api';
+import { useDeckSync } from '../deckSync';
 import jollyRoger from '../assets/jolly-roger.svg';
 import { useAuth } from '../auth';
 import { buildSetup, setupFromReplayText } from '../game/setup';
@@ -25,16 +26,19 @@ import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
 import { NICKNAME_EVENT, SettingsModal, useSettings } from '../settings';
 import { type NavItem, TopBar } from './AppShell';
-import { LiveNow, MetaBlock, TournamentBanner, TournamentsBlock, usePoll } from './HomeBlocks';
+import { LeagueBlock, LiveNow, MetaBlock, PendingTourBanner, TournamentBanner, TournamentsBlock, usePoll } from './HomeBlocks';
+import { clearPendingTour, pendingTour } from '../tourPending';
 import { Icon, type IconName } from './Icons';
 import { InstallBanner } from './Install';
 import { LearnBanner } from './LearnBanner';
-import { DailyBanner } from './DailyChallenge';
+import { DailyCard } from './DailyChallenge';
 import { LeaderArt } from './LeaderArt';
 import { DeckConfirm } from './DeckConfirm';
 import { DeckPicker, RANDOM_DECK } from './DeckPicker';
 import { useFavoriteToggle } from './DeckTile';
-import { LeaderPicker, QueueWait, roomCodeFromUrl, useQueue } from './OnlineMenu';
+import { LeaderPicker, roomCodeFromUrl } from './OnlineMenu';
+import { useAppQueue } from './QueueDock';
+import { rememberRoomDeck } from '../roomDeck';
 import { type FriendLink, FriendInvites, friendsBadge, FriendsSheet, type InviteOption, useFriends } from './Friends';
 import { compactRules, savedDeckId, savedRules as savedYonkoRules, yonkoDeckOf } from './Yonko';
 import { ReplayLoader } from './ReplayLoader';
@@ -91,7 +95,7 @@ function savedBotLevel(): BotLevel {
   }
 }
 
-/** As opções do estilo do bot: o valor, o rótulo e a explicação (aparece embaixo e no título do botão). */
+/** As opções do estilo do bot: o valor, o rótulo e a explicação (aparece junto, na folha de opções do bot). */
 const BOT_STYLE_OPTIONS = [
   ['balanced', 'menu.botBalanced', 'menu.botBalancedTitle'],
   ['aggressive', 'menu.botAggressive', 'menu.botAggressiveTitle'],
@@ -131,6 +135,78 @@ function DeckArt({ deck, small }: { deck?: DeckSummary; small?: boolean }) {
       colors={deck?.colors}
       size={small ? 'small' : undefined}
     />
+  );
+}
+
+const FIRST_OPTIONS = [
+  ['random', 'menu.firstRandom'],
+  ['0', 'menu.you'],
+  ['1', 'menu.botName'],
+] as const satisfies ReadonlyArray<readonly ['random' | '0' | '1', MessageKey]>;
+
+const BOT_LEVEL_LABEL: Record<BotLevel, MessageKey> = { easy: 'menu.botEasy', normal: 'menu.botNormal', hard: 'menu.botHard', team: 'menu.botTeam' };
+
+/**
+ * Janela de um modo: as opções que antes ficavam dentro do card (sala, bot, oponente) abrem aqui depois do clique,
+ * para os cards terem todos a mesma altura e a mesma estrutura.
+ */
+function ModeSheet({
+  mode,
+  color,
+  icon,
+  kicker,
+  title,
+  blocked,
+  onClose,
+  children,
+}: {
+  mode: string;
+  color: string;
+  icon: IconName;
+  kicker: string;
+  title: string;
+  /** Outra janela aberta por cima (escolha de deck ou de Líder): o Esc é dela. */
+  blocked?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (blocked) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, blocked]);
+  useEffect(() => ref.current?.focus(), []);
+  const id = `sheet-${mode}`;
+  return (
+    <div className="modal-backdrop sheet-backdrop page-sheet centered" onClick={onClose}>
+      <div
+        ref={ref}
+        tabIndex={-1}
+        className="sheet mode-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        style={{ ['--mode' as string]: `var(--${color})` }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sheet-head">
+          <span className="mode-icon" aria-hidden="true">
+            <Icon name={icon} size={20} />
+          </span>
+          <div className="mode-sheet-title">
+            <span className="mode-kicker">{kicker}</span>
+            <h3 id={id}>{title}</h3>
+          </div>
+          <button className="zoom-close static" onClick={onClose} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+        <div className="sheet-body mode-sheet-body">{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -206,36 +282,39 @@ function RulesField({ id, value, onChange }: { id: string; value: Rules; onChang
   );
 }
 
-/** Card de um modo de jogo: cor própria, contador ao vivo e botão de ação. */
+/**
+ * Card de um modo de jogo, todos com a mesma estrutura: ícone e faixa no alto na cor do modo, etiqueta de formato,
+ * categoria, título, uma linha de descrição, uma de detalhes, o contador ao vivo e o botão (neutro: o amarelo fica
+ * para o "Jogar agora").
+ */
 function ModeCard({
   mode,
   color,
   icon,
   kicker,
   title,
-  badge,
+  tag,
   desc,
-  chips,
+  details,
   live,
   note,
   action,
   onAction,
   disabled,
-  highlight,
-  gold,
-  children,
-  cardRef,
+  opensSheet,
 }: {
   /** Nome fixo do modo (id do título, independente do idioma). */
   mode: string;
-  /** Cor da carta (variável CSS). */
+  /** Cor do modo (variável CSS): só no ícone e na faixa do alto. */
   color: string;
   icon: IconName;
   kicker: string;
   title: string;
-  badge: string;
+  /** Etiqueta de formato (a única do card). */
+  tag: string;
   desc: string;
-  chips?: string[];
+  /** Uma linha de detalhes (null: a linha fica vazia, para os cards continuarem alinhados). */
+  details?: string | null;
   /** Contador ao vivo (null = sem contador neste modo). */
   live: ReactNode | null;
   /** Por que o botão está travado (ou um aviso). */
@@ -243,46 +322,34 @@ function ModeCard({
   action: string;
   onAction: () => void;
   disabled?: boolean;
-  highlight?: boolean;
-  gold?: boolean;
-  children?: ReactNode;
-  cardRef?: Ref<HTMLElement>;
+  /** O botão abre a janela de opções do modo. */
+  opensSheet?: boolean;
 }) {
   const id = `mode-${mode}`;
   return (
-    <article
-      ref={cardRef}
-      className={['mode-card', highlight ? 'highlight' : '', gold ? 'gold' : ''].join(' ')}
-      style={{ ['--mode' as string]: `var(--${color})` }}
-      aria-labelledby={id}
-    >
+    <article className="mode-card" style={{ ['--mode' as string]: `var(--${color})` }} aria-labelledby={id}>
       <div className="mode-top">
-        <span className="mode-icon">
-          <Icon name={icon} size={24} />
+        <span className="mode-icon" aria-hidden="true">
+          <Icon name={icon} size={22} />
         </span>
-        <span className="mode-badge">{badge}</span>
+        <span className="fmt-tag" title={tag}>
+          {tag}
+        </span>
       </div>
-      <div>
+      <div className="mode-head">
         <div className="mode-kicker">{kicker}</div>
         <h3 className="mode-title" id={id}>
           {title}
         </h3>
       </div>
       <p className="mode-desc">{desc}</p>
-      {chips && chips.length > 0 && (
-        <ul className="home-chips">
-          {chips.map((c) => (
-            <li key={c} className="home-chip">
-              {c}
-            </li>
-          ))}
-        </ul>
-      )}
-      {children}
+      <p className="mode-details" aria-hidden={details ? undefined : true}>
+        {details}
+      </p>
       <div className="mode-foot">
         {live !== null && <div className="mode-live">{live}</div>}
         {note && <p className="mode-note">{note}</p>}
-        <button type="button" className="mode-btn" disabled={disabled} onClick={onAction}>
+        <button type="button" className="mode-btn" disabled={disabled} onClick={onAction} aria-haspopup={opensSheet ? 'dialog' : undefined}>
           {action}
         </button>
       </div>
@@ -311,6 +378,8 @@ export function Menu({
   onWatch,
   onWatchRoom,
   onTournaments,
+  onLeague,
+  onCrews,
   onTournamentMatch,
   onAdmin,
   onTeamBot,
@@ -340,6 +409,10 @@ export function Menu({
   onWatchRoom: (target: WatchTarget) => void;
   /** Torneios (com `id`: a página daquele torneio). */
   onTournaments: (id?: string) => void;
+  /** Liga por pontos (com `id`: abre essa liga). */
+  onLeague: (id?: string) => void;
+  /** Bandos: os times de jogadores. */
+  onCrews: () => void;
   /** Entra na sala da partida de torneio (atalho da tela inicial); ao sair, volta para o torneio. */
   onTournamentMatch: (seat: OnlineSeat, tournamentId: string) => void;
   /** Perfis das contas (só para admin). */
@@ -367,6 +440,9 @@ export function Menu({
   /** Erro de uma ação dos modos (fila, sala, bot). */
   const [actionError, setActionError] = useState<string | null>(null);
   const toggleFavorite = useFavoriteToggle(setDecks, setActionError);
+  // Deck montado em outra aba aparece sem recarregar (só a lista: as escolhas de deck ficam como estão).
+  const reloadDecks = useCallback(() => api.decks().then(setDecks), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined));
   const [showSettings, setShowSettings] = useState(false);
   const [showTests, setShowTests] = useState(false);
   const [showReplay, setShowReplay] = useState(false);
@@ -382,6 +458,12 @@ export function Menu({
   const [deck1, setDeck1] = useState('');
   const [seed, setSeed] = useState(randomSeed());
   const [first, setFirst] = useState<'random' | '0' | '1'>('random');
+  /**
+   * Janela de opções aberta (partida rápida, sala privada ou bot). O link de convite já abre a da sala privada, com o
+   * código preenchido.
+   */
+  const [sheet, setSheet] = useState<'casual' | 'private' | 'bot' | null>(URL_ROOM_CODE ? 'private' : null);
+  const closeSheet = useCallback(() => setSheet(null), []);
   const [savedLevel, setBotLevel] = useState<BotLevel>(savedBotLevel);
   /** O nível Time (o Bot do Time) só vale para quem é do Time; para os outros, o guardado vira "difícil". */
   const team = isTeam(user);
@@ -405,7 +487,9 @@ export function Menu({
   const [picking, setPicking] = useState<null | 0 | 1>(null);
   /** Modo esperando a confirmação do deck. */
   const [confirming, setConfirming] = useState<StartKind | null>(null);
-  const { confirmDeck } = useSettings();
+  const { confirmDeck, animations } = useSettings();
+  /** Rolagem dos atalhos da página: suave, menos com as animações desligadas (aí nada se move). */
+  const scrollBehavior: ScrollBehavior = animations === 'off' ? 'auto' : 'smooth';
   /** Casual: Líder do oponente escolhido (null = qualquer um) e a folha de escolha. */
   const [casualLeader, setCasualLeader] = useState<QueueLeader | null>(null);
   const [pickingLeader, setPickingLeader] = useState(false);
@@ -454,7 +538,8 @@ export function Menu({
   const broadcasting = botRooms && broadcast && Boolean(user);
   /** Partidas online (ou treino contra o bot do servidor) ainda abertas: atalho para voltar. */
   const [active, setActive] = useState<ActiveRoom[]>([]);
-  const privateCard = useRef<HTMLElement>(null);
+  /** Seção "Modos de jogo": destino do "Jogar agora". */
+  const modesRef = useRef<HTMLElement>(null);
 
   const stats = usePoll(() => api.online.stats(), 10_000);
   const tournaments = usePoll(() => api.tournaments.list(), 60_000);
@@ -462,6 +547,16 @@ export function Menu({
   const mine = usePoll(() => (user ? api.tournaments.me() : Promise.resolve({ entries: [] })), 10_000);
   const [myEntry, setMyEntry] = useState<TournamentMine | null>(null);
   useEffect(() => setMyEntry(mine?.entries[0] ?? null), [mine]);
+  /** Inscrição em torneio deixada pela metade (foi montar o deck): lembrete no alto da tela. */
+  const [pendingEntry, setPendingEntry] = useState(() => pendingTour());
+  // Já inscrito (em outro aparelho) ou inscrições fechadas: a pendência já não serve.
+  useEffect(() => {
+    const p = pendingEntry && tournaments?.tournaments.find((x) => x.id === pendingEntry.id);
+    if (p && (p.registered || p.status !== 'registration')) {
+      clearPendingTour(p.id);
+      setPendingEntry(null);
+    }
+  }, [pendingEntry, tournaments]);
 
   const refreshActive = useCallback(() => {
     api.online
@@ -478,11 +573,6 @@ export function Menu({
         setTimeBank(c.timeBankMs);
       })
       .catch(() => undefined);
-  }, []);
-
-  // Link de convite: leva até a sala privada, com o código já preenchido.
-  useEffect(() => {
-    if (URL_ROOM_CODE) privateCard.current?.scrollIntoView({ block: 'center' });
   }, []);
 
   // O servidor pode ainda estar subindo: tenta de novo por até ~30s antes de desistir.
@@ -546,7 +636,13 @@ export function Menu({
     },
     [refreshActive],
   );
-  const { queue, enqueue, cancel } = useQueue(onOnline, fail);
+  // A fila mora na raiz do app (acompanha o jogador pelas telas); a recusa do servidor aparece aqui, junto dos modos.
+  const { queue, enqueue, error: queueError, clearError: clearQueueError } = useAppQueue();
+  useEffect(() => {
+    if (queueError === null) return;
+    fail(queueError);
+    clearQueueError();
+  }, [queueError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -632,6 +728,8 @@ export function Menu({
   };
   const privateMode = modeOf(privateRules);
   const botMode = modeOf(botRules);
+  /** Resumo das opções do bot no card: "Difícil · Controle" (o Bot do Time não tem estilo) e quem começa. */
+  const botSummary = [t(BOT_LEVEL_LABEL[botLevel]), ...(botLevel === 'team' ? [] : [t(BOT_STYLE_OPTIONS.find(([v]) => v === botPersonality)![1])])].join(' · ');
   /** O deck é completo e vale nas regras. */
   function playsIn(d: DeckSummary | undefined, mode: PlayMode): d is DeckSummary {
     return Boolean(d && canPlay(d, mode.format, spoilerRule(mode)));
@@ -646,14 +744,16 @@ export function Menu({
   const waiting = active.find((r) => r.status === 'waiting');
   const manualCards = d0?.unscripted ?? 0;
   const onlineBlocked = !onlineDeck || busy || Boolean(playing) || Boolean(queue);
-  const onlineNote = !d0 ? t('menu.pickDeck') : !onlineDeck ? t('menu.deckNotValidIn', { format: fmt }) : playing ? t('menu.finishCurrent') : null;
+  /** Na fila, os outros modos ficam desligados: a partida que chega tiraria o jogador do meio de outra. */
+  const queueNote = queue ? t('wait.inQueueNote') : null;
+  const onlineNote = !d0 ? t('menu.pickDeck') : !onlineDeck ? t('menu.deckNotValidIn', { format: fmt }) : playing ? t('menu.finishCurrent') : queueNote;
   const privateNote = !d0
     ? t('menu.pickDeck')
     : !privateDeck
       ? t('menu.deckNotValidIn', { format: modeLabel(privateMode) })
       : playing
         ? t('menu.finishCurrent')
-        : null;
+        : queueNote;
   /** Cartas de spoiler (ainda não lançadas) no deck: a ranqueada só aceita cartas lançadas. */
   const spoilerCards = d0?.spoilers?.length ?? 0;
   const rankedNote =
@@ -694,6 +794,7 @@ export function Menu({
       case 'private':
         return run(async () => {
           const r = await api.online.createRoom(deckId, privateMode, shareHands);
+          rememberRoomDeck(r.roomId, deckId);
           onOnline({ roomId: r.roomId, token: r.token });
         });
       case 'join':
@@ -712,7 +813,7 @@ export function Menu({
     setShowFriends(null);
     if (confirmDeck || !d0?.valid) {
       if (d0?.valid) setConfirming('join');
-      else privateCard.current?.scrollIntoView({ block: 'center' });
+      else setSheet('private');
       return;
     }
     void run(async () => onOnline(await api.online.joinRoom(room, deck0)));
@@ -765,6 +866,7 @@ export function Menu({
     const mode = duelModes[Number(option.slice('duel:'.length))];
     if (!mode || !playsIn(d0, mode)) return;
     const r = await api.online.createRoom(d0.id, mode, false);
+    rememberRoomDeck(r.roomId, d0.id);
     const seat = { roomId: r.roomId, token: r.token };
     // A sala já existe: mesmo se o aviso falhar, a pessoa vai para ela (o código continua lá para mandar).
     await api.friends.invite(friend.id, seat).catch(() => undefined);
@@ -795,24 +897,48 @@ export function Menu({
   const totalPlaying = stats ? Object.values(stats.playing).reduce((a, b) => a + b, 0) : null;
   const totalQueue = stats ? Object.values(stats.queue).reduce((a, q) => a + Object.values(q).reduce((x, y) => x + y, 0), 0) : null;
 
+  const toTop = () => window.scrollTo({ top: 0, behavior: scrollBehavior });
+  /** "Jogar agora": rola até os modos e leva o foco para lá (quem usa teclado continua dali). */
+  const playNow = () => {
+    const section = modesRef.current;
+    if (!section) return;
+    section.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
+    section.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+  };
+  /** Quadro "partidas ao vivo": rola até o bloco "Ao vivo agora" (o de "na fila agora" usa `playNow`). */
+  const toLive = () => document.getElementById('home-live-block')?.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
+  const friendsCount = friendsBadge(friends.data);
+  /** Seções da barra: as do dia a dia. As outras ficam no menu da conta (e na gaveta ☰ e no rodapé). */
   const nav: NavItem[] = [
-    { key: 'play', label: t('menu.navPlay'), icon: 'swords', current: true, onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    { key: 'play', label: t('menu.navPlay'), icon: 'swords', current: true, onClick: toTop },
+    { key: 'builder', label: t('menu.navMyDecks'), icon: 'deck', onClick: () => onBuildDecks() },
+    { key: 'watch', label: t('menu.navWatch'), icon: 'eye', onClick: onWatch },
+    { key: 'replay', label: t('menu.navReplays'), icon: 'play', onClick: () => setShowReplay(true) },
+    { key: 'stats', label: t('menu.navStats'), icon: 'chart', onClick: onStats },
+  ];
+  /** As outras seções (no menu da conta e, na gaveta ☰, logo depois das da barra). */
+  const more: NavItem[] = [
     { key: 'learn', label: t('menu.navLearn'), icon: 'learn', onClick: onLearn },
     { key: 'daily', label: t('daily.nav'), icon: 'star', onClick: onDaily },
-    { key: 'builder', label: t('menu.navDecks'), icon: 'deck', onClick: () => onBuildDecks() },
     { key: 'tournaments', label: t('menu.navTournaments'), icon: 'crown', onClick: () => onTournaments() },
+    { key: 'league', label: t('league.nav'), icon: 'trophy', onClick: () => onLeague() },
+    { key: 'crews', label: t('crew.nav'), icon: 'flag', onClick: onCrews },
     {
       key: 'friends',
-      label: friendsBadge(friends.data) ? t('friends.navCount', { n: friendsBadge(friends.data) }) : t('friends.nav'),
+      label: friendsCount ? t('friends.navCount', { n: friendsCount }) : t('friends.nav'),
       icon: 'user',
       onClick: () => setShowFriends({}),
     },
-    { key: 'watch', label: t('menu.navWatch'), icon: 'eye', onClick: onWatch },
-    { key: 'stats', label: t('menu.navStats'), icon: 'chart', onClick: onStats },
   ];
+  /** Configurações e atalhos (no fim do menu da conta e da gaveta). */
   const extra: NavItem[] = [
     { key: 'settings', label: t('menu.navSettings'), icon: 'sliders', onClick: () => setShowSettings(true) },
-    { key: 'replay', label: t('menu.navReplay'), icon: 'play', onClick: () => setShowReplay(true) },
+    {
+      key: 'nickname',
+      label: nickname ? `${t('menu.nickname')}: ${nickname}` : t('menu.nickname'),
+      icon: 'user',
+      onClick: () => setShowSettings(true),
+    },
     { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: onSandbox },
     ...(supportOn ? [{ key: 'support', label: t('support.nav'), icon: 'heart' as const, onClick: () => setShowSupport(true) }] : []),
     ...(onAdmin ? [{ key: 'admin', label: t('menu.navAdmin'), icon: 'shield' as const, onClick: onAdmin }] : []),
@@ -822,57 +948,121 @@ export function Menu({
       : []),
     ...(dev ? [{ key: 'tests', label: t('menu.testOptions'), icon: 'flask' as const, onClick: () => setShowTests(true) }] : []),
   ];
+  /** Rodapé: todas as seções, as configurações e o apoio. */
+  const footerLinks = [...nav.slice(1), ...more, ...extra.filter((e) => e.key === 'settings' || e.key === 'support')];
+  /** O que o deck equipado tem de especial, numa linha de texto (a única etiqueta é a de validade). */
+  const deckFacts = d0
+    ? [
+        d0.leaderName ? t('menu.leaderChip', { name: d0.leaderName }) : null,
+        format === 'allblue' ? t('menu.allBlueChip') : null,
+        d0.unscripted > 0 ? t('menu.unscriptedChip', { n: d0.unscripted }) : null,
+      ].filter((x): x is string => Boolean(x))
+    : [];
+  const botOpponent = deck1 === RANDOM ? t('menu.randomDeck') : (d1?.name ?? t('menu.choose'));
+  const go = (kind: StartKind) => {
+    setSheet(null);
+    ask(kind);
+  };
 
   return (
-    <div className="home">
-      <TopBar nav={nav} extra={extra} online={stats?.online ?? null} onHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
+    <div className={`home anim-${animations}`}>
+      <TopBar
+        nav={nav}
+        more={more}
+        extra={extra}
+        online={stats?.online ?? null}
+        onHome={toTop}
+        name={nickname}
+        alert={friendsCount}
+        support={supportOn ? { label: t('support.heroPill'), title: t('support.heroPillTitle'), onClick: () => setShowSupport(true) } : undefined}
+      />
 
       <section className="home-hero">
         <img className="home-watermark" src={jollyRoger} alt="" />
         <div className="home-wrap home-hero-inner">
-          <div className="home-hero-text">
-            <div className="hero-kicker">{t('menu.heroKicker')}</div>
-            <h1 className="hero-title">{t('menu.heroTitle')}</h1>
-            <p className="hero-sub">{t('menu.heroSub')}</p>
-            <div className="hero-links">
-              <button type="button" className="hero-link" onClick={onStats}>
-                <Icon name="trophy" size={18} />
-                {t('menu.myStats')}
+          <div className="hero-card">
+            <div className="hero-head">
+              <div className="hero-kicker">{t('menu.heroKicker')}</div>
+              <h1 className="hero-title">{t('menu.heroTitle')}</h1>
+              <p className="hero-sub">{t('menu.heroSub')}</p>
+            </div>
+
+            <div className="hero-deck" role="group" aria-label={t('menu.equippedDeck')}>
+              <DeckArt deck={d0} />
+              <div className="hero-deck-info">
+                <div className="hero-deck-label">{t('menu.equippedDeck')}</div>
+                <div className="hero-deck-name">{d0?.name ?? (decks.length ? t('menu.chooseDeck') : t('menu.loadingDecks'))}</div>
+                {d0 && (
+                  <div className="hero-deck-meta">
+                    {!d0.valid ? (
+                      <span className="deck-status bad">{t('menu.incompleteChip', { size: d0.size })}</span>
+                    ) : canPlay(d0, format) ? (
+                      <span className="deck-status ok">
+                        <Icon name="check" size={14} stroke={3} />
+                        {t('menu.validIn', { format: fmt })}
+                      </span>
+                    ) : (
+                      <span className="deck-status bad" title={whyNotPlayable(d0, format) ?? undefined}>
+                        {t('menu.notAllowedIn', { format: fmt })}
+                      </span>
+                    )}
+                    {deckFacts.length > 0 && (
+                      <span className="hero-deck-facts" title={d0.unscripted > 0 ? t('menu.unscriptedTitle') : undefined}>
+                        {deckFacts.join(' · ')}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="hero-deck-side">
+                <div className="seg format-seg" role="group" aria-label={t('menu.format')}>
+                  {FORMATS.map((f) => (
+                    <button key={f.id} type="button" className={format === f.id ? 'on' : ''} aria-pressed={format === f.id} onClick={() => setFormat(f.id)}>
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="hero-deck-links">
+                  <button type="button" className="hero-text-link" onClick={() => setPicking(0)} disabled={!decks.length}>
+                    {t('menu.changeDeck')}
+                  </button>
+                  <button type="button" className="hero-text-link" onClick={() => onBuildDecks()}>
+                    {t('menu.navDecks')}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="hero-ctas">
+              <button type="button" className="cta-play" onClick={playNow}>
+                <Icon name="swords" size={22} stroke={2.4} />
+                {t('menu.playNow')}
               </button>
-              <button type="button" className="hero-link" onClick={onWatch}>
-                <Icon name="eye" size={18} />
+              <button type="button" className="cta-ghost" onClick={onWatch}>
+                <Icon name="eye" size={20} />
                 {t('menu.watchMatches')}
               </button>
-              <button type="button" className="hero-link" onClick={() => setShowReplay(true)} title={t('menu.watchReplayTitle')}>
-                <Icon name="play" size={18} />
-                {t('menu.navReplay')}
-              </button>
-              <button type="button" className="hero-link nickname-link" onClick={() => setShowSettings(true)} title={t('menu.nicknameTitle')}>
-                <Icon name="user" size={18} />
-                {nickname ?? t('menu.nickname')}
-                <small>✎</small>
-              </button>
-              {supportOn && (
-                <button type="button" className="hero-link home-support-pill" onClick={() => setShowSupport(true)} title={t('support.heroPillTitle')}>
-                  {t('support.heroPill')}
-                </button>
-              )}
             </div>
           </div>
-          <div className="hero-stats" role="status" aria-live="off">
-            <div className="hero-stat">
-              <b>{stats?.online ?? '–'}</b>
-              <span>{t('menu.onlineWord', { n: stats?.online ?? 0 })}</span>
+
+          <aside className="hero-side">
+            <div className="hero-stats" role="status" aria-live="off">
+              <div className="hero-stat">
+                <b>{stats?.online ?? '–'}</b>
+                <span>{t('menu.onlineWord', { n: stats?.online ?? 0 })}</span>
+              </div>
+              <button type="button" className="hero-stat hero-stat-link" onClick={toLive}>
+                <b>{totalPlaying ?? '–'}</b>
+                <span>{t('menu.liveMatchesWord', { n: totalPlaying ?? 0 })}</span>
+              </button>
+              <button type="button" className="hero-stat hero-stat-link" onClick={playNow}>
+                <b>{totalQueue ?? '–'}</b>
+                <span>{t('menu.inQueueNow')}</span>
+              </button>
             </div>
-            <div className="hero-stat">
-              <b>{totalPlaying ?? '–'}</b>
-              <span>{t('menu.liveMatchesWord', { n: totalPlaying ?? 0 })}</span>
-            </div>
-            <div className="hero-stat">
-              <b>{totalQueue ?? '–'}</b>
-              <span>{t('menu.inQueueNow')}</span>
-            </div>
-          </div>
+            <LiveNow onWatch={onWatchRoom} onAll={onWatch} />
+            <DailyCard onOpen={onDaily} />
+          </aside>
         </div>
       </section>
 
@@ -890,6 +1080,16 @@ export function Menu({
             onReady={(ready) =>
               api.tournaments.ready(myEntry.id, myEntry.match!.id, ready).then(() => setMyEntry({ ...myEntry, match: { ...myEntry.match!, ready } }))
             }
+          />
+        )}
+        {!playing && user && pendingEntry && (
+          <PendingTourBanner
+            pending={pendingEntry}
+            onOpen={() => onTournaments(pendingEntry.id)}
+            onDismiss={() => {
+              clearPendingTour(pendingEntry.id);
+              setPendingEntry(null);
+            }}
           />
         )}
         {!playing && friends.data && friends.data.invites.length > 0 && (
@@ -934,62 +1134,14 @@ export function Menu({
         )}
 
         <LearnBanner onLearn={onLearn} />
-        <DailyBanner onOpen={onDaily} />
         <InstallBanner />
 
-        <section className="deck-strip" aria-label={t('menu.equippedDeck')}>
-          <DeckArt deck={d0} />
-          <div className="deck-strip-info">
-            <div className="kicker">{t('menu.equippedDeck')}</div>
-            <div className="deck-strip-name">{d0?.name ?? (decks.length ? t('menu.chooseDeck') : t('menu.loadingDecks'))}</div>
-            {d0 && (
-              <ul className="home-chips">
-                {d0.leaderName && <li className="home-chip">{t('menu.leaderChip', { name: d0.leaderName })}</li>}
-                {!d0.valid ? (
-                  <li className="home-chip bad">{t('menu.incompleteChip', { size: d0.size })}</li>
-                ) : canPlay(d0, format) ? (
-                  <li className="home-chip ok">
-                    <Icon name="check" size={12} stroke={3} />
-                    {t('menu.validIn', { format: fmt })}
-                  </li>
-                ) : (
-                  <li className="home-chip bad" title={whyNotPlayable(d0, format) ?? undefined}>
-                    {t('menu.notAllowedIn', { format: fmt })}
-                  </li>
-                )}
-                {format === 'allblue' && <li className="home-chip">{t('menu.allBlueChip')}</li>}
-                {d0.unscripted > 0 && (
-                  <li className="home-chip" title={t('menu.unscriptedTitle')}>
-                    {t('menu.unscriptedChip', { n: d0.unscripted })}
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
-          <div className="deck-strip-actions">
-            <button type="button" className="deck-change" onClick={() => setPicking(0)} disabled={!decks.length}>
-              {t('menu.changeDeck')}
-              <Icon name="chevron" size={16} />
-            </button>
-            <div className="seg format-seg" role="group" aria-label={t('menu.format')}>
-              {FORMATS.map((f) => (
-                <button key={f.id} type="button" className={format === f.id ? 'on' : ''} aria-pressed={format === f.id} onClick={() => setFormat(f.id)}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <button type="button" className="text-link" onClick={() => onBuildDecks()}>
-              {t('menu.navDecks')}
-            </button>
-          </div>
-        </section>
-
-        <section className="home-section" aria-labelledby="home-modes">
+        <section className="home-section" aria-labelledby="home-modes" ref={modesRef}>
           <div className="section-head">
-            <h2 className="home-h2" id="home-modes">
+            <h2 className="home-h2" id="home-modes" tabIndex={-1}>
               {t('menu.modes')}
             </h2>
-            <span className="muted">{t('menu.modesHint')}</span>
+            <span className="section-hint">{t('menu.modesHint')}</span>
           </div>
           {actionError && <div className="error">{actionError}</div>}
           <div className="mode-grid">
@@ -999,9 +1151,9 @@ export function Menu({
               icon="trophy"
               kicker={t('menu.rankedKicker')}
               title={t('menu.ranked')}
-              badge={fmt}
+              tag={fmt}
               desc={t('menu.rankedDesc')}
-              chips={[t('menu.chipGoogleLogin'), t('menu.chipReleasedOnly'), t('menu.chipNoManual')]}
+              details={[t('menu.chipGoogleLogin'), t('menu.chipReleasedOnly'), t('menu.chipNoManual')].join(' · ')}
               live={queueLive('ranked')}
               note={rankedNote}
               action={t('menu.findMatch')}
@@ -1014,181 +1166,57 @@ export function Menu({
               icon="swords"
               kicker={t('menu.casualKicker')}
               title={t('menu.casual')}
-              badge={fmt}
+              tag={fmt}
               desc={t('menu.casualDesc')}
-              chips={[t('menu.chipAnyDeck'), ...(timeBank ? [t('menu.chipClock', { time: fmtClock(timeBank) })] : [])]}
+              details={[t('menu.chipAnyDeck'), ...(timeBank ? [t('menu.chipClock', { time: fmtClock(timeBank) })] : [])].join(' · ')}
               live={queueLive('casual')}
               note={onlineNote}
               action={t('menu.findMatch')}
               disabled={onlineBlocked}
-              onAction={() => ask('casual')}
-            >
-              <div className="mode-fields">
-                <button type="button" className="pick-btn" onClick={() => setPickingLeader(true)} title={t('menu.pickLeaderHint')}>
-                  <span>{interp(t('menu.opponent'), 'name', <strong>{casualLeader?.name ?? t('menu.anyLeader')}</strong>)}</span>
-                  <Icon name="chevron" size={14} />
-                </button>
-              </div>
-            </ModeCard>
+              opensSheet
+              onAction={() => setSheet('casual')}
+            />
             <ModeCard
               mode="private"
-              cardRef={privateCard}
               color="blue-card"
               icon="key"
               kicker={t('menu.privateKicker')}
               title={t('menu.private')}
-              badge={modeLabel(privateMode)}
+              tag={modeLabel(privateMode)}
               desc={t('menu.privateDesc')}
+              details={shareHands ? t('menu.shareHands') : null}
               live={stats ? <Live>{t('menu.privateLive', { n: stats.playing.private, w: stats.waiting })}</Live> : <Live off>{t('menu.counting')}</Live>}
-              note={privateNote}
-              action={t('menu.createRoom')}
-              disabled={!privateDeck || busy || Boolean(playing) || Boolean(queue)}
-              highlight={Boolean(URL_ROOM_CODE)}
-              onAction={() => ask('private')}
-            >
-              <RulesField
-                id="private-rules-label"
-                value={privateRules}
-                onChange={(r) => {
-                  setPrivateRules(r);
-                  saveRules(LAST_PRIVATE_RULES, r);
-                }}
-              />
-              <div className="mode-field">
-                <label htmlFor="room-code">{t('menu.roomCode')}</label>
-                <div className="code-row">
-                  <input
-                    id="room-code"
-                    value={code}
-                    maxLength={6}
-                    placeholder={t('menu.roomCodePlaceholder')}
-                    autoComplete="off"
-                    onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                  />
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    disabled={!d0?.valid || busy || code.length !== 6 || Boolean(playing)}
-                    onClick={() => ask('join')}
-                  >
-                    {t('menu.joinRoom')}
-                  </button>
-                </div>
-              </div>
-              <label className="check" title={t('menu.shareHandsTitle')}>
-                <input type="checkbox" checked={shareHands} onChange={(e) => setShareHands(e.target.checked)} />
-                {t('menu.shareHands')}
-              </label>
-            </ModeCard>
+              note={!d0 ? t('menu.pickDeck') : playing ? t('menu.finishCurrent') : queueNote}
+              action={t('menu.privateAction')}
+              disabled={busy || Boolean(playing) || Boolean(queue)}
+              opensSheet
+              onAction={() => setSheet('private')}
+            />
             <ModeCard
               mode="bot"
               color="purple"
               icon="bot"
               kicker={t('menu.botKicker')}
               title={t('menu.vsBot')}
-              badge={modeLabel(botMode)}
+              tag={modeLabel(botMode)}
               desc={t('menu.botDesc')}
+              details={`${botSummary} · ${t('menu.opponent', { name: botOpponent })}`}
               live={(broadcasting || (botLevel === 'team' && botRooms && user)) && stats ? <Live>{t('menu.botLive', { n: stats.playing.bot })}</Live> : <Live off>{t('menu.botLocal')}</Live>}
-              note={!d0 || botReady ? null : t('menu.bothDecksValid', { format: modeLabel(botMode) })}
+              note={queueNote}
               action={loading ? t('common.loading') : t('menu.battle')}
-              disabled={!botReady || loading}
-              onAction={() => ask('bot')}
-            >
-              <button type="button" className="mode-learn" onClick={onLearn}>
-                <Icon name="learn" size={16} />
-                {t('menu.learnLink')}
-              </button>
-              <div className="mode-fields">
-                <button type="button" className="pick-btn" onClick={() => setPicking(1)} disabled={!decks.length}>
-                  <span>{interp(t('menu.opponent'), 'name', <strong>{deck1 === RANDOM ? t('menu.randomDeck') : (d1?.name ?? t('menu.choose'))}</strong>)}</span>
-                  <Icon name="chevron" size={14} />
-                </button>
-                <RulesField
-                  id="bot-rules-label"
-                  value={botRules}
-                  onChange={(r) => {
-                    setBotRules(r);
-                    saveRules(LAST_BOT_RULES, r);
-                  }}
-                />
-                <div className="mode-field">
-                  <span className="mode-field-label" id="first-label">
-                    {t('menu.whoStarts')}
-                  </span>
-                  <div className="seg small" role="group" aria-labelledby="first-label">
-                    {(
-                      [
-                        ['random', 'menu.firstRandom'],
-                        ['0', 'menu.you'],
-                        ['1', 'menu.botName'],
-                      ] as const
-                    ).map(([v, label]) => (
-                      <button key={v} type="button" className={first === v ? 'on' : ''} aria-pressed={first === v} onClick={() => setFirst(v)}>
-                        {t(label)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mode-field">
-                  <span className="mode-field-label" id="bot-level-label">
-                    {t('menu.botLevel')}
-                  </span>
-                  <div className="seg small level-seg" role="group" aria-labelledby="bot-level-label">
-                    {(
-                      [
-                        ['easy', 'menu.botEasy'],
-                        ['normal', 'menu.botNormal'],
-                        ['hard', 'menu.botHard'],
-                        ...(team ? ([['team', 'menu.botTeam']] as const) : []),
-                      ] as const
-                    ).map(([v, label]) => (
-                      <button
-                        key={v}
-                        type="button"
-                        className={[botLevel === v ? 'on' : '', v === 'team' ? 'team' : ''].join(' ')}
-                        aria-pressed={botLevel === v}
-                        title={v === 'team' ? t('menu.botTeamTitle') : undefined}
-                        onClick={() => setBotLevel(v)}
-                      >
-                        {t(label)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {botLevel !== 'team' && (
-                  <div className="mode-field">
-                    <span className="mode-field-label" id="bot-style-label">
-                      {t('menu.botStyle')}
-                    </span>
-                    <div className="seg small level-seg" role="group" aria-labelledby="bot-style-label">
-                      {BOT_STYLE_OPTIONS.map(([v, label, title]) => (
-                        <button key={v} type="button" className={botPersonality === v ? 'on' : ''} aria-pressed={botPersonality === v} title={t(title)} onClick={() => setBotPersonality(v)}>
-                          {t(label)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {botLevel !== 'team' && <p className="muted small mode-hint">{t(BOT_STYLE_OPTIONS.find(([v]) => v === botPersonality)![2])}</p>}
-                {botLevel === 'team' && botRooms && user && <p className="muted small mode-hint">{t('menu.botTeamServer')}</p>}
-                {botRooms && (
-                  <label className={['check', user ? '' : 'disabled'].join(' ')} title={user ? t('menu.broadcastTitle') : undefined}>
-                    <input type="checkbox" checked={broadcasting} disabled={!user} onChange={(e) => setBroadcast(e.target.checked)} />
-                    {user ? t('menu.broadcast') : t('menu.broadcastNeedsLogin')}
-                  </label>
-                )}
-              </div>
-            </ModeCard>
+              disabled={loading || Boolean(queue)}
+              opensSheet
+              onAction={() => setSheet('bot')}
+            />
             <ModeCard
               mode="tournaments"
               color="yellow"
-              gold
               icon="crown"
               kicker={t('menu.tourKicker')}
               title={t('menu.navTournaments')}
-              badge={t('menu.tourBadge')}
+              tag={t('menu.tourBadge')}
               desc={t('menu.tourDesc')}
-              chips={[t('menu.chipTourLogin'), t('menu.chipBestOf')]}
+              details={[t('menu.chipTourLogin'), t('menu.chipBestOf')].join(' · ')}
               live={tournaments ? <Live off={!openTournaments && !runningTournaments}>{t('menu.tourLive', { n: openTournaments, running: runningTournaments })}</Live> : <Live off>{t('menu.counting')}</Live>}
               action={t('menu.seeTournaments')}
               onAction={() => onTournaments()}
@@ -1201,7 +1229,7 @@ export function Menu({
             <h2 className="home-h2" id="home-special">
               {t('sealed.special')}
             </h2>
-            <span className="muted">{t('sealed.specialHint')}</span>
+            <span className="section-hint">{t('sealed.specialHint')}</span>
           </div>
           <div className="mode-grid special">
             <ModeCard
@@ -1210,9 +1238,9 @@ export function Menu({
               icon="store"
               kicker={t('sealed.homeKicker')}
               title={t('sealed.title')}
-              badge={t('sealed.homeBadge')}
+              tag={t('sealed.homeBadge')}
               desc={t('sealed.homeDesc')}
-              chips={[t('sealed.homeChipPacks'), t('sealed.homeChipDeck'), t('sealed.homeChipPlay')]}
+              details={[t('sealed.homeChipPacks'), t('sealed.homeChipDeck'), t('sealed.homeChipPlay')].join(' · ')}
               live={sealedSets === null ? null : <Live off={!sealedSets}>{t('sealed.homeLive', { n: sealedSets })}</Live>}
               action={t('sealed.homeAction')}
               onAction={onSealed}
@@ -1220,13 +1248,13 @@ export function Menu({
             />
             <ModeCard
               mode="draft"
-              color="purple"
+              color="pink"
               icon="deck"
               kicker={t('sealed.homeKicker')}
               title={t('draft.titlePlain')}
-              badge={t('draft.homeBadge')}
+              tag={t('draft.homeBadge')}
               desc={t('draft.homeDesc')}
-              chips={[t('draft.homeChipPacks'), t('sealed.homeChipDeck'), t('draft.homeChipSource')]}
+              details={[t('draft.homeChipPacks'), t('sealed.homeChipDeck'), t('draft.homeChipSource')].join(' · ')}
               live={sealedSets === null ? null : <Live off={!sealedSets}>{t('sealed.homeLive', { n: sealedSets })}</Live>}
               action={t('draft.homeAction')}
               onAction={onDraft}
@@ -1234,13 +1262,13 @@ export function Menu({
             />
             <ModeCard
               mode="yonko"
-              color="red"
+              color="orange"
               icon="crown"
               kicker={t('yonko.homeKicker')}
               title={t('yonko.title')}
-              badge={t('yonko.homeBadge')}
+              tag={t('yonko.homeBadge')}
               desc={t('yonko.homeDesc')}
-              chips={[t('yonko.homeChipPlayers'), t('yonko.homeChipDeck'), t('yonko.homeChipBots')]}
+              details={[t('yonko.homeChipPlayers'), t('yonko.homeChipDeck'), t('yonko.homeChipBots')].join(' · ')}
               live={null}
               action={t('yonko.homeAction')}
               onAction={() => onYonko()}
@@ -1249,8 +1277,8 @@ export function Menu({
         </section>
 
         <div className="home-blocks">
-          <LiveNow onWatch={onWatchRoom} onAll={onWatch} />
           <TournamentsBlock list={tournaments} onOpen={onTournaments} />
+          <LeagueBlock onOpen={onLeague} onCrews={onCrews} />
           <MetaBlock onStats={onStats} />
         </div>
         {supportOn && <SponsorsStrip placement="home" hideEmpty />}
@@ -1263,7 +1291,7 @@ export function Menu({
             <span>GumGum Fight</span>
           </div>
           <nav className="footer-links" aria-label={t('menu.footerNav')}>
-            {[...nav.slice(1), ...extra.filter((e) => e.key === 'settings' || e.key === 'support')].map((item) => (
+            {footerLinks.map((item) => (
               <button key={item.key} type="button" className="text-link" onClick={item.onClick}>
                 {item.label}
               </button>
@@ -1274,7 +1302,6 @@ export function Menu({
         </div>
       </footer>
 
-      {queue && <QueueWait queue={queue} onCancel={cancel} />}
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {showSupport && <SupportModal onClose={() => setShowSupport(false)} />}
       {showFriends && (
@@ -1290,6 +1317,147 @@ export function Menu({
           inviteBlocked={inviteBlocked}
           onClose={() => setShowFriends(null)}
         />
+      )}
+      {sheet === 'casual' && (
+        <ModeSheet mode="casual" color="green" icon="swords" kicker={`${t('menu.casualKicker')} · ${fmt}`} title={t('menu.casual')} blocked={pickingLeader} onClose={closeSheet}>
+          <p className="mode-sheet-desc">{t('menu.casualDesc')}</p>
+          <button type="button" className="pick-btn" onClick={() => setPickingLeader(true)} title={t('menu.pickLeaderHint')}>
+            <span>{interp(t('menu.opponent'), 'name', <strong>{casualLeader?.name ?? t('menu.anyLeader')}</strong>)}</span>
+            <Icon name="chevron" size={16} />
+          </button>
+          <p className="mode-sheet-facts">{[t('menu.chipAnyDeck'), ...(timeBank ? [t('menu.chipClock', { time: fmtClock(timeBank) })] : [])].join(' · ')}</p>
+          {onlineNote && <p className="mode-note">{onlineNote}</p>}
+          <button type="button" className="btn primary mode-sheet-go" disabled={onlineBlocked} onClick={() => go('casual')}>
+            {t('menu.findMatch')}
+          </button>
+        </ModeSheet>
+      )}
+      {sheet === 'private' && (
+        <ModeSheet mode="private" color="blue-card" icon="key" kicker={t('menu.privateKicker')} title={t('menu.private')} onClose={closeSheet}>
+          <p className="mode-sheet-desc">{t('menu.privateDesc')}</p>
+          <RulesField
+            id="private-rules-label"
+            value={privateRules}
+            onChange={(r) => {
+              setPrivateRules(r);
+              saveRules(LAST_PRIVATE_RULES, r);
+            }}
+          />
+          <label className="check" title={t('menu.shareHandsTitle')}>
+            <input type="checkbox" checked={shareHands} onChange={(e) => setShareHands(e.target.checked)} />
+            {t('menu.shareHands')}
+          </label>
+          {privateNote && <p className="mode-note">{privateNote}</p>}
+          <button type="button" className="btn primary mode-sheet-go" disabled={!privateDeck || busy || Boolean(playing) || Boolean(queue)} onClick={() => go('private')}>
+            {t('menu.createRoom')}
+          </button>
+          <div className="mode-field mode-sheet-join">
+            <label htmlFor="room-code">{t('menu.joinFriendRoom')}</label>
+            <div className="code-row">
+              <input
+                id="room-code"
+                value={code}
+                maxLength={6}
+                placeholder={t('menu.roomCodePlaceholder')}
+                autoComplete="off"
+                aria-describedby="room-code-hint"
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+              />
+              <button
+                type="button"
+                className="btn-outline"
+                disabled={!d0?.valid || busy || code.length !== 6 || Boolean(playing) || Boolean(queue)}
+                onClick={() => go('join')}
+              >
+                {t('menu.joinRoom')}
+              </button>
+            </div>
+            <span id="room-code-hint" className="mode-field-hint">
+              {t('menu.roomCode')}
+            </span>
+          </div>
+        </ModeSheet>
+      )}
+      {sheet === 'bot' && (
+        <ModeSheet mode="bot" color="purple" icon="bot" kicker={t('menu.botKicker')} title={t('menu.vsBot')} blocked={picking !== null} onClose={closeSheet}>
+          <p className="mode-sheet-desc">{t('menu.botDesc')}</p>
+          <button type="button" className="pick-btn" onClick={() => setPicking(1)} disabled={!decks.length}>
+            <span>{interp(t('menu.opponent'), 'name', <strong>{botOpponent}</strong>)}</span>
+            <Icon name="chevron" size={16} />
+          </button>
+          <RulesField
+            id="bot-rules-label"
+            value={botRules}
+            onChange={(r) => {
+              setBotRules(r);
+              saveRules(LAST_BOT_RULES, r);
+            }}
+          />
+          <div className="mode-field">
+            <span className="mode-field-label" id="first-label">
+              {t('menu.whoStarts')}
+            </span>
+            <div className="seg" role="group" aria-labelledby="first-label">
+              {FIRST_OPTIONS.map(([v, label]) => (
+                <button key={v} type="button" className={first === v ? 'on' : ''} aria-pressed={first === v} onClick={() => setFirst(v)}>
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mode-field">
+            <span className="mode-field-label" id="bot-level-label">
+              {t('menu.botLevel')}
+            </span>
+            <div className="seg" role="group" aria-labelledby="bot-level-label">
+              {(team ? (['easy', 'normal', 'hard', 'team'] as const) : (['easy', 'normal', 'hard'] as const)).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={[botLevel === v ? 'on' : '', v === 'team' ? 'team' : ''].join(' ')}
+                  aria-pressed={botLevel === v}
+                  title={v === 'team' ? t('menu.botTeamTitle') : undefined}
+                  onClick={() => setBotLevel(v)}
+                >
+                  {t(BOT_LEVEL_LABEL[v])}
+                </button>
+              ))}
+            </div>
+            {botLevel === 'team' && botRooms && user && <p className="mode-field-hint">{t('menu.botTeamServer')}</p>}
+          </div>
+          {/* O Bot do Time não tem estilo: o dele sai do perfil do deck. */}
+          {botLevel !== 'team' && (
+            <div className="mode-field">
+              <span className="mode-field-label" id="bot-style-label">
+                {t('menu.botStyle')}
+              </span>
+              <div className="bot-styles" role="group" aria-labelledby="bot-style-label">
+                {BOT_STYLE_OPTIONS.map(([v, label, hint]) => (
+                  <button key={v} type="button" className={['bot-style', botPersonality === v ? 'on' : ''].join(' ')} aria-pressed={botPersonality === v} onClick={() => setBotPersonality(v)}>
+                    <span className="bot-style-name">{t(label)}</span>
+                    <span className="bot-style-hint">{t(hint)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {botRooms && (
+            <label className={['check', user ? '' : 'disabled'].join(' ')} title={user ? t('menu.broadcastTitle') : undefined}>
+              <input type="checkbox" checked={broadcasting} disabled={!user} onChange={(e) => setBroadcast(e.target.checked)} />
+              {user ? t('menu.broadcast') : t('menu.broadcastNeedsLogin')}
+            </label>
+          )}
+          {(!d0 || botReady ? queueNote : t('menu.bothDecksValid', { format: modeLabel(botMode) })) && (
+            <p className="mode-note">{!d0 || botReady ? queueNote : t('menu.bothDecksValid', { format: modeLabel(botMode) })}</p>
+          )}
+          <button type="button" className="btn primary mode-sheet-go" disabled={!botReady || loading || Boolean(queue)} onClick={() => go('bot')}>
+            {loading ? t('common.loading') : t('menu.battle')}
+          </button>
+          <button type="button" className="text-link mode-sheet-learn" onClick={onLearn}>
+            <Icon name="learn" size={16} />
+            {t('menu.learnLink')}
+          </button>
+        </ModeSheet>
       )}
       {showTests && <TestOptions seed={seed} onSeed={setSeed} onClose={() => setShowTests(false)} />}
       {showReplay && <ReplayLoader load={loadReplay} onStart={onStart} onClose={() => setShowReplay(false)} />}
@@ -1350,6 +1518,7 @@ export function Menu({
           onClose={() => setPicking(null)}
           onFavorite={toggleFavorite}
           onEdit={(id) => onBuildDecks(id)}
+          onRefresh={reloadDecks}
         />
       )}
     </div>

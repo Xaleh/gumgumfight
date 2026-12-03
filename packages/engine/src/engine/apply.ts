@@ -63,9 +63,13 @@ export function applyAction(prev: GameState, action: Action): GameState {
     const reason =
       action.type === 'concede'
         ? lg('winConcede', `${name} desistiu.`, { player: name })
-        : action.abandoned
-          ? lg('winAbandoned', `${name} abandonou a partida.`, { player: name })
-          : lg('winTimeout', `${name} ficou sem tempo.`, { player: name });
+        : action.judge
+          ? action.match
+            ? lg('winJudgeMatchLoss', `${action.judge} (Judge) aplicou a derrota na partida a ${name}.`, { player: name, judge: action.judge })
+            : lg('winJudgeLoss', `${action.judge} (Judge) aplicou a derrota a ${name}.`, { player: name, judge: action.judge })
+          : action.abandoned
+            ? lg('winAbandoned', `${name} abandonou a partida.`, { player: name })
+            : lg('winTimeout', `${name} ficou sem tempo.`, { player: name });
     // Com dois jogadores a partida acaba; numa mesa maior ele é eliminado e a mesa segue.
     eliminate(state, [p], () => reason, reason);
     if (state.phase !== 'gameover') {
@@ -119,8 +123,17 @@ export function applyAction(prev: GameState, action: Action): GameState {
 
   if (pending) {
     if (pending.player !== p) throw new IllegalActionError('Aguardando o outro jogador.');
+    // "Pagar e usar" fora de uma ação cancelável (efeito disparado no turno do oponente, como um
+    // [On Your Opponent's Attack]): guarda o estado de antes da resposta, para o jogador poder voltar
+    // à pergunta enquanto escolhe dentro do mesmo efeito (ex.: as cartas da mão do custo).
+    const answered = pending.kind === 'confirm' && action.type === 'answer' && action.yes && !pending.drawUpTo && !pending.cannot ? pending : null;
+    const checkpoint = answered && !state.cancel ? makeCheckpoint(prev) : null;
     if (pending.kind === 'confirm' && action.type === 'answer' && action.yes && state.cancel?.player === p) state.cancel.paid = true;
     handlePendingResponse(state, action);
+    if (answered && checkpoint) {
+      state.checkpoint = checkpoint;
+      state.cancel = { player: p, action, source: answered.source };
+    }
   } else {
     if (state.phase !== 'main' || state.activePlayer !== p) throw new IllegalActionError('Não é o seu turno.');
     if (state.stack.length || state.triggered?.length) throw new IllegalActionError('Há efeitos em resolução.');

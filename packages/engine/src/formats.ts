@@ -14,7 +14,8 @@
 // valem na fila casual e, se quem cria escolher, nas salas privadas e nos treinos contra
 // o bot (ver `PlayMode` e `spoilerIssues`); nunca na ranqueada. Fora do Livre, "+ spoilers"
 // quer dizer só a próxima coleção a ser lançada (`nextSpoilerSet`): hoje "Standard + EB05";
-// quando a EB05 sai, passa sozinho a "Standard + OP18". As outras coleções, só no Livre.
+// quando a EB05 sai, passa sozinho a "Standard + OP18". Os Starter Decks ainda não lançados valem
+// junto (`isStarterSet`). As outras coleções, só no Livre.
 //
 // All Blue é um formato da comunidade, no estilo Pauper: só valem cartas comuns (C), incomuns
 // (UC), raras (R) e promocionais (P); SR e SEC ficam de fora, e o Líder é livre. Como não é
@@ -316,17 +317,25 @@ export function nextSpoilerSet(sets: ReadonlyArray<{ set: string; release?: stri
 
 /**
  * Quais cartas de spoiler a partida aceita: todas (fila casual e Livre), só as da próxima coleção a
- * ser lançada (Standard ou EGB + spoilers: torneios, salas privadas e treinos) ou nenhuma.
+ * ser lançada e dos Starter Decks ainda não lançados (Standard ou EGB + spoilers: torneios, salas
+ * privadas e treinos) ou nenhuma.
  */
 export type SpoilerRule = 'all' | 'next' | 'none';
 
-/** Regra de spoilers de um torneio, sala privada ou treino: o Livre aceita todas; com spoilers, só a próxima coleção. */
+/** Regra de spoilers de um torneio, sala privada ou treino: o Livre aceita todas; com spoilers, só a próxima coleção e os Starter Decks. */
 export const spoilerRule = (m: { format: PlayFormat; spoilers?: boolean }): SpoilerRule =>
   m.format === 'free' || m.format === 'sealed' ? 'all' : m.spoilers ? 'next' : 'none';
 
-/** Das cartas de spoiler, as que a regra não aceita (`nextSet`: a próxima coleção, para `next`). */
+/** Starter Deck ("ST37"): os ainda não lançados valem junto com a próxima coleção nos modos "+ spoilers". */
+export const isStarterSet = (set: string): boolean => /^ST\d+$/i.test(set);
+
+/**
+ * Das cartas de spoiler, as que a regra não aceita (`nextSet`: a próxima coleção, para `next`). Com `next`
+ * valem também os Starter Decks ainda em spoiler: saem junto com a coleção ou antes dela, e os arquivos
+ * deles não têm data (nunca são a "próxima coleção").
+ */
 export const barredSpoilers = (ids: readonly string[], rule: SpoilerRule, nextSet: string | null = null): string[] =>
-  rule === 'all' ? [] : rule === 'next' ? ids.filter((id) => cardSet(id) !== nextSet) : [...ids];
+  rule === 'all' ? [] : rule === 'next' ? ids.filter((id) => cardSet(id) !== nextSet && !isStarterSet(cardSet(id))) : [...ids];
 
 /** Cartas de spoiler do deck (Líder incluso), na ordem em que aparecem. */
 export function spoilerCards(deck: Pick<DeckList, 'leader' | 'cards'>, cards: ReadonlyMap<string, Pick<CardData, 'spoiler'>>): string[] {
@@ -339,7 +348,7 @@ const SPOILER_WHERE = 'só valem na fila casual e nas salas privadas, treinos co
 
 /**
  * Motivo de o deck não valer pela regra de spoilers (`none`: ranqueada e torneios, salas privadas
- * e treinos sem spoilers; `next`: com spoilers, só a próxima coleção, `nextSet`); vazio = nenhuma
+ * e treinos sem spoilers; `next`: com spoilers, só a próxima coleção, `nextSet`, e os Starter Decks); vazio = nenhuma
  * carta barrada. Um aviso só, com as primeiras cartas.
  */
 export function spoilerIssues(
@@ -357,7 +366,7 @@ export function spoilerIssues(
     const what = n === 1 ? 'Carta de spoiler de outra coleção' : 'Cartas de spoiler de outras coleções';
     return [
       {
-        message: `${what}: ${ids}. Com spoilers, fora do Livre, só vale a próxima coleção a ser lançada (${set}); as demais, só no Livre.`,
+        message: `${what}: ${ids}. Com spoilers, fora do Livre, só valem a próxima coleção a ser lançada (${set}) e os Starter Decks; as demais, só no Livre.`,
         code: 'rules.spoilerNotNext',
         params: { n, ids, set },
         cardId: all[0],

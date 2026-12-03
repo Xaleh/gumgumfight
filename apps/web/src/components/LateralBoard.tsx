@@ -1,7 +1,7 @@
 import { cardDef, type GameState, MAX_CHARACTERS, type PlayerId } from '@gumgum/engine';
 import { type ReactNode, useState } from 'react';
 import { useT } from '../i18n';
-import { type BoardHandlers, FieldCard, MiniHand, PlayerBanner, vars } from './Board';
+import { type BoardHandlers, FieldCard, MiniHand, PlayerBanner, shownAtEnd, vars } from './Board';
 import { CardBack, CardView } from './CardView';
 
 /**
@@ -11,8 +11,8 @@ import { CardBack, CardView } from './CardView';
  *
  * Cada lado, da borda para o centro: a cost area (deck de DON!! deitado, os DON!! semi-empilhados e o
  * descarte no canto), a coluna do Líder (Vida deitada no alto, Líder, Stage e o deck no fim da mesa) e
- * a coluna dos Personagens, encostada no meio. As mãos ficam fora da mesa, nas linhas do HUD
- * (minimizadas) e nos leques das bordas (abertas).
+ * a coluna dos Personagens, encostada no meio. As mãos ficam fora da mesa, nos leques das bordas da tela
+ * (de verso; quem pode ver as mãos as vira pelo botão das linhas do HUD).
  */
 export interface LateralBoardProps extends BoardHandlers {
   state: GameState;
@@ -23,14 +23,16 @@ export interface LateralBoardProps extends BoardHandlers {
   /** Faixa central (turno, batalha, mensagens), na vertical. */
   center: ReactNode;
   bannerExtra?: (player: PlayerId) => ReactNode;
-  miniHands: { open: readonly PlayerId[]; canOpen: boolean; onToggle: (player: PlayerId) => void };
+  miniHands: { open: readonly PlayerId[]; canOpen: (player: PlayerId) => boolean; onToggle: (player: PlayerId) => void };
 }
 
 export function LateralBoard({ state, left, corner, center, bannerExtra, miniHands, ...h }: LateralBoardProps) {
   const right = (left === 0 ? 1 : 0) as PlayerId;
-  const mini = (player: PlayerId, position: 'top' | 'bottom') => (
-    <MiniHand state={state} player={player} position={position} open={miniHands.open.includes(player)} canOpen={miniHands.canOpen} onToggle={() => miniHands.onToggle(player)} />
-  );
+  // As mãos ficam nos leques de verso das bordas (`WatchHand`); aqui, só o botão de quem pode virá-las.
+  const mini = (player: PlayerId, position: 'top' | 'bottom') =>
+    miniHands.canOpen(player) && (
+      <MiniHand state={state} player={player} position={position} open={miniHands.open.includes(player)} canOpen onToggle={() => miniHands.onToggle(player)} anchor={false} />
+    );
   return (
     <div className="mat lateral">
       <div className="lat-hud top">
@@ -102,6 +104,8 @@ function LateralHalf({ state, player, side, ...h }: BoardHandlers & { state: Gam
    */
   const [spread, setSpread] = useState(false);
   const shown = spread ? ps.trash.slice(-TRASH_SPREAD) : ps.trash.slice(-1);
+  /** A próxima carta do deck (de frente no fim da partida, quando a visão a traz). */
+  const deckTop = ps.deck[0];
   const slots = Array.from({ length: MAX_CHARACTERS }, (_, i) => ps.characters[i] ?? null);
   const label = (text: string) => <span className="lat-label">{text}</span>;
   return (
@@ -152,7 +156,7 @@ function LateralHalf({ state, player, side, ...h }: BoardHandlers & { state: Gam
         <div className="lat-life-stack" key={ps.life.length} data-anchor={`life-${player}`}>
           {ps.life.map((uid, i) => {
             // Vida virada para cima é pública (3-10-2-1): mostra a carta.
-            const faceUp = ps.lifeFaceUp?.includes(uid);
+            const faceUp = ps.lifeFaceUp?.includes(uid) || shownAtEnd(state, uid);
             return (
               <div key={uid} className={['lat-life-card', faceUp ? 'face-up' : ''].join(' ')} style={vars({ '--i': i })}>
                 {faceUp ? <CardView state={state} uid={uid} onClick={() => h.onCard(uid)} onHover={h.onHover} /> : <CardBack />}
@@ -180,7 +184,7 @@ function LateralHalf({ state, player, side, ...h }: BoardHandlers & { state: Gam
         </div>
         <div className="lat-zone lat-deck" data-anchor={`deck-${player}`} title={t('board.deckTitle', { n: ps.deck.length })}>
           <div className="lat-side">
-            <CardBack />
+            {shownAtEnd(state, deckTop) ? <CardView state={state} uid={deckTop} onClick={() => h.onCard(deckTop)} onHover={h.onHover} /> : <CardBack />}
           </div>
           <span className="pile-count">{ps.deck.length}</span>
           {label(t('board.area.deck'))}

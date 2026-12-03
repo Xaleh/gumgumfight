@@ -98,10 +98,21 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   referências escondidas do `view.ts` (`~…`) e o verso das cartas. O turno passa de um navegador para o outro; o segundo
   recarrega a página e volta para a mesma sala ainda com o turno; ele desiste e os dois veem o fim (vitória e derrota) e
   voltam ao menu.
+- `online.spec.ts`, espera pela fila (27/11/2026, junto com a busca minimizada): o cartão de dicas troca pelo botão, a
+  mão de teste do deck da fila sorteia 5 e compra a sexta, a busca minimizada continua nas estatísticas, o construtor
+  pergunta "Sair da fila?" (ficar mantém a busca; sair esvazia a fila no servidor) e a partida que chega leva quem
+  estava nas estatísticas para a mesa.
+- `online.spec.ts`, spoilers novos na espera: `addSpoilers()` (`e2e/support/spoilers.ts`, com `spoiler-cli.ts`) grava
+  duas cartas de spoiler no banco temporário pelo `upsertCards` do servidor; o cartão alterna dica e spoiler, mostra
+  "Chegou hoje", a carta abre ampliada e o Esc fecha só ela. No fim as cartas saem do banco (`removeSpoilers()`).
 - `online.spec.ts`, ranqueada: duas contas de teste, a ranqueada fica liberada, os dois entram na fila, um desiste e o
   bounty de quem venceu sobe (`/api/players/me`).
 - Os dois são `@iphone` desde 2026-11-27. Ficavam só no desktop por causa do arranjo da mesa no celular e da queda do
   WebKit (acima); os passos (`e2e/support/online.ts`) valem para os dois arranjos sem mudança.
+- `spectator-chat.spec.ts` (2026-12-01), chat de quem assiste: dois jogadores numa partida da fila, uma conta e um
+  navegador sem login assistindo. A conta escreve na aba **Chat** do painel; o outro vê a conta das mensagens novas no
+  botão do canto e na aba, lê a conversa e o convite para entrar (sem campo de texto); quem chega depois recebe a
+  conversa; na mesa dos jogadores não há o botão nem as mensagens. `@iphone`: a conversa na folha do celular.
 
 ### Fase 3 — Torneio: criar e jogar ✅
 
@@ -116,6 +127,25 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   a classificação final (1º lugar com 1V 0D e 2º com 0V 1D).
 - `@iphone`: a inscrição pelo convite no celular (o organizador cria, o jogador escolhe o deck e se inscreve, o
   organizador vê o inscrito). E, desde 2026-11-27, o torneio inteiro, com a partida na sala online.
+- Quem assiste e o oponente desconectado (só no desktop, onde existe a mesa de quem assiste; 2026-11-30): com a partida
+  no primeiro turno, um visitante sem conta abre a mesa por "Assistir partidas" e vê a mão de cada jogador num leque
+  de 5 cartas de verso, sem nenhuma carta de frente e sem botão para virá-las. Depois uma jogadora sai da mesa
+  (`goto('about:blank')`): a outra vê o aviso de desconexão e, passados os 30 s do servidor (o teste espera de
+  verdade), o aviso ganha o botão **Chamar o Judge**; ela chama, a partida pausa, o organizador entra na mesa como
+  Judge, vê o chamado com o motivo e **aplica a derrota**; quem ficou vê a vitória e o resultado entra no torneio.
+  `openLiveMatch` (`e2e/support/tournament.ts`) vai sempre pela lista: na tela inicial, o botão "Assistir" do bloco
+  "ao vivo" abre a mesa direto, mas só existe depois que a lista de partidas chega (foi a causa de uma falha intermitente).
+  `seatFirstRound` leva do torneio criado até as duas na sala.
+- Derrota por decisão do Judge (desktop; 2026-11-30): torneio em melhor de 3 (`createTournament`/`seatFirstRound` com
+  `{ bestOf3: true }`), com as duas na mesa (apelidos definidos por `PUT /api/players/me`, para a mesa mostrar o nome).
+  O organizador entra como Judge, escolhe **🏳 Derrota** para quem começou e **a partida inteira** (match loss); o botão
+  de aplicar só libera com o motivo escrito. O jogo termina com a derrota dela e a série acaba ("série encerrada", sem
+  próximo jogo); nas **Ocorrências** aparece a intervenção com o jogo e o motivo. O game loss é coberto nos testes do
+  servidor.
+- Chat do lobby (`@iphone` também): a inscrita escreve, o organizador encontra a mensagem e responde, a resposta
+  chega para ela sozinha com o papel "Organizador", o visitante sem conta lê e não tem onde escrever, e o organizador
+  apaga a mensagem dela (some para os três). Só no celular: a barra de baixo mostra a última mensagem e a contagem das
+  que chegaram com o chat fechado, e abrir a conversa zera a contagem.
 - Com as três fases, o A1 fica `[x]`.
 
 ### Depois do A1 — a mesa com o mouse e o teclado
@@ -128,6 +158,28 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   abre o descarte, Esc fecha, Espaço encerra o turno).
 - Antes de arrastar, o teste espera o elemento parar e não ter nada por cima (as cartas e os DON!! chegam voando no
   começo do turno). Só no desktop: o arrasto com o dedo (deslizar pela mão ergue a carta) continua sem teste.
+
+### Depois do A1 — o gibi do tutorial
+
+- `tutorial.spec.ts`: a lição das palavras-chave (sem mesa). No `desktop`, o livro aberto: a página vira pelo botão
+  "Próximo", uma puxada curta na ponta devolve a folha, uma puxada longa passa a página e a ponta da esquerda volta. No
+  `iphone` (`@iphone`), a página única vira pelo botão sem estourar a largura da tela. Com as animações suaves e com as
+  desligadas, a página troca sem a camada da dobra e sem pontas para puxar.
+- O arrasto é com o mouse; o dedo (toque) na ponta continua sem teste.
+- `screen-turn.spec.ts`: a tela virando como página. Do menu para Aprender e de volta (`@iphone`): a camada da virada
+  aparece uma vez em cada sentido e sai, e a tela de verdade responde depois. No `desktop`, as outras seções pelo
+  rodapé (Estatísticas, Torneios, Montar decks, com o menu rolado até o fim) também viram, e entrar numa partida não.
+  Com as animações suaves e com as desligadas, nenhuma camada é criada.
+
+### Depois do A1 — o desafio do dia no celular
+
+- `daily.spec.ts` (`@iphone`, pulado no `desktop`, onde o painel fica ao lado): abre `/?desafio`; o painel começa
+  recolhido, numa barra, e a mesa (a coluna, a faixa de cima e o Líder do oponente) começa abaixo dela. Aberto pela
+  seta, o painel fica por cima sem mudar o tamanho da mesa; recolhido de novo, volta a caber acima dela. Entrou em
+  28/11/2026, quando o painel recolhido cobria a mão, o Líder e o deck do oponente.
+- `daily.spec.ts`, editor de desafios (`@iphone`): uma conta de admin abre **Administração › Desafio do dia**,
+  duplica o primeiro desafio e vai para a mesa gravar. O painel de "Gravar jogando" começa recolhido, com a mesa
+  abaixo dele; aberto, mostra os botões de gravar; **Tentar de novo** devolve a barra.
 
 ### Depois do A1 — a mesa do Yonko
 

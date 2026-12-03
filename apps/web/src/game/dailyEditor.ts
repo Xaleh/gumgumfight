@@ -33,6 +33,8 @@ export interface EditorDraft {
   turn: number;
   seed: number;
   revealHand: boolean;
+  /** A Vida de quem apanha neste turno começa virada para cima (faz parte do enunciado). */
+  revealLife: boolean;
   note: string;
   sides: [SideDraft, SideDraft];
   attacks: ScriptedAttack[];
@@ -40,7 +42,13 @@ export interface EditorDraft {
   defense: Required<ChallengeDefense>;
   /** Enunciado livre por idioma (`pt-BR` é a base). */
   intro: Record<string, string>;
+  /** Dica (aparece se o jogador pedir, depois de errar) e explicação (depois de resolver), por idioma. */
+  hint: Record<string, string>;
+  explain: Record<string, string>;
 }
+
+/** Tamanho máximo de cada texto do desafio, por idioma (os mesmos limites do servidor). */
+export const TEXT_MAX = { intro: 400, hint: 300, explain: 1200 } as const;
 
 /** Áreas onde se põe uma carta do deck. */
 export const ZONES = ['hand', 'characters', 'stage', 'life', 'deckTop', 'trash'] as const;
@@ -70,11 +78,14 @@ export function emptyDraft(seed = Math.floor(Math.random() * 1_000_000)): Editor
     turn: 7,
     seed,
     revealHand: true,
+    revealLife: false,
     note: '',
     sides: [emptySide(3), emptySide(1)],
     attacks: [],
     defense: { eventCounters: false, triggers: false },
     intro: {},
+    hint: {},
+    explain: {},
   };
 }
 
@@ -183,10 +194,13 @@ export function specOf(d: EditorDraft): Omit<ChallengeSpec, 'id'> | null {
     scenario: { turn: d.turn, active: d.goal === 'lethal' ? 0 : 1, sides: [sideSpec(a), sideSpec(b)] },
     ...(d.goal === 'survive' ? { attacks: d.attacks } : {}),
     ...(d.goal === 'lethal' && d.revealHand ? { revealHand: true } : {}),
+    ...(d.revealLife ? { revealLife: true } : {}),
     ...(d.goal === 'lethal' && (d.defense.eventCounters || d.defense.triggers)
       ? { defense: { ...(d.defense.eventCounters ? { eventCounters: true } : {}), ...(d.defense.triggers ? { triggers: true } : {}) } }
       : {}),
     ...(introOf(d.intro) ? { intro: introOf(d.intro)! } : {}),
+    ...(introOf(d.hint) ? { hint: introOf(d.hint)! } : {}),
+    ...(introOf(d.explain) ? { explain: introOf(d.explain)! } : {}),
   };
 }
 
@@ -217,36 +231,47 @@ export function draftFromSpec(spec: Omit<ChallengeSpec, 'id'>, note = ''): Edito
     turn: spec.scenario.turn,
     seed: spec.seed,
     revealHand: spec.goal === 'lethal' && Boolean(spec.revealHand),
+    revealLife: Boolean(spec.revealLife),
     note,
     sides: [sideFrom(spec.scenario.sides[0], spec.decks[0]), sideFrom(spec.scenario.sides[1], spec.decks[1])],
     attacks: (spec.attacks ?? []).map((a) => ({ ...a })),
     defense: { eventCounters: Boolean(spec.defense?.eventCounters), triggers: Boolean(spec.defense?.triggers) },
-    intro: Object.fromEntries(Object.entries(spec.intro ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string')),
+    intro: textsOf(spec.intro),
+    hint: textsOf(spec.hint),
+    explain: textsOf(spec.explain),
   };
 }
 
-/** Dias previstos para a fila: a partir de `start`, um por dia, pulando os dias com data fixa. */
-export function forecastDays(start: string, count: number, pinnedDays: Iterable<string>): string[] {
-  const pinned = new Set(pinnedDays);
-  const out: string[] = [];
-  let d = start;
-  const next = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  while (out.length < count) {
-    if (!pinned.has(d)) out.push(d);
-    d = next(d);
-  }
-  return out;
+const textsOf = (v: Partial<Record<string, string>> | undefined): Record<string, string> =>
+  Object.fromEntries(Object.entries(v ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string'));
+
+/**
+ * A vez de cada desafio que ainda não saiu, trocando `id` com o vizinho do mesmo nível (`delta` -1 sobe, +1 desce).
+ * O dia da semana escolhe o nível, então só a troca dentro do nível muda quem sai primeiro. `null` = não há com quem trocar.
+ */
+export function swapInLevel(fresh: Array<{ id: string; level: number }>, id: string, delta: -1 | 1): string[] | null {
+  const i = fresh.findIndex((c) => c.id === id);
+  if (i < 0) return null;
+  let j = i + delta;
+  while (j >= 0 && j < fresh.length && fresh[j].level !== fresh[i].level) j += delta;
+  if (j < 0 || j >= fresh.length) return null;
+  const order = fresh.map((c) => c.id);
+  [order[i], order[j]] = [order[j], order[i]];
+  return order;
 }
 
-/** O enunciado sem os idiomas em branco (null = nenhum). */
+/** Um texto por idioma sem os idiomas em branco (null = nenhum). */
 function introOf(intro: Record<string, string>): Record<string, string> | null {
   const out = Object.fromEntries(Object.entries(intro).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()]));
   return Object.keys(out).length ? out : null;
 }
 
-/** O que muda a partida gravada (mesa, decks, semente, objetivo, roteiro, defesa do oponente): mudou, a solução gravada deixa de valer. */
+/**
+ * O que muda a partida gravada (mesa, decks, semente, objetivo, roteiro, defesa do oponente e a Vida aberta, que fica
+ * virada para cima na mesa): mudou, a solução gravada deixa de valer.
+ */
 export function boardKey(d: EditorDraft): string {
-  return JSON.stringify([d.goal, d.turn, d.seed, d.sides, d.goal === 'survive' ? d.attacks : [], d.goal === 'lethal' ? d.defense : null]);
+  return JSON.stringify([d.goal, d.turn, d.seed, d.sides, d.goal === 'survive' ? d.attacks : [], d.goal === 'lethal' ? d.defense : null, d.revealLife]);
 }
 
 /** O que ainda impede de ir para a mesa (chaves do dicionário), antes de o motor montar. */

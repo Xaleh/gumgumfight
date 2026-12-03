@@ -129,6 +129,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   [PR #229](https://github.com/Xaleh/gumgumfight/pull/229).
   *Feito em:* 25/11/2026, [PR #229](https://github.com/Xaleh/gumgumfight/pull/229)
 
+- [x] **B4.2. Nível dos desafios do dia**
+  Os desafios estavam simples e fáceis demais. Escala de dificuldade com critérios medidos (um analisador joga todas
+  as linhas de cada desafio), catálogo novo graduado em Fácil, Médio e Difícil com ritmo semanal, a Vida do oponente
+  à vista nos desafios de conta exata, dica opcional e explicação depois de resolver, e a taxa de acerto por desafio
+  na Administração para recalibrar.
+  *Pronto quando:* a fila tem pelo menos 30 desafios nos três níveis, todos conferidos e medidos nos testes; o jogador
+  vê o nível, pode pedir a dica e lê a explicação ao resolver; e a Administração acompanha a taxa de acerto por
+  desafio, corrige o nível e tira da fila o que ninguém erra ou ninguém resolve.
+  *Plano:* [`plano-editor-desafios.md`](plano-editor-desafios.md) (fase 4).
+  *Feito em:* 01/12/2026, [PR #313](https://github.com/Xaleh/gumgumfight/pull/313)
+
 - [x] **B5. Sandbox de regras**
   Mesa livre para montar uma situação (cartas em campo, na mão, DON!!, Vida) e testar a interação de duas cartas, sem
   partida inteira.
@@ -215,12 +226,20 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Pronto quando:* um servidor do Discord recebe os avisos configurados e dá para entrar no site com a conta do Discord.
   *Feito em:* —
 
-- [ ] **E5. Clubes e lojas** 🧱
+- [x] **E5. Clubes e lojas** 🧱
   Grupos locais com liga recorrente por pontos e torneios semanais que se repetem sozinhos, ligados ao perfil
   Organizador.
   *Pronto quando:* um organizador cria o clube, os jogadores entram, a liga soma pontos dos torneios e o torneio da
   semana é criado sozinho.
-  *Feito em:* —
+  *Plano:* [`plano-bandos-e-liga.md`](plano-bandos-e-liga.md) (3 fases).
+  *Progresso:* fase 1 de 3 (bandos, os times dos jogadores, com a mini logo na frente do nome; liga por pontos criada e
+  configurada só pelo admin, com duração, torneios, pontos de cada atividade e classificação individual e por bando)
+  em 2026-11-30, [PR #268](https://github.com/Xaleh/gumgumfight/pull/268); fase 2 de 3 (a mini logo na mesa, no replay,
+  no Yonko, no chat do lobby e no kit; avisos da liga por notificação; resultado congelado no fim, com a arte do pódio e
+  os troféus no perfil; a liga na página do bando e o convite de amigos para o bando) em 2026-11-30,
+  [PR #270](https://github.com/Xaleh/gumgumfight/pull/270); fase 3 de 3 (o torneio da semana criado sozinho, a liga de
+  loja entregue pelo admin a um Organizador e a uma loja parceira, e o bando verificado) em 2026-11-30.
+  *Feito em:* 2026-11-30 — [PR #271](https://github.com/Xaleh/gumgumfight/pull/271)
 
 ## Fase F — Conteúdo e divulgação
 

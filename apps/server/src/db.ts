@@ -11,18 +11,22 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { type CardArt, type CardData, type DeckList, fixCard, needsManual } from '@gumgum/engine';
 import { DatabaseSync } from 'node:sqlite';
-import { artId, baseCardId } from './optcgapi';
+import { artId, baseCardId, imageOfOtherCard } from './optcgapi';
 import { migrateDeckVersions, recordDeckVersion } from './decks/versions';
 import { DB_PATH } from './paths';
 import { migrateSealed } from './sealed/store';
 import { migrateMonitor } from './monitor/store';
+import { migrateCrews } from './crews/store';
+import { migrateLeagues } from './leagues/store';
 
 export type DB = DatabaseSync;
 
 export function openDb(path = DB_PATH): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  // busy_timeout: com outro processo escrevendo no mesmo arquivo (as ferramentas de linha de comando, os testes de
+  // ponta a ponta), espera a vez em vez de falhar na hora com "database is locked".
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   migrate(db);
   return db;
 }
@@ -70,6 +74,22 @@ function migrate(db: DB) {
       bytes        INTEGER NOT NULL,
       created_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    -- Imagens que vieram por fora (card-cdn/local.ts, --images-from): objeto no bucket -> carta e arte.
+    CREATE TABLE IF NOT EXISTS card_local_images (
+      object_key   TEXT PRIMARY KEY,
+      card_id      TEXT NOT NULL,
+      art_id       TEXT NOT NULL,
+      lang         TEXT NOT NULL,
+      hash         TEXT NOT NULL,
+      main         INTEGER NOT NULL DEFAULT 0,  -- 1 = impressão base (vira a imagem da carta sem imagem)
+      label        TEXT,
+      content_type TEXT NOT NULL,
+      bytes        INTEGER NOT NULL,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS card_local_images_card ON card_local_images(card_id);
 
     -- Impressões vistas nas listas oficiais da Bandai (card-cdn/official.ts) e quando cada coleção foi consultada.
     CREATE TABLE IF NOT EXISTS card_official_images (
@@ -129,6 +149,9 @@ function migrate(db: DB) {
   const cols = (db.prepare('PRAGMA table_info(cards)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   // raw: resposta original da API, para poder remapear sem baixar de novo.
   if (!cols.includes('raw')) db.exec('ALTER TABLE cards ADD COLUMN raw TEXT');
+  // added_at: quando a carta entrou no banco pela primeira vez (as regravações não mexem nela). NULL = carta que já
+  // estava aqui antes desta coluna, de data desconhecida. É por ela que se sabe qual spoiler é novo (`recentSpoilers`).
+  if (!cols.includes('added_at')) db.exec('ALTER TABLE cards ADD COLUMN added_at TEXT');
   const deckCols = (db.prepare('PRAGMA table_info(decks)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   if (!deckCols.includes('kind')) db.exec("ALTER TABLE decks ADD COLUMN kind TEXT NOT NULL DEFAULT 'builtin'");
   // arts: JSON { número da carta: arte alternativa } (fora de `cards`, para não mudar o deck nas estatísticas).
@@ -144,6 +167,7 @@ function migrate(db: DB) {
   migratePush(db);
   migrateFriends(db);
   migrateTournaments(db);
+  migrateTickets(db);
   migrateCardIds(db);
   migrateSupport(db);
   migrateTutorial(db);
@@ -155,6 +179,9 @@ function migrate(db: DB) {
   migrateDecks(db);
   migrateGlobalStats(db);
   migrateTeam(db);
+  // Bandos e liga por pontos (roadmap E5): depois das contas, dos torneios e das estatísticas, que eles referenciam.
+  migrateCrews(db);
+  migrateLeagues(db);
 }
 
 /**
@@ -550,7 +577,23 @@ function migrateSupport(db: DB) {
     );
     CREATE INDEX IF NOT EXISTS supporter_payments_email ON supporter_payments(email, paid_at);
 
-    -- Torneios criados pela cota de apoiador (Capitão e Almirante: 5 por mês). Apagar um
+    -- Pote do torneio mensal dos Almirantes: o torneio ligado a cada mês (inscrição só de Almirantes) e os
+    -- prêmios já pagos. O que entra no pote vem de supporter_payments (R$ 10 por apoio Almirante pago).
+    CREATE TABLE IF NOT EXISTS pot_tournaments (
+      month         TEXT PRIMARY KEY,           -- AAAA-MM (Brasília)
+      tournament_id TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS pot_payouts (
+      month    TEXT NOT NULL,                   -- mês do torneio
+      place    INTEGER NOT NULL,                -- colocação (1 a 4)
+      user_id  TEXT,
+      name     TEXT NOT NULL,                   -- nome público na hora do pagamento
+      amount   REAL NOT NULL,                   -- reais pagos (Pix)
+      paid_at  TEXT NOT NULL,
+      PRIMARY KEY (month, place)
+    );
+
+    -- Torneios criados pela cota de apoiador (legado: a cota acabou com os planos antigos). Apagar um
     -- torneio que não começou devolve a vaga; um que já começou continua contando.
     CREATE TABLE IF NOT EXISTS tournament_quota (
       tournament_id TEXT PRIMARY KEY,
@@ -580,16 +623,30 @@ function migrateSupport(db: DB) {
   db.exec("UPDATE users SET supporter_tier = 'grumete' WHERE supporter_tier = 'tripulante'");
   db.exec("UPDATE supporter_payments SET tier = 'grumete' WHERE tier = 'tripulante'");
   const tCols = (db.prepare('PRAGMA table_info(tournaments)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
-  // official: torneio do time (Torneio da Tripulação), marcado só por admin.
+  // official: o antigo torneio do time (Torneio da Tripulação). Ninguém marca mais: só os torneios antigos guardam o selo.
   if (!tCols.includes('official')) db.exec('ALTER TABLE tournaments ADD COLUMN official INTEGER NOT NULL DEFAULT 0');
-  // prize: prêmio anunciado (texto livre, ex.: "1 booster box, cortesia da Loja X").
+  // prize: prêmio anunciado (texto livre, ex.: "1 booster box, cortesia da Loja X"), só o admin preenche.
   if (!tCols.includes('prize')) db.exec('ALTER TABLE tournaments ADD COLUMN prize TEXT');
-  // sponsor_id: loja patrocinadora (sponsors.id).
+  // sponsor_id: loja patrocinadora (sponsors.id), só o admin escolhe.
   if (!tCols.includes('sponsor_id')) db.exec('ALTER TABLE tournaments ADD COLUMN sponsor_id TEXT');
-  // priority_until: até quando só Almirantes se inscrevem (inscrição antecipada).
-  if (!tCols.includes('priority_until')) db.exec('ALTER TABLE tournaments ADD COLUMN priority_until TEXT');
+  // priority_until (inscrição antecipada dos Almirantes) saiu junto com o torneio do time.
+  if (tCols.includes('priority_until')) db.exec('ALTER TABLE tournaments DROP COLUMN priority_until');
   // quota: criado pela cota de apoiador (o criador gerencia mesmo sem o perfil Organizador).
   if (!tCols.includes('quota')) db.exec('ALTER TABLE tournaments ADD COLUMN quota INTEGER NOT NULL DEFAULT 0');
+  // private: torneio privado (fora das listas; só vê e entra quem aceitou o convite). Os torneios de antes são públicos.
+  if (!tCols.includes('private')) db.exec('ALTER TABLE tournaments ADD COLUMN private INTEGER NOT NULL DEFAULT 0');
+  // invite_code: o código do link de convite do torneio privado (trocado quando o organizador gera um link novo).
+  if (!tCols.includes('invite_code')) db.exec('ALTER TABLE tournaments ADD COLUMN invite_code TEXT');
+  db.exec(`
+    -- Quem aceitou o convite de um torneio privado (abriu o link logado): vê o torneio e pode se inscrever.
+    CREATE TABLE IF NOT EXISTS tournament_invites (
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      user_id       TEXT NOT NULL REFERENCES users(id),
+      accepted_at   TEXT NOT NULL,
+      PRIMARY KEY (tournament_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS tournament_invites_user ON tournament_invites(user_id);
+  `);
 }
 
 /** Deck com os números de carta sem sufixo de versão ("P-029_r1" -> "P-029"), juntando as cópias. */
@@ -638,6 +695,72 @@ function migrateCardIds(db: DB) {
  * Torneios criados pelos organizadores. A lista de cada inscrito fica congelada na
  * inscrição (mudar o deck salvo depois não muda o deck do torneio).
  */
+/**
+ * Ingressos dos torneios (ver tickets/store.ts): as lojas de ingressos de cada organizador (Shopify), os ingressos
+ * que chegam pelo webhook da loja e a lista de convidados de cada torneio.
+ */
+function migrateTickets(db: DB) {
+  db.exec(`
+    -- Loja de ingressos de um organizador. secret: o segredo com que o Shopify assina os avisos (colado pelo
+    -- organizador); link_key: chave do servidor que assina o código da conta levado no link de compra.
+    CREATE TABLE IF NOT EXISTS ticket_stores (
+      id            TEXT PRIMARY KEY,
+      owner_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name          TEXT NOT NULL,
+      domain        TEXT NOT NULL,
+      secret        TEXT,
+      link_key      TEXT NOT NULL,
+      last_event_at TEXT,
+      last_topic    TEXT,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS ticket_stores_owner ON ticket_stores(owner_id);
+
+    -- Um ingresso por unidade comprada. buyer_id: a conta de quem comprou (pelo código do link, pelo e-mail do
+    -- pedido ou pelo resgate); holder_id: a conta que joga com ele (null = ainda sem dono: o comprador repassa o
+    -- código); tournament_id: o torneio em que foi usado (null = livre); revoked_at: reembolso ou cancelamento.
+    CREATE TABLE IF NOT EXISTS tickets (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      code          TEXT NOT NULL UNIQUE,
+      store_id      TEXT NOT NULL REFERENCES ticket_stores(id) ON DELETE CASCADE,
+      order_id      TEXT NOT NULL,
+      order_name    TEXT NOT NULL,
+      line_item_id  TEXT NOT NULL,
+      unit          INTEGER NOT NULL,
+      product_id    TEXT,
+      variant_id    TEXT,
+      email         TEXT,
+      buyer_id      TEXT,
+      holder_id     TEXT,
+      tournament_id TEXT,
+      revoked_at    TEXT,
+      created_at    TEXT NOT NULL,
+      UNIQUE (store_id, line_item_id, unit)
+    );
+    CREATE INDEX IF NOT EXISTS tickets_holder ON tickets(holder_id);
+    CREATE INDEX IF NOT EXISTS tickets_buyer ON tickets(buyer_id);
+    CREATE INDEX IF NOT EXISTS tickets_email ON tickets(email);
+    CREATE INDEX IF NOT EXISTS tickets_order ON tickets(store_id, order_id);
+
+    -- Convidados do torneio (cortesias e correções feitas à mão pelo organizador): entram sem ingresso.
+    CREATE TABLE IF NOT EXISTS tournament_guests (
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      email         TEXT NOT NULL,
+      added_by      TEXT NOT NULL,
+      added_at      TEXT NOT NULL,
+      PRIMARY KEY (tournament_id, email)
+    );
+  `);
+  // ticketed: a inscrição e o lobby são só para quem tem ingresso (ou está na lista de convidados).
+  // ticket_store_id / ticket_product_id / ticket_variant_id: a loja e o produto que valem como ingresso
+  // (sem loja, só a lista de convidados); ticket_url e ticket_title: a página e o nome do produto na loja.
+  const tCols = (db.prepare('PRAGMA table_info(tournaments)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
+  if (!tCols.includes('ticketed')) db.exec('ALTER TABLE tournaments ADD COLUMN ticketed INTEGER NOT NULL DEFAULT 0');
+  for (const col of ['ticket_store_id', 'ticket_product_id', 'ticket_variant_id', 'ticket_url', 'ticket_title']) {
+    if (!tCols.includes(col)) db.exec(`ALTER TABLE tournaments ADD COLUMN ${col} TEXT`);
+  }
+}
+
 function migrateTournaments(db: DB) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS tournaments (
@@ -703,6 +826,9 @@ function migrateTournaments(db: DB) {
   if (!tCols.includes('round_wo')) db.exec('ALTER TABLE tournaments ADD COLUMN round_wo INTEGER NOT NULL DEFAULT 0');
   // tolerance_min: minutos para entrar na sala em cada rodada (escolha do organizador).
   if (!tCols.includes('tolerance_min')) db.exec('ALTER TABLE tournaments ADD COLUMN tolerance_min INTEGER NOT NULL DEFAULT 5');
+  // clock_min: relógio de cada jogador em cada jogo, em minutos (escolha do organizador; antes era fixo). Pode ter
+  // fração (17.5 = 17min30s): o SQLite guarda o valor como REAL mesmo com a coluna declarada INTEGER.
+  if (!tCols.includes('clock_min')) db.exec('ALTER TABLE tournaments ADD COLUMN clock_min INTEGER NOT NULL DEFAULT 17.5');
   // checkin_notice: hora de início (starts_at) cujo aviso de check-in já foi enviado por notificação.
   if (!tCols.includes('checkin_notice')) db.exec('ALTER TABLE tournaments ADD COLUMN checkin_notice TEXT');
   // spoilers: o torneio aceita cartas de spoiler (ainda não lançadas); só com o formato EGB ("todas as cartas").
@@ -732,6 +858,9 @@ function migrateTournaments(db: DB) {
   if (!tCols.includes('max_warnings')) db.exec('ALTER TABLE tournaments ADD COLUMN max_warnings INTEGER');
   // live_hands: o organizador libera as mãos ao vivo para quem transmite (sem o atraso mínimo de 1 min).
   if (!tCols.includes('live_hands')) db.exec('ALTER TABLE tournaments ADD COLUMN live_hands INTEGER NOT NULL DEFAULT 0');
+  // disconnect_min: minutos desconectado, na própria vez, até a derrota automática no jogo (null = só o Judge
+  // ou o organizador decide; é o padrão, e vale para os torneios criados antes da coluna).
+  if (!tCols.includes('disconnect_min')) db.exec('ALTER TABLE tournaments ADD COLUMN disconnect_min INTEGER');
   // round_started_at: quando o organizador iniciou a rodada atual (as salas abrem e a tolerância conta daqui);
   // null = rodada gerada, à espera do início. Rodadas em andamento antes da coluna contam como iniciadas.
   if (!tCols.includes('round_started_at')) {
@@ -813,13 +942,28 @@ function migrateTournaments(db: DB) {
       game          INTEGER NOT NULL DEFAULT 1,
       user_id       TEXT NOT NULL,              -- quem fez
       role          TEXT NOT NULL,              -- papel naquele momento: admin | dev | organizer | judge
-      kind          TEXT NOT NULL,              -- manual_on | manual_off | undo | judge_action
-      payload       TEXT,                       -- JSON: a correção (ação do motor) ou { to } no desfazer
-      removed       TEXT,                       -- JSON: as ações desfeitas
+      kind          TEXT NOT NULL,              -- manual_on | manual_off | judge_action | loss (e undo, nos registros antigos)
+      payload       TEXT,                       -- JSON: a correção (ação do motor), { userId, name } na derrota aplicada ou { to } no desfazer antigo
+      removed       TEXT,                       -- JSON: as ações desfeitas (desfazer antigo)
       note          TEXT,
       at            TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS tournament_interventions_match ON tournament_interventions(tournament_id, match_id);
+
+    -- Chat do lobby do torneio (ver tournaments/chat.ts). O texto já entra censurado; a mensagem apagada
+    -- fica na tabela (removed_at / removed_by) e some do chat.
+    CREATE TABLE IF NOT EXISTS tournament_chat (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      user_id       TEXT NOT NULL,
+      name          TEXT NOT NULL,              -- apelido na hora da mensagem
+      role          TEXT NOT NULL,              -- papel na hora: organizer | judge | player
+      text          TEXT NOT NULL,
+      sent_at       TEXT NOT NULL,
+      removed_at    TEXT,
+      removed_by    TEXT
+    );
+    CREATE INDEX IF NOT EXISTS tournament_chat_feed ON tournament_chat(tournament_id, id);
   `);
   // Chamado de Judge com o relato do jogador e o desfecho escolhido pelo Judge (ver tournaments/store.ts):
   // reason/details = o motivo (CALL_REASONS) e o texto do jogador; play/play_turn/play_text = a jogada relatada (posição
@@ -965,6 +1109,14 @@ function migrateDaily(db: DB) {
       pinned_day   TEXT UNIQUE                  -- AAAA-MM-DD: sai neste dia (NULL = sem data)
     );
   `);
+  // Recalibrar sem mexer no desafio: o nível corrigido pela Administração (NULL = o do desafio) e fora da fila
+  // automática (NULL = o padrão do desafio; 1 = tirado; 0 = de volta, para um do catálogo que nasceu aposentado).
+  const queueCols = (db.prepare('PRAGMA table_info(daily_queue)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!queueCols.includes('level')) db.exec('ALTER TABLE daily_queue ADD COLUMN level INTEGER');
+  if (!queueCols.includes('retired')) db.exec('ALTER TABLE daily_queue ADD COLUMN retired INTEGER');
+  // Quem pediu a dica do dia antes de resolver.
+  const resultCols = (db.prepare('PRAGMA table_info(daily_results)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!resultCols.includes('hinted')) db.exec('ALTER TABLE daily_results ADD COLUMN hinted INTEGER NOT NULL DEFAULT 0');
 }
 
 /** Contas (login com Google) e sessões abertas. Do token de sessão só o hash é guardado. */
@@ -1008,27 +1160,24 @@ function migrateAuth(db: DB) {
       ALTER TABLE users ADD COLUMN playmat_logo_at INTEGER;
     `);
   }
-  // Modo transmissão (streamer): o link secreto da fonte do OBS e a partida escolhida para a live.
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS broadcasts (
-      user_id           TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      key               TEXT NOT NULL UNIQUE,          -- segredo do link (o streamer copia de novo quando quiser)
-      room_id           TEXT,                          -- partida na transmissão (null = nenhuma)
-      delay_s           INTEGER NOT NULL DEFAULT 180,  -- atraso escolhido (0 a 600 s)
-      hands_players     INTEGER NOT NULL DEFAULT 1,    -- mãos dos dois jogadores nas partidas que assiste
-      hands_own         INTEGER NOT NULL DEFAULT 0,    -- a própria mão nas partidas que joga
-      delay_tournaments INTEGER NOT NULL DEFAULT 0,    -- atraso nas partidas de torneio mesmo sem mãos
-      chat              INTEGER NOT NULL DEFAULT 1,    -- chat dos jogadores na tela de transmissão
-      rev               INTEGER NOT NULL DEFAULT 0,    -- muda a cada troca de partida ou de opção
-      updated_at        TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
+  // Atraso das mãos: com quanto atraso a mesa chega para quem assiste vendo as mãos (null = o padrão; ver
+  // online/hands-delay.ts). Era uma opção do modo transmissão (a tela para o OBS, aposentada): o atraso
+  // escolhido lá vem para a conta, e a tabela dele, com as chaves dos links, sai.
+  if (!userCols.includes('hands_delay_s')) db.exec('ALTER TABLE users ADD COLUMN hands_delay_s INTEGER');
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'broadcasts'").get()) {
+    db.exec(`
+      UPDATE users SET hands_delay_s = (SELECT delay_s FROM broadcasts WHERE user_id = users.id)
+        WHERE id IN (SELECT user_id FROM broadcasts);
+      DROP TABLE broadcasts;
+    `);
+  }
 }
 
 /**
  * Notificações (Web Push): uma linha por navegador inscrito. O dono é o navegador (hash do
  * código de dono) e, com login, também a conta; cada linha guarda o idioma e quais avisos
- * a pessoa quer. `server_keys` guarda o par de chaves VAPID gerado na primeira vez.
+ * a pessoa quer. `server_keys` guarda o par de chaves VAPID gerado na primeira vez (e a marca das
+ * migrações de dados que só rodam uma vez, como `push_defaults_v1`).
  */
 function migratePush(db: DB) {
   db.exec(`
@@ -1055,6 +1204,16 @@ function migratePush(db: DB) {
   // Avisos dos amigos (pedido de amizade, aceite e convite para partida).
   const pushCols = (db.prepare('PRAGMA table_info(push_subscriptions)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   if (!pushCols.includes('friends')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN friends INTEGER NOT NULL DEFAULT 1');
+  // Liga por pontos (roadmap E5): começo, última semana, ultrapassagens e o resultado final.
+  if (!pushCols.includes('league')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN league INTEGER NOT NULL DEFAULT 1');
+  // Notificações ligadas por padrão (dezembro de 2026): uma vez só, todo tipo de aviso volta a valer em todas as
+  // inscrições já gravadas. A marca fica em `server_keys` para não desfazer as escolhas feitas depois.
+  if (!db.prepare("SELECT 1 FROM server_keys WHERE name = 'push_defaults_v1'").get()) {
+    db.exec(`
+      UPDATE push_subscriptions SET matches = 1, tournaments = 1, friends = 1, league = 1;
+      INSERT INTO server_keys (name, value) VALUES ('push_defaults_v1', datetime('now'));
+    `);
+  }
 }
 
 /**
@@ -1241,8 +1400,12 @@ export function listYonkoTables(db: DB): Array<{ id: string; data: string }> {
  *   oficial com outro identificador); sem arte nova, continuam até a fonte oficial ter as dela;
  * - nova rodada do feed de spoilers (`feed`): quem manda nas artes do feed é o feed (as que ele
  *   não traz mais saem).
+ *
+ * A gravada que é a mesma impressão de uma nova (mesmo id, ou o mesmo arquivo: `imageHashes`) não
+ * se repete: o id dela vira apelido da nova (`CardArt.aliases`), e a escolha feita nos decks com
+ * ele continua valendo. Os apelidos já gravados passam adiante.
  */
-function keepArts(card: CardData, storedData: string, from: { official: boolean; feed: boolean }): CardData {
+function keepArts(db: DB, card: CardData, storedData: string, from: { official: boolean; feed: boolean }): CardData {
   let stored: CardArt[] | undefined;
   try {
     stored = (JSON.parse(storedData) as CardData).arts;
@@ -1250,13 +1413,61 @@ function keepArts(card: CardData, storedData: string, from: { official: boolean;
     return card;
   }
   if (!stored?.length) return card;
-  // Pelo id da arte, não pela URL: a mesma arte já copiada para a CDN própria tem outro endereço.
-  const seen = new Set([card.imageUrl, ...(card.arts ?? []).flatMap((a) => [a.imageUrl, a.id, printKey(a.id)])]);
-  let extra = stored.filter((a) => !seen.has(a.imageUrl) && !seen.has(a.id) && !seen.has(printKey(a.id)));
+  const hashOf = imageHashes(db);
+  const fresh = (card.arts ?? []).map((a) => ({ ...a }));
+  const mainHash = hashOf(card.imageUrl);
+  const keys = (id: string) => [id, printKey(id)];
+  /** A arte nova que é a gravada `a`; null = é a imagem principal; undefined = nenhuma. */
+  const twinOf = (a: CardArt): CardArt | null | undefined => {
+    if (a.imageUrl === card.imageUrl) return null;
+    // Pelo id da arte, não só pela URL: a mesma arte já copiada para a CDN própria tem outro endereço.
+    const byId = fresh.find((f) => f.imageUrl === a.imageUrl || keys(f.id).some((k) => keys(a.id).includes(k)));
+    if (byId) return byId;
+    // Pelo conteúdo: a lista oficial e a optcgapi dão ids diferentes ao mesmo arquivo ("OP05-067_P1" e "OP05-067_p1").
+    const hash = hashOf(a.imageUrl);
+    if (!hash) return undefined;
+    if (hash === mainHash) return null;
+    return fresh.find((f) => hashOf(f.imageUrl) === hash);
+  };
+  const addAliases = (to: CardArt, from: CardArt) => {
+    const ids = [...(to.aliases ?? []), ...(from.id !== to.id ? [from.id] : []), ...(from.aliases ?? [])].filter((id) => id !== to.id);
+    if (ids.length) to.aliases = [...new Set(ids)];
+  };
+  let extra: CardArt[] = [];
+  for (const a of stored) {
+    const twin = twinOf(a);
+    if (twin) addAliases(twin, a);
+    if (twin !== undefined) continue;
+    // Duas gravadas com o mesmo arquivo: fica a primeira.
+    const hash = hashOf(a.imageUrl);
+    const same = hash ? extra.find((e) => hashOf(e.imageUrl) === hash) : undefined;
+    if (same) {
+      const copy = { ...same };
+      addAliases(copy, a);
+      extra = extra.map((e) => (e === same ? copy : e));
+    } else extra.push(a);
+  }
+  if (fresh.some((f) => f.aliases)) card = { ...card, arts: fresh };
+  // Arte oficial com a imagem de outra carta (gravada antes de `imageOfOtherCard` existir): sai.
+  if (from.official) extra = extra.filter((a) => a.spoiler || !imageOfOtherCard(card.id, a.id));
   const storedIds = new Set(stored.flatMap((a) => [a.id, printKey(a.id)]));
   const newOfficialArt = from.official && (card.arts ?? []).some((a) => !a.spoiler && !storedIds.has(a.id) && !storedIds.has(printKey(a.id)));
   if (newOfficialArt || from.feed) extra = extra.filter((a) => !a.spoiler);
   return extra.length ? { ...card, arts: [...(card.arts ?? []), ...extra] } : card;
+}
+
+/**
+ * Hash do conteúdo de uma imagem: o `?v=` do endereço na CDN própria, ou o da cópia já feita do
+ * endereço de origem (`card_images`). Sem cópia, undefined.
+ */
+function imageHashes(db: DB): (url: string | undefined) => string | undefined {
+  const query = db.prepare("SELECT hash FROM card_images WHERE source_url = ? AND object_key <> '' AND hash <> ''");
+  const memo = new Map<string, string | undefined>();
+  return (url) => {
+    if (!url) return undefined;
+    if (!memo.has(url)) memo.set(url, url.match(/[?&]v=([0-9a-f]+)/)?.[1] ?? (query.get(url) as { hash: string } | undefined)?.hash);
+    return memo.get(url);
+  };
 }
 
 /**
@@ -1300,7 +1511,7 @@ function keepMirrored(db: DB, card: CardData, storedData: string): CardData {
  * uma carta antiga que sai numa coleção nova. Devolve o JSON novo da carta, ou null se não há
  * arte nova. Arte oficial nova tira as do site de spoilers (ver `keepArts`).
  */
-function addArts(storedData: string, arts: CardArt[]): string | null {
+function addArts(db: DB, storedData: string, arts: CardArt[]): string | null {
   let stored: CardData;
   try {
     stored = JSON.parse(storedData) as CardData;
@@ -1309,7 +1520,10 @@ function addArts(storedData: string, arts: CardArt[]): string | null {
   }
   // A imagem principal também pelo id: a cópia na CDN própria tem outro endereço e o mesmo nome de arquivo.
   const have = new Set([stored.imageUrl, stored.imageUrl && artId(stored.imageUrl), ...(stored.arts ?? []).flatMap((a) => [a.imageUrl, a.id, printKey(a.id)])]);
-  const fresh = arts.filter((a) => !have.has(a.imageUrl) && !have.has(a.id) && !have.has(printKey(a.id)));
+  // E pelo conteúdo: o mesmo arquivo com outro id (ver `keepArts`).
+  const hashOf = imageHashes(db);
+  const hashes = new Set([stored.imageUrl, ...(stored.arts ?? []).map((a) => a.imageUrl)].map(hashOf).filter(Boolean));
+  const fresh = arts.filter((a) => !have.has(a.imageUrl) && !have.has(a.id) && !have.has(printKey(a.id)) && !hashes.has(hashOf(a.imageUrl)));
   if (!fresh.length) return null;
   const official = fresh.some((a) => !a.spoiler);
   const kept = (stored.arts ?? []).filter((a) => !official || !a.spoiler);
@@ -1432,8 +1646,8 @@ export function upsertCards(
   const setData = db.prepare("UPDATE cards SET data = ?, updated_at = datetime('now') WHERE id = ?");
   const from = { official: !opts.provisional, feed: opts.provisional && opts.feedArts === true };
   const write = db.prepare(`
-    INSERT INTO cards (id, set_code, name, category, data, provisional, source, raw, updated_at)
-    VALUES (@id, @set_code, @name, @category, @data, @provisional, @source, @raw, datetime('now'))
+    INSERT INTO cards (id, set_code, name, category, data, provisional, source, raw, updated_at, added_at)
+    VALUES (@id, @set_code, @name, @category, @data, @provisional, @source, @raw, datetime('now'), datetime('now'))
     ON CONFLICT(id) DO UPDATE SET
       set_code = excluded.set_code, name = excluded.name, category = excluded.category,
       data = excluded.data, provisional = excluded.provisional, source = excluded.source,
@@ -1452,7 +1666,7 @@ export function upsertCards(
       }
       if (!opts.provisional && opts.artOnly?.has(c.id)) {
         if (row && !row.provisional) {
-          const data = addArts(row.data, c.arts ?? []);
+          const data = addArts(db, row.data, c.arts ?? []);
           if (data) {
             setData.run(data, c.id);
             written++;
@@ -1468,7 +1682,7 @@ export function upsertCards(
         const stored = JSON.parse(row.data) as CardData;
         if (stored.imageUrl) c = { ...c, imageUrl: stored.imageUrl, ...(stored.imageLang ? { imageLang: stored.imageLang } : {}) };
       }
-      if (row) c = keepArts(c, row.data, from);
+      if (row) c = keepArts(db, c, row.data, from);
       if (row && opts.provisional) c = keepOfficialImage(db, c, row.data);
       else if (row) c = keepMirrored(db, c, row.data);
       write.run({
@@ -1509,6 +1723,22 @@ export function pendingSpoilers(db: DB): string[] {
       id: string;
     }>
   ).map((r) => r.id);
+}
+
+/**
+ * Spoilers novos: cartas ainda não lançadas que entraram no banco nos últimos `days` dias, da mais nova para a
+ * mais antiga (`addedAt` em ISO, UTC). A carta que vira oficial sai da lista; a que já estava no banco antes da
+ * coluna `added_at` não tem data e nunca entra.
+ */
+export function recentSpoilers(db: DB, days: number, limit: number) {
+  const rows = db
+    .prepare(
+      `SELECT ${CARD_COLUMNS}, c.added_at FROM ${CARD_FROM}
+       WHERE c.provisional = 1 AND c.source LIKE '${SPOILER_SOURCE}%' AND c.added_at >= datetime('now', ?)
+       ORDER BY c.added_at DESC, c.id LIMIT ?`,
+    )
+    .all(`-${days} days`, limit) as unknown as Array<CardRow & { added_at: string }>;
+  return rows.map((r) => ({ card: toCard(r), addedAt: `${r.added_at.replace(' ', 'T')}Z` }));
 }
 
 /** Coleções (pelo número da carta, como nas regras de spoilers) que ainda têm cartas de spoiler. */

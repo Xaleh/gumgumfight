@@ -83,7 +83,7 @@ describe('trecho do replay (clipFrames)', () => {
     for (const u of hidden) expect(end).not.toContain(`"uid":"${u}"`);
   });
 
-  it('a carta jogada fica em destaque, como na tela de transmissão', () => {
+  it('a carta jogada fica em destaque', () => {
     const i = script.findIndex((a) => a.type === 'playCard');
     expect(i).toBeGreaterThanOrEqual(0);
     const play = script[i] as Extract<Action, { type: 'playCard' }>;

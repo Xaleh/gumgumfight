@@ -61,6 +61,8 @@ const friends = {
   'errors.tooManyFriendRequests': 'Trop de demandes d’ami en peu de temps. Réessayez plus tard.',
   'errors.friendNotFound': 'Aucun joueur avec ce code ami.',
   'errors.ownFriendCode': 'C’est votre propre code ami.',
+  'errors.friendProfileNotFound': 'Ce joueur ne peut pas recevoir de demandes d’ami.',
+  'errors.ownFriendProfile': 'C’est votre propre profil.',
   'errors.friendLimit': 'Vous avez atteint la limite de {max} amis.',
   'errors.friendLimitOther': 'Ce joueur a atteint la limite d’amis.',
   'errors.friendRequestNotFound': 'Demande d’ami introuvable.',

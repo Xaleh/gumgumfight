@@ -70,6 +70,28 @@ export interface ProfilePlayer {
   createdAt: string;
 }
 
+/**
+ * Jogadores com o perfil escondido. As telas que listam jogadores (liga, bandos) não mandam o id do perfil deles:
+ * o link de um perfil escondido responde como inexistente, e a lista não deve confirmar que ele existe.
+ */
+export function hiddenProfiles(db: DB): Set<string> {
+  return new Set((db.prepare('SELECT player_id FROM player_profiles WHERE visible = 0').all() as Array<{ player_id: string }>).map((r) => r.player_id));
+}
+
+/** Id de jogador bem formado (`p-` + 12 hex); o resto nem consulta o banco. */
+export const PLAYER_ID = /^p-[0-9a-f]{12}$/;
+
+/**
+ * Conta Google por trás de um perfil que os outros podem ver (o pedido de amizade pelo perfil).
+ * null: id inválido, perfil inexistente ou escondido, ou jogador sem conta (só o navegador).
+ */
+export function profileAccount(db: DB, id: string): string | null {
+  if (!PLAYER_ID.test(id)) return null;
+  const player = playerById(db, id);
+  if (!player?.ownerHash.startsWith('user:') || !profileSettings(db, player.id).visible) return null;
+  return player.ownerHash.slice('user:'.length);
+}
+
 export function playerById(db: DB, id: string): ProfilePlayer | null {
   const r = db.prepare('SELECT id, owner_hash, name, bounty, ranked_games, created_at FROM players WHERE id = ?').get(id) as
     | { id: string; owner_hash: string; name: string; bounty: number; ranked_games: number; created_at: string }
@@ -77,10 +99,13 @@ export function playerById(db: DB, id: string): ProfilePlayer | null {
   return r ? { id: r.id, ownerHash: r.owner_hash, name: r.name, bounty: r.bounty, rankedGames: r.ranked_games, createdAt: sqliteToIso(r.created_at) } : null;
 }
 
-/** Partida que não é de um torneio em andamento (alias `s` em match_seats). */
+/**
+ * Partida que não é de um torneio em andamento nem de um torneio privado (alias `s` em match_seats): as do
+ * privado nunca aparecem no perfil público, nem depois do fim.
+ */
 const NOT_LIVE_TOURNAMENT = `(s.queue <> 'tournament' OR s.match_id IN (
   SELECT g.stats_match_id FROM tournament_games g JOIN tournaments t ON t.id = g.tournament_id
-  WHERE t.status = 'finished' AND g.stats_match_id IS NOT NULL))`;
+  WHERE t.status = 'finished' AND t.private = 0 AND g.stats_match_id IS NOT NULL))`;
 
 export interface ProfileLeader {
   leader: string;

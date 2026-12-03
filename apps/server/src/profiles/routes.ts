@@ -7,13 +7,18 @@
 //   PUT /api/players/me/profile                  o que aparece: { visible, leaders, matches, replays, decks }
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { User } from '../auth/store';
+import { crewBadgeOfOwner } from '../crews/store';
 import { type DB, getCards, getDeck } from '../db';
 import { fail } from '../errors';
+import { friendship } from '../friends/store';
 import type { ApiCard } from '../present';
+import { trophiesOf } from '../leagues/store';
 import { matchReplay } from '../reports/store';
 import { tierFor } from '../stats/catalog';
 import { ensurePlayer, findPlayer } from '../stats/store';
 import {
+  PLAYER_ID,
   PROFILE_MAX_DECKS,
   type ProfilePlayer,
   type ProfileSettings,
@@ -29,13 +34,18 @@ import {
 interface Deps {
   db: DB;
   viewerHash: (req: FastifyRequest) => string | null;
+  /** Conta de quem pede (o botão de pedir amizade pelo perfil). */
+  user?: (req: FastifyRequest) => User | null;
   present: (cards: ApiCard[]) => ApiCard[];
 }
 
-/** Id de jogador bem formado (`p-` + 12 hex); o resto nem consulta o banco. */
-const PLAYER_ID = /^p-[0-9a-f]{12}$/;
+/**
+ * Amizade entre quem vê e o dono do perfil: `signin` (o dono tem conta e quem vê não entrou), `none`,
+ * `sent` (pedido meu esperando), `received` (pedido dele esperando por mim) ou `friends`.
+ */
+export type ProfileFriend = 'signin' | 'none' | 'sent' | 'received' | 'friends';
 
-export function registerProfileRoutes(app: FastifyInstance, { db, viewerHash, present }: Deps) {
+export function registerProfileRoutes(app: FastifyInstance, { db, viewerHash, user, present }: Deps) {
   const cardInfo = (ids: Iterable<string>) => {
     const out: Record<string, { name: string; category: string; colors: string[]; imageUrl?: string }> = {};
     for (const c of present(getCards(db, [...new Set(ids)]))) out[c.id] = { name: c.name, category: c.category, colors: c.colors, imageUrl: c.imageUrl };
@@ -62,9 +72,21 @@ export function registerProfileRoutes(app: FastifyInstance, { db, viewerHash, pr
     const record = settings.leaders ? profileRecord(db, player.id) : null;
     const matches = settings.matches ? profileMatches(db, player.id, settings) : null;
     const decks = profileDecks(db, player, settings.decks);
+    // Pedir amizade pelo perfil: só quando o dono tem conta Google (amizade liga contas) e não sou eu.
+    const account = player.ownerHash.startsWith('user:') ? player.ownerHash.slice('user:'.length) : null;
+    let friend: ProfileFriend | undefined;
+    if (account && !mine) {
+      const viewer = user?.(req) ?? null;
+      const f = viewer ? friendship(db, viewer.id, account) : null;
+      friend = !viewer ? 'signin' : !f ? 'none' : f.status === 'accepted' ? 'friends' : f.mine ? 'sent' : 'received';
+    }
     return {
       id: player.id,
       name: player.name,
+      /** Bando do jogador (a mini logo ao lado do nome e o link para a página do bando). */
+      crew: crewBadgeOfOwner(db, player.ownerHash),
+      /** Troféus de liga (pódio individual e do bando), do mais recente para o mais antigo; só contas têm. */
+      trophies: player.ownerHash.startsWith('user:') ? trophiesOf(db, player.ownerHash.slice(5)) : [],
       bounty: player.bounty,
       tier: tierFor(player.bounty).id,
       rankedGames: player.rankedGames,
@@ -74,6 +96,7 @@ export function registerProfileRoutes(app: FastifyInstance, { db, viewerHash, pr
       matches,
       decks,
       mine,
+      ...(friend ? { friend } : {}),
       /** Só para o dono: o que ele escolheu mostrar (a página abre o painel de edição). */
       ...(mine ? { settings } : {}),
       cards: cardInfo([

@@ -7,6 +7,7 @@ import {
   type Color,
   DECK_SIZE,
   FORMATS,
+  findArt,
   formatIssues,
   formatDeckList,
   formatLabel,
@@ -16,14 +17,15 @@ import {
   MAX_COPIES,
   anyNumberAllowed,
   parseDeckList,
+  rarityCode,
   spoilerCards,
   validateDeck,
   validateYonkoDeck,
   withArt,
   YONKO_DECK_SIZE,
 } from '@gumgum/engine';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type ApiCard, ApiError, type DeckDuplicate, type DeckSummary, isAdmin, spoilerText } from '../api';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { api, type ApiCard, ApiError, canPlay, type DeckDuplicate, type DeckSummary, hasPerk, isAdmin, modeLabel, spoilerText, whyNotPlayable } from '../api';
 import { useAuth } from '../auth';
 import { matchesCardQuery, parseCardQuery } from '../cardSearch';
 import { deckNumbers } from '../deckLibrary';
@@ -31,15 +33,19 @@ import type { DeckLink } from '../deeplink';
 import { useLongPress } from '../hooks/useLongPress';
 import { type MessageKey, type Translate, useT, useTryT } from '../i18n';
 import { CardHoverPreview, fillSlots, StaticCardZoom } from './CardInfo';
-import { CardFilterBar, SPOILER_SET as SPOILERS } from './CardFilterBar';
+import { CardFilterBar, cardRarities, type RarityFilter, SPOILER_SET as SPOILERS } from './CardFilterBar';
 import { StaticCard } from './CardView';
 import { DeckLibrary } from './DeckLibrary';
 import { CostCurve, useFavoriteToggle } from './DeckTile';
 import { DeckViewer } from './DeckViewer';
 import { DeckSuggestionsPanel } from './DeckSuggestions';
+import { DeckDetailsPanel } from './DeckDetails';
 import { DeckVersionsPanel } from './DeckVersions';
 import { HandTestPanel } from './HandTest';
 import { Icon } from './Icons';
+import { SupportModal } from './Support';
+import { PageMenu } from './AppShell';
+import { type PendingTour, setPendingDeck } from '../tourPending';
 
 interface Draft {
   id: string | null; // null = ainda não salvo
@@ -105,6 +111,7 @@ export function DeckBuilder({
   linkInvalid,
   openId,
   startYonko,
+  tour,
 }: {
   onExit: () => void;
   link?: DeckLink;
@@ -112,6 +119,8 @@ export function DeckBuilder({
   openId?: string;
   /** Abre direto um deck novo no modo Yonko (60 cartas, uma de cada), vindo da sala do Yonko. */
   startYonko?: boolean;
+  /** Montando um deck para um torneio (a inscrição ficou pendente): aviso no topo e "Voltar ao torneio". */
+  tour?: PendingTour;
 }) {
   const [allCards, setAllCards] = useState<ApiCard[]>([]);
   const [decks, setDecks] = useState<DeckSummary[]>([]);
@@ -129,7 +138,7 @@ export function DeckBuilder({
   /** Aviso rápido da última mudança, com "Desfazer". */
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
   /** O deck atual em lista, grade ou curva. */
-  const [mode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions'>('list');
+  const [mode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions' | 'details'>('list');
   /** Tela estreita: catálogo ou deck (abas no pé da tela). */
   const [mobileTab, setMobileTab] = useState<'catalog' | 'deck'>('catalog');
   /** Deck salvo com a mesma lista (aviso antes de criar uma cópia sem mudança). */
@@ -137,11 +146,28 @@ export function DeckBuilder({
   /** Visualizador aberto: o rascunho (`draft`) ou um deck da biblioteca (id). */
   const [viewing, setViewing] = useState<'draft' | string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Montando para um torneio: o último deck salvo vale nele (ou por que não). */
+  const [tourCheck, setTourCheck] = useState<{ ok: true; name: string } | { ok: false; why: string | null } | null>(null);
+  /** Confere o deck salvo nas regras do torneio e, se vale, deixa-o escolhido para a volta à inscrição. */
+  const checkForTour = (d: DeckSummary | undefined) => {
+    if (!tour || !d) return;
+    if (canPlay(d, tour.format, tour.spoilers, tour.spoilerSet)) {
+      setPendingDeck(tour.id, d.id);
+      setTourCheck({ ok: true, name: d.name });
+    } else setTourCheck({ ok: false, why: whyNotPlayable(d, tour.format, tour.spoilers, tour.spoilerSet) });
+  };
   const [error, setError] = useState<string | null>(null);
   const [hovered, setHoveredState] = useState<Hovered | null>(null);
   const [textModal, setTextModal] = useState<null | 'import' | 'export'>(null);
   /** Carta com o seletor de arte alternativa aberto. */
   const [artPicker, setArtPicker] = useState<CardData | null>(null);
+  /**
+   * Artes alternativas (AA) são do plano Grumete (R$ 5) para cima; sem ele, o clique abre o convite para apoiar.
+   * Com o apoio desligado no servidor, ficam livres para todos (como as Estatísticas Pro).
+   */
+  const canAltArt = !auth.config?.support || hasPerk(auth.user, 'grumete');
+  const [aaLocked, setAaLocked] = useState(false);
+  const openArtPicker = (card: CardData) => (canAltArt ? setArtPicker(card) : setAaLocked(true));
   /** Carta aberta em modal (toque longo). */
   const [zoom, setZoom] = useState<CardData | null>(null);
   const closeZoom = useCallback(() => setZoom(null), []);
@@ -175,6 +201,7 @@ export function DeckBuilder({
   const [colors, setColors] = useState<Color[]>([]);
   const [category, setCategory] = useState<'' | 'leader' | 'character' | 'event' | 'stage'>('');
   const [cost, setCost] = useState('');
+  const [rarity, setRarity] = useState<RarityFilter>('');
   const [set, setSet] = useState('');
   const [onlyCompatible, setOnlyCompatible] = useState(true);
   const [onlyAutomated, setOnlyAutomated] = useState(false);
@@ -195,7 +222,7 @@ export function DeckBuilder({
   const byId = useMemo(() => new Map(allCards.map((c) => [c.id, c])), [allCards]);
   // Versões só existem para deck salvo: um deck novo (ou a cópia de um pronto) volta para a lista.
   useEffect(() => {
-    if (mode === 'versions' && !draft.id) setMode('list');
+    if ((mode === 'versions' || mode === 'details') && !draft.id) setMode('list');
   }, [mode, draft.id]);
   const leader = draft.leader ? byId.get(draft.leader) : undefined;
   /** Prévia do Importar lista, refeita a cada tecla: o Líder, quantas cartas e as linhas que ficariam de fora. */
@@ -247,7 +274,7 @@ export function DeckBuilder({
     setError(errors.length ? errors.join('\n') : null);
   };
 
-  useEffect(() => setLimit(PAGE), [query, colors, category, cost, set, onlyCompatible, onlyAutomated, allBlue, yonko, draft.leader]);
+  useEffect(() => setLimit(PAGE), [query, colors, category, cost, rarity, set, onlyCompatible, onlyAutomated, allBlue, yonko, draft.leader]);
 
   // Avisa antes de sair com alterações não salvas.
   useEffect(() => {
@@ -266,6 +293,9 @@ export function DeckBuilder({
   const sets = useMemo(() => [...new Set(allCards.map((c) => c.set ?? c.id.split('-')[0]))].sort(), [allCards]);
   /** Coleções que ainda têm cartas de spoiler (não lançadas na API oficial). */
   const spoilerSets = useMemo(() => new Set(allCards.filter((c) => c.spoiler).map((c) => c.set ?? c.id.split('-')[0])), [allCards]);
+
+  /** Raridades que existem no catálogo (o seletor some na escolha do Líder: todo Líder é "L"). */
+  const rarities = useMemo(() => cardRarities(allCards), [allCards]);
 
   /** Sem Líder escolhido, a lista mostra só Líderes. */
   const choosingLeader = !draft.leader;
@@ -288,6 +318,7 @@ export function DeckBuilder({
         if (!choosingLeader && !category && c.category === 'leader' && !q.wantsLeaders) return false;
         if (colors.length && !c.colors.some((col) => colors.includes(col))) return false;
         if (cost !== '' && (cost === '10' ? (c.cost ?? -1) < 10 : c.cost !== Number(cost))) return false;
+        if (!choosingLeader && rarity && rarityCode(c.rarity) !== rarity) return false;
         if (set === SPOILERS ? !c.spoiler : set && (c.set ?? c.id.split('-')[0]) !== set) return false;
         if (onlyCompatible && leader && c.category !== 'leader' && (!isColorCompatible(leader, c) || !leaderAllows(leader, c))) return false;
         if (onlyAutomated && needsManual(c)) return false;
@@ -295,7 +326,7 @@ export function DeckBuilder({
         return matchesCardQuery(c, q, ctx);
       })
       .sort((a, b) => a.id.localeCompare(b.id));
-  }, [allCards, query, searchAliases, colors, category, cost, set, onlyCompatible, onlyAutomated, allBlue, leader, choosingLeader, draft.leader, draft.cards]);
+  }, [allCards, query, searchAliases, colors, category, cost, rarity, set, onlyCompatible, onlyAutomated, allBlue, leader, choosingLeader, draft.leader, draft.cards]);
 
   const deckList = useMemo(
     () => ({
@@ -515,6 +546,7 @@ export function DeckBuilder({
       setDupe(null);
       setNotice(yonko ? (saved.yonko?.length === 0 ? t('deck.savedReadyYonko') : t('deck.savedDraft')) : saved.valid ? t('deck.savedReady') : t('deck.savedDraft'));
       setError(null);
+      if (!yonko) checkForTour(saved);
       await refreshDecks();
     } catch (e) {
       if (e instanceof ApiError && e.errorCode === 'deckDuplicate' && e.data.duplicate) {
@@ -534,6 +566,7 @@ export function DeckBuilder({
       return;
     }
     setDecks((ds) => ds.map((x) => (x.id === d.id ? { ...x, favorite: true } : x)));
+    checkForTour(decks.find((x) => x.id === d.id));
     await openDeck(d.id);
     setNotice(t('decks.builder.dupFavorited', { name: d.name }));
   };
@@ -579,7 +612,7 @@ export function DeckBuilder({
   };
 
   const duplicate = () => {
-    setDraft((d) => ({ ...d, id: null, kind: 'user', name: t('deck.copyName', { name: d.name }), cards: new Map(d.cards), arts: new Map(d.arts) }));
+    setDraft((d) => ({ ...d, id: null, kind: 'user', name: t('deck.copyName', { name: d.name }), cards: new Map(d.cards), arts: canAltArt ? new Map(d.arts) : new Map() }));
     setDirty(true);
     setNotice(t('deck.copyCreated'));
   };
@@ -601,6 +634,10 @@ export function DeckBuilder({
     if (allArts) {
       edit((d) => ({ ...d, arts: new Map() }));
       setNotice(t('deck.artsRemoved'));
+      return;
+    }
+    if (!canAltArt) {
+      setAaLocked(true);
       return;
     }
     const arts = applyFirstArts(deckList, byId);
@@ -636,7 +673,6 @@ export function DeckBuilder({
     for (const e of entries) if (e.card?.cost !== undefined) buckets[Math.min(e.card.cost, 10)] += e.count;
     return buckets;
   }, [entries]);
-  const maxCurve = Math.max(1, ...curve);
 
   const counters = useMemo(() => {
     let c1 = 0;
@@ -677,6 +713,7 @@ export function DeckBuilder({
   if (view === 'library') {
     return (
       <div className="builder library">
+        {tour && <TourGoal tour={tour} check={tourCheck} onBack={onExit} />}
         <DeckLibrary
           decks={decks}
           staff={staff}
@@ -725,6 +762,7 @@ export function DeckBuilder({
             {renaming ? t('deck.saveName') : draft.id && draft.kind === 'user' ? t('common.save') : t('deck.saveDeck')}
           </button>
         </div>
+        <PageMenu confirmLeave={confirmDiscard} />
       </header>
 
       {error && (
@@ -756,16 +794,18 @@ export function DeckBuilder({
         <section className="builder-catalog">
           <div className="catalog-top">
           <CardFilterBar
-            value={{ query, colors, category, cost, set }}
+            value={{ query, colors, category, cost, rarity: choosingLeader ? '' : rarity, set }}
             onChange={(p) => {
               if (p.query !== undefined) setQuery(p.query);
               if (p.colors !== undefined) setColors(p.colors);
               if (p.category !== undefined) setCategory(p.category);
               if (p.cost !== undefined) setCost(p.cost);
+              if (p.rarity !== undefined) setRarity(p.rarity);
               if (p.set !== undefined) setSet(p.set);
             }}
             narrow={narrow}
             categories={choosingLeader ? [] : ['character', 'event', 'stage', 'leader']}
+            rarities={choosingLeader ? [] : rarities}
             sets={sets}
             spoilerSets={spoilerSets}
             extraActive={[!onlyCompatible, onlyAutomated, allBlue, yonko].filter(Boolean).length}
@@ -859,25 +899,34 @@ export function DeckBuilder({
 
         {/* ------------------------------------------------ deck atual */}
         <aside className="builder-deck">
-          <input
-            className="deck-name"
-            value={draft.name}
-            maxLength={60}
-            onChange={(e) => {
-              const name = e.target.value;
-              if (!renaming) return edit((d) => ({ ...d, name }), { record: false });
-              setDraft((d) => ({ ...d, name }));
-              setDirty(true);
-            }}
-            aria-label={t('deck.nameLabel')}
-          />
+          {/* Topo do painel (não rola): nome e total, Líder ao lado da curva, formatos e modos. */}
+          <div className="dk-deck-head">
+          <div className="dk-deck-title">
+            <input
+              className="deck-name"
+              value={draft.name}
+              maxLength={60}
+              onChange={(e) => {
+                const name = e.target.value;
+                if (!renaming) return edit((d) => ({ ...d, name }), { record: false });
+                setDraft((d) => ({ ...d, name }));
+                setDirty(true);
+              }}
+              aria-label={t('deck.nameLabel')}
+            />
+            <div className={['deck-total', report.total === target ? 'ok' : ''].join(' ')}>
+              <b>{report.total}</b>/{target}
+            </div>
+          </div>
+          {tour && <TourGoal tour={tour} check={tourCheck} onBack={onExit} />}
           {notice && <div className="notice">{notice}</div>}
 
+          <div className="dk-deck-summary">
           <div className="leader-slot">
             {leader ? (
               <>
                 <StaticCard card={shown(leader)} onHover={setHovered} onLongPress={setZoom} />
-                <div>
+                <div className="leader-info">
                   <div className="muted small">{t('deck.leader')}</div>
                   <b>{leader.name}</b>
                   <div className="small">
@@ -896,7 +945,7 @@ export function DeckBuilder({
                       {t('deck.changeLeader')}
                     </button>
                     {leader.arts?.length ? (
-                      <button className="btn small" onClick={() => setArtPicker(leader)} title={t('deck.artChooseTitle')}>
+                      <button className="btn small" onClick={() => openArtPicker(leader)} title={t('deck.artChooseTitle')}>
                         <Icon name="palette" size={16} /> {t('deck.artChoose')}
                       </button>
                     ) : null}
@@ -904,34 +953,55 @@ export function DeckBuilder({
                 </div>
               </>
             ) : (
-              <div className="muted">{t('deck.noLeader')}</div>
+              <>
+                <div className="leader-empty" aria-hidden="true" />
+                <div className="leader-info muted small">{t('deck.noLeader')}</div>
+              </>
             )}
           </div>
 
-          <div className="deck-stats">
-            <div className={['deck-total', report.total === target ? 'ok' : ''].join(' ')}>
-              <b>{report.total}</b>/{target}
-            </div>
-            <div className="curve" title={t('deck.costCurve')}>
-              {curve.map((n, i) => (
-                <div key={i} className="curve-col">
-                  <div className="curve-bar" style={{ height: `${(n / maxCurve) * 100}%` }} title={t('deck.curveCards', { n })} />
-                  <span>{i === 10 ? '10+' : i}</span>
-                </div>
-              ))}
-            </div>
+          <div className="deck-stats" title={t('deck.costCurve')}>
+            <CostCurve curve={curve} />
             <div className="small muted">{t('deck.counters', { c1: counters.c1, c2: counters.c2 })}</div>
           </div>
+          </div>
+
+          {(draft.leader || entries.length > 0) && (
+            <div className="format-legality">
+              {yonko && (
+                <span className={['format-chip', report.valid ? 'ok' : 'bad'].join(' ')} title={report.valid ? t('deck.yonkoReady') : t('deck.yonkoNotReady')}>
+                  {report.valid ? '✓' : '🚫'} {t('yonko.title')}
+                </span>
+              )}
+              {!yonko && legality.map((f) => (
+                <span
+                  key={f.id}
+                  className={['format-chip', f.issues.length ? 'bad' : 'ok'].join(' ')}
+                  title={f.texts.join('\n') || t('deck.allowedIn', { format: f.label })}
+                >
+                  {f.issues.length ? '🚫' : '✓'} {f.label}
+                </span>
+              ))}
+              {!yonko && spoilers.length > 0 && (
+                <span className="format-chip bad" title={spoilerText(spoilers)}>
+                  🚫 {t('deck.rankedChip')}
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="seg small dk-modes" role="group" aria-label={t('decks.builder.modeLabel')}>
-            {(['list', 'grid', 'curve', 'hand', 'tips', ...(draft.id ? (['versions'] as const) : [])] as const).map((m) => (
+            {(['list', 'grid', 'curve', 'hand', 'tips', ...(draft.id ? (['versions', 'details'] as const) : [])] as const).map((m) => (
               <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>
-                <Icon name={m === 'list' ? 'list' : m === 'grid' ? 'grid' : m === 'curve' ? 'bars' : m === 'hand' ? 'flask' : m === 'tips' ? 'bulb' : 'history'} size={14} />{' '}
+                <Icon name={m === 'list' ? 'list' : m === 'grid' ? 'grid' : m === 'curve' ? 'bars' : m === 'hand' ? 'flask' : m === 'tips' ? 'bulb' : m === 'details' ? 'chart' : 'history'} size={14} />{' '}
                 {t(`decks.builder.mode.${m}`)}
               </button>
             ))}
           </div>
+          </div>
 
+          {/* Só o conteúdo do modo rola; o topo e as ações ficam à vista. */}
+          <div className="dk-deck-body">
           {mode === 'grid' && (
             <div className="dk-deck-grid">
               {entries.length === 0 && <div className="muted small">{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</div>}
@@ -958,6 +1028,8 @@ export function DeckBuilder({
               )}
             </div>
           )}
+
+          {mode === 'details' && draft.id && <DeckDetailsPanel deckId={draft.id} refreshKey={`${draft.id}:${dirty}`} byId={byId} />}
 
           {mode === 'versions' && draft.id && (
             <DeckVersionsPanel
@@ -1023,7 +1095,7 @@ export function DeckBuilder({
             {entries.map((e, i) => {
               const prev = entries[i - 1]?.card?.category;
               return (
-                <div key={e.id}>
+                <Fragment key={e.id}>
                   {e.card && e.card.category !== prev && (
                     <div className="entry-group">{t(CATEGORY_LABEL[e.card.category])}</div>
                   )}
@@ -1045,7 +1117,7 @@ export function DeckBuilder({
                     {e.card?.arts?.length ? (
                       <button
                         className={['art-btn', draft.arts.has(e.id) ? 'on' : ''].join(' ')}
-                        onClick={() => e.card && setArtPicker(e.card)}
+                        onClick={() => e.card && openArtPicker(e.card)}
                         title={t('deck.artChooseTitle')}
                         aria-label={t('deck.artChooseTitle')}
                       >
@@ -1065,35 +1137,12 @@ export function DeckBuilder({
                       +
                     </button>
                   </div>
-                </div>
+                </Fragment>
               );
             })}
           </div>
           )}
 
-          {(draft.leader || entries.length > 0) && (
-            <div className="format-legality">
-              {yonko && (
-                <span className={['format-chip', report.valid ? 'ok' : 'bad'].join(' ')} title={report.valid ? t('deck.yonkoReady') : t('deck.yonkoNotReady')}>
-                  {report.valid ? '✓' : '🚫'} {t('yonko.title')}
-                </span>
-              )}
-              {!yonko && legality.map((f) => (
-                <span
-                  key={f.id}
-                  className={['format-chip', f.issues.length ? 'bad' : 'ok'].join(' ')}
-                  title={f.texts.join('\n') || t('deck.allowedIn', { format: f.label })}
-                >
-                  {f.issues.length ? '🚫' : '✓'} {f.label}
-                </span>
-              ))}
-              {!yonko && spoilers.length > 0 && (
-                <span className="format-chip bad" title={spoilerText(spoilers)}>
-                  🚫 {t('deck.rankedChip')}
-                </span>
-              )}
-            </div>
-          )}
           {formatProblems.length > 0 && (
             <ul className="issues">
               {formatProblems.map((m) => (
@@ -1113,30 +1162,31 @@ export function DeckBuilder({
               ))}
             </ul>
           )}
+          </div>
 
           <div className="deck-actions">
             {draft.id && (
-              <button className="btn" onClick={duplicate}>
+              <button className="btn small" onClick={duplicate}>
                 {t('deck.duplicate')}
               </button>
             )}
             {canDelete && (
-              <button className="btn danger" onClick={del}>
+              <button className="btn small danger" onClick={del}>
                 {t('deck.delete')}
               </button>
             )}
             <button
-              className="btn"
+              className="btn small"
               onClick={toggleArts}
               disabled={artCards.length === 0 || renaming}
               title={artCards.length ? t('deck.artsApplyTitle', { n: artCards.length }) : t('deck.artsNone')}
             >
               <Icon name="palette" size={16} /> {allArts ? t('deck.artsRemove') : t('deck.artsApply')}
             </button>
-            <button className="btn" onClick={() => setTextModal('export')} disabled={!draft.leader && !entries.length}>
+            <button className="btn small" onClick={() => setTextModal('export')} disabled={!draft.leader && !entries.length}>
               {t('deck.exportList')}
             </button>
-            <button className="btn" onClick={() => setTextModal('import')}>
+            <button className="btn small" onClick={() => setTextModal('import')}>
               {t('deck.importList')}
             </button>
           </div>
@@ -1145,10 +1195,11 @@ export function DeckBuilder({
 
       {canHover && hovered && !textModal && !zoom && !artPicker && <CardHoverPreview card={hovered.card} anchor={hovered.anchor} />}
       {zoom && <StaticCardZoom card={zoom} onClose={closeZoom} />}
+      {aaLocked && <AltArtLockedModal onClose={() => setAaLocked(false)} />}
       {artPicker && (
         <ArtPicker
           card={artPicker}
-          current={draft.arts.get(artPicker.id) ?? null}
+          current={findArt(artPicker, draft.arts.get(artPicker.id))?.id ?? null}
           onChoose={(artId) => {
             chooseArt(artPicker.id, artId);
             setArtPicker(null);
@@ -1234,6 +1285,37 @@ function LegalityBadge({ id }: { id: string }) {
     <span className="legality-badge rotated" title={t('deck.rotatedTitle')}>
       ①
     </span>
+  );
+}
+
+/** Convite para quem tenta usar uma arte alternativa (AA) sem o plano Grumete ou acima. */
+function AltArtLockedModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const { config } = useAuth();
+  const [support, setSupport] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  if (support) return <SupportModal onClose={onClose} />;
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" role="dialog" aria-label={t('support.aaLockedTitle')} onClick={(e) => e.stopPropagation()}>
+        <h3>{t('support.aaLockedTitle')}</h3>
+        <p>{t('support.aaLockedBody')}</p>
+        <div className="btn-row">
+          {config?.support && (
+            <button className="btn primary" onClick={() => setSupport(true)}>
+              {t('support.aaLockedCta')}
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>
+            {t('common.close')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1421,6 +1503,43 @@ function TextModal({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Aviso de quem veio de uma inscrição de torneio: para que é o deck, se o último salvo já vale nele e o
+ * caminho de volta (a página do torneio, com o deck já escolhido, para confirmar a inscrição).
+ */
+function TourGoal({
+  tour,
+  check,
+  onBack,
+}: {
+  tour: PendingTour;
+  check: { ok: true; name: string } | { ok: false; why: string | null } | null;
+  onBack: () => void;
+}) {
+  const t = useT();
+  const format = modeLabel({ format: tour.format, spoilers: tour.spoilers !== 'none', spoilerSet: tour.spoilerSet });
+  return (
+    <div className={['tour-goal', check?.ok ? 'ok' : ''].join(' ')} role="status">
+      <span className="tour-goal-icon" aria-hidden="true">
+        <Icon name={check?.ok ? 'check' : 'crown'} size={18} />
+      </span>
+      <div className="tour-goal-text">
+        <strong>{t('tour.goal.title', { name: tour.name })}</strong>
+        <span>
+          {check?.ok
+            ? t('tour.goal.ready', { deck: check.name })
+            : check
+              ? t('tour.goal.notYet', { format, why: check.why ?? '' })
+              : t('tour.goal.hint', { format })}
+        </span>
+      </div>
+      <button type="button" className={['btn', 'small', check?.ok ? 'primary' : ''].join(' ')} onClick={onBack}>
+        {t(check?.ok ? 'tour.goal.confirm' : 'tour.goal.back')}
+      </button>
     </div>
   );
 }

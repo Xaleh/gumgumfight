@@ -17,7 +17,9 @@ import type { SupportOptions } from '../config';
 import type { DB } from '../db';
 import { fail, isPlayerError, type PlayerError } from '../errors';
 import { type ApoiaseOptions, apoiaseAccounts, syncApoiase } from './apoiase';
+import { getTournament, listPlayers } from '../tournaments/store';
 import { pixPayload } from './pix';
+import { isPotMonth, payoutPlan, POT_LOW_PLAYERS, POT_MIN_PLAYERS, POT_TOP4_FROM, type PotLedger, potLedger, potLedgers, potMonth, potRollover, potTournamentId } from './pot';
 import {
   createSponsor,
   deleteSponsor,
@@ -33,7 +35,7 @@ import {
   sponsorLogo,
   updateSponsor,
 } from './sponsors';
-import { isSupporterTier, SUPPORTER_TIERS, type SupporterTier, TIER_INFO, tierFromPayment, tierRank } from './tiers';
+import { isSupporterTier, POT_PER_ALMIRANTE, SUPPORTER_TIERS, type SupporterTier, TIER_INFO, tierFromPayment, tierRank } from './tiers';
 
 interface Deps {
   db: DB;
@@ -400,5 +402,123 @@ export function registerSupportRoutes(app: FastifyInstance, { db, user, options,
          FROM supporter_payments sp LEFT JOIN users u ON u.id = sp.user_id ORDER BY sp.paid_at DESC LIMIT 100`,
       )
       .all();
+  });
+
+  // ------------------------------------------------------------------ pote do torneio mensal dos Almirantes
+
+  /** O torneio do mês, o que dá para pagar e os prêmios já pagos (nomes públicos), para o modal e para o admin. */
+  const potMonthView = (month: string) => {
+    const ledger = potLedger(db, month);
+    const tid = potTournamentId(db, month);
+    const t = tid ? getTournament(db, tid) : null;
+    const players = t ? listPlayers(db, t.id) : [];
+    const rollover = potRollover(db, month);
+    const plan = payoutPlan(ledger.available, players.length, rollover.forced);
+    const payouts = (db.prepare('SELECT place, user_id AS userId, name, amount, paid_at AS paidAt FROM pot_payouts WHERE month = ? ORDER BY place').all(month) as Array<{
+      place: number;
+      userId: string | null;
+      name: string;
+      amount: number;
+      paidAt: string;
+    }>);
+    return {
+      ledger,
+      tournament: t ? { id: t.id, name: t.name, status: t.status, players: players.length } : null,
+      /** Meses que o pote já acumulou e se este é o mês do pagamento obrigatório. */
+      rollover,
+      /** Reais de cada colocação (1º, 2º…) com os inscritos de agora; vazio = o pote acumula. */
+      plan,
+      payouts,
+      candidates: players.map((p) => ({ userId: p.userId, name: p.name })),
+    };
+  };
+
+  /** Pote público: as regras, o mês atual e os últimos meses (o que entrou, quanto foi pago, quanto acumulou). */
+  app.get('/api/support/pot', async () => {
+    const month = potMonth(now());
+    const view = potMonthView(month);
+    const months: PotLedger[] = potLedgers(db, month).slice(-6).reverse();
+    return {
+      rules: { perSupport: POT_PER_ALMIRANTE, minPlayers: POT_MIN_PLAYERS, lowPlayers: POT_LOW_PLAYERS, top4From: POT_TOP4_FROM },
+      month,
+      ledger: view.ledger,
+      tournament: view.tournament,
+      rollover: view.rollover,
+      plan: view.plan,
+      payouts: view.payouts.map(({ place, name, amount, paidAt }) => ({ place, name, amount, paidAt })),
+      months,
+    };
+  });
+
+  app.get<{ Params: { month: string } }>('/api/admin/support/pot/:month', async (req, reply) => {
+    if (!admin(req, reply)) return reply;
+    if (!isPotMonth(req.params.month)) return reply.code(400).send(fail('invalidMonth', 'Mês inválido (use AAAA-MM).'));
+    return potMonthView(req.params.month);
+  });
+
+  /** Liga o torneio ao pote do mês (a inscrição passa a ser só de Almirantes); `tournamentId: null` desliga. */
+  app.put<{ Params: { month: string }; Body: { tournamentId?: unknown } }>('/api/admin/support/pot/:month/tournament', async (req, reply) => {
+    if (!admin(req, reply)) return reply;
+    const { month } = req.params;
+    if (!isPotMonth(month)) return reply.code(400).send(fail('invalidMonth', 'Mês inválido (use AAAA-MM).'));
+    const id = req.body?.tournamentId;
+    if (id === null) {
+      if (db.prepare('SELECT 1 FROM pot_payouts WHERE month = ?').get(month)) {
+        return reply.code(409).send(fail('potHasPayouts', 'Este mês já tem prêmios pagos: o torneio não pode mais mudar.'));
+      }
+      db.prepare('DELETE FROM pot_tournaments WHERE month = ?').run(month);
+      return potMonthView(month);
+    }
+    if (typeof id !== 'string' || !getTournament(db, id)) return reply.code(404).send(fail('tourNotFound', 'Torneio não encontrado.'));
+    const taken = db.prepare('SELECT month FROM pot_tournaments WHERE tournament_id = ? AND month <> ?').get(id, month);
+    if (taken) return reply.code(409).send(fail('potTournamentTaken', 'Este torneio já está ligado ao pote de outro mês.'));
+    if (db.prepare('SELECT 1 FROM pot_payouts WHERE month = ?').get(month)) {
+      return reply.code(409).send(fail('potHasPayouts', 'Este mês já tem prêmios pagos: o torneio não pode mais mudar.'));
+    }
+    db.prepare('INSERT INTO pot_tournaments (month, tournament_id) VALUES (?, ?) ON CONFLICT(month) DO UPDATE SET tournament_id = excluded.tournament_id').run(month, id);
+    return potMonthView(month);
+  });
+
+  /** Registra o prêmio pago (Pix) a quem ficou numa colocação; o valor sai do plano do pote, não do pedido. */
+  app.post<{ Params: { month: string }; Body: { place?: unknown; userId?: unknown } }>('/api/admin/support/pot/:month/payouts', async (req, reply) => {
+    if (!admin(req, reply)) return reply;
+    const { month } = req.params;
+    if (!isPotMonth(month)) return reply.code(400).send(fail('invalidMonth', 'Mês inválido (use AAAA-MM).'));
+    const view = potMonthView(month);
+    const t = view.tournament;
+    if (!t) return reply.code(409).send(fail('potNoTournament', 'Ligue um torneio a este mês antes de registrar prêmios.'));
+    if (t.status !== 'finished') return reply.code(409).send(fail('potTournamentNotFinished', 'O torneio ainda não terminou.'));
+    const place = req.body?.place;
+    if (!Number.isInteger(place) || (place as number) < 1) return reply.code(400).send(fail('potInvalidPlace', 'Colocação inválida.'));
+    const amount = view.plan[(place as number) - 1];
+    if (amount === undefined) {
+      return reply.code(409).send(fail('potNoPrize', 'Com os inscritos deste torneio, essa colocação não é premiada (ou o pote acumula).'));
+    }
+    const winner = view.candidates.find((c) => c.userId === req.body?.userId);
+    if (!winner) return reply.code(400).send(fail('potNotRegistered', 'Essa conta não está inscrita no torneio.'));
+    if (view.payouts.some((p) => p.place === place || p.userId === winner.userId)) {
+      return reply.code(409).send(fail('potAlreadyPaid', 'Essa colocação ou essa conta já recebeu o prêmio deste mês.'));
+    }
+    // Premiação do 1º ao último lugar vem do mesmo pote: a soma do que já foi pago não pode passar do disponível.
+    if (view.ledger.paidOut + amount > view.ledger.available + 0.001) {
+      return reply.code(409).send(fail('potExceeded', 'O valor passa do pote disponível.'));
+    }
+    db.prepare('INSERT INTO pot_payouts (month, place, user_id, name, amount, paid_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+      month,
+      place as number,
+      winner.userId,
+      winner.name,
+      amount,
+      new Date(now()).toISOString(),
+    );
+    return potMonthView(month);
+  });
+
+  /** Desfaz um pagamento registrado por engano. */
+  app.delete<{ Params: { month: string; place: string } }>('/api/admin/support/pot/:month/payouts/:place', async (req, reply) => {
+    if (!admin(req, reply)) return reply;
+    if (!isPotMonth(req.params.month)) return reply.code(400).send(fail('invalidMonth', 'Mês inválido (use AAAA-MM).'));
+    db.prepare('DELETE FROM pot_payouts WHERE month = ? AND place = ?').run(req.params.month, Number(req.params.place));
+    return potMonthView(req.params.month);
   });
 }

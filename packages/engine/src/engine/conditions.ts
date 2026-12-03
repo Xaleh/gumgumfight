@@ -65,7 +65,9 @@ function evalCondition(state: GameState, controller: PlayerId, source: string, c
   const tp = cond.ownTypedCharacterMinPower;
   if (tp && !ps.characters.some((c) => hasType(cardDef(state, c.uid), tp.type) && getPower(state, c.uid) >= tp.power)) return false;
   if (cond.lifeHandMax !== undefined && ps.life.length + ps.hand.length > cond.lifeHandMax) return false;
-  if (cond.minTurn !== undefined && state.turn < cond.minTurn) return false;
+  // "If it is your second turn or later" (`minTurn: 3`, o turno 3 da partida de dois). Numa mesa de mais de dois o
+  // número do turno da mesa não diz de quem é o turno: valem os turnos que o próprio jogador já jogou.
+  if (cond.minTurn !== undefined && (isMultiplayer(state) ? (state.turnsTaken?.[controller] ?? 0) < Math.ceil(cond.minTurn / 2) : state.turn < cond.minTurn)) return false;
   if (cond.totalCharacterCostMin !== undefined && ps.characters.reduce((n, c) => n + getCost(state, c.uid), 0) < cond.totalCharacterCostMin) {
     return false;
   }
@@ -107,8 +109,9 @@ function evalCondition(state: GameState, controller: PlayerId, source: string, c
   if (cond.opponentCharacterKOThisTurn && !(state.koThisTurn ?? []).includes(opp.id)) return false;
   if (cond.opponentLifeRemovedThisTurn && !(state.lifeRemovedThisTurn ?? []).includes(opp.id)) return false;
   if (cond.distinctTyped) {
-    const names = new Set(ps.characters.filter((c) => hasType(cardDef(state, c.uid), cond.distinctTyped!.type)).map((c) => cardDef(state, c.uid).name));
-    if (names.size < cond.distinctTyped.count) return false;
+    const { type, alsoType, count } = cond.distinctTyped;
+    const typed = ps.characters.map((c) => cardDef(state, c.uid)).filter((d) => hasType(d, type) && (!alsoType || hasType(d, alsoType)));
+    if (new Set(typed.map((d) => d.name)).size < count) return false;
   }
   if (cond.chosenCostEqualsDon) {
     const chosen = currentChosen(state).find((u) => locate(state, u));

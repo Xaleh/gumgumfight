@@ -215,7 +215,7 @@ export function resolveChain(
     delete out.arts;
     if (image) {
       out.imageUrl = image.card.imageUrl;
-      if (image.card.arts) out.arts = image.card.arts;
+      if (image.card.arts) out.arts = styleLabels(image.card.arts, entries.filter((e) => e !== image).map((e) => e.card));
     } else delete out.imageUrl;
 
     out.set ??= id.split('-')[0];
@@ -227,6 +227,38 @@ export function resolveChain(
   }
   cards.sort((a, b) => (a.card.id < b.card.id ? -1 : a.card.id > b.card.id ? 1 : 0));
   return { cards, report };
+}
+
+/** Rótulo que não diz nada além de "arte alternativa" (o Punk Records chama toda arte da coleção de "Parallel"). */
+const GENERIC_ART_LABEL = /^(?:Parallel|Alternate Art)$/i;
+/**
+ * Rótulo que descreve o estilo da arte. Os outros que a optcgapi dá a uma impressão `_pN` costumam ser só
+ * o nome da coleção ("Starter Deck 18: …"), e aí "Parallel" diz mais.
+ */
+const ART_STYLE = /\b(?:Manga|Wanted Poster|Full Art|Foil|Box Topper|Super Alternate Art|Gold|Silver|Gem|Signature)\b/i;
+
+/**
+ * Artes com rótulo genérico ganham o estilo que outra fonte dá à mesma impressão (mesmo id, sem diferença
+ * de caixa: "OP09-051_P2" no Punk Records, "OP09-051_p2" na optcgapi): a Manga do Buggy chega como
+ * "Parallel" e sai como "Manga". As partes genéricas do rótulo da outra fonte ficam de fora.
+ */
+export function styleLabels(arts: CardArt[], others: CardData[]): CardArt[] {
+  const styles = new Map<string, string>();
+  for (const card of others) {
+    for (const a of card.arts ?? []) {
+      if (!a.label || !ART_STYLE.test(a.label)) continue;
+      const style = a.label
+        .split(' · ')
+        .filter((part) => !GENERIC_ART_LABEL.test(part.trim()))
+        .join(' · ');
+      if (style && !styles.has(a.id.toLowerCase())) styles.set(a.id.toLowerCase(), style);
+    }
+  }
+  if (!styles.size) return arts;
+  return arts.map((a) => {
+    const style = styles.get(a.id.toLowerCase());
+    return style && (!a.label || GENERIC_ART_LABEL.test(a.label)) ? { ...a, label: style } : a;
+  });
 }
 
 /** Uma linha por coleção: "OP18: cardkaizoku 48 | optcgleaks 2". */

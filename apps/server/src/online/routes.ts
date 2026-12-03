@@ -8,9 +8,10 @@
 // Espectadores usam outro canal (/watch), sem token: qualquer um assiste às partidas
 // das filas (e às privadas, com o código). Ver as mãos exige perfil streamer ou admin, só
 // vale nas partidas de torneio e nas salas privadas liberadas por quem criou, é recusado
-// para quem está jogando a própria partida e mostra a mesa atrasada.
-// Modo transmissão (/api/broadcast): ver online/broadcast.ts.
+// para quem está jogando a própria partida e mostra a mesa atrasada (o atraso que a conta
+// escolheu: /api/online/hands-delay, ver online/hands-delay.ts).
 
+import { crewBadgeOf } from '../crews/store';
 import { randomInt } from 'node:crypto';
 import {
   type DeckGuess,
@@ -47,21 +48,10 @@ import { deriveMatch } from '../stats/derive';
 import { ensurePlayer, matchBounties, recordMatch } from '../stats/store';
 import { botDeck as sealedBotDeck, checkDeck as checkSealedDeck, getPool as getSealedPool, poolDeck, poolIdOf, recordResult as recordSealedResult } from '../sealed/store';
 import { isApprentice } from '../tutorial/store';
-import { actsAsJudge, getTournament } from '../tournaments/store';
+import { actsAsJudge, getMatch, getTournament, listJudges, seesTournament } from '../tournaments/store';
 import { pushText } from '../push/messages';
 import { noNotifier, type Notifier } from '../push/routes';
-import {
-  type Broadcast,
-  broadcastByKey,
-  broadcastView,
-  DEFAULT_SETTINGS,
-  getBroadcast,
-  handsDelayFor,
-  newBroadcastKey,
-  parseSettings,
-  setBroadcastRoom,
-  setBroadcastSettings,
-} from './broadcast';
+import { getHandsDelayS, handsDelayFor, parseHandsDelayS, setHandsDelayS } from './hands-delay';
 import { Lobby, type LobbyError, type LobbyLimits, type SeatRequest } from './lobby';
 import {
   type ActResult,
@@ -93,6 +83,8 @@ interface Deps {
   /** Tetos de salas (servidor e por IP); ver `DEFAULT_LIMITS` em lobby.ts. */
   limits?: Partial<LobbyLimits>;
   botDelayMs?: number;
+  /** Partida de torneio: tempo até a ausência por inatividade (TOURNAMENT_IDLE_SECONDS; ver `Room.inactiveMs`). */
+  inactiveMs?: number | null;
   /** Fim de uma partida de torneio: lança o resultado no torneio. */
   onTournamentGame?: (game: { tournamentId: string; matchId: number; roomId: string; winner: string | null; statsMatchId: number | null }) => void;
   /** Chamado com o id de cada partida gravada (avisos "partida terminada" aos apps parceiros). */
@@ -110,6 +102,7 @@ interface Deps {
  * escolheu quem avisar: quem está longe do app). Tocar no aviso abre a partida (`?partida=`).
  */
 export function roomNotice(notifier: Notifier, room: Room, event: RoomEvent) {
+  if (event.type === 'idle') return;
   for (const i of event.seats) {
     const seat = room.data.seats[i];
     const opponent = room.data.seats[i === 0 ? 1 : 0]?.name ?? '?';
@@ -127,6 +120,33 @@ export function roomNotice(notifier: Notifier, room: Room, event: RoomEvent) {
       },
     );
   }
+}
+
+/**
+ * Partida de torneio com um jogador ausente por inatividade (`Room.idle`): ele é avisado de que pode levar a
+ * derrota se demorar mais, e o Judge e o organizador são chamados para decidir (o aviso abre o lobby do torneio,
+ * onde a mesa aparece no alto). Quem ficou na mesa vê o aviso na própria tela.
+ */
+export function idleNotice(db: DB, notifier: Notifier, room: Room, seat: PlayerId) {
+  const tour = room.data.tournament;
+  const t = tour ? getTournament(db, tour.id) : null;
+  const m = t && getMatch(db, t.id, tour!.matchId);
+  const idle = room.data.seats[seat];
+  const other = room.data.seats[seat === 0 ? 1 : 0];
+  if (!t || !m || !idle || !other || room.inactiveMs === null) return;
+  const minutes = Math.round(room.inactiveMs / 60_000);
+  const send = (userIds: string[], body: (locale: string) => string, url: string) =>
+    void notifier.notify(
+      { userIds },
+      { category: 'tournaments', text: (locale) => ({ title: t.name, body: body(locale) }), tag: `tour-${t.id}`, url, ttl: 600, urgency: 'high' },
+    );
+  if (idle.userId) send([idle.userId], (locale) => pushText(locale, 'idlePlayerBody', { minutes, opponent: other.name }), `/?partida=${encodeURIComponent(room.id)}`);
+  const judges = [...new Set([t.organizerId, ...listJudges(db, t.id).map((j) => j.userId)])];
+  send(
+    judges,
+    (locale) => pushText(locale, 'judgeIdleBody', { table: m.table, a: room.data.seats[0]?.name ?? '?', b: room.data.seats[1]?.name ?? '?', away: idle.name, minutes }),
+    `/?torneio=${encodeURIComponent(t.id)}&lobby=1`,
+  );
 }
 
 const isError = (v: unknown): v is LobbyError => typeof v === 'object' && v !== null && 'error' in v;
@@ -225,6 +245,8 @@ function finishMatch(db: DB, room: Room, onTournamentGame: Deps['onTournamentGam
     // Para rever a partida depois (auditoria): a versão do motor e quem jogou.
     version: room.data.replayVersion ?? 8,
     names: room.data.seats.map((s) => s.name),
+    // O bando de cada lado no fim da partida: o replay mostra a mini logo da época, mesmo que a pessoa troque de bando.
+    crews: room.data.seats.map((s) => (!s.bot && s.userId ? crewBadgeOf(db, s.userId) : null)),
     deckIds: room.data.seats.map((s) => s.deckId),
     // Os textos para o motor do começo da partida: quem refaz o replay depois joga com as mesmas cartas.
     engineTexts: room.data.engineTexts ?? {},
@@ -245,7 +267,8 @@ function finishMatch(db: DB, room: Room, onTournamentGame: Deps['onTournamentGam
   const t = room.data.tournament;
   // Salas de torneio abertas antes do campo `spoilers`: vale a escolha do torneio.
   const spoilerMode = room.data.spoilers ?? (t ? Boolean(getTournament(db, t.id)?.spoilers) : false);
-  const listed = countsInStats(room.data.format, { spoilerMode, spoilerCards: cards.some((c) => c.spoiler) });
+  // As partidas de um torneio privado ficam fora das estatísticas (como as do Livre e as com spoilers).
+  const listed = !t?.private && countsInStats(room.data.format, { spoilerMode, spoilerCards: cards.some((c) => c.spoiler) });
   const matchId = recordMatch(db, { mode, format: room.data.format, queue, listed, replay, seats: [seat(0), seat(1)] }, facts);
   onMatch?.(matchId);
   // Selado: o placar de cada deck conta as partidas entre pessoas (salas privadas), não os treinos.
@@ -282,11 +305,17 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     now: deps.now,
     rateLimit: deps.rateLimit,
     botDelayMs: deps.botDelayMs,
+    inactiveMs: deps.inactiveMs,
     limits: deps.limits,
     log: (msg) => app.log.warn(msg),
-    onRoomEvent: (room, event) => roomNotice(deps.notifier ?? noNotifier, room, event),
+    onRoomEvent: (room, event) => {
+      if (event.type !== 'idle') return roomNotice(deps.notifier ?? noNotifier, room, event);
+      app.log.info(`torneio ${room.data.tournament?.id}: partida ${room.data.tournament?.matchId}: ${room.data.seats[event.seats[0]]?.userId} ausente por inatividade`);
+      idleNotice(db, deps.notifier ?? noNotifier, room, event.seats[0]);
+    },
     botProfile: deps.botProfile,
     botHandGuess: deps.botHandGuess,
+    crewOf: (userId) => crewBadgeOf(db, userId),
   });
   const botRooms = deps.botRooms ?? true;
   lobby.restore(
@@ -550,7 +579,12 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
   });
 
   /** Abre o canal SSE de uma conexão (jogador ou espectador) com a sala. */
-  const stream = (req: FastifyRequest, reply: FastifyReply, room: Room, init: Pick<Connection, 'seat' | 'hands' | 'coach'>) => {
+  const stream = (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    room: Room,
+    init: Pick<Connection, 'seat' | 'hands' | 'delay' | 'judge' | 'coach' | 'noSpectatorChat'>,
+  ) => {
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, {
@@ -605,6 +639,13 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     if (!room || (room.data.queue === 'bot' && !botRooms)) return null;
     return room;
   };
+  /** A conta pode assistir à sala? As mesas de um torneio privado, só quem vê o torneio (ver `seesTournament`). */
+  const mayWatch = (room: Room, account: User | null): boolean => {
+    const tour = room.data.tournament;
+    if (!tour?.private) return true;
+    const t = getTournament(db, tour.id);
+    return Boolean(t && seesTournament(db, t, account));
+  };
 
   /**
    * Cache com ETag da lista "Assistir" (a tela consulta a cada 5 s e a página inicial a cada 15 s): a lista é
@@ -639,7 +680,7 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
   /** Resumo de uma sala (o espectador confere se ela ainda existe antes de reconectar). */
   app.get<{ Params: { id: string } }>('/api/online/rooms/:id', async (req, reply) => {
     const room = watchable(req.params.id);
-    return room ? lobby.summary(room) : reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+    return room && mayWatch(room, user(req)) ? lobby.summary(room) : reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
   });
 
   /**
@@ -649,8 +690,8 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
    */
   app.get<{ Params: { id: string } }>('/api/online/rooms/:id/decks', async (req, reply) => {
     const room = watchable(req.params.id);
-    if (!room || room.status === 'waiting') return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     const account = user(req);
+    if (!room || room.status === 'waiting' || !mayWatch(room, account)) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     if (!seesHands(account?.role)) return reply.code(403).send(fail('handsForbidden', 'Ver as mãos é só para streamers, organizadores e administradores.'));
     if (!room.handsAllowed) {
       return reply.code(403).send(fail('handsTournamentOnly', 'As mãos dos jogadores só aparecem nas partidas de torneio e nas salas privadas que liberaram as mãos.'));
@@ -679,16 +720,15 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
 
   /**
    * Canal do espectador (SSE). `hands=1`: vê as mãos dos dois jogadores (streamer ou admin, só em
-   * partida de torneio ou sala privada liberada), na mesa atrasada (o atraso escolhido nas opções da transmissão, nunca abaixo do mínimo). `k`:
-   * tela de transmissão; a chave faz as vezes do login e as opções do streamer decidem o que
-   * a conexão vê (`broadcastView`). `judge=1`: o Judge do torneio (ou o organizador) entra em
-   * qualquer sala do torneio, mesmo em espera, e vê as duas mãos ao vivo, sem atraso.
+   * partida de torneio ou sala privada liberada), na mesa atrasada (o atraso que a conta escolheu, nunca abaixo do mínimo).
+   * `judge=1`: o Judge do torneio (ou o organizador) entra em qualquer sala do torneio, mesmo em espera, e vê as
+   * duas mãos ao vivo, sem atraso.
    */
-  app.get<{ Params: { id: string }; Querystring: { hands?: string; k?: string; judge?: string } }>('/api/online/rooms/:id/watch', (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { hands?: string; judge?: string } }>('/api/online/rooms/:id/watch', (req, reply) => {
     const room = watchable(req.params.id);
     const judge = req.query.judge === '1';
     if (!room || (room.status === 'waiting' && !judge)) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
-    let view: Pick<Connection, 'hands' | 'as' | 'delay' | 'judge'> = {};
+    let view: Pick<Connection, 'hands' | 'delay' | 'judge'> = {};
     if (judge) {
       const account = user(req);
       if (!account) return reply.code(401).send(fail('loginRequired', 'Entre com a conta Google.'));
@@ -696,10 +736,8 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
       if (!t || !actsAsJudge(db, t, account)) return reply.code(403).send(fail('judgeForbidden', 'Só o Judge ou o organizador deste torneio entra na sala como Judge.'));
       app.log.info(`torneio ${t.id}: ${account.id} entrou como Judge na sala ${room.id}`);
       view = { judge: true };
-    } else if (req.query.k !== undefined) {
-      const found = broadcastByKey(db, String(req.query.k));
-      if (!found || !seesHands(found.user.role)) return reply.code(403).send(fail('broadcastNotFound', 'Link de transmissão inválido. Copie o link de novo no app.'));
-      view = broadcastView(found.broadcast, room, found.user);
+    } else if (!mayWatch(room, user(req))) {
+      return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     } else if (req.query.hands === '1') {
       const account = user(req);
       if (!seesHands(account?.role)) return reply.code(403).send(fail('handsForbidden', 'Ver as mãos é só para streamers, organizadores e administradores.'));
@@ -712,76 +750,61 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
       view = { hands: true, delay: handsDelayFor(db, account!.id, room) };
     }
     if (room.spectators >= MAX_SPECTATORS) return reply.code(429).send(fail('tooManySpectators', 'Esta partida já tem espectadores demais.'));
-    stream(req, reply, room, { seat: null, ...view });
+    // O chat de quem assiste não vai para quem joga esta partida.
+    const noSpectatorChat = room.isPlayer(viewerHash(req), user(req)?.id ?? null);
+    stream(req, reply, room, { seat: null, ...view, ...(noSpectatorChat ? { noSpectatorChat } : {}) });
   });
 
-  // ---------------------------------------------------------------- modo transmissão
+  /**
+   * Chat de quem assiste (a aba "Chat" do painel do espectador): uma conversa só entre os espectadores da
+   * partida. Ler é de qualquer espectador (as mensagens chegam pelo canal `/watch`); escrever pede a conta,
+   * que dá o nome à mensagem. Quem joga a partida não escreve nem lê: ver `Room.spectatorSay`.
+   */
+  app.post<{ Params: { id: string }; Body: { text?: unknown } }>('/api/online/rooms/:id/spectator-chat', async (req, reply) => {
+    const room = watchable(req.params.id);
+    const account = user(req);
+    if (!room || room.status === 'waiting' || !mayWatch(room, account)) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+    if (!account) return reply.code(401).send(fail('loginRequired', 'Entre com a conta Google.'));
+    const owner = accountOwnerKey(account.id);
+    if (room.isPlayer(owner, account.id)) {
+      return reply.code(403).send(fail('spectatorChatOwnMatch', 'Você está jogando esta partida: o chat de quem assiste é só dos espectadores.'));
+    }
+    // O nome é o do perfil público (o mesmo que aparece na mesa quando a conta joga).
+    const r = room.spectatorSay({ userId: account.id, name: ensurePlayer(db, owner).name, crew: crewBadgeOf(db, account.id) }, req.body?.text);
+    return r.ok ? reply.code(201).send(r.message) : reply.code(r.code).send(refused(r));
+  });
 
-  /** Conta que pode transmitir (a que vê as mãos: streamer, organizer, admin ou dev), ou responde 401/403. */
-  const broadcaster = (req: FastifyRequest, reply: FastifyReply): User | null => {
+  // ---------------------------------------------------------------- atraso das mãos
+
+  /** Conta que vê as mãos (streamer, organizer, admin ou dev), ou responde 401/403. */
+  const handsViewer = (req: FastifyRequest, reply: FastifyReply): User | null => {
     const account = user(req);
     if (!account) {
       void reply.code(401).send(fail('loginRequired', 'Entre com a conta Google.'));
       return null;
     }
     if (!seesHands(account.role)) {
-      void reply.code(403).send(fail('broadcastForbidden', 'O modo transmissão é só para os perfis Streamer, Organizador e Admin.'));
+      void reply.code(403).send(fail('handsForbidden', 'Ver as mãos é só para streamers, organizadores e administradores.'));
       return null;
     }
     return account;
   };
-  /** Transmissão da conta para o app (sem a versão, que é da tela de transmissão). */
-  const mine = (b: Broadcast | null) => {
-    const { rev: _, ...rest } = b ?? { key: null, roomId: null, rev: 0, ...DEFAULT_SETTINGS };
-    return { ...rest, minHandsDelayS: MIN_HANDS_DELAY_MS / 1000 };
-  };
-  const noKey = (reply: FastifyReply) => reply.code(409).send(fail('broadcastNoKey', 'Crie o link da transmissão antes (Assistir partidas → Modo transmissão).'));
+  const handsDelay = (delayS: number) => ({ delayS, minDelayS: MIN_HANDS_DELAY_MS / 1000 });
 
-  /** Transmissão da conta: a chave do link do OBS (null antes de gerar), a partida escolhida e as opções. */
-  app.get('/api/broadcast', async (req, reply) => {
-    const account = broadcaster(req, reply);
+  /** Atraso com que a conta assiste vendo as mãos (s) e o mínimo fora dos torneios com mãos ao vivo. */
+  app.get('/api/online/hands-delay', async (req, reply) => {
+    const account = handsViewer(req, reply);
     if (!account) return reply;
-    return mine(getBroadcast(db, account.id));
+    return handsDelay(getHandsDelayS(db, account.id));
   });
 
-  /** Gera o link da transmissão (ou um novo: o antigo para de funcionar no OBS). */
-  app.post('/api/broadcast/key', async (req, reply) => {
-    const account = broadcaster(req, reply);
+  /** Escolhe o atraso (`{ delayS }`, de 0 a 10 min); vale para as mesas abertas dali em diante. */
+  app.put<{ Body: { delayS?: unknown } }>('/api/online/hands-delay', async (req, reply) => {
+    const account = handsViewer(req, reply);
     if (!account) return reply;
-    return mine(newBroadcastKey(db, account.id));
-  });
-
-  /** Escolhe a partida que vai para a transmissão (`roomId` null tira a partida da tela); vale a própria partida. */
-  app.put<{ Body: { roomId?: unknown } }>('/api/broadcast/room', async (req, reply) => {
-    const account = broadcaster(req, reply);
-    if (!account) return reply;
-    if (!getBroadcast(db, account.id)) return noKey(reply);
-    const roomId = req.body?.roomId;
-    if (roomId === null) return mine(setBroadcastRoom(db, account.id, null));
-    const room = typeof roomId === 'string' ? watchable(roomId) : null;
-    if (!room || room.status === 'waiting') return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
-    return mine(setBroadcastRoom(db, account.id, room.id));
-  });
-
-  /** Opções da transmissão (`{ delayS, handsPlayers, handsOwn, delayTournaments, chat }`; campos ausentes ficam). */
-  app.put<{ Body: Record<string, unknown> }>('/api/broadcast/settings', async (req, reply) => {
-    const account = broadcaster(req, reply);
-    if (!account) return reply;
-    const current = getBroadcast(db, account.id);
-    if (!current) return noKey(reply);
-    return mine(setBroadcastSettings(db, account.id, parseSettings(req.body, current)));
-  });
-
-  /**
-   * O que a tela de transmissão (fonte do OBS) mostra agora: a partida escolhida no app, se o chat
-   * aparece e a versão (`rev`, que muda a cada troca: a tela reconecta). Sem login: a chave é o
-   * segredo. Some (404) se o link foi trocado ou a conta perdeu o perfil.
-   */
-  app.get<{ Params: { key: string } }>('/api/broadcast/:key', async (req, reply) => {
-    const found = broadcastByKey(db, req.params.key);
-    if (!found || !seesHands(found.user.role)) return reply.code(404).send(fail('broadcastNotFound', 'Link de transmissão inválido. Copie o link de novo no app.'));
-    const { roomId, chat, rev } = found.broadcast;
-    return { roomId, chat, rev };
+    const delayS = parseHandsDelayS(req.body?.delayS);
+    if (delayS === null) return reply.code(400).send(fail('handsDelayInvalid', 'Atraso inválido.'));
+    return handsDelay(setHandsDelayS(db, account.id, delayS));
   });
 
   type SeatBody = { t?: unknown; seq?: unknown; action?: unknown; emote?: unknown; text?: unknown; vx?: unknown; vy?: unknown; visible?: unknown };
@@ -816,6 +839,17 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
     const found = withSeat(req);
     if (!found) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
     found.room.setVisible(found.seat, req.body?.visible !== false);
+    return reply.code(204).send();
+  });
+
+  /**
+   * Sinal de vida do jogador (o navegador manda quando ele toca na tela, no máximo a cada poucos segundos): numa
+   * partida de torneio, quem não dá sinal na própria vez fica ausente por inatividade (`Room.idle`).
+   */
+  app.post<{ Params: { id: string }; Body: SeatBody }>('/api/online/rooms/:id/activity', async (req, reply) => {
+    const found = withSeat(req);
+    if (!found) return reply.code(404).send(fail('matchNotFound', 'Partida não encontrada.'));
+    found.room.touch(found.seat);
     return reply.code(204).send();
   });
 

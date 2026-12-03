@@ -4,7 +4,7 @@ import { applyAction, createGame } from './engine';
 import type { Action, GameConfig, GameState } from './types';
 
 /** Versão atual dos replays (`ReplayFile.version`). */
-export const REPLAY_VERSION = 14;
+export const REPLAY_VERSION = 15;
 
 /**
  * Configuração para refazer um replay da versão `version`: até a versão 8, a preparação antiga
@@ -72,7 +72,10 @@ export function replayConfig<T extends GameConfig>(config: T, version: number | 
  * hoje pergunta "topo ou fundo?" para todas (Q&A OP01-073: não se divide) e depois a ordem. A escolha gravada
  * com todas as cartas vira "fundo" e segue como a ordem; qualquer outra vira "topo" e é descartada (a ordem
  * gravada em seguida, se houver, vale como hoje; uma divisão não é mais possível e a partida pode tomar outro
- * rumo). Uma jogada que o motor de hoje recusa encerra a conversão: dali em
+ * rumo). Até a versão 14, "give … up to N rested DON!! cards" a mais de uma carta ("your Leader and all of your
+ * Characters", Mr.0 & Ms. All Sunday OP18-046; "up to 2 of your Characters … each") dava o máximo a cada carta, na
+ * ordem do campo, sem perguntar; as perguntas novas ("dar o máximo a todas ou escolher?" e "quantos a esta carta?")
+ * são respondidas com a primeira opção, que é isso. Uma jogada que o motor de hoje recusa encerra a conversão: dali em
  * diante o roteiro fica como estava, e quem o refaz para nela (o replay abre até ali).
  */
 export function upgradeReplayActions(config: GameConfig, actions: Action[]): Action[] {

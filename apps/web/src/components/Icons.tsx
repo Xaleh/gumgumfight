@@ -113,6 +113,7 @@ const PATHS = {
     </>
   ),
   /** Histórico da partida: folha com linhas de texto. */
+  chat: <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />,
   history: (
     <>
       <path d="M6 3h9l4 4v14H6z" />
@@ -218,6 +219,14 @@ const PATHS = {
       <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
     </>
   ),
+  refresh: (
+    <>
+      <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+      <path d="M4 3v5h5" />
+      <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+      <path d="M20 21v-5h-5" />
+    </>
+  ),
   redo: (
     <>
       <path d="m15 14 5-5-5-5" />
@@ -238,6 +247,7 @@ const PATHS = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  flag: <path d="M5 22V4m0 0h13l-2.5 4.5L18 13H5" />,
   grid: (
     <>
       <rect x="3" y="3" width="7" height="9" rx="1.5" />
@@ -248,6 +258,12 @@ const PATHS = {
   ),
   list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   bars: <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />,
+  bell: (
+    <>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

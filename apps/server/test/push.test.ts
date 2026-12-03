@@ -371,3 +371,33 @@ describe('Web Push: torneios', () => {
     expect(bodies.filter((b) => /^Semifinal: the round has started! Join the room against .+\.$/.test(b))).toHaveLength(2);
   });
 });
+
+describe('notificações ligadas por padrão', () => {
+  it('liga uma vez todos os tipos de aviso das inscrições que já existiam e depois respeita as escolhas', async () => {
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { tmpdir } = await import('node:os');
+    const dir = mkdtempSync(join(tmpdir(), 'gumgum-push-'));
+    try {
+      const path = join(dir, 'db.sqlite');
+      const cols = (db: DB) => db.prepare('SELECT matches, tournaments, friends, league FROM push_subscriptions').get();
+      // Banco de antes da mudança: uma inscrição com avisos desligados e sem a marca da migração.
+      let db = openDb(path);
+      db.prepare("DELETE FROM server_keys WHERE name = 'push_defaults_v1'").run();
+      db.prepare(
+        "INSERT INTO push_subscriptions (endpoint, p256dh, auth, owner_hash, matches, tournaments, friends, league) VALUES ('https://x/1', 'p', 'a', 'h', 0, 0, 0, 0)",
+      ).run();
+      db.close();
+      db = openDb(path);
+      expect(cols(db)).toEqual({ matches: 1, tournaments: 1, friends: 1, league: 1 });
+      // Escolha feita depois da migração: continua valendo ao abrir o banco de novo.
+      db.prepare('UPDATE push_subscriptions SET league = 0').run();
+      db.close();
+      db = openDb(path);
+      expect(cols(db)).toEqual({ matches: 1, tournaments: 1, friends: 1, league: 0 });
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

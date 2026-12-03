@@ -11,6 +11,7 @@ import {
   PLAY_FORMATS,
   rarityCode,
   barredSpoilers,
+  isStarterSet,
   cardBlock,
   cardLegality,
   countsInStats,
@@ -167,6 +168,13 @@ describe('spoilers (cartas ainda não lançadas)', () => {
     expect(barredSpoilers(['EB05-001', 'OP18-001'], 'next', null)).toEqual(['EB05-001', 'OP18-001']);
     expect(barredSpoilers(['EB05-001', 'OP18-001'], 'none')).toEqual(['EB05-001', 'OP18-001']);
     expect(barredSpoilers(['EB05-001', 'OP18-001'], 'all')).toEqual([]);
+    // Starter Decks ainda não lançados valem junto com a próxima coleção (e sozinhos, sem próxima coleção);
+    // promocionais anunciadas, não.
+    expect(isStarterSet('ST37')).toBe(true);
+    expect(isStarterSet('P')).toBe(false);
+    expect(barredSpoilers(['EB05-001', 'ST37-001', 'ST38-015', 'OP18-001', 'P-120'], 'next', 'EB05')).toEqual(['OP18-001', 'P-120']);
+    expect(barredSpoilers(['ST37-001', 'OP18-001'], 'next', null)).toEqual(['OP18-001']);
+    expect(barredSpoilers(['ST37-001'], 'none')).toEqual(['ST37-001']);
 
     const mixed = new Map<string, Pick<CardData, 'spoiler'>>([
       ['EB05-001', spoiler],
@@ -176,7 +184,9 @@ describe('spoilers (cartas ainda não lançadas)', () => {
     const [issue, ...rest] = spoilerIssues(deck, mixed, 'next', 'EB05');
     expect(rest).toEqual([]);
     expect(issue).toMatchObject({ code: 'rules.spoilerNotNext', params: { n: 1, ids: 'OP18-001', set: 'EB05' }, cardId: 'OP18-001' });
+    expect(issue.message).toMatch(/só valem a próxima coleção a ser lançada \(EB05\) e os Starter Decks/);
     expect(spoilerIssues({ leader: 'EB05-001', cards: [] }, mixed, 'next', 'EB05')).toEqual([]);
+    expect(spoilerIssues({ leader: 'EB05-001', cards: [{ id: 'ST37-001', count: 4 }] }, new Map<string, Pick<CardData, 'spoiler'>>([...mixed, ['ST37-001', spoiler]]), 'next', 'EB05')).toEqual([]);
     expect(spoilerIssues({ leader: 'EB05-001', cards: [] }, mixed)).toHaveLength(1);
 
     expect(playModeLabel({ format: 'standard', spoilers: true, spoilerSet: 'EB05' })).toBe('Standard + EB05');

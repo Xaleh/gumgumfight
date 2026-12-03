@@ -1,10 +1,17 @@
 // Sandbox de regras: editor de uma mesa livre (Líder, mão, Personagens, Stage, Vida, lixo, topo
 // do deck e DON!! de cada lado). "Jogar" abre a mesa com a mesma pessoa jogando os dois lados
-// (modo `sandbox` do useGame); "Copiar link" leva a situação inteira no endereço.
+// (modo `sandbox` do useGame); "Copiar link" leva a situação inteira no endereço; "Mesa de um
+// replay" preenche o editor com o começo de um turno de um replay (`SandboxReplay`).
 // As regras (montagem, limites, leitura do link) ficam no motor (`packages/engine/src/sandbox.ts`).
+//
+// A tela é desenhada como a mesa de jogo: o lado B em cima, a faixa do turno no meio e o lado A embaixo.
+// Cada lado tem os contadores (Vida e DON!!) numa coluna, o campo (Líder, Personagens, Stage) numa linha
+// e as pilhas (Vida exata, mão, descarte, topo do deck) em bandejas. Em tela estreita aparece um lado de
+// cada vez (as abas "Lado A / Lado B"); os botões de jogar ficam presos embaixo da tela.
 
 import {
   type CardData,
+  donDeckOf,
   type PlayerId,
   SANDBOX_LIMITS,
   type ScenarioCard,
@@ -20,24 +27,30 @@ import { matchesCardQuery, parseCardQuery } from '../cardSearch';
 import { sandboxUrl } from '../game/sandboxLink';
 import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
+import { useSettings } from '../settings';
 import { useSearchAliases } from './CardFilterBar';
 import { StaticCard } from './CardView';
 import { Icon } from './Icons';
+import { type ReplayTable, SandboxReplay } from './SandboxReplay';
 
 /** Última mesa montada neste navegador (conveniência: reabrir o editor como estava). */
 const STORAGE_KEY = 'gumgum.sandbox';
 
-type ListZone = 'hand' | 'trash' | 'deckTop';
+type ListZone = 'hand' | 'trash' | 'deckTop' | 'lifeCards';
 type Zone = 'leader' | 'characters' | 'stage' | ListZone;
 
 /** Personagem ou Stage no editor (sempre na forma completa; o link guarda a compacta). */
 type FieldCard = ScenarioCard;
 
-/** A mesa no editor: Personagens e Stage na forma completa, Vida em número. */
+/**
+ * A mesa no editor: Personagens e Stage na forma completa, Vida em número ou, vinda do link ou de um
+ * replay, as cartas exatas (`lifeCards`, a primeira é a de cima; a `SandboxSpec` guarda o topo por último).
+ */
 interface EditorSide extends Omit<SandboxSide, 'characters' | 'stage' | 'life'> {
   characters: FieldCard[];
   stage: FieldCard | null;
   life: number;
+  lifeCards?: string[];
 }
 interface EditorSpec {
   turn: number;
@@ -52,18 +65,18 @@ function toEditor(spec: SandboxSpec, byId: Map<string, CardData>): EditorSpec {
     ...s,
     characters: (s.characters ?? []).map((c) => (typeof c === 'string' ? { id: c } : { ...c })),
     stage: s.stage ? (typeof s.stage === 'string' ? { id: s.stage } : { ...s.stage }) : null,
-    // Vida com as cartas exatas (só pelo link): o editor guarda só a quantidade.
     life: Array.isArray(s.life) ? s.life.length : (s.life ?? byId.get(s.leader.id)?.life ?? 5),
+    ...(Array.isArray(s.life) ? { lifeCards: [...s.life].reverse() } : {}),
   });
   return { turn: spec.turn, active: spec.active, sides: [side(spec.sides[0]), side(spec.sides[1])] };
 }
 
 function toSpec(e: EditorSpec): SandboxSpec {
-  const side = ({ characters, stage, life, ...rest }: EditorSide): SandboxSide => ({
+  const side = ({ characters, stage, life, lifeCards, ...rest }: EditorSide): SandboxSide => ({
     ...rest,
     characters,
     ...(stage ? { stage } : {}),
-    life,
+    life: lifeCards ? [...lifeCards].reverse() : life,
   });
   return { turn: e.turn, active: e.active, sides: [side(e.sides[0]), side(e.sides[1])] };
 }
@@ -104,12 +117,17 @@ export function Sandbox({
   onPlay: (setup: GameSetup, spec: SandboxSpec) => void;
 }) {
   const t = useT();
+  const { animations } = useSettings();
+  const root = `sandbox anim-${animations}`;
   const [cards, setCards] = useState<CardData[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [edit, setEdit] = useState<EditorSpec | null>(null);
   const [picking, setPicking] = useState<{ side: PlayerId; zone: Zone } | null>(null);
   const [notice, setNotice] = useState<string | null>(linkInvalid ? t('sandbox.linkInvalid') : null);
+  const [fromReplay, setFromReplay] = useState(false);
+  // Tela estreita: o lado à mostra (o outro fica guardado, com tudo o que tem).
+  const [shown, setShown] = useState<PlayerId>(initial?.active ?? 0);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -156,7 +174,7 @@ export function Sandbox({
 
   if (!cards || !edit || !spec) {
     return (
-      <div className="sandbox">
+      <div className={root}>
         <SandboxHeader onExit={onExit} />
         <div className="sandbox-wrap">
           {loadError ? (
@@ -186,7 +204,10 @@ export function Sandbox({
       if (zone === 'characters') return s.characters.length >= SANDBOX_LIMITS.characters ? s : { ...s, characters: [...s.characters, { id }] };
       if (zone === 'stage') return { ...s, stage: { id } };
       const list = s[zone] ?? [];
-      return list.length >= SANDBOX_LIMITS.zone ? s : { ...s, [zone]: [...list, id] };
+      if (list.length >= zoneMax(zone)) return s;
+      // Vida exata: a carta nova entra por baixo, e a quantidade acompanha.
+      if (zone === 'lifeCards') return { ...s, lifeCards: [...list, id], life: list.length + 1 };
+      return { ...s, [zone]: [...list, id] };
     });
     // Líder e Stage: uma carta só, o seletor fecha.
     if (zone === 'leader' || zone === 'stage' || (zone === 'characters' && edit.sides[p].characters.length + 1 >= SANDBOX_LIMITS.characters)) setPicking(null);
@@ -209,14 +230,34 @@ export function Sandbox({
     }
   };
 
+  const loadReplay = ({ spec: table, turn, names, lingering }: ReplayTable) => {
+    setFromReplay(false);
+    setEdit(toEditor(table, byId));
+    setNotice(`${t('sandbox.replayLoaded', { n: turn, a: names[0], b: names[1] })}${lingering ? ` ${t('sandbox.replayLingering')}` : ''}`);
+    window.scrollTo(0, 0);
+  };
+
   const clear = () => {
     if (!window.confirm(t('sandbox.clearConfirm'))) return;
     setEdit(toEditor(defaultSpec(cards), byId));
     setNotice(null);
   };
 
+  const sideEditor = (p: PlayerId) => (
+    <SideEditor
+      key={p}
+      player={p}
+      title={sideName(p)}
+      active={edit.active === p}
+      side={edit.sides[p]}
+      byId={byId}
+      onChange={(f) => updateSide(p, f)}
+      onPick={(zone) => setPicking({ side: p, zone })}
+    />
+  );
+
   return (
-    <div className="sandbox">
+    <div className={root}>
       <SandboxHeader onExit={onExit} />
       <div className="sandbox-wrap">
         <section className="sandbox-intro">
@@ -229,55 +270,64 @@ export function Sandbox({
           </p>
         )}
 
-        <section className="sandbox-global">
-          <label className="sandbox-field">
-            <span>{t('sandbox.turn')}</span>
-            <Stepper value={edit.turn} min={1} max={SANDBOX_LIMITS.turn} onChange={(turn) => setEdit({ ...edit, turn })} label={t('sandbox.turn')} />
-          </label>
-          <div className="sandbox-field">
-            <span>{t('sandbox.activeSide')}</span>
-            <div className="seg small">
-              {([0, 1] as PlayerId[]).map((p) => (
-                <button key={p} className={edit.active === p ? 'on' : ''} onClick={() => setEdit({ ...edit, active: p })}>
-                  {sideName(p)}
-                </button>
-              ))}
+        <div className="seg small sandbox-tabs" role="group" aria-label={t('sandbox.sideTabs')}>
+          {([0, 1] as PlayerId[]).map((p) => (
+            <button key={p} type="button" className={shown === p ? 'on' : ''} aria-pressed={shown === p} onClick={() => setShown(p)}>
+              {sideName(p)}
+              {edit.active === p && <span className="sandbox-turn-tag">{t('sandbox.yourTurnTag')}</span>}
+            </button>
+          ))}
+        </div>
+
+        <div className={`sandbox-table show-${shown}`}>
+          {sideEditor(1)}
+          <section className="sandbox-global">
+            <label className="sandbox-field">
+              <span>{t('sandbox.turn')}</span>
+              <Stepper value={edit.turn} min={1} max={SANDBOX_LIMITS.turn} onChange={(turn) => setEdit({ ...edit, turn })} label={t('sandbox.turn')} />
+            </label>
+            <div className="sandbox-field">
+              <span>{t('sandbox.activeSide')}</span>
+              <div className="seg small">
+                {([0, 1] as PlayerId[]).map((p) => (
+                  <button key={p} className={edit.active === p ? 'on' : ''} onClick={() => setEdit({ ...edit, active: p })}>
+                    {sideName(p)}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
-
-        {([1, 0] as PlayerId[]).map((p) => (
-          <SideEditor
-            key={p}
-            title={sideName(p)}
-            active={edit.active === p}
-            side={edit.sides[p]}
-            byId={byId}
-            onChange={(f) => updateSide(p, f)}
-            onPick={(zone) => setPicking({ side: p, zone })}
-          />
-        ))}
-
-        {issues.length > 0 && (
-          <ul className="sandbox-issues" role="alert">
-            {issues.map((i, n) => (
-              <li key={n}>{issueText(i)}</li>
-            ))}
-          </ul>
-        )}
-
-        <div className="sandbox-actions">
-          <button className="btn primary big" onClick={play} disabled={issues.length > 0}>
-            <Icon name="play" size={18} /> {t('sandbox.play')}
-          </button>
-          <button className="btn" onClick={() => void share()}>
-            <Icon name="share" size={16} /> {t('sandbox.copyLink')}
-          </button>
-          <button className="btn" onClick={clear}>
-            <Icon name="trash" size={16} /> {t('sandbox.clear')}
-          </button>
+          </section>
+          {sideEditor(0)}
         </div>
       </div>
+
+      <footer className="sandbox-dock">
+        <div className="sandbox-dock-in">
+          {issues.length > 0 && (
+            <ul className="sandbox-issues" role="alert">
+              {issues.map((i, n) => (
+                <li key={n}>{issueText(i)}</li>
+              ))}
+            </ul>
+          )}
+          <div className="sandbox-actions">
+            <button className="btn primary big" onClick={play} disabled={issues.length > 0}>
+              <Icon name="play" size={18} /> {t('sandbox.play')}
+            </button>
+            <button className="btn" onClick={() => void share()}>
+              <Icon name="share" size={16} /> <span>{t('sandbox.copyLink')}</span>
+            </button>
+            <button className="btn" onClick={() => setFromReplay(true)}>
+              <Icon name="history" size={16} /> <span>{t('sandbox.fromReplay')}</span>
+            </button>
+            <button className="btn sandbox-clear" onClick={clear}>
+              <Icon name="trash" size={16} /> <span>{t('sandbox.clear')}</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {fromReplay && <SandboxReplay onPick={loadReplay} onClose={() => setFromReplay(false)} />}
 
       {picking && (
         <CardPicker
@@ -304,6 +354,9 @@ function SandboxHeader({ onExit }: { onExit: () => void }) {
   );
 }
 
+/** Quantas cartas cabem numa área da lista. */
+const zoneMax = (zone: ListZone) => (zone === 'lifeCards' ? SANDBOX_LIMITS.life : SANDBOX_LIMITS.zone);
+
 function zoneLabel(t: ReturnType<typeof useT>, zone: Zone): string {
   switch (zone) {
     case 'leader':
@@ -318,24 +371,55 @@ function zoneLabel(t: ReturnType<typeof useT>, zone: Zone): string {
       return t('board.area.trash');
     case 'deckTop':
       return t('sandbox.deckTop');
+    case 'lifeCards':
+      return t('board.area.life');
   }
 }
 
 function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string }) {
   return (
     <span className="sandbox-stepper" role="group" aria-label={label}>
-      <button type="button" className="btn small" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`${label} −1`}>
+      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`${label} −1`}>
         −
       </button>
       <span className="sandbox-stepper-value">{value}</span>
-      <button type="button" className="btn small" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`${label} +1`}>
+      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`${label} +1`}>
         +
       </button>
     </span>
   );
 }
 
+/** Interruptor em forma de etiqueta (uma caixa de seleção de verdade por baixo). */
+function Chip({ checked, onChange, label, full, title }: { checked: boolean; onChange: (on: boolean) => void; label: string; full?: string; title?: string }) {
+  return (
+    <label className={['sandbox-chip', checked ? 'on' : ''].join(' ')} title={title ?? full}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={full} />
+      {label}
+    </label>
+  );
+}
+
+/** Os DON!! do lado, um a um: ativos, virados, dados a cartas e os que ainda estão no deck de DON!!. */
+function DonMeter({ active, rested, given, max }: { active: number; rested: number; given: number; max: number }) {
+  const total = active + rested + given;
+  const kind = (i: number) => (i < active ? 'active' : i < active + rested ? 'rested' : i < total ? 'given' : 'empty');
+  return (
+    <div className={['sandbox-don-meter', total > max ? 'over' : ''].join(' ')} role="img" aria-label={`DON!! ${total}/${max}`}>
+      <span className="sandbox-don-pips">
+        {Array.from({ length: max }, (_, i) => (
+          <i key={i} className={kind(i)} />
+        ))}
+      </span>
+      <b>
+        {total}/{max}
+      </b>
+    </div>
+  );
+}
+
 function SideEditor({
+  player,
   title,
   active,
   side,
@@ -343,6 +427,7 @@ function SideEditor({
   onChange,
   onPick,
 }: {
+  player: PlayerId;
   title: string;
   active: boolean;
   side: EditorSide;
@@ -351,28 +436,59 @@ function SideEditor({
   onPick: (zone: Zone) => void;
 }) {
   const t = useT();
+  // O topo do deck começa recolhido: vindo de um replay, é o deck inteiro (dezenas de cartas).
+  const [deckOpen, setDeckOpen] = useState(false);
   const leader = byId.get(side.leader.id);
+  const life = side.lifeCards ? side.lifeCards.length : side.life;
+  const donGiven = (side.leader.don ?? 0) + side.characters.reduce((n, c) => n + (c.don ?? 0), 0) + (side.stage?.don ?? 0);
+  const freeSlots = Math.max(0, SANDBOX_LIMITS.characters - side.characters.length);
   const setField = (i: number, patch: Partial<FieldCard>) =>
     onChange((s) => ({ ...s, characters: s.characters.map((c, n) => (n === i ? { ...c, ...patch } : c)) }));
-  const list = (zone: ListZone, hint?: string) => {
+  const donField = (don: number | undefined, set: (don: number) => void) => (
+    <span className="sandbox-mini-field">
+      {t('sandbox.donOnCard')}
+      <Stepper value={don ?? 0} min={0} max={SANDBOX_LIMITS.donOnCard} label={t('sandbox.donOnCard')} onChange={set} />
+    </span>
+  );
+  /** Uma pilha de cartas (Vida exata, mão, descarte, topo do deck). */
+  const pile = (zone: ListZone, hint?: string, extra?: ReactNode, fold?: { open: boolean; toggle: () => void }) => {
     const ids = side[zone] ?? [];
+    const hidden = Boolean(fold && !fold.open && ids.length > 0);
     return (
-      <div className="sandbox-zone">
+      <div className={`sandbox-zone sandbox-pile pile-${zone}`}>
         <div className="sandbox-zone-head">
           <h4>
-            {zoneLabel(t, zone)} <span className="muted">({ids.length})</span>
+            {zoneLabel(t, zone)} <span className="sandbox-count">({ids.length})</span>
           </h4>
-          <button className="btn small" onClick={() => onPick(zone)} disabled={ids.length >= SANDBOX_LIMITS.zone}>
-            <Icon name="plus" size={14} /> {t('sandbox.add')}
-          </button>
+          <span className="sandbox-zone-tools">
+            {extra}
+            {fold && ids.length > 0 && (
+              <button className="btn small" onClick={fold.toggle} aria-expanded={fold.open}>
+                {fold.open ? t('sandbox.hideCards') : t('sandbox.showCards')}
+              </button>
+            )}
+            <button className="sandbox-add" onClick={() => onPick(zone)} disabled={ids.length >= zoneMax(zone)} aria-label={t('sandbox.add')} title={t('sandbox.add')}>
+              <Icon name="plus" size={14} />
+            </button>
+          </span>
         </div>
-        {hint && <p className="muted small">{hint}</p>}
+        {hint && <p className="sandbox-hint">{hint}</p>}
         {ids.length === 0 ? (
-          <p className="muted small">{t('sandbox.empty')}</p>
-        ) : (
+          !hint && <p className="sandbox-hint">{t('sandbox.empty')}</p>
+        ) : hidden ? null : (
           <div className="sandbox-row">
             {ids.map((id, i) => (
-              <MiniCard key={`${id}-${i}`} card={byId.get(id)} id={id} onRemove={() => onChange((s) => ({ ...s, [zone]: (s[zone] ?? []).filter((_, n) => n !== i) }))} />
+              <MiniCard
+                key={`${id}-${i}`}
+                card={byId.get(id)}
+                id={id}
+                onRemove={() =>
+                  onChange((s) => {
+                    const rest = (s[zone] ?? []).filter((_, n) => n !== i);
+                    return zone === 'lifeCards' ? { ...s, lifeCards: rest, life: rest.length } : { ...s, [zone]: rest };
+                  })
+                }
+              />
             ))}
           </div>
         )}
@@ -381,14 +497,14 @@ function SideEditor({
   };
 
   return (
-    <section className={['sandbox-side', active ? 'active' : ''].join(' ')}>
-      <h3>
-        {title}
-        {active && <span className="sandbox-turn-tag">{t('sandbox.yourTurnTag')}</span>}
-      </h3>
+    <section className={['sandbox-side', `p${player}`, active ? 'active' : ''].join(' ')}>
+      <div className="sandbox-rail">
+        <h3>
+          {title}
+          {active && <span className="sandbox-turn-tag">{t('sandbox.yourTurnTag')}</span>}
+        </h3>
 
-      <div className="sandbox-top">
-        <div className="sandbox-zone">
+        <div className="sandbox-zone zone-leader">
           <div className="sandbox-zone-head">
             <h4>{t('board.area.leader')}</h4>
             <button className="btn small" onClick={() => onPick('leader')}>
@@ -396,30 +512,32 @@ function SideEditor({
             </button>
           </div>
           <div className="sandbox-row">
-            <MiniCard card={leader} id={side.leader.id} rested={side.leader.rested}>
-              <label className="check">
-                <input type="checkbox" checked={Boolean(side.leader.rested)} onChange={(e) => onChange((s) => ({ ...s, leader: { ...s.leader, rested: e.target.checked } }))} />
-                {t('sandbox.rested')}
-              </label>
-              <span className="sandbox-mini-field">
-                {t('sandbox.donOnCard')}
-                <Stepper
-                  value={side.leader.don ?? 0}
-                  min={0}
-                  max={SANDBOX_LIMITS.donOnCard}
-                  label={t('sandbox.donOnCard')}
-                  onChange={(don) => onChange((s) => ({ ...s, leader: { ...s.leader, don } }))}
-                />
+            <MiniCard card={leader} id={side.leader.id} rested={side.leader.rested} don={side.leader.don}>
+              <span className="sandbox-chips">
+                <Chip checked={Boolean(side.leader.rested)} label={t('sandbox.rested')} onChange={(rested) => onChange((s) => ({ ...s, leader: { ...s.leader, rested } }))} />
               </span>
+              {donField(side.leader.don, (don) => onChange((s) => ({ ...s, leader: { ...s.leader, don } })))}
             </MiniCard>
           </div>
         </div>
 
-        <div className="sandbox-zone sandbox-counts">
-          <label className="sandbox-field">
-            <span>{t('board.area.life')}</span>
-            <Stepper value={side.life} min={0} max={SANDBOX_LIMITS.life} label={t('board.area.life')} onChange={(life) => onChange((s) => ({ ...s, life }))} />
-          </label>
+        <div className="sandbox-counts">
+          {side.lifeCards ? (
+            <div className="sandbox-field">
+              <span>{t('board.area.life')}</span>
+              <span className="sandbox-stepper-value">{side.lifeCards.length}</span>
+            </div>
+          ) : (
+            <label className="sandbox-field">
+              <span>{t('board.area.life')}</span>
+              <Stepper value={side.life} min={0} max={SANDBOX_LIMITS.life} label={t('board.area.life')} onChange={(n) => onChange((s) => ({ ...s, life: n }))} />
+            </label>
+          )}
+          <span className="sandbox-hearts" aria-hidden="true">
+            {Array.from({ length: Math.min(life, SANDBOX_LIMITS.life) }, (_, i) => (
+              <Icon key={i} name="heart" size={13} fill="currentColor" />
+            ))}
+          </span>
           <label className="sandbox-field">
             <span>{t('sandbox.donActive')}</span>
             <Stepper value={side.donActive ?? 0} min={0} max={10} label={t('sandbox.donActive')} onChange={(n) => onChange((s) => ({ ...s, donActive: n }))} />
@@ -428,79 +546,101 @@ function SideEditor({
             <span>{t('sandbox.donRested')}</span>
             <Stepper value={side.donRested ?? 0} min={0} max={10} label={t('sandbox.donRested')} onChange={(n) => onChange((s) => ({ ...s, donRested: n }))} />
           </label>
+          <DonMeter active={side.donActive ?? 0} rested={side.donRested ?? 0} given={donGiven} max={donDeckOf(leader)} />
         </div>
       </div>
 
-      <div className="sandbox-zone">
-        <div className="sandbox-zone-head">
-          <h4>
-            {t('board.area.character')}{' '}
-            <span className="muted">
-              ({side.characters.length}/{SANDBOX_LIMITS.characters})
-            </span>
-          </h4>
-          <button className="btn small" onClick={() => onPick('characters')} disabled={side.characters.length >= SANDBOX_LIMITS.characters}>
-            <Icon name="plus" size={14} /> {t('sandbox.add')}
-          </button>
-        </div>
-        {side.characters.length === 0 ? (
-          <p className="muted small">{t('sandbox.empty')}</p>
-        ) : (
-          <div className="sandbox-row">
-            {side.characters.map((c, i) => (
-              <MiniCard
-                key={`${c.id}-${i}`}
-                card={byId.get(c.id)}
-                id={c.id}
-                rested={c.rested}
-                onRemove={() => onChange((s) => ({ ...s, characters: s.characters.filter((_, n) => n !== i) }))}
-              >
-                <label className="check">
-                  <input type="checkbox" checked={Boolean(c.rested)} onChange={(e) => setField(i, { rested: e.target.checked })} />
-                  {t('sandbox.rested')}
-                </label>
-                <label className="check" title={t('sandbox.freshHint')}>
-                  <input type="checkbox" checked={Boolean(c.fresh)} onChange={(e) => setField(i, { fresh: e.target.checked })} />
-                  {t('sandbox.fresh')}
-                </label>
-                <span className="sandbox-mini-field">
-                  {t('sandbox.donOnCard')}
-                  <Stepper value={c.don ?? 0} min={0} max={SANDBOX_LIMITS.donOnCard} label={t('sandbox.donOnCard')} onChange={(don) => setField(i, { don })} />
+      <div className="sandbox-board">
+        <div className="sandbox-top">
+          <div className="sandbox-zone zone-characters">
+            <div className="sandbox-zone-head">
+              <h4>
+                {t('board.area.character')}{' '}
+                <span className="sandbox-count">
+                  ({side.characters.length}/{SANDBOX_LIMITS.characters})
                 </span>
-              </MiniCard>
-            ))}
+              </h4>
+            </div>
+            <div className="sandbox-row">
+              {side.characters.map((c, i) => (
+                <MiniCard
+                  key={`${c.id}-${i}`}
+                  card={byId.get(c.id)}
+                  id={c.id}
+                  rested={c.rested}
+                  don={c.don}
+                  onRemove={() => onChange((s) => ({ ...s, characters: s.characters.filter((_, n) => n !== i) }))}
+                >
+                  <span className="sandbox-chips">
+                    <Chip checked={Boolean(c.rested)} label={t('sandbox.rested')} onChange={(rested) => setField(i, { rested })} />
+                    <Chip
+                      checked={Boolean(c.fresh)}
+                      label={t('sandbox.freshShort')}
+                      full={t('sandbox.fresh')}
+                      title={`${t('sandbox.fresh')}. ${t('sandbox.freshHint')}`}
+                      onChange={(fresh) => setField(i, { fresh })}
+                    />
+                  </span>
+                  {donField(c.don, (don) => setField(i, { don }))}
+                </MiniCard>
+              ))}
+              {/* As vagas livres, como na mesa: a primeira adiciona, as outras só mostram o espaço. */}
+              {freeSlots > 0 && (
+                <button className="sandbox-slot" onClick={() => onPick('characters')}>
+                  <Icon name="plus" size={18} />
+                  {t('sandbox.add')}
+                </button>
+              )}
+              {Array.from({ length: Math.max(0, freeSlots - 1) }, (_, i) => (
+                <span key={i} className="sandbox-slot ghost" aria-hidden="true" />
+              ))}
+            </div>
           </div>
-        )}
-      </div>
 
-      <div className="sandbox-zone">
-        <div className="sandbox-zone-head">
-          <h4>{t('board.area.stage')}</h4>
-          <button className="btn small" onClick={() => onPick('stage')}>
-            {side.stage ? t('sandbox.change') : (
-              <>
-                <Icon name="plus" size={14} /> {t('sandbox.add')}
-              </>
-            )}
-          </button>
+          <div className="sandbox-zone zone-stage">
+            <div className="sandbox-zone-head">
+              <h4>{t('board.area.stage')}</h4>
+              {side.stage && (
+                <button className="btn small" onClick={() => onPick('stage')}>
+                  {t('sandbox.change')}
+                </button>
+              )}
+            </div>
+            <div className="sandbox-row">
+              {side.stage ? (
+                <MiniCard card={byId.get(side.stage.id)} id={side.stage.id} rested={side.stage.rested} onRemove={() => onChange((s) => ({ ...s, stage: null }))}>
+                  <span className="sandbox-chips">
+                    <Chip
+                      checked={Boolean(side.stage.rested)}
+                      label={t('sandbox.rested')}
+                      onChange={(rested) => onChange((s) => (s.stage ? { ...s, stage: { ...s.stage, rested } } : s))}
+                    />
+                  </span>
+                </MiniCard>
+              ) : (
+                <button className="sandbox-slot" onClick={() => onPick('stage')}>
+                  <Icon name="plus" size={18} />
+                  {t('sandbox.add')}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
-        {side.stage ? (
-          <div className="sandbox-row">
-            <MiniCard card={byId.get(side.stage.id)} id={side.stage.id} rested={side.stage.rested} onRemove={() => onChange((s) => ({ ...s, stage: null }))}>
-              <label className="check">
-                <input type="checkbox" checked={Boolean(side.stage.rested)} onChange={(e) => onChange((s) => (s.stage ? { ...s, stage: { ...s.stage, rested: e.target.checked } } : s))} />
-                {t('sandbox.rested')}
-              </label>
-            </MiniCard>
-          </div>
-        ) : (
-          <p className="muted small">{t('sandbox.empty')}</p>
-        )}
-      </div>
 
-      {list('hand')}
-      {list('trash')}
-      {list('deckTop', t('sandbox.deckTopHint'))}
+        <div className="sandbox-piles">
+          {side.lifeCards &&
+            pile(
+              'lifeCards',
+              t('sandbox.lifeExactHint'),
+              <button className="btn small" onClick={() => onChange(({ lifeCards: _, ...s }) => s)} title={t('sandbox.lifeLooseHint')}>
+                {t('sandbox.lifeLoose')}
+              </button>,
+            )}
+          {pile('hand')}
+          {pile('trash')}
+          {pile('deckTop', t('sandbox.deckTopHint'), undefined, { open: deckOpen, toggle: () => setDeckOpen((o) => !o) })}
+        </div>
+      </div>
     </section>
   );
 }
@@ -509,12 +649,15 @@ function MiniCard({
   card,
   id,
   rested,
+  don,
   onRemove,
   children,
 }: {
   card: CardData | undefined;
   id: string;
   rested?: boolean;
+  /** DON!! dados à carta: aparece como na mesa, numa ficha sobre ela. */
+  don?: number;
   onRemove?: () => void;
   children?: ReactNode;
 }) {
@@ -523,6 +666,11 @@ function MiniCard({
     <div className={['sandbox-mini', rested ? 'rested' : ''].join(' ')}>
       <div className="sandbox-mini-card">
         {card ? <StaticCard card={card} /> : <div className="card back sandbox-missing">{id}</div>}
+        {don ? (
+          <span className="sandbox-don-badge" aria-hidden="true">
+            +{don}
+          </span>
+        ) : null}
         {onRemove && (
           <button className="sandbox-remove" onClick={onRemove} aria-label={t('sandbox.remove')} title={t('sandbox.remove')}>
             <Icon name="close" size={12} />

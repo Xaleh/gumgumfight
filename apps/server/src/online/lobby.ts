@@ -2,12 +2,13 @@
 // bot do servidor, partidas de torneio, a lista de partidas para assistir e a
 // gravação das salas no banco (para sobreviver a reinícios e deploys).
 
+import type { CrewBadge } from '../crews/store';
 import { randomBytes, randomInt } from 'node:crypto';
 import { type BotLevel, type BotPersonality, type CardData, cardImage, type DeckGuess, type DeckProfile, type PlayerId, type PlayMode } from '@gumgum/engine';
 import { DataVersion } from '../cache';
 import { type ErrorParams, fail } from '../errors';
 import { FORMATS, type FormatId, type PlayFormat } from '../stats/catalog';
-import { newRoomData, randomToken, Room, type RoomData, type RoomEvent, type RoomQueue, type RoomResult, type RoomStatus, type RematchDeck, type RoomTournament, type SeatInfo } from './room';
+import { newRoomData, randomToken, Room, type RoomData, type RoomEnded, type RoomEvent, type RoomQueue, type RoomResult, type RoomStatus, type RematchDeck, type RoomTournament, type SeatInfo } from './room';
 
 /** Quem quer jogar (perfil do jogador e deck escolhido). */
 export type SeatRequest = Omit<SeatInfo, 'token'>;
@@ -64,12 +65,16 @@ export interface LobbyDeps {
   log?: (msg: string) => void;
   rateLimit?: number;
   botDelayMs?: number;
+  /** Partida de torneio: tempo até a ausência por inatividade (ver `Room.inactiveMs`). */
+  inactiveMs?: number | null;
   /** Partida começou / vez de um jogador (notificações). */
   onRoomEvent?: (room: Room, event: RoomEvent) => void;
   /** Bot do Time: o perfil do deck do bot, pelo id do deck. */
   botProfile?: (deckId: string | null, leader: string | null) => DeckProfile | undefined;
   /** O deck provável do Líder do oponente do bot (`stats/handguess.ts`), sem as partidas dele. */
   botHandGuess?: (leader: string | null, ownerHash: string | null) => DeckGuess | null;
+  /** A mini logo do bando de uma conta (faixa do nome na mesa). */
+  crewOf?: (userId: string) => CrewBadge | null;
 }
 
 /** Partida em andamento na lista "Assistir". */
@@ -130,6 +135,8 @@ const PRESENCE_MAX = 20_000;
 const WAITING_TTL_MS = 30 * 60_000;
 /** Sala terminada (tela de resultado e revanche). */
 const FINISHED_TTL_MS = 15 * 60_000;
+/** Sala terminada de uma partida de torneio: fica mais tempo, para os jogadores voltarem e verem como a mesa terminou. */
+export const TOURNAMENT_FINISHED_TTL_MS = 60 * 60_000;
 /**
  * Quem para de consultar a fila sai dela. No celular, o navegador pausa a página quando o
  * jogador troca de app ou apaga a tela; a espera continua (a notificação "a partida começou"
@@ -251,9 +258,11 @@ export class Lobby {
       finish: this.deps.finish,
       rateLimit: this.deps.rateLimit,
       botDelayMs: this.deps.botDelayMs,
+      inactiveMs: this.deps.inactiveMs,
       onEvent: this.deps.onRoomEvent,
       botProfile: this.deps.botProfile,
       botHandGuess: this.deps.botHandGuess,
+      crewOf: this.deps.crewOf,
     });
     this.rooms.set(room.id, room);
     if (data.code) this.codes.set(data.code, room.id);
@@ -430,7 +439,8 @@ export class Lobby {
 
   /**
    * Partidas para assistir: as das filas (e as de treino contra o bot, se `bots`).
-   * Salas privadas não aparecem; para assisti-las é preciso o código (byCode).
+   * Salas privadas não aparecem; para assisti-las é preciso o código (byCode). As mesas de um torneio
+   * privado também não: quem tem o convite assiste pela página do torneio.
    */
   live(opts: { bots: boolean }): LiveRoom[] {
     const out: LiveRoom[] = [];
@@ -443,6 +453,7 @@ export class Lobby {
   /** A sala entra na lista "Assistir"? */
   private listed(room: Room, opts: { bots: boolean }) {
     if (room.status !== 'playing' || !room.state) return false;
+    if (room.data.tournament?.private) return false;
     return room.data.queue !== 'private' && (room.data.queue !== 'bot' || opts.bots);
   }
 
@@ -714,10 +725,28 @@ export class Lobby {
     return null;
   }
 
-  /** Fecha uma sala que ainda espera o segundo jogador (partida de torneio decidida por W.O.). */
-  closeIfWaiting(id: string) {
+  /**
+   * Fecha uma sala que ainda espera o segundo jogador (partida de torneio decidida sem jogo: W.O. ou
+   * vencedor definido pelo Judge). `ended`: o desfecho, para quem esperava na sala ver o fim da partida.
+   */
+  closeIfWaiting(id: string, ended?: RoomEnded) {
     const room = this.rooms.get(id);
-    if (room?.status === 'waiting') this.close(id);
+    if (room?.status === 'waiting') this.close(id, ended);
+  }
+
+  /**
+   * As salas terminadas que ainda existem de um torneio, por partida (a do jogo mais recente da série):
+   * é por elas que os jogadores voltam para ver como a mesa terminou.
+   */
+  finishedTournamentRooms(tournamentId: string): Map<number, Room> {
+    const out = new Map<number, Room>();
+    for (const room of this.rooms.values()) {
+      const t = room.data.tournament;
+      if (!t || t.id !== tournamentId || room.data.queue !== 'tournament' || room.status !== 'finished') continue;
+      const have = out.get(t.matchId);
+      if (!have || have.data.tournament!.game < t.game) out.set(t.matchId, room);
+    }
+    return out;
   }
 
   /**
@@ -755,10 +784,10 @@ export class Lobby {
     return null;
   }
 
-  private close(id: string) {
+  private close(id: string, ended?: RoomEnded) {
     const room = this.rooms.get(id);
     if (!room) return;
-    room.dispose();
+    room.dispose(true, ended);
     this.rooms.delete(id);
     if (room.data.code) this.codes.delete(room.data.code);
     if (room.data.tournament) {
@@ -779,7 +808,7 @@ export class Lobby {
       else if (room.status === 'finished') {
         const at = this.finishedAt.get(room.id);
         if (at === undefined) this.finishedAt.set(room.id, now);
-        else if (now - at > FINISHED_TTL_MS) this.close(room.id);
+        else if (now - at > (room.data.queue === 'tournament' ? TOURNAMENT_FINISHED_TTL_MS : FINISHED_TTL_MS)) this.close(room.id);
       }
     }
     for (const [ip, times] of this.creates) {

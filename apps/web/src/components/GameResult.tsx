@@ -18,8 +18,10 @@ interface Props {
   /** Baixar o replay (não nas partidas de torneio: o replay fica na página do torneio, depois do fim). */
   onReplay?: () => void;
   onLog: () => void;
-  /** Replay: fecha o resumo para rever a partida (voltar ações). */
+  /** Fecha o resumo e volta à mesa como ela terminou (no replay, para rever a partida voltando as ações). */
   onClose?: () => void;
+  /** Texto do botão que fecha o resumo (padrão "Voltar para a mesa"). */
+  closeLabel?: string;
   /** Informações a mais (online: recompensa da ranqueada). */
   extra?: ReactNode;
   /** Relatar um bug da partida (só para quem jogou uma partida gravada no servidor). */
@@ -31,7 +33,7 @@ interface Props {
 }
 
 /** Resumo do fim da partida: resultado, carta do jogo e números. */
-export function GameResult({ state, human, actions, onExit, exitLabel, onRematch, rematchLabel, onReplay, onLog, onClose, extra, onReport, onDeck, feedback }: Props) {
+export function GameResult({ state, human, actions, onExit, exitLabel, onRematch, rematchLabel, onReplay, onLog, onClose, closeLabel, extra, onReport, onDeck, feedback }: Props) {
   const t = useT();
   const tryT = useTryT();
   const me: PlayerId = human ?? state.winner ?? 0;
@@ -157,7 +159,7 @@ export function GameResult({ state, human, actions, onExit, exitLabel, onRematch
           )}
           {onClose && (
             <button className="btn big" onClick={onClose}>
-              {t('result.review')}
+              {closeLabel ?? t('result.backToTable')}
             </button>
           )}
           {onDeck &&

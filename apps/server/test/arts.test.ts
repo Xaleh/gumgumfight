@@ -3,9 +3,10 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CardData } from '@gumgum/engine';
+import { type CardData, cleanArts } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { createSession, setSupporter, setUserRole, upsertGoogleUser } from '../src/auth/store';
 import { importBodies } from '../src/card-import';
 import { getCards, openDb, syncSpoilerArts, upsertCards } from '../src/db';
 import { playableDeck } from '../src/online/routes';
@@ -55,6 +56,41 @@ describe('importação das artes alternativas', () => {
     ]);
   });
 
+  it('linha gravada no número de outra carta: a arte vai para a carta da imagem', () => {
+    // Como vem da API: a Manga do Buggy (OP09-051_p2) com card_set_id OP05-067 e os dados do Zoro-Juurou.
+    const zoro = (o: Record<string, unknown>) => row({ card_set_id: 'OP05-067', card_color: 'Purple', set_id: 'OP-05', set_name: 'Awakening of the New Era', ...o });
+    const rows = [
+      zoro({ card_name: 'Zoro-Juurou', card_image_id: 'OP05-067', card_image: `${IMG}/OP05-067.jpg` }),
+      zoro({ card_name: 'Zoro-Juurou (Alternate Art)', card_image_id: 'OP05-067_p1', card_image: `${IMG}/OP05-067_p1.jpg` }),
+      zoro({ card_name: 'Buggy (051) (Manga)', card_image_id: 'OP09-051_p2', card_image: `${IMG}/OP09-051_p2.jpg`, set_id: 'OP-09' }),
+      row({ card_set_id: 'OP09-051', card_name: 'Buggy (051)', card_color: 'Blue', set_id: 'OP-09', card_image_id: 'OP09-051', card_image: `${IMG}/OP09-051.jpg` }),
+    ];
+    const { cards } = mapApiResponse(rows);
+    const byId = Object.fromEntries(cards.map((c) => [c.id, c]));
+    expect(byId['OP05-067']).toMatchObject({ name: 'Zoro-Juurou', imageUrl: `${IMG}/OP05-067.jpg` });
+    expect(byId['OP05-067'].arts?.map((a) => a.id)).toEqual(['OP05-067_p1']);
+    expect(byId['OP09-051'].arts).toEqual([{ id: 'OP09-051_p2', imageUrl: `${IMG}/OP09-051_p2.jpg`, label: 'Manga' }]);
+  });
+
+  it('a importação oficial tira a arte de outra carta já gravada; as do site de spoilers ficam', () => {
+    const db = openDb(':memory:');
+    const zoro = mapApiResponse([
+      row({ card_set_id: 'OP05-067', card_name: 'Zoro-Juurou', card_image_id: 'OP05-067', card_image: `${IMG}/OP05-067.jpg` }),
+    ]).cards[0];
+    upsertCards(db, [
+      {
+        ...zoro,
+        arts: [
+          { id: 'OP09-051_p2', imageUrl: `${IMG}/OP09-051_p2.jpg`, label: 'Manga' },
+          { id: 'Zoro-Juurou_Event_Pack_Vol._5_img', imageUrl: `${IMG}/Zoro-Juurou_Event_Pack_Vol._5_img.jpg`, label: 'Event Pack Vol. 5' },
+          { id: 'OP05-067_p1', imageUrl: `${IMG}/OP05-067_p1.jpg`, label: 'Alternate Art' },
+        ],
+      },
+    ], { provisional: false, source: 'api:teste' });
+    upsertCards(db, [zoro], { provisional: false, source: 'api:teste' });
+    expect(getCards(db, ['OP05-067'])[0]?.arts?.map((a) => a.id)).toEqual(['Zoro-Juurou_Event_Pack_Vol._5_img', 'OP05-067_p1']);
+  });
+
   it('carta sem outra imagem não ganha lista de artes', () => {
     const { cards } = mapApiResponse([nami[0], nami[3]]);
     expect(cards[0].arts).toBeUndefined();
@@ -83,6 +119,62 @@ describe('importação das artes alternativas', () => {
 // A resposta de uma coleção só (o que a sincronização dos spoilers baixa no lançamento) traz as
 // cartas antigas reimpressas nela com arte nova (SP) sem a impressão original: foi assim que a
 // optcgapi publicou o OP-17 (EB04-007_p2, OP12-056_p2, ST27-005_p1…).
+describe('a mesma arte gravada com outro id (lista oficial x optcgapi)', () => {
+  const CDN = 'https://cards.test/OP05/en';
+  const BANDAI = 'https://en.onepiece-cardgame.com/images/cardlist/card';
+  const API = { provisional: false, source: 'api:teste' };
+  const zoro = (arts: CardData['arts']): CardData => ({
+    id: 'OP05-067', name: 'Zoro-Juurou', category: 'character', colors: ['purple'], cost: 3, power: 4000, types: [], text: '', set: 'OP05',
+    imageUrl: `${BANDAI}/OP05-067.png`, arts,
+  });
+  // Lista oficial (Punk Records): ids "_P", imagens na Bandai.
+  const official = zoro([
+    { id: 'OP05-067_P1', imageUrl: `${BANDAI}/OP05-067_p1.png`, label: 'Parallel' },
+    { id: 'OP05-067_P2', imageUrl: `${BANDAI}/OP05-067_p2.png`, label: 'Promo' },
+    { id: 'OP05-067_P4', imageUrl: `${BANDAI}/OP05-067_p4.png`, label: 'SP' },
+  ]);
+
+  function setup() {
+    const db = openDb(':memory:');
+    const copy = db.prepare("INSERT INTO card_images (source_url, object_key, hash, lang, content_type, bytes) VALUES (?, ?, ?, 'en', 'image/png', 1)");
+    copy.run(`${BANDAI}/OP05-067.png`, 'OP05/en/OP05-067.png', 'aaaa00000000');
+    copy.run(`${BANDAI}/OP05-067_p1.png`, 'OP05/en/OP05-067_p1.png', 'aaaa11111111');
+    copy.run(`${BANDAI}/OP05-067_p2.png`, 'OP05/en/OP05-067_p2.png', 'aaaa22222222');
+    copy.run(`${BANDAI}/OP05-067_p4.png`, 'OP05/en/OP05-067_p4.png', 'aaaa44444444');
+    // Gravadas antes pela optcgapi, já na CDN: ids "_p" (e um com sufixo), o hash do arquivo no `?v=`.
+    upsertCards(db, [zoro([
+      { id: 'OP05-067_p1', imageUrl: `${CDN}/OP05-067_p1.png?v=aaaa11111111`, label: 'Alternate Art' },
+      { id: 'OP05-067_p4', imageUrl: `${CDN}/OP05-067_p4.png?v=aaaa44444444`, label: 'SP' },
+      // Mesmo número, outra arte: fica.
+      { id: 'OP05-067_p2', imageUrl: `${CDN}/OP05-067_p2.jpg?v=bbbb22222222`, label: 'Alternate Art' },
+      { id: 'OP05-067_p1_xYz1234', imageUrl: `${CDN}/OP05-067_p1_xYz1234.png?v=aaaa11111111`, label: 'Dash Pack' },
+      // A imagem principal repetida como arte: sai.
+      { id: 'OP05-067_p9', imageUrl: `${CDN}/OP05-067_p9.png?v=aaaa00000000` },
+    ])], API);
+    return db;
+  }
+  const summary = (db: ReturnType<typeof openDb>) =>
+    getCards(db, ['OP05-067'])[0].arts?.map((a) => `${a.id}${a.aliases ? ` <- ${a.aliases.join(',')}` : ''}`);
+
+  it('a importação oficial tira a cópia com o mesmo arquivo e guarda o id dela como apelido', () => {
+    const db = setup();
+    upsertCards(db, [official], API);
+    expect(summary(db)).toEqual(['OP05-067_P1 <- OP05-067_p1,OP05-067_p1_xYz1234', 'OP05-067_P2', 'OP05-067_P4 <- OP05-067_p4', 'OP05-067_p2']);
+    // A próxima importação não traz os apelidos, e eles continuam.
+    upsertCards(db, [official], API);
+    expect(summary(db)).toEqual(['OP05-067_P1 <- OP05-067_p1,OP05-067_p1_xYz1234', 'OP05-067_P2', 'OP05-067_P4 <- OP05-067_p4', 'OP05-067_p2']);
+  });
+
+  it('o deck com a escolha antiga continua com a mesma imagem', () => {
+    const db = setup();
+    upsertCards(db, [official], API);
+    const known = new Map(getCards(db, ['OP05-067']).map((c) => [c.id, c]));
+    const deck = { leader: 'OP01-001', cards: [{ id: 'OP05-067', count: 4 }] };
+    expect(cleanArts({ ...deck, arts: { 'OP05-067': 'OP05-067_p1_xYz1234' } }, known)).toEqual({ 'OP05-067': 'OP05-067_P1' });
+    expect(cleanArts({ ...deck, arts: { 'OP05-067': 'OP05-067_p2' } }, known)).toEqual({ 'OP05-067': 'OP05-067_p2' });
+  });
+});
+
 describe('carta antiga reimpressa numa coleção nova (SP)', () => {
   const zoro = [
     row({ card_set_id: 'EB04-007', card_name: 'Roronoa Zoro', set_name: 'Extra Booster 04', set_id: 'OP15-EB04', card_image_id: 'EB04-007', card_image: `${IMG}/EB04-007_TLnEm4i.jpg` }),
@@ -251,6 +343,43 @@ describe('artes nos decks', () => {
     const cleared = await a.inject({ method: 'PUT', url: `/api/decks/${created.json().id}`, headers: ALICE, payload: { name: 'Com artes', leader: 'ST01-001', cards: luffy.cards } });
     expect(cleared.json().leaderImage).toBe(`${IMG}/ST01-001.jpg`);
     expect((await a.inject(`/api/decks/${created.json().id}`)).json().deck.arts).toBeUndefined();
+  });
+
+  it('com o apoio ligado, só o plano Grumete para cima grava artes novas; sem ele, o deck guarda só as que já tinha', async () => {
+    const db = withArts();
+    const a = buildApp(db, { server: { cardImages: true, support: { coffeeUrl: 'https://ko-fi.com/x' } } });
+    let n = 0;
+    const account = (tier: 'grumete' | null, role?: 'admin') => {
+      n++;
+      const u = upsertGoogleUser(db, { sub: `aa-${n}`, email: `aa${n}@example.com`, emailVerified: true, name: `AA${n}`, picture: null });
+      if (tier) setSupporter(db, u.id, tier, null);
+      if (role) setUserRole(db, u.id, role);
+      return { id: u.id, headers: { cookie: `gg_session=${createSession(db, u.id)}`, 'x-deck-owner': `browser-aa${n}-0123456789abcdef` } };
+    };
+    const arts = { 'ST01-001': 'ST01-001_p2', 'ST01-012': 'ST01-012_p1' };
+    const save = (who: { headers: Record<string, string> }, body: object, id?: string) =>
+      a.inject({ method: id ? 'PUT' : 'POST', url: id ? `/api/decks/${id}` : '/api/decks', headers: who.headers, payload: { name: 'AA', leader: 'ST01-001', cards: luffy.cards, ...body } });
+    const artsOf = async (id: string) => (await a.inject(`/api/decks/${id}`)).json().deck.arts;
+
+    // Sem plano (logado ou não): o deck é salvo, sem as artes.
+    const fan = account(null);
+    const plain = (await save(fan, { arts })).json();
+    expect(await artsOf(plain.id)).toBeUndefined();
+    const anon = await a.inject({ method: 'POST', url: '/api/decks', headers: ALICE, payload: { name: 'X', leader: 'ST01-001', cards: luffy.cards, arts } });
+    expect(await artsOf(anon.json().id)).toBeUndefined();
+
+    // Grumete grava; admin também.
+    const grumete = account('grumete');
+    const withAa = (await save(grumete, { arts })).json();
+    expect(await artsOf(withAa.id)).toEqual(arts);
+    expect(await artsOf((await save(account(null, 'admin'), { arts })).json().id)).toEqual(arts);
+
+    // O plano venceu: o deck mantém as artes que já tinha, mas não ganha nem troca nenhuma.
+    setSupporter(db, grumete.id, null, null);
+    await save(grumete, { arts: { 'ST01-001': 'ST01-001_p1', 'ST01-012': 'ST01-012_p1' } }, withAa.id);
+    expect(await artsOf(withAa.id)).toEqual({ 'ST01-012': 'ST01-012_p1' });
+    await save(grumete, { arts: { 'ST01-012': 'ST01-012_p1' } }, withAa.id);
+    expect(await artsOf(withAa.id)).toEqual({ 'ST01-012': 'ST01-012_p1' });
   });
 
   it('com as imagens desligadas, as artes também somem', async () => {

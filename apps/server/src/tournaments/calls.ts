@@ -14,6 +14,7 @@ const REASON_TEXT: Record<CallReason, string> = {
   stuck: 'a partida travou',
   rules: 'dúvida de regra',
   conduct: 'problema com o oponente',
+  disconnect: 'o oponente desconectou e não voltou',
   other: 'outro',
 };
 
@@ -24,6 +25,10 @@ const OUTCOME_TEXT: Record<CallOutcome, string> = {
   app_unfixed: 'erro do app, sem correção na mesa',
   rules: 'dúvida de regra',
   conduct: 'conduta',
+  disconnect_back: 'oponente desconectado: o Judge esperou e a partida seguiu',
+  disconnect_loss: 'oponente desconectado: derrota aplicada pelo Judge',
+  game_loss: 'derrota no jogo aplicada pelo Judge',
+  match_loss: 'derrota na partida aplicada pelo Judge',
   other: 'outro',
 };
 
@@ -98,7 +103,7 @@ function suspectCard(state: GameState, play: JudgePlay | undefined, fixes: Tourn
 
 /**
  * A jogada apontada por quem chamou o Judge e as seguintes (o que aconteceu depois dela, onde o efeito
- * devia ter agido), em texto: guardado no chamado, porque o Judge pode desfazê-las.
+ * devia ter agido), em texto: guardado no chamado, como estava na hora em que ele abriu.
  */
 export function pointedText(state: GameState, plays: JudgePlays, count: number): string | null {
   const play = plays.plays.find((p) => p.count === count);
@@ -109,7 +114,7 @@ export function pointedText(state: GameState, plays: JudgePlays, count: number):
 
 /**
  * O chamado de ajuste da plataforma: o que Admin e Dev precisam para achar e corrigir a carta.
- * `fixes` = as intervenções do Judge desde que o chamado abriu (desfazer e correções).
+ * `fixes` = as correções do Judge na mesa desde que o chamado abriu.
  */
 export function fixTicket(input: {
   call: TournamentCall;
@@ -126,11 +131,9 @@ export function fixTicket(input: {
   const play = call.play !== null ? plays.plays.find((p) => p.count === call.play) : undefined;
   const lines = [`⚖ Chamado de ajuste aberto pelo Judge ${input.judgeName} (${input.where}). Desfecho: ${OUTCOME_TEXT[input.outcome]}.`];
   if (call.reason) lines.push(`Relato de ${input.callerName}: ${REASON_TEXT[call.reason]}${call.details ? `. "${call.details}"` : ''}.`);
-  // A jogada como estava ao chamar (o Judge pode tê-la desfeito depois).
+  // A jogada como estava ao chamar.
   if (call.playText) lines.push(call.playText);
-  const undone = fixes.filter((f) => f.kind === 'undo').reduce((n, f) => n + (f.removed?.length ?? 0), 0);
   const corrections = fixes.filter((f) => f.kind === 'judge_action').map((f) => actionText(state, f.payload as Action));
-  if (undone) lines.push(`O Judge voltou ${undone} jogada(s).`);
   if (corrections.length) lines.push(`Correções do Judge: ${corrections.join('; ')}.`);
   if (input.note) lines.push(`Relato do Judge: ${input.note}`);
   return { text: lines.join('\n'), card: suspectCard(state, play, fixes.filter((f) => f.kind === 'judge_action')), play: call.play };

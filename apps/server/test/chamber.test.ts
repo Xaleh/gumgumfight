@@ -3,13 +3,13 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { createSession, type Role, setUserRole, setUserTeam, upsertGoogleUser } from '../src/auth/store';
-import { type DB, openDb } from '../src/db';
+import { type DB, getCards, listDecks, openDb } from '../src/db';
 import type { Lobby } from '../src/online/lobby';
 import { seed } from '../src/seed';
-import { matchupRate, parsePreset, simulateSeries, spawnVirtuals, winProbability } from '../src/tournaments/chamber';
+import { chamberDecks, matchupRate, parsePreset, simulateSeries, spawnVirtuals, winProbability } from '../src/tournaments/chamber';
 import { getTournament, listVirtuals } from '../src/tournaments/store';
 
 /** Evento de teste: 4 Líderes dos Starter Decks (válidos no EGB da semente), 16 jogadores, 3 rodadas e top 4. */
@@ -108,6 +108,31 @@ describe('Sala do Tempo: preset e mesas estatísticas', () => {
 
     expect(vs.some((v) => v.skill !== 0)).toBe(true);
   });
+
+  it('deck pronto com carta fora do banco (meta de coleção não importada) não é sorteado para os virtuais', () => {
+    const db = openDb(':memory:');
+    seed(db);
+    const p = parsePreset('regional', PRESET);
+    if (typeof p === 'string') throw new Error(p);
+    const inBank = (d: { leader: string; cards: { id: string }[] }) => {
+      const ids = [...new Set([d.leader, ...d.cards.map((c) => c.id)])];
+      return getCards(db, ids).length === ids.length;
+    };
+    // A semente traz decks do meta de OP17 sem as cartas de OP17: eles existem, mas não entram no sorteio.
+    const unplayable = listDecks(db).filter((d) => d.kind === 'builtin' && !inBank(d)).map((d) => d.id);
+    expect(unplayable).toContain('op17-xebec');
+    const { others } = chamberDecks(db, p, { format: 'egb', spoilers: false }, new Date());
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.filter((d) => unplayable.includes(d.id))).toEqual([]);
+    // Mesmo com o sorteio dos "outros" caindo sempre no último deck da lista.
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.999999);
+    try {
+      const vs = spawnVirtuals(db, p, { format: 'egb', spoilers: false, chamberSize: 16 } as never, 16, new Date());
+      expect(vs.filter((v) => unplayable.includes(v.deckId))).toEqual([]);
+    } finally {
+      random.mockRestore();
+    }
+  });
 });
 
 describe('Sala do Tempo: rotas', () => {
@@ -153,6 +178,11 @@ describe('Sala do Tempo: rotas', () => {
     const forTeam = (await req(app, 'GET', '/api/tournaments', team)).json();
     expect(forTeam.tournaments.map((x: { id: string; chamber: boolean }) => [x.id, x.chamber])).toEqual([[t.id, true]]);
     expect(forTeam.canChamber).toBe(true);
+
+    // Treino de uma pessoa só: o lobby da sala não tem chat.
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, team)).json().chat).toBe(false);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/chat`, team)).json()).toMatchObject({ errorCode: 'lobbyChatOff' });
+    expect((await req(app, 'POST', `/api/tournaments/${t.id}/chat`, team, { text: 'oi' })).statusCode).toBe(404);
   });
 
   it('sem o treino contra o bot do servidor, a sala não abre', async () => {

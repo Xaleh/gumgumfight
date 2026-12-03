@@ -13,7 +13,7 @@ import {
   runChallenge,
 } from '@gumgum/engine';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type AdminDailyChallenge, type AdminDailyQueue, ApiError, api, type DeckSummary } from '../api';
+import { type AdminDailyChallenge, type AdminDailyMeasure, type AdminDailyQueue, ApiError, api, type DeckSummary } from '../api';
 import {
   addCard,
   attackOptions,
@@ -25,12 +25,13 @@ import {
   type EditorDraft,
   emptyDraft,
   type FieldDraft,
-  forecastDays,
   MAX_CHARACTERS,
   removeCard,
   setDeck,
   type SideDraft,
   specOf,
+  swapInLevel,
+  TEXT_MAX,
   updateField,
   updateSide,
   usedCopies,
@@ -117,28 +118,68 @@ export function DailyAdminPanel({ onOpen }: { onOpen: (start: EditorStart | null
 
   const byId = new Map((data?.challenges ?? []).map((c) => [c.id, c]));
   const today = data?.today ?? '';
-  const todayPublished = Boolean(data?.published.some((p) => p.day === today));
-  const queue = (data?.queue ?? []).map((id) => byId.get(id)).filter((c): c is AdminDailyChallenge => Boolean(c));
-  const fresh = queue.filter((c) => c.days.length === 0).map((c) => c.id);
-  const forecast = data ? forecastDays(todayPublished ? nextDayOf(today) : today, queue.length, data.pinned.map((p) => p.day)) : [];
+  // A previsão vem do servidor (o ritmo da semana escolhe o nível de cada dia): aqui, a primeira vez de cada desafio.
+  const firstDay = new Map<string, string>();
+  for (const u of data?.upcoming ?? []) if (!u.pinned && !firstDay.has(u.id)) firstDay.set(u.id, u.day);
+  const base = (data?.queue ?? []).map((id) => byId.get(id)).filter((c): c is AdminDailyChallenge => Boolean(c));
+  const queue = [...base].sort((x, y) => (firstDay.get(x.id) ?? '9').localeCompare(firstDay.get(y.id) ?? '9'));
+  const fresh = base.filter((c) => c.days.length === 0);
   const move = (id: string, delta: -1 | 1) => {
-    const i = fresh.indexOf(id);
-    const j = i + delta;
-    if (i < 0 || j < 0 || j >= fresh.length) return;
-    const order = [...fresh];
-    [order[i], order[j]] = [order[j], order[i]];
-    void run(() => api.admin.daily.order(order));
+    const order = swapInLevel(fresh, id, delta);
+    if (order) void run(() => api.admin.daily.order(order));
   };
+  const retired = (data?.challenges ?? []).filter((c) => c.retired);
+  const played = (data?.challenges ?? []).filter((c) => c.stats && c.stats.days > 0);
+  const pct = (n: number, of: number) => (of > 0 ? `${Math.round((n / of) * 100)}%` : '—');
+  // Dias da semana a partir de segunda, com o nível de cada um.
+  const week = [1, 2, 3, 4, 5, 6, 0].map((d) => ({
+    name: new Date(Date.UTC(2024, 0, 7 + d, 12)).toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' }),
+    level: data?.weekLevels[d] ?? 1,
+  }));
 
+  const levelChip = (level: 1 | 2 | 3) => (
+    <span className={`daily-level l${level}`}>
+      <span className="daily-level-pips" aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <i key={n} className={n <= level ? 'on' : ''} />
+        ))}
+      </span>
+      {t(LEVEL[level])}
+    </span>
+  );
   const info = (c: AdminDailyChallenge) => (
     <div className="daily-admin-main">
       <strong>{c.leaders.map((l) => l.name).join(' × ')}</strong>
       <span className="muted small">
-        {t(GOAL[c.goal])} · {t(LEVEL[c.level] ?? LEVEL[1])} · {c.source === 'catalog' ? `${t('daily.admin.fromCatalog')} (${c.id})` : t('daily.admin.fromAdmin')}
+        {t(GOAL[c.goal])} · {levelChip(c.level)} · {c.source === 'catalog' ? `${t('daily.admin.fromCatalog')} (${c.id})` : t('daily.admin.fromAdmin')}
         {c.days.length ? ` · ${t('daily.admin.days', { days: c.days.slice(-3).join(', '), n: c.days.length })}` : ` · ${t('daily.admin.notYet')}`}
+        {c.level !== c.baseLevel && ` · ${t('daily.admin.levelFixed', { level: t(LEVEL[c.baseLevel]) })}`}
       </span>
       {c.note && <span className="small">{c.note}</span>}
     </div>
+  );
+  const retireButton = (c: AdminDailyChallenge) => (
+    <button type="button" className="btn small" disabled={busy} onClick={() => void run(() => api.admin.daily.meta(c.id, { retired: !c.retired }))}>
+      {c.retired ? t('daily.admin.unretire') : t('daily.admin.retire')}
+    </button>
+  );
+  const levelSelect = (c: AdminDailyChallenge) => (
+    <select
+      className="daily-admin-level"
+      value={c.level}
+      disabled={busy}
+      aria-label={t('daily.admin.setLevel')}
+      onChange={(e) => {
+        const level = Number(e.target.value) as 1 | 2 | 3;
+        void run(() => api.admin.daily.meta(c.id, { level: level === c.baseLevel ? null : level }));
+      }}
+    >
+      {([1, 2, 3] as const).map((n) => (
+        <option key={n} value={n}>
+          {t(LEVEL[n])}
+        </option>
+      ))}
+    </select>
   );
   const actions = (c: AdminDailyChallenge) => {
     const editable = c.source === 'admin' && c.days.length === 0;
@@ -152,6 +193,7 @@ export function DailyAdminPanel({ onOpen }: { onOpen: (start: EditorStart | null
         <button type="button" className="btn small" disabled={busy} onClick={() => void open(c, true)}>
           {t('daily.admin.duplicate')}
         </button>
+        {retireButton(c)}
         {editable && (
           <button
             type="button"
@@ -200,6 +242,21 @@ export function DailyAdminPanel({ onOpen }: { onOpen: (start: EditorStart | null
       {error && <div className="error">{error}</div>}
       {data === null && !error && <p className="muted">{t('common.loading')}</p>}
 
+      {data && (
+        <>
+          <h3 className="daily-admin-title">{t('daily.admin.rhythmTitle')}</h3>
+          <ul className="daily-admin-week">
+            {week.map((d) => (
+              <li key={d.name}>
+                <strong>{d.name}</strong>
+                {levelChip(d.level)}
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">{t('daily.admin.rhythmHint')}</p>
+        </>
+      )}
+
       {data && data.pinned.length > 0 && (
         <>
           <h3 className="daily-admin-title">{t('daily.admin.pinnedTitle')}</h3>
@@ -230,28 +287,23 @@ export function DailyAdminPanel({ onOpen }: { onOpen: (start: EditorStart | null
           <p className="muted small">{t('daily.admin.queueHint')}</p>
           <ol className="daily-admin-list">
             {queue.map((c, k) => {
-              const i = fresh.indexOf(c.id);
+              const isFresh = c.days.length === 0;
+              const day = firstDay.get(c.id);
               return (
                 <li key={c.id} className="daily-admin-item">
                   <span className="daily-admin-pos" title={t('daily.admin.queuePos')}>
                     {k + 1}
                   </span>
                   <div className="daily-admin-col">
-                    <span className="daily-admin-date small">{t('daily.admin.forecast', { day: fmtDay(forecast[k], locale) })}</span>
+                    <span className="daily-admin-date small">{day ? t('daily.admin.forecast', { day: fmtDay(day, locale) }) : t('daily.admin.forecastLater')}</span>
                     {info(c)}
                   </div>
-                  {i >= 0 && (
+                  {isFresh && (
                     <div className="daily-admin-move">
-                      <button type="button" className="btn small" disabled={busy || i === 0} aria-label={t('daily.admin.up')} onClick={() => move(c.id, -1)}>
+                      <button type="button" className="btn small" disabled={busy || !swapInLevel(fresh, c.id, -1)} aria-label={t('daily.admin.up')} onClick={() => move(c.id, -1)}>
                         ↑
                       </button>
-                      <button
-                        type="button"
-                        className="btn small"
-                        disabled={busy || i === fresh.length - 1}
-                        aria-label={t('daily.admin.down')}
-                        onClick={() => move(c.id, 1)}
-                      >
+                      <button type="button" className="btn small" disabled={busy || !swapInLevel(fresh, c.id, 1)} aria-label={t('daily.admin.down')} onClick={() => move(c.id, 1)}>
                         ↓
                       </button>
                     </div>
@@ -262,6 +314,68 @@ export function DailyAdminPanel({ onOpen }: { onOpen: (start: EditorStart | null
               );
             })}
           </ol>
+        </>
+      )}
+
+      {data && retired.length > 0 && (
+        <>
+          <h3 className="daily-admin-title">{t('daily.admin.retired')}</h3>
+          <ol className="daily-admin-list">
+            {retired.map((c) => (
+              <li key={c.id} className="daily-admin-item">
+                {info(c)}
+                {pinForm(c)}
+                {actions(c)}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      {data && played.length > 0 && (
+        <>
+          <h3 className="daily-admin-title">{t('daily.admin.statsTitle')}</h3>
+          <p className="muted small">{t('daily.admin.statsHint', { n: data.statsMinPlayers })}</p>
+          <div className="daily-admin-table" role="table" aria-label={t('daily.admin.statsTitle')}>
+            <div className="daily-admin-row stats head" role="row">
+              <span role="columnheader">{t('daily.admin.col.challenge')}</span>
+              <span role="columnheader">{t('daily.admin.col.level')}</span>
+              <span role="columnheader">{t('daily.admin.col.players')}</span>
+              <span role="columnheader">{t('daily.admin.col.solved')}</span>
+              <span role="columnheader">{t('daily.admin.col.firstTry')}</span>
+              <span role="columnheader">{t('daily.admin.col.avg')}</span>
+              <span role="columnheader">{t('daily.admin.col.hinted')}</span>
+              <span role="columnheader">{t('daily.admin.col.measured')}</span>
+              <span role="columnheader" />
+            </div>
+            {played.map((c) => {
+              const st = c.stats!;
+              return (
+                <div key={c.id} className="daily-admin-row stats" role="row">
+                  <span role="cell">
+                    {c.leaders.map((l) => l.name).join(' × ')}
+                    <span className="muted small"> · {c.source === 'catalog' ? c.id : t('daily.admin.fromAdmin')}</span>
+                    {c.retired && <span className="daily-admin-flag"> {t('daily.admin.retired')}</span>}
+                  </span>
+                  <span role="cell">{levelSelect(c)}</span>
+                  <span role="cell">{st.players}</span>
+                  <span role="cell">
+                    {st.solvers} ({pct(st.solvers, st.players)})
+                  </span>
+                  <span role="cell">
+                    {st.firstTry} ({pct(st.firstTry, st.players)})
+                  </span>
+                  <span role="cell">{st.avgAttempts ?? '—'}</span>
+                  <span role="cell">{st.hinted}</span>
+                  <span role="cell">
+                    {st.measured ? levelChip(st.measured) : <span className="muted">{t('daily.admin.fewPlayers')}</span>}
+                    {st.verdict && <span className="daily-admin-flag warn"> {t(st.verdict === 'tooEasy' ? 'daily.admin.tooEasy' : 'daily.admin.tooHard')}</span>}
+                  </span>
+                  <span role="cell">{retireButton(c)}</span>
+                </div>
+              );
+            })}
+          </div>
         </>
       )}
 
@@ -288,8 +402,7 @@ export function DailyAdminPanel({ onOpen }: { onOpen: (start: EditorStart | null
                   <span role="cell">{p.opened}</span>
                   <span role="cell">{p.players}</span>
                   <span role="cell">
-                    {p.solvers}
-                    {p.players > 0 ? ` (${Math.round((p.solvers / p.players) * 100)}%)` : ''}
+                    {p.solvers} ({pct(p.solvers, p.players)})
                   </span>
                   <span role="cell">{p.avgAttempts ?? '—'}</span>
                 </div>
@@ -301,8 +414,6 @@ export function DailyAdminPanel({ onOpen }: { onOpen: (start: EditorStart | null
     </section>
   );
 }
-
-const nextDayOf = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 // ------------------------------------------------------------------ editor
 
@@ -340,6 +451,9 @@ export function DailyEditor({ start, onClose, onSaved }: { start: EditorStart | 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [manual, setManual] = useState<string | null>(null);
   const [allowManual, setAllowManual] = useState(false);
+  // A medida do analisador vale para a mesa em que foi pedida: mudou a mesa, some.
+  const [measured, setMeasured] = useState<AdminDailyMeasure | { error: string } | null>(null);
+  const [measuring, setMeasuring] = useState(false);
   useEffect(() => {
     api
       .decks()
@@ -351,7 +465,10 @@ export function DailyEditor({ start, onClose, onSaved }: { start: EditorStart | 
 
   // Mudou a mesa (ou o que o oponente faz): a gravação deixa de valer. Dificuldade, nota e mão revelada não mexem nela.
   const change = (next: EditorDraft) => {
-    if (boardKey(next) !== boardKey(draft)) setRec({ solution: null, wrong: null });
+    if (boardKey(next) !== boardKey(draft)) {
+      setRec({ solution: null, wrong: null });
+      setMeasured(null);
+    }
     setDraft(next);
     setSaveError(null);
     setManual(null);
@@ -372,6 +489,19 @@ export function DailyEditor({ start, onClose, onSaved }: { start: EditorStart | 
       return { error: e instanceof Error ? e.message : String(e) };
     }
   }, [spec && JSON.stringify(spec), config, problems.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const measure = async () => {
+    if (!spec) return;
+    setMeasuring(true);
+    setMeasured(null);
+    try {
+      setMeasured(await api.admin.daily.measure(spec));
+    } catch (e) {
+      setMeasured({ error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setMeasuring(false);
+    }
+  };
 
   const save = async () => {
     if (!spec || !rec.solution) return;
@@ -484,30 +614,34 @@ export function DailyEditor({ start, onClose, onSaved }: { start: EditorStart | 
             {t('daily.admin.revealHand')}
           </label>
         )}
-        <label className="wide">
-          {t('daily.admin.intro')}
-          <textarea
-            rows={2}
-            maxLength={400}
-            value={draft.intro['pt-BR'] ?? ''}
-            placeholder={t('daily.admin.introPlaceholder')}
-            onChange={(e) => setDraft({ ...draft, intro: { ...draft.intro, 'pt-BR': e.target.value } })}
-          />
+        <label className="check">
+          <input type="checkbox" checked={draft.revealLife} onChange={(e) => change({ ...draft, revealLife: e.target.checked })} />
+          {t(draft.goal === 'lethal' ? 'daily.admin.revealLife.lethal' : 'daily.admin.revealLife.survive')}
         </label>
-        <details className="wide daily-editor-intro">
-          <summary>{t('daily.admin.introTranslations')}</summary>
-          {LOCALES.filter((l) => l.code !== 'pt-BR').map((l) => (
-            <label key={l.code}>
-              {l.name}
-              <textarea
-                rows={2}
-                maxLength={400}
-                value={draft.intro[l.code] ?? ''}
-                onChange={(e) => setDraft({ ...draft, intro: { ...draft.intro, [l.code]: e.target.value } })}
-              />
-            </label>
-          ))}
-        </details>
+        <LocalizedText
+          label={t('daily.admin.intro')}
+          placeholder={t('daily.admin.introPlaceholder')}
+          translations={t('daily.admin.introTranslations')}
+          max={TEXT_MAX.intro}
+          value={draft.intro}
+          onChange={(intro) => setDraft({ ...draft, intro })}
+        />
+        <LocalizedText
+          label={t('daily.admin.hintField')}
+          placeholder={t('daily.admin.hintPlaceholder')}
+          translations={t('daily.admin.textTranslations')}
+          max={TEXT_MAX.hint}
+          value={draft.hint}
+          onChange={(hint) => setDraft({ ...draft, hint })}
+        />
+        <LocalizedText
+          label={t('daily.admin.explainField')}
+          translations={t('daily.admin.textTranslations')}
+          max={TEXT_MAX.explain}
+          rows={4}
+          value={draft.explain}
+          onChange={(explain) => setDraft({ ...draft, explain })}
+        />
         <label className="wide">
           {t('daily.admin.note')}
           <input type="text" maxLength={500} value={draft.note} placeholder={t('daily.admin.notePlaceholder')} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
@@ -587,10 +721,36 @@ export function DailyEditor({ start, onClose, onSaved }: { start: EditorStart | 
           </p>
         ))}
         {built && 'error' in built && <p className="error">{t('daily.admin.boardError', { why: built.error })}</p>}
-        <button type="button" className="btn primary" disabled={!built || !('start' in built)} onClick={() => setStage('record')}>
-          <Icon name="play" size={16} />
-          {t('daily.admin.toTable')}
-        </button>
+        <p className="muted small">{t('daily.admin.measureHint')}</p>
+        {measured && 'error' in measured && <p className="error">{measured.error}</p>}
+        {measured && 'states' in measured && (
+          <p className="daily-editor-measure" role="status">
+            {!measured.solvable
+              ? t('daily.admin.measureUnsolvable')
+              : t('daily.admin.measured', {
+                  level: measured.level ? t(LEVEL[measured.level]) : '—',
+                  steps: measured.steps,
+                  traps: measured.traps,
+                  luck: (measured.luck * 100).toFixed(measured.luck < 0.1 ? 1 : 0),
+                  plans: measured.plans,
+                })}
+            {!measured.complete && <> {t('daily.admin.measureIncomplete', { states: measured.states })}</>}
+            {measured.level && measured.level !== draft.level && (
+              <button type="button" className="btn small" onClick={() => setDraft({ ...draft, level: measured.level! })}>
+                {t('daily.admin.measureUse')}
+              </button>
+            )}
+          </p>
+        )}
+        <div className="btn-row">
+          <button type="button" className="btn" disabled={!built || !('start' in built) || measuring} onClick={() => void measure()}>
+            {measuring ? t('daily.admin.measuring') : t('daily.admin.measure')}
+          </button>
+          <button type="button" className="btn primary" disabled={!built || !('start' in built)} onClick={() => setStage('record')}>
+            <Icon name="play" size={16} />
+            {t('daily.admin.toTable')}
+          </button>
+        </div>
       </div>
       </section>
     </div>
@@ -598,6 +758,43 @@ export function DailyEditor({ start, onClose, onSaved }: { start: EditorStart | 
 }
 
 const clamp = (v: string, min: number, max: number) => Math.max(min, Math.min(max, Math.floor(Number(v) || 0)));
+
+/** Um texto do desafio: o português (a base) à vista e os outros idiomas recolhidos. */
+function LocalizedText({
+  label,
+  placeholder,
+  translations,
+  max,
+  rows = 2,
+  value,
+  onChange,
+}: {
+  label: string;
+  placeholder?: string;
+  translations: string;
+  max: number;
+  rows?: number;
+  value: Record<string, string>;
+  onChange: (next: Record<string, string>) => void;
+}) {
+  return (
+    <>
+      <label className="wide">
+        {label}
+        <textarea rows={rows} maxLength={max} value={value['pt-BR'] ?? ''} placeholder={placeholder} onChange={(e) => onChange({ ...value, 'pt-BR': e.target.value })} />
+      </label>
+      <details className="wide daily-editor-intro">
+        <summary>{translations}</summary>
+        {LOCALES.filter((l) => l.code !== 'pt-BR').map((l) => (
+          <label key={l.code}>
+            {l.name}
+            <textarea rows={rows} maxLength={max} value={value[l.code] ?? ''} onChange={(e) => onChange({ ...value, [l.code]: e.target.value })} />
+          </label>
+        ))}
+      </details>
+    </>
+  );
+}
 
 function SideEditor({
   index,
@@ -785,6 +982,9 @@ function Recorder({
   const actionsRef = useRef<Action[]>([]);
   const [run, setRun] = useState(() => runChallenge(start, spec, []));
   const [error, setError] = useState<string | null>(null);
+  // No celular o painel flutua sobre a mesa: começa recolhido, numa barra só, e a mesa cabe abaixo dela (`reserve`,
+  // como no desafio do dia). Abre sozinho quando há o que fazer nele: a tentativa acabou ou o salvar pede atenção.
+  const [collapsed, setCollapsed] = useState(() => !window.matchMedia('(min-width: 1000px)').matches);
 
   // O oponente responde pelas regras do desafio: refazer do começo dá a mesma mesa que o servidor vai montar.
   const replay = useCallback(
@@ -810,6 +1010,9 @@ function Recorder({
     [replay, onBack, run.status],
   );
   const status: ChallengeStatus = run.status;
+  useEffect(() => {
+    if (status !== 'playing' || manual !== null || saveError) setCollapsed(false);
+  }, [status, manual, saveError]);
   const game: TableGame = {
     state: run.state,
     dispatch,
@@ -828,7 +1031,7 @@ function Recorder({
     downloadReplay: noop,
   };
   const panel = (
-    <div className="coach daily-panel" role="region" aria-label={t('daily.admin.record')}>
+    <div className={['coach', 'daily-panel', collapsed ? 'collapsed' : ''].join(' ')} role="region" aria-label={t('daily.admin.record')}>
       <div className="coach-head">
         <span className="coach-avatar" aria-hidden="true">
           <Icon name="flask" size={22} />
@@ -836,6 +1039,9 @@ function Recorder({
         <div className="coach-head-text">
           <span className="coach-kicker">{t('daily.admin.record')}</span>
         </div>
+        <button type="button" className="coach-collapse" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed} aria-label={t('tutorial.collapse')}>
+          <Icon name="chevron" size={16} />
+        </button>
       </div>
       <h3 className="coach-title">{t(GOAL[spec.goal])}</h3>
       <p className="coach-body small">{t('daily.admin.recordHint')}</p>
@@ -850,7 +1056,15 @@ function Recorder({
         <button type="button" className="btn small" disabled={status !== 'failed'} onClick={() => onRecord('wrong', actionsRef.current)}>
           {t('daily.admin.useWrong')}
         </button>
-        <button type="button" className="btn small" onClick={() => replay([])}>
+        <button
+          type="button"
+          className="btn small"
+          onClick={() => {
+            replay([]);
+            // Tentativa nova no celular: o painel volta a ser a barra, com a mesa inteira à vista.
+            if (!window.matchMedia('(min-width: 1000px)').matches) setCollapsed(true);
+          }}
+        >
           {t('daily.retry')}
         </button>
       </div>
@@ -878,5 +1092,5 @@ function Recorder({
       </div>
     </div>
   );
-  return <LessonTable game={game} onExit={onBack} tutorial={{ coach: panel, floatAt: 'top', exitLabel: t('daily.admin.backToBoard') }} />;
+  return <LessonTable game={game} onExit={onBack} tutorial={{ coach: panel, floatAt: 'top', reserve: true, exitLabel: t('daily.admin.backToBoard') }} />;
 }

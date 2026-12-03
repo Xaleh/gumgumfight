@@ -216,10 +216,32 @@ describe('cardStatuses', () => {
     while (s.pending?.kind === 'selectTargets') s = applyAction(s, { type: 'choose', player: 0, uids: [] });
     expect(kinds(s, nami)).toEqual(['effectUsed']);
 
-    // Só [Activate: Main]: um [Once Per Turn] automático (Basil Hawkins, ao batalhar) não ganha a tag.
+    // [Once Per Turn] automático (Basil Hawkins, ao batalhar; OP17-040 Newgate, quando o Líder ataca ou é
+    // atacado): com duas cópias em campo, só a que usou ganha a tag, para o oponente saber qual remover.
     const hawkins = putOnField(s, 1, 'ST02-010');
+    const hawkins2 = putOnField(s, 1, 'ST02-010');
     s.usedThisTurn.push(`${hawkins}:0`);
+    expect(cardStatuses(s, hawkins)).toEqual([
+      expect.objectContaining({
+        kind: 'effectUsed',
+        tag: 'EFEITO USADO',
+        tagKey: 'status.effectUsedTag',
+        text: 'Efeito [Uma Vez por Turno] já usado neste turno',
+        textKey: 'status.oncePerTurnUsed',
+        untilKey: 'status.untilEndOfTurn',
+        onCard: true,
+      }),
+    ]);
+    expect(kinds(s, hawkins2)).toEqual([]);
+    // O uso é anotado quando o efeito dispara e devolvido se o custo opcional for recusado: enquanto o
+    // efeito espera na fila ou resolve na pilha, a tag ainda não aparece.
+    s.triggered = [{ id: 1, source: hawkins, controller: 1, steps: [] } as unknown as NonNullable<GameState['triggered']>[number]];
     expect(kinds(s, hawkins)).toEqual([]);
+    delete s.triggered;
+    s.stack.push({ kind: 'effect', source: hawkins, controller: 1, steps: [], i: 0 });
+    expect(kinds(s, hawkins)).toEqual([]);
+    s.stack.pop();
+    expect(kinds(s, hawkins)).toEqual(['effectUsed']);
 
     // As visões dos dois jogadores e do espectador mostram o mesmo.
     const aliases = createAliases(s, randomId);
@@ -227,6 +249,8 @@ describe('cardStatuses', () => {
       const v = viewFor(s, viewer, aliases);
       expect(cardStatuses(v, aliases.toAlias[luffy])).toEqual(cardStatuses(s, luffy));
       expect(cardStatuses(v, aliases.toAlias[nami])).toEqual(cardStatuses(s, nami));
+      expect(cardStatuses(v, aliases.toAlias[hawkins])).toEqual(cardStatuses(s, hawkins));
+      expect(cardStatuses(v, aliases.toAlias[hawkins2])).toEqual([]);
     }
 
     // No fim do turno o uso volta, e a tag some.

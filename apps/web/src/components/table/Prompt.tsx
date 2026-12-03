@@ -11,6 +11,8 @@ import { CardView, type Highlight } from '../CardView';
 import { type Keyed, type KeyedOptions, orderText, promptText, type TryT, useMediaQuery } from './shared';
 import { battleClash } from './CenterBand';
 import { OFF_TABLE } from './decisions';
+import { ArrangeCards, type useArrange } from './ArrangeCards';
+import { Movable } from './Movable';
 
 // ------------------------------------------------------------------ prompts
 
@@ -25,7 +27,7 @@ const SKIP_ARMED_MS = 3500;
  * O botão fica inerte nos primeiros instantes e o primeiro toque só arma ("Seguir sem escolher?"); o
  * segundo confirma. `reset`: muda quando a pergunta muda (desarma e reinicia a espera).
  */
-export function useSkipGuard(reset: unknown): { armed: boolean; press: (skip: () => void) => void } {
+export function useSkipGuard(reset: unknown): { armed: boolean; press: (skip: () => void) => void; settled: () => boolean } {
   const [armed, setArmed] = useState(false);
   const shownAt = useRef(performance.now());
   useEffect(() => {
@@ -37,18 +39,20 @@ export function useSkipGuard(reset: unknown): { armed: boolean; press: (skip: ()
     const id = setTimeout(() => setArmed(false), SKIP_ARMED_MS);
     return () => clearTimeout(id);
   }, [armed]);
+  /** Já passou a espera desde que a pergunta apareceu (ou mudou): um toque agora não é o rebote do anterior. */
+  const settled = useCallback(() => performance.now() - shownAt.current >= SKIP_GUARD_MS, []);
   const press = useCallback(
     (skip: () => void) => {
-      if (performance.now() - shownAt.current < SKIP_GUARD_MS) return;
+      if (!settled()) return;
       if (!armed) {
         setArmed(true);
         return;
       }
       skip();
     },
-    [armed],
+    [armed, settled],
   );
-  return { armed, press };
+  return { armed, press, settled };
 }
 
 export function Prompt(props: {
@@ -57,6 +61,8 @@ export function Prompt(props: {
   state: GameState;
   human: PlayerId | null;
   picked: string[];
+  /** Escolha só da ordem: a ordem mostrada na fileira e a que vai na resposta (`useArrange`). */
+  arrange: ReturnType<typeof useArrange>;
   onDispatch: (a: Action) => void;
   /** Desfaz no motor a ação que abriu esta escolha (só enquanto o motor permite). */
   onCancel?: () => void;
@@ -66,8 +72,10 @@ export function Prompt(props: {
   quick?: boolean;
   onCard: (uid: string) => void;
   highlight: (uid: string) => Highlight;
+  /** O balão fica no lugar de sempre, sem arrastar (nas lições, o treinador aponta para ele). */
+  fixed?: boolean;
 }) {
-  const { state, human, picked, onDispatch, onCancel, cancelHint } = props;
+  const { state, human, picked, arrange, onDispatch, onCancel, cancelHint, fixed } = props;
   const { locale } = useSettings();
   const t = useT();
   const tryT = useTryT();
@@ -91,7 +99,7 @@ export function Prompt(props: {
   if (peek && (pending.kind === 'confirm' || pending.kind === 'option' || pending.kind === 'selectTargets' || pending.kind === 'lifeCard')) {
     const title = pending.kind === 'lifeCard' ? t('game.lifeCardTitle', { name: cardDef(state, pending.card).name }) : prompt;
     return (
-      <PromptPill title={title} subtitle={t('game.peekSub')}>
+      <PromptPill title={title} subtitle={t('game.peekSub')} fixed={fixed}>
         <div className="btn-row center">
           <button className="btn primary" data-hotkey="confirm peek" onClick={() => setPeek(false)}>
             {t('game.backToQuestion')}
@@ -168,7 +176,9 @@ export function Prompt(props: {
       // "Não escolher" numa linha própria, à esquerda e acima: longe do "Confirmar" (embaixo, à direita, na
       // zona do polegar), para o toque sem querer não sair como escolha vazia.
       // Numa escolha ordenada (pôr as cartas de volta), "Manter a ordem" é a resposta comum: sem a proteção.
-      const skipRow = pending.max > 0 && pending.min === 0 && (
+      // Escolha só da ordem: as cartas se arrastam, e confirmar sem mexer manda a ordem mostrada.
+      const arranging = arrange.arrange === pending;
+      const skipRow = pending.max > 0 && pending.min === 0 && !arranging && (
         <div className="btn-row skip-row">
           {pending.ordered ? (
             <button className="btn" onClick={() => onDispatch({ type: 'choose', player: human, uids: [] })}>
@@ -195,6 +205,10 @@ export function Prompt(props: {
               <button className="btn primary" data-hotkey="confirm" onClick={() => onDispatch({ type: 'choose', player: human, uids: [] })}>
                 {t('game.continue')}
               </button>
+            ) : arranging ? (
+              <button className="btn primary" data-hotkey="confirm" onClick={() => onDispatch({ type: 'choose', player: human, uids: arrange.order })}>
+                {t('game.confirmOrder')}
+              </button>
             ) : (
               <button
                 className="btn primary"
@@ -209,15 +223,17 @@ export function Prompt(props: {
           </div>
         </>
       );
-      const order = pending.ordered && picked.length > 0 && (
-        <p className="muted small">{t('game.order', { order: orderText(t, state, picked) })}</p>
+      const order = arranging ? (
+        <p className="muted small arrange-order">{t('game.order', { order: orderText(t, state, arrange.order) })}</p>
+      ) : (
+        pending.ordered &&
+        picked.length > 0 && <p className="muted small">{t('game.order', { order: orderText(t, state, picked) })}</p>
       );
-      const options = (
-        <div className="prompt-options">
-          {offBoard.map((uid) => (
-            <CardView key={uid} state={state} uid={uid} highlight={props.highlight(uid)} onClick={() => props.onCard(uid)} />
-          ))}
-        </div>
+      const card = (uid: string) => <CardView key={uid} state={state} uid={uid} highlight={props.highlight(uid)} onClick={() => props.onCard(uid)} />;
+      const options = arranging ? (
+        <ArrangeCards className="prompt-options" cards={arrange.shown} onMove={arrange.move} render={card} />
+      ) : (
+        <div className="prompt-options">{offBoard.map(card)}</div>
       );
       if (shown || offBoard.length === pending.options.length) {
         return (
@@ -231,8 +247,10 @@ export function Prompt(props: {
                   ? offBoard.length
                     ? t('game.tapToRead')
                     : t('game.opponentSeesChoice')
-                  : pending.ordered
-                    ? t('game.tapInOrder')
+                  : arranging
+                    ? t('game.dragInOrder')
+                    : pending.ordered
+                      ? t('game.tapInOrder')
                     : pending.max === 1
                       ? t(props.quick ? 'game.tapOneQuick' : 'game.tapOneConfirm')
                       : t('game.tapToChoose')}
@@ -251,7 +269,7 @@ export function Prompt(props: {
       if (offBoard.length === 0) return null;
       // Mistura de alvos na mesa e fora dela: o balão mostra as cartas de fora.
       return (
-        <PromptPill title={prompt} subtitle={t('game.tapHighlightedCount', { n: picked.length, max: pending.max })}>
+        <PromptPill title={prompt} subtitle={t('game.tapHighlightedCount', { n: picked.length, max: pending.max })} fixed={fixed}>
           {options}
           {order}
           {confirm}
@@ -269,7 +287,7 @@ export function Prompt(props: {
       const text = locale === 'pt-BR' ? translateToPt(pending.text).text : pending.text;
       const name = cardDef(state, pending.source).name;
       return (
-        <PromptPill title={t('game.manualTitle', { name })} subtitle={t('game.manualSub', { text })} clamp>
+        <PromptPill title={t('game.manualTitle', { name })} subtitle={t('game.manualSub', { text })} clamp fixed={fixed}>
           <div className="btn-row">
             {cancel}
             <button className="btn primary" data-hotkey="confirm" onClick={() => onDispatch({ type: 'manualDone', player: human })}>
@@ -563,16 +581,18 @@ function PromptPill({
   title,
   subtitle,
   clamp,
+  fixed,
   children,
 }: {
   title: string;
   subtitle?: string;
   clamp?: boolean;
+  fixed?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  return (
-    <div className="prompt-pill">
+  const content = (
+    <>
       <div className="prompt-title">{title}</div>
       {subtitle && (
         <p className={['prompt-sub', clamp && !open ? 'clamp' : ''].join(' ')} onClick={() => setOpen((o) => !o)}>
@@ -580,6 +600,13 @@ function PromptPill({
         </p>
       )}
       {children}
-    </div>
+    </>
+  );
+  if (fixed) return <div className="prompt-pill">{content}</div>;
+  // O balão fica por cima da mesa: o jogador o arrasta (pela alça) para ver o que está embaixo.
+  return (
+    <Movable spot="pill" bounds=".board-col" className="prompt-pill">
+      {content}
+    </Movable>
   );
 }

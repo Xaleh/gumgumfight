@@ -207,7 +207,9 @@ export function viewFor(state: GameState, viewer: PlayerId | null, aliases: Alia
     tempReplacements: state.tempReplacements?.filter((t) => vis.has(t.source)).map((t) => ({ ...t, source: alias(t.source) })),
     log,
     // A ação cancelável é pública (a interface mostra o botão); o estado guardado para restaurar, não.
-    cancel: state.cancel ? { ...state.cancel, action: aliasAction(state.cancel.action, ref) } : undefined,
+    cancel: state.cancel
+      ? { ...state.cancel, action: aliasAction(state.cancel.action, ref), ...(state.cancel.source !== undefined ? { source: ref(state.cancel.source) } : {}) }
+      : undefined,
   };
   delete view.rng128;
   delete view.checkpoint;

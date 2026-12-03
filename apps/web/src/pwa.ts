@@ -174,6 +174,8 @@ export interface PushPrefs {
   matches: boolean;
   tournaments: boolean;
   friends: boolean;
+  /** Liga por pontos: começo, última semana, ultrapassagens e o resultado final. */
+  league: boolean;
 }
 
 const keyBytes = (b64: string) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -218,23 +220,72 @@ export async function disablePush(): Promise<void> {
 }
 
 /**
- * Mantém a inscrição de acordo com a escolha da pessoa: ligada (e com permissão) → inscrito,
- * com idioma, conta e avisos em dia no servidor; desligada → nenhuma inscrição. Se a
- * permissão foi revogada no navegador, `onRevoked` desliga a opção.
+ * Endereço aberto pelo toque numa notificação: o service worker acrescenta `?notificacao=1` (ver
+ * `service-worker.js`), para o app saber que a pessoa chegou por um aviso.
  */
-export function usePushSync(opts: { serverKey: string | null; enabled: boolean; prefs: PushPrefs; userId: string | null; onRevoked: () => void }) {
-  const { serverKey, enabled, prefs, userId, onRevoked } = opts;
+export const PUSH_OPEN_PARAM = 'notificacao';
+
+export const openedFromPush = (href: string): boolean => new URL(href, location.origin).searchParams.get(PUSH_OPEN_PARAM) === '1';
+
+/** Quando o navegador pediu a permissão pela última vez (sem resposta, pede de novo depois de `ASK_AGAIN_MS`). */
+const ASKED = 'gumgum.pushAsked';
+const ASK_AGAIN_MS = 3 * 24 * 3600_000;
+
+function askedRecently(): boolean {
+  try {
+    return Date.now() - Number(localStorage.getItem(ASKED) ?? 0) < ASK_AGAIN_MS;
+  } catch {
+    return false;
+  }
+}
+
+function markAsked() {
+  try {
+    localStorage.setItem(ASKED, String(Date.now()));
+  } catch {
+    /* vale só nesta visita */
+  }
+}
+
+/**
+ * Mantém a inscrição de acordo com a escolha da pessoa: ligada (e com permissão) → inscrito,
+ * com idioma, conta e avisos em dia no servidor; desligada → nenhuma inscrição.
+ *
+ * As notificações vêm ligadas por padrão, mas o navegador só inscreve com a permissão, e a
+ * permissão só pode ser pedida num toque: sem resposta ainda, o primeiro toque na página
+ * (fora da mesa, `canAsk`) abre o pedido do navegador. Se a permissão foi negada ou revogada
+ * no navegador, `onRevoked` desliga a opção.
+ */
+export function usePushSync(opts: { serverKey: string | null; enabled: boolean; prefs: PushPrefs; userId: string | null; canAsk: boolean; onRevoked: () => void }) {
+  const { serverKey, enabled, prefs, userId, canAsk, onRevoked } = opts;
   useEffect(() => {
     if (!serverKey || pushSupport() !== 'ok') return;
     if (!enabled) {
       void disablePush();
       return;
     }
-    if (notificationPermission() !== 'granted') {
+    const permission = notificationPermission();
+    if (permission === 'denied') {
       onRevoked();
       return;
     }
-    syncPush(serverKey, prefs).catch(() => undefined);
+    if (permission === 'granted') {
+      syncPush(serverKey, prefs).catch(() => undefined);
+      return;
+    }
+    if (!canAsk || askedRecently()) return;
+    const ask = () => {
+      document.removeEventListener('click', ask, true);
+      markAsked();
+      Notification.requestPermission()
+        .then((answer) => {
+          if (answer === 'granted') return syncPush(serverKey, prefs);
+          if (answer === 'denied') onRevoked();
+        })
+        .catch(() => undefined);
+    };
+    document.addEventListener('click', ask, true);
+    return () => document.removeEventListener('click', ask, true);
     // `prefs` e `onRevoked` mudam de identidade a cada render: valem os campos.
-  }, [serverKey, enabled, prefs.locale, prefs.matches, prefs.tournaments, prefs.friends, userId]);
+  }, [serverKey, enabled, prefs.locale, prefs.matches, prefs.tournaments, prefs.friends, prefs.league, userId, canAsk]);
 }

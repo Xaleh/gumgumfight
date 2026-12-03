@@ -5,7 +5,7 @@ import type monitorPtBR from './pt-BR';
 const monitor = {
   'monitor.tab': 'Monitoreo',
   'monitor.hint':
-    'Errores del servidor y del navegador (los iguales se agrupan), los canales en vivo de las partidas y el proceso en marcha. Se actualiza cada 15 s. La alerta de sitio caído llega desde GitHub (issue "Site fora do ar").',
+    'Errores del servidor y del navegador (los iguales se agrupan), los canales en vivo de las partidas y el proceso en marcha. Se actualiza cada 15 s. La alerta de sitio caído llega desde UptimeRobot.',
   'monitor.testServer': 'Forzar un error en el servidor',
   'monitor.testBrowser': 'Forzar un error en el navegador',
   'monitor.testServerDone': 'Error forzado en el servidor. Aparece en la lista de abajo.',

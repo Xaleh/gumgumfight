@@ -14,7 +14,7 @@ const isOk = (i: OAuthConsentInfo): i is ConsentOk => 'client' in i;
 
 export function OAuthConsent({ query }: { query: string }) {
   const t = useT();
-  const { ready, user, clientId, signIn } = useAuth();
+  const { ready, user, clientId } = useAuth();
   const [info, setInfo] = useState<OAuthConsentInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -100,7 +100,7 @@ export function OAuthConsent({ query }: { query: string }) {
               ) : clientId ? (
                 <div className="oauth-login">
                   <p className="muted small">{t('oauth.loginFirst')}</p>
-                  <GoogleButton clientId={clientId} onCredential={signIn} />
+                  <GoogleButton clientId={clientId} />
                 </div>
               ) : (
                 <p className="muted small">{t('account.loginOff')}</p>

@@ -3,6 +3,7 @@ import { Fragment, lazy, type ReactNode, Suspense, useCallback, useEffect, useSt
 import {
   type AdminSponsor,
   api,
+  ApiError,
   APP_OUTCOMES,
   canPlay,
   currentSpoilerSet,
@@ -30,7 +31,8 @@ import {
   winsNeeded,
   whyNotPlayable,
 } from '../api';
-import { useAuth } from '../auth';
+import { useDeckSync } from '../deckSync';
+import { GoogleButton, useAuth } from '../auth';
 import { playsFromSetup } from '../game/judgePlays';
 import { setupFromReplay } from '../game/setup';
 import type { GameSetup } from '../game/useGame';
@@ -38,6 +40,8 @@ import { type Locale, type MessageKey, type Translate, tryT, useLocale, useT } f
 import { fmtDateTime, fmtTime } from '../i18n/format';
 import { poll } from '../poll';
 import { prizePhoto } from '../picture';
+import { deckTime } from '../deckLibrary';
+import { CrewName } from './CrewBadge';
 import { DeckPicker } from './DeckPicker';
 import { DeckStateChip, LeaderBanner, useFavoriteToggle } from './DeckTile';
 import { useNow } from './HomeBlocks';
@@ -45,7 +49,12 @@ import { Icon } from './Icons';
 import { PlaysSheet } from './JudgePlays';
 import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
-import { SupportModal } from './Support';
+import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
+import { ChoiceCards, clock, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
+import { useSettings } from '../settings';
+import { PageMenu } from './AppShell';
+import { clearPendingTour, type PendingTour, pendingTour, setPendingTour } from '../tourPending';
+import { TOURNAMENT_INVITE_PARAM, TOURNAMENT_PARAM } from '../screenRoute';
 
 /** Kit de divulgação: carregado só quando aberto (desenho em canvas e geradores de ZIP/PDF). */
 const TournamentRecap = lazy(() => import('./TournamentRecap'));
@@ -96,14 +105,10 @@ const holdReasons = (tr: Translate, hold: NonNullable<TournamentDetail['autoNext
     ...(hold.warnings.length ? [tr('tour.holdWarnings', { names: hold.warnings.join(', ') })] : []),
   ].join('; ');
 
-/** 1050000 → "17min30s". */
-const clock = (tr: Translate, ms: number) => {
-  const s = Math.round(ms / 1000);
-  return s % 60 ? tr('tour.clockMinSec', { m: Math.floor(s / 60), s: String(s % 60).padStart(2, '0') }) : tr('tour.clockMin', { m: Math.floor(s / 60) });
-};
-
 /** Fases da eliminatória que o organizador pode escolher (vagas; 256 = toda a eliminatória). */
 const PHASES = [256, 32, 16, 8, 4, 2];
+/** Derrota automática por desconexão: os minutos oferecidos no formulário (o servidor aceita de 1 a 30). */
+const DISCONNECT_MINUTES = [2, 3, 5, 10, 15];
 export const TOP_CUTS = [2, 4, 8, 16, 32, 64];
 
 /** Sala do Tempo: "Piloto 17" no idioma da interface (o servidor grava o nome em português); os humanos ficam como são. */
@@ -182,10 +187,25 @@ export function Tournaments({
   onPlay,
   onWatch,
   onReplay,
+  onLeague,
+  onOpen,
+  onBuildDeck,
+  initialInvite,
 }: {
   initialId?: string;
+  /** O código do convite que veio no link de um torneio privado (vale para o torneio `initialId`). */
+  initialInvite?: string;
+  /** Abriu um torneio (ou voltou para a lista, null): o App põe no endereço e no histórico. */
+  onOpen?: (id: string | null) => void;
+  /**
+   * Leva para o construtor montar (ou, com `open`, ajustar) um deck para o torneio; "Voltar" de lá traz
+   * de volta para a página dele. A inscrição fica pendente (tourPending.ts) até ser confirmada.
+   */
+  onBuildDeck?: (tour: PendingTour, open?: string) => void;
   /** Abre direto o lobby do torneio (toque na notificação de chamado de Judge). */
   initialLobby?: boolean;
+  /** Abre a liga por pontos de que o torneio faz parte. */
+  onLeague?: (leagueId: string) => void;
   onExit: () => void;
   /** Entra na sala online da partida do torneio (`lobby`: a partida foi aberta do lobby, e "Voltar" leva para ele). */
   onPlay: (seat: OnlineSeat, tournamentId: string, lobby?: boolean) => void;
@@ -194,7 +214,13 @@ export function Tournaments({
   onReplay: (setup: GameSetup, tournamentId: string) => void;
 }) {
   const tr = useT();
-  const [openId, setOpenId] = useState<string | null>(initialId ?? null);
+  const [openId, setOpenIdNow] = useState<string | null>(initialId ?? null);
+  const setOpenId = (id: string | null) => {
+    setOpenIdNow(id);
+    onOpen?.(id);
+  };
+  // O endereço mudou por fora (Voltar do navegador, notificação): abre o torneio dele.
+  useEffect(() => setOpenIdNow(initialId ?? null), [initialId]);
   /** Criando um torneio: o limite de jogadores de quem cria (null = não está criando). */
   const [creating, setCreating] = useState<number | null>(null);
   /** Abrindo uma Sala do Tempo (só quem é do Time). */
@@ -233,6 +259,7 @@ export function Tournaments({
     return (
       <TournamentPage
         id={openId}
+        inviteCode={openId === initialId ? initialInvite : undefined}
         initialLobby={initialLobby}
         justCreated={createdId === openId}
         onExit={onExit}
@@ -241,6 +268,8 @@ export function Tournaments({
         onPlay={(seat, lobby) => onPlay(seat, openId, lobby)}
         onWatch={(t, lobby) => onWatch(t, openId, lobby)}
         onReplay={(setup) => onReplay(setup, openId)}
+        onLeague={onLeague}
+        onBuildDeck={onBuildDeck}
       />
     );
   }
@@ -249,8 +278,12 @@ export function Tournaments({
 
 // ------------------------------------------------------------------ divulgação
 
-/** Link da página do torneio (o mesmo das notificações: abre direto no torneio). */
-const tournamentLink = (id: string) => `${location.origin}/?torneio=${encodeURIComponent(id)}`;
+/**
+ * Link da página do torneio (o mesmo das notificações: abre direto no torneio). `invite`: o código do convite
+ * de um torneio privado, que dá o acesso a quem abre o link logado.
+ */
+const tournamentLink = (id: string, invite?: string | null) =>
+  `${location.origin}/?${TOURNAMENT_PARAM}=${encodeURIComponent(id)}${invite ? `&${TOURNAMENT_INVITE_PARAM}=${encodeURIComponent(invite)}` : ''}`;
 
 /** Divulgação do torneio: manda o convite (com o link da página) num grupo de WhatsApp ou copia o texto. */
 function ShareTournament({ text, created }: { text: string; created?: boolean }) {
@@ -276,27 +309,24 @@ function ShareTournament({ text, created }: { text: string; created?: boolean })
   );
 }
 
-// ------------------------------------------------------------------ torneio do time e lojas parceiras
+// ------------------------------------------------------------------ prêmio anunciado e lojas parceiras
 
-/** Selos do torneio: do time, prêmio, loja e inscrição antecipada. */
+/** Selos do torneio: o do antigo torneio do time (só os torneios de antes o têm), o prêmio e a loja. */
 function OfficialBadges({
   t,
   hideSponsor,
 }: {
-  t: Pick<TournamentSummary, 'official' | 'prize' | 'sponsor' | 'priorityUntil' | 'status'>;
+  t: Pick<TournamentSummary, 'official' | 'prize' | 'sponsor'>;
   /** Na página do torneio a loja aparece com o logo logo abaixo. */
   hideSponsor?: boolean;
 }) {
   const tr = useT();
-  const locale = useLocale();
   if (!t.official && !t.prize && !t.sponsor) return null;
-  const early = t.priorityUntil && Date.parse(t.priorityUntil) > Date.now() && t.status === 'registration';
   return (
     <span className="tour-official-line">
       {t.official && <span className="tour-badge official">{tr('tour.officialBadge')}</span>}
       {t.prize && <span className="tour-prize">🏆 {t.prize}</span>}
       {t.sponsor && !hideSponsor && <span className="muted small">{tr('tour.sponsoredBy', { name: t.sponsor.name })}</span>}
-      {early && <span className="muted small">{tr('tour.priorityUntil', { date: dateTime(t.priorityUntil, locale) })}</span>}
     </span>
   );
 }
@@ -370,14 +400,12 @@ function TournamentList({
   /** Abre o formulário da Sala do Tempo (só quem é do Time vê o botão). */
   onChamber: () => void;
 }) {
-  const { user, config } = useAuth();
+  const { user } = useAuth();
   const tr = useT();
   const locale = useLocale();
   const [data, setData] = useState<{ tournaments: TournamentSummary[]; canCreate: boolean; organize: OrganizeLimits | null; canChamber?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showSupport, setShowSupport] = useState(false);
   const [view, setView] = useState<'list' | 'meta'>('list');
-  const quota = data?.organize?.kind === 'supporter' ? data.organize : null;
 
   useEffect(() => {
     let stop = false;
@@ -407,6 +435,7 @@ function TournamentList({
             {tr('tour.create')}
           </button>
         )}
+        <PageMenu />
       </header>
       <div className="coverage-body">
         <div className="seg tour-tabs tour-views">
@@ -425,18 +454,6 @@ function TournamentList({
           <>
             {error && <div className="error">{error}</div>}
             {!user && <p className="muted small">{tr('tour.signInToRegister')}</p>}
-            {quota && (
-              <p className="muted small tour-quota">{tr('tour.quota', { used: quota.used, perMonth: quota.perMonth, max: quota.maxPlayers })}</p>
-            )}
-            {data && !data.organize && config?.support && (
-              <p className="small tour-quota">
-                {tr('tour.quotaInvite', { n: 5 })}{' '}
-                <button className="text-link" onClick={() => setShowSupport(true)}>
-                  {tr('tour.quotaInviteLink')}
-                </button>
-              </p>
-            )}
-            {showSupport && <SupportModal onClose={() => setShowSupport(false)} />}
             <SponsorsStrip placement="tournaments" />
             {data === null && !error && <p className="muted">{tr('common.loading')}</p>}
             {data?.tournaments.length === 0 && <p className="muted">{tr(data.canCreate ? 'tour.emptyCreate' : 'tour.emptyOrganizer')}</p>}
@@ -447,6 +464,8 @@ function TournamentList({
                     <strong>
                       {t.name}
                       {t.chamber && <span className="tour-badge chamber">⏳ {tr('chamber.badge')}</span>}
+                      {t.private && <span className="tour-badge private">{tr('tour.privateBadge')}</span>}
+                      {t.ticketed && <TicketBadge />}
                     </strong>
                     <span className={['tour-status', t.status].join(' ')}>{tr(TOURNAMENT_STATUS_LABEL[t.status])}</span>
                   </div>
@@ -498,6 +517,7 @@ function TournamentForm({
 }) {
   const tr = useT();
   const { user } = useAuth();
+  const settings = useSettings();
   const admin = isAdmin(user?.role);
   /** Com spoilers, só vale a próxima coleção a ser lançada. */
   const spoilerSetNow = currentSpoilerSet();
@@ -519,14 +539,19 @@ function TournamentForm({
     maxPlayers: initial?.maxPlayers ?? null,
     startsAt: initial?.startsAt ?? null,
     checkIn: initial?.checkIn ?? true,
-    autoStart: initial?.autoStart ?? false,
+    // O início automático (com a tolerância de 5 minutos para o W.O.) é o padrão de quem marca a hora.
+    autoStart: initial?.autoStart ?? true,
     liveHands: initial?.liveHands ?? false,
     maxWarnings: initial?.maxWarnings ?? null,
+    disconnectMin: initial?.disconnectMin ?? null,
     toleranceMin: initial?.toleranceMin ?? 5,
-    official: initial?.official ?? false,
+    clockMin: initial?.clockMin ?? DEFAULT_CLOCK_MIN,
+    private: initial?.private ?? false,
     prize: initial?.prize ?? null,
     sponsorId: initial?.sponsor?.id ?? null,
-    priority: Boolean(initial?.priorityUntil),
+    ticketed: Boolean(initial?.ticket),
+    ticketStoreId: initial?.ticketStoreId ?? null,
+    ticketProduct: initial?.ticketProduct ?? '',
   }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -548,6 +573,13 @@ function TournamentForm({
     }
   };
 
+  const swiss = form.structure === 'swiss';
+  const elim = form.structure === 'single' || form.topCut !== null;
+  const hasStart = Boolean(form.startsAt);
+  const formatHint = tr(form.format === 'free' ? 'tour.formatFreeHint' : form.spoilers ? 'tour.formatSpoilersHint' : 'tour.formatReleasedHint', {
+    set: spoilerSetNow ?? '—',
+  });
+
   return (
     <div className="coverage tournaments">
       <header className="builder-header">
@@ -557,269 +589,258 @@ function TournamentForm({
         <h2>{tr(initial ? 'tour.editTitle' : 'tour.newTitle')}</h2>
       </header>
       <div className="coverage-body">
-        <section className="menu-card tour-form">
-          <div className="field">
-            <label htmlFor="tour-name">{tr('tour.name')}</label>
-            <input id="tour-name" className="admin-search" value={form.name} maxLength={80} onChange={(e) => set('name', e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="tour-desc">{tr('tour.description')}</label>
-            <textarea
-              id="tour-desc"
-              className="admin-search"
-              rows={4}
-              maxLength={2000}
-              placeholder={tr('tour.descriptionPlaceholder')}
-              value={form.description}
-              onChange={(e) => set('description', e.target.value)}
+        <form
+          className={['tf-form', `anim-${settings.animations}`].join(' ')}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!saving && form.name.trim().length >= 3) void save();
+          }}
+        >
+          <FormSection id="tf-info" icon="📝" title={tr('tf.sectionInfo')} hint={tr('tf.sectionInfoHint')}>
+            <Field id="tour-name" label={tr('tour.name')}>
+              <input id="tour-name" className="admin-search" value={form.name} maxLength={80} autoComplete="off" onChange={(e) => set('name', e.target.value)} />
+            </Field>
+            <Field id="tour-desc" label={tr('tour.description')} optional>
+              <textarea
+                id="tour-desc"
+                className="admin-search"
+                rows={3}
+                maxLength={2000}
+                placeholder={tr('tour.descriptionPlaceholder')}
+                value={form.description}
+                onChange={(e) => set('description', e.target.value)}
+              />
+            </Field>
+          </FormSection>
+
+          <FormSection id="tf-format" icon="🃏" title={tr('tf.sectionFormat')} hint={tr('tf.sectionFormatHint')}>
+            <ChoiceCards
+              compact
+              label={tr('tour.format')}
+              value={form.format}
+              options={PLAY_FORMATS.map((f) => ({ value: f, title: f === 'free' ? tr('mode.freeShort') : formatLabel(f) }))}
+              onChange={(f) => setForm((x) => ({ ...x, ...playMode(f, x.spoilers) }))}
             />
-          </div>
-          <div className="field">
-            <label>{tr('tour.format')}</label>
-            <div className="seg small tour-format">
-              {PLAY_FORMATS.map((f) => (
-                <button key={f} className={form.format === f ? 'on' : ''} onClick={() => setForm((x) => ({ ...x, ...playMode(f, x.spoilers) }))}>
-                  {f === 'free' ? tr('mode.freeShort') : formatLabel(f)}
-                </button>
-              ))}
-            </div>
-            {/* O Livre sempre aceita spoilers: a opção fica marcada e travada. */}
-            <label className="check">
-              <input type="checkbox" checked={form.spoilers} disabled={form.format === 'free'} onChange={(e) => set('spoilers', e.target.checked)} />
-              {spoilerSetNow ? tr('tour.spoilersOptionSet', { set: spoilerSetNow }) : tr('tour.spoilersOption')}
-            </label>
-            <p className="muted small">
-              {tr(form.format === 'free' ? 'tour.formatFreeHint' : form.spoilers ? 'tour.formatSpoilersHint' : 'tour.formatReleasedHint', {
-                set: spoilerSetNow ?? '—',
-              })}
-            </p>
-          </div>
-          <div className="field">
-            <label>{tr('tour.structure')}</label>
-            <div className="seg small">
-              {(['swiss', 'single'] as const).map((s) => (
-                <button key={s} className={form.structure === s ? 'on' : ''} onClick={() => set('structure', s)}>
-                  {tr(STRUCTURE_LABEL[s])}
-                </button>
-              ))}
-            </div>
-            <p className="muted small">{tr(form.structure === 'swiss' ? 'tour.swissHint' : 'tour.singleHint')}</p>
-          </div>
-          {form.structure === 'swiss' && (
-            <div className="tour-form-row">
-              <div className="field">
-                <label htmlFor="tour-rounds">{tr('tour.rounds')}</label>
-                <input
-                  id="tour-rounds"
-                  className="admin-search"
-                  type="number"
-                  min={1}
-                  max={15}
-                  placeholder={tr('tour.auto')}
-                  value={form.rounds ?? ''}
-                  onChange={(e) => set('rounds', num(e.target.value))}
-                />
+            {/* O Livre sempre aceita spoilers: a opção fica ligada e travada. */}
+            <ToggleRow
+              id="tour-spoilers"
+              label={spoilerSetNow ? tr('tour.spoilersOptionSet', { set: spoilerSetNow }) : tr('tour.spoilersOption')}
+              checked={form.spoilers}
+              disabled={form.format === 'free'}
+              onChange={(on) => set('spoilers', on)}
+            />
+            <Note tone={form.format === 'free' ? 'warn' : undefined}>{formatHint}</Note>
+          </FormSection>
+
+          <FormSection id="tf-structure" icon="🧭" title={tr('tf.sectionStructure')} hint={tr('tf.sectionStructureHint')}>
+            <ChoiceCards
+              label={tr('tour.structure')}
+              value={form.structure}
+              options={[
+                { value: 'swiss', icon: '🔁', title: tr(STRUCTURE_LABEL.swiss), hint: tr('tour.swissHint') },
+                { value: 'single', icon: '🏆', title: tr(STRUCTURE_LABEL.single), hint: tr('tour.singleHint') },
+              ]}
+              onChange={(s) => set('structure', s)}
+            />
+            {swiss && (
+              <div className="tf-grid">
+                <Field id="tour-rounds" label={tr('tour.rounds')} hint={tr('tour.roundsAutoHint')}>
+                  <input
+                    id="tour-rounds"
+                    className="admin-search"
+                    type="number"
+                    min={1}
+                    max={15}
+                    placeholder={tr('tour.auto')}
+                    value={form.rounds ?? ''}
+                    onChange={(e) => set('rounds', num(e.target.value))}
+                  />
+                </Field>
+                <Field label={tr('tour.swissMatches')}>
+                  <ChoiceCards
+                    compact
+                    label={tr('tour.swissMatches')}
+                    value={form.swissBestOf}
+                    options={[1, 3].map((n) => ({ value: n, title: bestOfLabel(tr, n) }))}
+                    onChange={(n) => set('swissBestOf', n)}
+                  />
+                </Field>
+                <Field id="tour-cut" label={tr('tour.topCut')}>
+                  <select id="tour-cut" className="admin-search" value={form.topCut ?? ''} onChange={(e) => set('topCut', e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">{tr('tour.noTopCut')}</option>
+                    {TOP_CUTS.map((n) => (
+                      <option key={n} value={n}>
+                        {tr('tour.topCutOption', { n, phase: phaseLower(tr, n) })}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
               </div>
-              <div className="field">
-                <label>{tr('tour.swissMatches')}</label>
-                <div className="seg small">
-                  {[1, 3].map((n) => (
-                    <button key={n} className={form.swissBestOf === n ? 'on' : ''} onClick={() => set('swissBestOf', n)}>
-                      {bestOfLabel(tr, n)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="tour-cut">{tr('tour.topCut')}</label>
-                <select
-                  id="tour-cut"
-                  className="admin-search"
-                  value={form.topCut ?? ''}
-                  onChange={(e) => set('topCut', e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">{tr('tour.noTopCut')}</option>
-                  {TOP_CUTS.map((n) => (
-                    <option key={n} value={n}>
-                      {tr('tour.topCutOption', { n, phase: phaseLower(tr, n) })}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-          {(form.structure === 'single' || form.topCut !== null) && (
-            <>
-              <div className="tour-form-row">
-                {(
-                  [
-                    ['bo3From', 'tour.bo3From', 'tour-bo3'],
-                    ['bo5From', 'tour.bo5From', 'tour-bo5'],
-                  ] as const
-                ).map(([key, label, id]) => (
-                  <div className="field" key={key}>
-                    <label htmlFor={id}>{tr(label)}</label>
-                    <select
-                      id={id}
-                      className="admin-search"
-                      value={form[key] ?? ''}
-                      onChange={(e) => set(key, e.target.value ? Number(e.target.value) : null)}
-                    >
-                      <option value="">{tr('tour.never')}</option>
-                      {PHASES.map((size) => (
-                        <option key={size} value={size}>
-                          {size >= 256 ? tr('tour.phase.all') : phaseName(tr, size)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </div>
-              <p className="muted small">{tr('tour.bestOfHint')}</p>
-            </>
-          )}
-          <div className="tour-form-row">
-            <div className="field">
-              <label htmlFor="tour-max">{tr('tour.maxPlayers')}</label>
-              <input
-                id="tour-max"
-                className="admin-search"
-                type="number"
-                min={2}
-                max={cap}
-                placeholder={cap < 256 ? tr('tour.capPlaceholder', { max: cap }) : tr('tour.noLimit')}
-                value={form.maxPlayers ?? ''}
-                onChange={(e) => set('maxPlayers', num(e.target.value))}
-              />
-              {cap < 256 && <p className="muted small">{tr('tour.capHint', { max: cap })}</p>}
-            </div>
-            <div className="field">
-              <label htmlFor="tour-start">{tr('tour.startsAtLabel')}</label>
-              <input
-                id="tour-start"
-                className="admin-search"
-                type="datetime-local"
-                value={toLocalInput(form.startsAt)}
-                onChange={(e) => set('startsAt', e.target.value ? new Date(e.target.value).toISOString() : null)}
-              />
-            </div>
-          </div>
-          {form.startsAt ? (
-            <div className="field">
-              <label className="check">
-                <input type="checkbox" checked={form.checkIn} onChange={(e) => set('checkIn', e.target.checked)} />
-                {tr('tour.checkInOption')}
-              </label>
-              <p className="muted small">{tr('tour.checkInHint')}</p>
-              {form.checkIn && (
-                <>
-                  <div className="tour-form-row">
-                    <div className="field">
-                      <label htmlFor="tour-tolerance">{tr('tour.tolerance')}</label>
-                      <input
-                        id="tour-tolerance"
-                        className="admin-search"
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={form.toleranceMin}
-                        onChange={(e) => set('toleranceMin', Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
-                      />
-                    </div>
-                  </div>
-                  <label className="check">
-                    <input type="checkbox" checked={form.autoStart} onChange={(e) => set('autoStart', e.target.checked)} />
-                    {tr('tour.autoStartOption')}
-                  </label>
-                  <p className="muted small">{tr(form.autoStart ? 'tour.autoStartOnHint' : 'tour.autoStartOffHint')}</p>
-                </>
-              )}
-            </div>
-          ) : (
-            <p className="muted small">{tr('tour.noStartHint')}</p>
-          )}
-          <div className="field">
-            <label htmlFor="tour-warnings">{tr('tour.maxWarnings')}</label>
-            <select
-              id="tour-warnings"
-              className="admin-search"
-              value={form.maxWarnings ?? ''}
-              onChange={(e) => set('maxWarnings', e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">{tr('tour.maxWarningsNone')}</option>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {tr('tour.maxWarningsN', { n })}
-                </option>
-              ))}
-            </select>
-            <p className="muted small">{tr('tour.maxWarningsHint')}</p>
-          </div>
-          <div className="field">
-            <label className="check">
-              <input type="checkbox" checked={form.liveHands} onChange={(e) => set('liveHands', e.target.checked)} />
-              {tr('tour.liveHandsOption')}
-            </label>
-            <p className="muted small">{tr('tour.liveHandsHint')}</p>
-          </div>
-          {form.structure === 'swiss' && <p className="muted small">{tr('tour.roundsAutoHint')}</p>}
-          {admin && (
-            <div className="field tour-official-form">
-              <label className="check">
-                <input type="checkbox" checked={Boolean(form.official)} onChange={(e) => set('official', e.target.checked)} />
-                {tr('tour.officialCheck')}
-              </label>
-              {form.official && (
-                <>
-                  <div className="tour-form-row">
-                    <div className="field">
-                      <label htmlFor="tour-prize">{tr('tour.prize')}</label>
-                      <input
-                        id="tour-prize"
-                        className="admin-search"
-                        maxLength={200}
-                        placeholder={tr('tour.prizePlaceholder')}
-                        value={form.prize ?? ''}
-                        onChange={(e) => set('prize', e.target.value || null)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="tour-sponsor">{tr('tour.sponsor')}</label>
-                      <select
-                        id="tour-sponsor"
-                        className="admin-search"
-                        value={form.sponsorId ?? ''}
-                        onChange={(e) => set('sponsorId', e.target.value || null)}
-                      >
-                        <option value="">{tr('tour.sponsorNone')}</option>
-                        {sponsors.map((sp) => (
-                          <option key={sp.id} value={sp.id}>
-                            {sp.name}
-                            {sp.active ? '' : ` ${tr('tour.sponsorInactive')}`}
+            )}
+            {elim && (
+              <div className="tf-sub">
+                <div className="tf-grid">
+                  {(
+                    [
+                      ['bo3From', 'tour.bo3From', 'tour-bo3'],
+                      ['bo5From', 'tour.bo5From', 'tour-bo5'],
+                    ] as const
+                  ).map(([key, label, id]) => (
+                    <Field key={key} id={id} label={tr(label)}>
+                      <select id={id} className="admin-search" value={form[key] ?? ''} onChange={(e) => set(key, e.target.value ? Number(e.target.value) : null)}>
+                        <option value="">{tr('tour.never')}</option>
+                        {PHASES.map((size) => (
+                          <option key={size} value={size}>
+                            {size >= 256 ? tr('tour.phase.all') : phaseName(tr, size)}
                           </option>
                         ))}
                       </select>
-                    </div>
-                  </div>
-                  <label className="check">
-                    <input type="checkbox" checked={Boolean(form.priority)} onChange={(e) => set('priority', e.target.checked)} />
-                    {tr('tour.priorityCheck')}
-                  </label>
-                  <p className="muted small">{tr('tour.officialHint')}</p>
-                </>
-              )}
+                    </Field>
+                  ))}
+                </div>
+                <p className="tf-hint">{tr('tour.bestOfHint')}</p>
+              </div>
+            )}
+          </FormSection>
+
+          <FormSection id="tf-schedule" icon="🗓️" title={tr('tf.sectionSchedule')} hint={tr('tf.sectionScheduleHint')}>
+            <div className="tf-grid">
+              <Field id="tour-max" label={tr('tour.maxPlayers')} hint={cap < 256 ? tr('tour.capHint', { max: cap }) : undefined}>
+                <input
+                  id="tour-max"
+                  className="admin-search"
+                  type="number"
+                  min={2}
+                  max={cap}
+                  placeholder={cap < 256 ? tr('tour.capPlaceholder', { max: cap }) : tr('tour.noLimit')}
+                  value={form.maxPlayers ?? ''}
+                  onChange={(e) => set('maxPlayers', num(e.target.value))}
+                />
+              </Field>
+              <Field id="tour-start" label={tr('tour.startsAtLabel')} optional>
+                <input
+                  id="tour-start"
+                  className="admin-search"
+                  type="datetime-local"
+                  value={toLocalInput(form.startsAt)}
+                  onChange={(e) => set('startsAt', e.target.value ? new Date(e.target.value).toISOString() : null)}
+                />
+              </Field>
             </div>
+            {/* Sem data de início não há check-in: a opção fica desligada e explica o porquê. */}
+            <ToggleRow
+              id="tour-checkin"
+              label={tr('tour.checkInOption')}
+              hint={hasStart ? tr('tour.checkInHint') : tr('tour.noStartHint')}
+              checked={form.checkIn && hasStart}
+              disabled={!hasStart}
+              onChange={(on) => set('checkIn', on)}
+            >
+              <div className="tf-narrow">
+                <Field id="tour-tolerance" label={tr('tour.tolerance')}>
+                  <input
+                    id="tour-tolerance"
+                    className="admin-search"
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={form.toleranceMin}
+                    onChange={(e) => set('toleranceMin', Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+                  />
+                </Field>
+              </div>
+              <ToggleRow
+                nested
+                id="tour-autostart"
+                label={tr('tour.autoStartOption')}
+                hint={tr(form.autoStart ? 'tour.autoStartOnHint' : 'tour.autoStartOffHint')}
+                checked={form.autoStart}
+                onChange={(on) => set('autoStart', on)}
+              />
+            </ToggleRow>
+          </FormSection>
+
+          <FormSection id="tf-table" icon="⚖️" title={tr('tf.sectionTable')} hint={tr('tf.sectionTableHint')}>
+            <div className="tf-grid">
+              <Field id="tour-clock" label={tr('tour.clockLabel')} hint={tr('tour.clockHint')}>
+                <ClockSelect id="tour-clock" value={form.clockMin ?? DEFAULT_CLOCK_MIN} onChange={(n) => set('clockMin', n)} />
+              </Field>
+              <Field id="tour-warnings" label={tr('tour.maxWarnings')} hint={tr('tour.maxWarningsHint')}>
+                <select id="tour-warnings" className="admin-search" value={form.maxWarnings ?? ''} onChange={(e) => set('maxWarnings', e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">{tr('tour.maxWarningsNone')}</option>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {tr('tour.maxWarningsN', { n })}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field id="tour-disconnect" label={tr('tour.disconnect')} hint={tr('tour.disconnectHint')}>
+                <select id="tour-disconnect" className="admin-search" value={form.disconnectMin ?? ''} onChange={(e) => set('disconnectMin', e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">{tr('tour.disconnectJudge')}</option>
+                  {DISCONNECT_MINUTES.map((n) => (
+                    <option key={n} value={n}>
+                      {tr('tour.disconnectAuto', { n })}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <ToggleRow id="tour-livehands" label={tr('tour.liveHandsOption')} hint={tr('tour.liveHandsHint')} checked={form.liveHands} onChange={(on) => set('liveHands', on)} />
+          </FormSection>
+
+          <FormSection id="tf-access" icon="🔒" title={tr('tf.sectionAccess')} hint={tr('tf.sectionAccessHint')}>
+            <ToggleRow id="tour-private" label={tr('tour.privateOption')} hint={tr('tour.privateHint')} checked={Boolean(form.private)} onChange={(on) => set('private', on)} />
+          </FormSection>
+
+          <FormSection id="tf-ticket" icon="🎟️" title={tr('tf.sectionTicket')} hint={tr('tf.sectionTicketHint')}>
+            <TicketFormFields form={form} patch={(fields) => setForm((f) => ({ ...f, ...fields }))} initial={initial} />
+          </FormSection>
+
+          {admin && (
+            <FormSection id="tf-sponsor" icon="⭐" title={tr('tf.sectionSponsor')} hint={tr('tf.sectionSponsorHint')}>
+              <div className="tf-grid">
+                <Field id="tour-prize" label={tr('tour.prize')} optional>
+                  <input
+                    id="tour-prize"
+                    className="admin-search"
+                    maxLength={200}
+                    placeholder={tr('tour.prizePlaceholder')}
+                    value={form.prize ?? ''}
+                    onChange={(e) => set('prize', e.target.value || null)}
+                  />
+                </Field>
+                <Field id="tour-sponsor" label={tr('tour.sponsor')} optional>
+                  <select id="tour-sponsor" className="admin-search" value={form.sponsorId ?? ''} onChange={(e) => set('sponsorId', e.target.value || null)}>
+                    <option value="">{tr('tour.sponsorNone')}</option>
+                    {sponsors.map((sp) => (
+                      <option key={sp.id} value={sp.id}>
+                        {sp.name}
+                        {sp.active ? '' : ` ${tr('tour.sponsorInactive')}`}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <p className="tf-hint">{tr('tour.sponsorHint')}</p>
+            </FormSection>
           )}
-          {error && <div className="error">{error}</div>}
-          <div className="btn-row">
-            <button className="btn" onClick={onCancel}>
-              {tr('common.cancel')}
-            </button>
-            <button className="btn primary" disabled={saving || form.name.trim().length < 3} onClick={save}>
-              {saving ? tr('common.saving') : initial ? tr('common.save') : tr('tour.createSubmit')}
-            </button>
+
+          <div className="tf-actions">
+            {error && <div className="error">{error}</div>}
+            <div className="tf-actions-row">
+              <span className="tf-summary">
+                {dots(modeLabel({ ...form, spoilerSet: spoilerSetNow }, tr), tr(STRUCTURE_LABEL[form.structure]), form.private && tr('tour.privateBadge'), form.ticketed && tr('tix.badge'))}
+              </span>
+              <button type="button" className="btn" onClick={onCancel}>
+                {tr('common.cancel')}
+              </button>
+              <button type="submit" className="btn primary" disabled={saving || form.name.trim().length < 3}>
+                {saving ? tr('common.saving') : initial ? tr('common.save') : tr('tour.createSubmit')}
+              </button>
+            </div>
           </div>
-        </section>
+        </form>
       </div>
     </div>
   );
@@ -842,6 +863,7 @@ function nextLabel(tr: Translate, t: TournamentDetail): string {
 
 function TournamentPage({
   id,
+  inviteCode,
   initialLobby,
   justCreated,
   onExit,
@@ -850,9 +872,15 @@ function TournamentPage({
   onPlay,
   onWatch,
   onReplay,
+  onLeague,
+  onBuildDeck,
 }: {
   id: string;
+  /** O código do convite que veio no link (torneio privado): aceito sozinho quando a conta ainda não vê o torneio. */
+  inviteCode?: string;
   initialLobby?: boolean;
+  onBuildDeck?: (tour: PendingTour, open?: string) => void;
+  onLeague?: (leagueId: string) => void;
   /** Acabou de ser criado: o convite para os grupos aparece em destaque. */
   justCreated?: boolean;
   /** Volta para o menu principal. */
@@ -864,11 +892,13 @@ function TournamentPage({
   onWatch: (t: WatchTarget, lobby?: boolean) => void;
   onReplay: (setup: GameSetup) => void;
 }) {
-  const { user } = useAuth();
+  const { user, clientId, ready } = useAuth();
   const tr = useT();
   const locale = useLocale();
   const [t, setT] = useState<TournamentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Chegou pelo link de convite de um torneio privado sem estar logado: falta entrar com a conta para aceitar. */
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
@@ -878,13 +908,30 @@ function TournamentPage({
   /** "Jogadas e escolhas" de um jogo gravado (Judge e organizador). */
   const [plays, setPlays] = useState<JudgePlays | null>(null);
 
+  // Torneio privado: para quem ainda não o vê, o servidor responde 404. Com o código do convite no link, a conta
+  // logada aceita o convite (e passa a vê-lo); sem login, a página pede a conta primeiro.
+  const signedIn = Boolean(user);
   const load = useCallback(
     () =>
       api.tournaments
         .get(id)
-        .then((d) => setT(d))
+        .catch((e) => {
+          if (!inviteCode || !(e instanceof ApiError) || e.status !== 404) throw e;
+          if (!signedIn) {
+            // Enquanto a sessão ainda está sendo lida, espera: o pedido de login só aparece para quem não tem conta aberta.
+            if (ready) setNeedsSignIn(true);
+            return null;
+          }
+          return api.tournaments.acceptInvite(id, inviteCode);
+        })
+        .then((d) => {
+          if (!d) return;
+          setT(d);
+          setError(null);
+          setNeedsSignIn(false);
+        })
         .catch((e) => setError(errorText(e))),
-    [id],
+    [id, inviteCode, signedIn, ready],
   );
 
   // Os resultados das partidas online chegam sozinhos: atualiza a cada 5 s durante o torneio
@@ -923,7 +970,8 @@ function TournamentPage({
     }
   };
 
-  if (lobbyOpen && t) {
+  // No torneio com ingresso o lobby é de quem tem ingresso: sem ele, fica a página (com o aviso no botão).
+  if (lobbyOpen && t && t.lobbyAllowed !== false) {
     return (
       <Suspense fallback={<p className="muted">{tr('common.loading')}</p>}>
         <TournamentLobby
@@ -933,6 +981,7 @@ function TournamentPage({
           onWatch={(w) => onWatch(w, true)}
           run={run}
           busy={busy}
+          actionError={error}
         />
       </Suspense>
     );
@@ -986,7 +1035,7 @@ function TournamentPage({
           t.startsAt && t.status === 'registration' && tr('tour.startsAt', { date: dateTime(t.startsAt, locale) }),
           t.prize && `🏆 ${t.prize}`,
         ) + prizeLines(t.prizes ?? []),
-      link: tournamentLink(t.id),
+      link: tournamentLink(t.id, t.invite?.code),
     });
 
   return (
@@ -998,14 +1047,24 @@ function TournamentPage({
         <h2>
           {t?.name ?? tr('tour.tournament')}
           {t?.chamber && <span className="tour-badge chamber">⏳ {tr('chamber.badge')}</span>}
+          {t?.private && <span className="tour-badge private">{tr('tour.privateBadge')}</span>}
         </h2>
         <button className="btn small header-menu" onClick={onExit}>
           {tr('tour.menu')}
         </button>
+        <PageMenu />
       </header>
       <div className="coverage-body tour-page">
         {error && <div className="error">{error}</div>}
-        {!t && !error && <p className="muted">{tr('common.loading')}</p>}
+        {!t && !error && !needsSignIn && <p className="muted">{tr('common.loading')}</p>}
+        {!t && needsSignIn && (
+          <section className="menu-card tour-private-signin">
+            <p>
+              <span className="tour-badge private">{tr('tour.privateBadge')}</span> {tr('tour.privateSignIn')}
+            </p>
+            {clientId && <GoogleButton clientId={clientId} />}
+          </section>
+        )}
         {t && (
           <>
             <section className="menu-card tour-info">
@@ -1020,64 +1079,136 @@ function TournamentPage({
                   </strong>
                 )}
               </div>
-              <p className="muted small">
-                {dots(
-                  modeLabel(t),
-                  structureText(t),
-                  t.chamber
-                    ? tr('chamber.virtualsLine', {
-                        humans: t.players.length,
-                        virtuals: t.status === 'registration' ? Math.max(0, (t.chamber.size ?? 0) - t.players.length) : t.chamber.virtuals,
-                        total: t.status === 'registration' ? (t.chamber.size ?? t.players.length) : t.players.length + t.chamber.virtuals,
-                      })
-                    : t.maxPlayers
-                      ? tr('tour.registeredOfMax', { n: t.players.length, max: t.maxPlayers })
-                      : tr('tour.registeredCount', { n: t.players.length }),
-                  t.organizerName && tr('tour.organizedBy', { name: t.organizerName }),
-                  t.startsAt && t.status === 'registration' && tr('tour.startsAt', { date: dateTime(t.startsAt, locale) }),
+              {/* O essencial em fichas; as regras do torneio numa lista com ícones (ver "página do torneio" no styles.css). */}
+              <dl className="tp-facts">
+                <div>
+                  <dt>{tr('tp.factFormat')}</dt>
+                  <dd>{modeLabel(t)}</dd>
+                </div>
+                <div>
+                  <dt>{tr('tp.factStructure')}</dt>
+                  <dd>{structureText(t)}</dd>
+                </div>
+                <div>
+                  <dt>{tr('tp.factPlayers')}</dt>
+                  <dd>
+                    {t.chamber
+                      ? tr('chamber.virtualsLine', {
+                          humans: t.players.length,
+                          virtuals: t.status === 'registration' ? Math.max(0, (t.chamber.size ?? 0) - t.players.length) : t.chamber.virtuals,
+                          total: t.status === 'registration' ? (t.chamber.size ?? t.players.length) : t.players.length + t.chamber.virtuals,
+                        })
+                      : t.maxPlayers
+                        ? `${t.players.length} / ${t.maxPlayers}`
+                        : t.players.length}
+                  </dd>
+                </div>
+                {t.organizerName && (
+                  <div>
+                    <dt>{tr('tp.factOrganizer')}</dt>
+                    <dd>{t.organizerName}</dd>
+                  </div>
                 )}
-              </p>
-              {t.checkIn && t.status === 'registration' && (
-                <p className="small tour-checkin-info">
-                  {dots(
-                    t.checkInOpen
-                      ? tr('tour.checkInOpen', { before: minutes(tr, t.checkInMs) })
-                      : tr('tour.checkInOpensAt', { time: time(t.checkInOpensAt, locale), before: minutes(tr, t.checkInMs) }),
-                    t.autoStart ? tr('tour.autoStart', { date: dateTime(t.startsAt, locale) }) : tr('tour.manualStart', { date: dateTime(t.startsAt, locale) }),
-                    tr('tour.checkedInCount', { n: t.checkedIn, total: t.players.length }),
-                  )}
-                </p>
-              )}
-              {t.checkIn && t.status === 'running' && <p className="muted small">{tr('tour.toleranceInfo', { tolerance: minutes(tr, t.toleranceMs) })}</p>}
-              {t.maxWarnings !== null && <p className="muted small">{tr('tour.maxWarningsInfo', { n: t.maxWarnings })}</p>}
-              {t.liveHands && <p className="muted small">{tr('tour.liveHandsInfo')}</p>}
+                {t.startsAt && t.status === 'registration' && (
+                  <div>
+                    <dt>{tr('tp.factStart')}</dt>
+                    <dd>{dateTime(t.startsAt, locale)}</dd>
+                  </div>
+                )}
+              </dl>
+              <ul className="tp-rules">
+                {t.checkIn && t.status === 'registration' && (
+                  <li className="tour-checkin-info">
+                    <span aria-hidden="true">✅</span>
+                    <span>
+                      {dots(
+                        t.checkInOpen
+                          ? tr('tour.checkInOpen', { before: minutes(tr, t.checkInMs) })
+                          : tr('tour.checkInOpensAt', { time: time(t.checkInOpensAt, locale), before: minutes(tr, t.checkInMs) }),
+                        t.autoStart ? tr('tour.autoStart', { date: dateTime(t.startsAt, locale) }) : tr('tour.manualStart', { date: dateTime(t.startsAt, locale) }),
+                        tr('tour.checkedInCount', { n: t.checkedIn, total: t.players.length }),
+                      )}
+                    </span>
+                  </li>
+                )}
+                {t.checkIn && t.status === 'running' && (
+                  <li>
+                    <span aria-hidden="true">⏳</span>
+                    <span>{tr('tour.toleranceInfo', { tolerance: minutes(tr, t.toleranceMs) })}</span>
+                  </li>
+                )}
+                {t.private && (
+                  <li>
+                    <span aria-hidden="true">🔒</span>
+                    <span>{tr('tour.privateLine')}</span>
+                  </li>
+                )}
+                {t.ticket && (
+                  <li>
+                    <span aria-hidden="true">🎟️</span>
+                    <span>{tr('tix.line')}</span>
+                  </li>
+                )}
+                {(t.bo3From || t.bo5From) && (
+                  <li>
+                    <span aria-hidden="true">🏆</span>
+                    <span>
+                      {tr('tour.elimLine', {
+                        rules: [
+                          t.bo3From ? tr('tour.elimBo3', { phase: phaseFrom(tr, t.bo3From) }) : null,
+                          t.bo5From ? tr('tour.elimBo5', { phase: phaseFrom(tr, t.bo5From) }) : null,
+                        ]
+                          .filter(Boolean)
+                          .join('; '),
+                      })}
+                    </span>
+                  </li>
+                )}
+                <li>
+                  <span aria-hidden="true">⏱️</span>
+                  {/* O texto traz o próprio ⏱ na frente (é o mesmo do convite): aqui o ícone já está na coluna. */}
+                  <span>{tr('tour.clockInfo', { clock: clock(tr, t.clockMs) }).replace(/^⏱\uFE0F?\s*/u, '')}</span>
+                </li>
+                {t.maxWarnings !== null && (
+                  <li>
+                    <span aria-hidden="true">⚠️</span>
+                    <span>{tr('tour.maxWarningsInfo', { n: t.maxWarnings })}</span>
+                  </li>
+                )}
+                {/* A Sala do Tempo é contra o bot (sem oponente para chamar o Judge): lá a regra não aparece. */}
+                {t.status !== 'finished' && !t.chamber && t.disconnectMin !== undefined && (
+                  <li>
+                    <span aria-hidden="true">📶</span>
+                    <span>{t.disconnectMin ? tr('tour.disconnectInfoAuto', { n: t.disconnectMin }) : tr('tour.disconnectInfoJudge')}</span>
+                  </li>
+                )}
+                {t.liveHands && (
+                  <li>
+                    <span aria-hidden="true">📺</span>
+                    <span>{tr('tour.liveHandsInfo')}</span>
+                  </li>
+                )}
+              </ul>
               {(t.judges.length > 0 || t.isJudge) && (
                 <p className="small tour-judges-line">
                   <b>{tr('tour.judgesLabel')}</b> {t.judges.length ? t.judges.map((j) => j.name).join(', ') : tr('tour.judgeIsOrganizer')}
                   {t.isJudge && <span className="tour-badge gold">{tr('tour.youAreJudge')}</span>}
                 </p>
               )}
-              {t.status !== 'finished' && <ShareTournament text={invite(t)} created={justCreated} />}
               {t.status !== 'finished' && (
-                <div className="btn-row tour-lobby-row">
-                  <button className="btn primary small" onClick={() => setLobbyOpen(true)}>
+                <div className="tp-actions">
+                  <button
+                    className="btn primary small"
+                    disabled={t.lobbyAllowed === false}
+                    title={t.lobbyAllowed === false ? tr('tix.lobbyLocked') : undefined}
+                    onClick={() => setLobbyOpen(true)}
+                  >
                     {t.openCalls.length ? tr('tour.openLobbyCalls', { n: t.openCalls.length }) : tr('tour.openLobby')}
                   </button>
+                  {/* No privado, só quem gerencia tem o link que dá acesso: os convidados não divulgam. */}
+                  {(!t.private || t.invite) && <ShareTournament text={invite(t)} created={justCreated} />}
                 </div>
               )}
-              {(t.bo3From || t.bo5From) && (
-                <p className="muted small">
-                  {tr('tour.elimLine', {
-                    rules: [
-                      t.bo3From ? tr('tour.elimBo3', { phase: phaseFrom(tr, t.bo3From) }) : null,
-                      t.bo5From ? tr('tour.elimBo5', { phase: phaseFrom(tr, t.bo5From) }) : null,
-                    ]
-                      .filter(Boolean)
-                      .join('; '),
-                  })}
-                </p>
-              )}
-              <p className="muted small">{tr('tour.clockInfo', { clock: clock(tr, t.clockMs) })}</p>
               <OfficialBadges t={t} hideSponsor />
               {t.sponsor && (
                 <div className="tour-sponsor">
@@ -1086,8 +1217,27 @@ function TournamentPage({
                 </div>
               )}
               {t.description && <p className="tour-desc">{t.description}</p>}
+              {t.leagues?.map((l) => (
+                <p key={l.id} className="tour-league">
+                  {onLeague ? (
+                    <button type="button" className="text-link" onClick={() => onLeague(l.id)}>
+                      {tr('league.tourTag', { name: l.name })}
+                    </button>
+                  ) : (
+                    tr('league.tourTag', { name: l.name })
+                  )}
+                </p>
+              ))}
               {t.status === 'finished' && t.standings[0] && (
-                <p className="tour-champion">{rich(tr('tour.champion'), { name: <b>{t.standings[0].name}</b> })}</p>
+                <p className="tour-champion">
+                  {rich(tr('tour.champion'), {
+                    name: (
+                      <b>
+                        <CrewName crew={t.standings[0].crew}>{t.standings[0].name}</CrewName>
+                      </b>
+                    ),
+                  })}
+                </p>
               )}
             </section>
 
@@ -1099,7 +1249,9 @@ function TournamentPage({
 
             {!t.chamber && <Prizes t={t} busy={busy} run={run} onSaved={setT} />}
 
-            <MyArea t={t} busy={busy} run={run} onPlay={onPlay} setError={setError} />
+            <TicketPanel t={t} onChanged={load} />
+
+            <MyArea t={t} busy={busy} run={run} onPlay={onPlay} setError={setError} onBuildDeck={onBuildDeck} />
 
             {t.canManage && (
               <section className="menu-card tour-manage">
@@ -1191,7 +1343,9 @@ function TournamentPage({
                   <WarningsPending t={t} busy={busy} run={run} />
                 )}
                 {t.lateWindow && <LateEntry t={t} busy={busy} run={run} />}
+                {t.invite && <InvitePanel t={t} invite={t.invite} busy={busy} run={run} />}
                 {t.status !== 'finished' && <Judges t={t} busy={busy} run={run} />}
+                {t.ticket && <TicketAdminPanel t={t} />}
                 {t.status === 'registration' && t.checkIn && (
                   <p className="muted small">
                     {t.autoStart
@@ -1332,12 +1486,14 @@ function MyArea({
   run,
   onPlay,
   setError,
+  onBuildDeck,
 }: {
   t: TournamentDetail;
   busy: boolean;
   run: (fn: () => Promise<TournamentDetail | void>, confirmText?: string) => Promise<void>;
   onPlay: (seat: OnlineSeat) => void;
   setError: (e: string | null) => void;
+  onBuildDeck?: (tour: PendingTour, open?: string) => void;
 }) {
   const { user } = useAuth();
   const tr = useT();
@@ -1345,6 +1501,11 @@ function MyArea({
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
   const [deckId, setDeckId] = useState<string>(t.me?.deckId ?? '');
   const [picking, setPicking] = useState(false);
+  /** Inscrição deixada pela metade neste torneio: o jogador foi montar o deck e voltou (tourPending.ts). */
+  const [pending] = useState(() => {
+    const p = pendingTour();
+    return p && p.id === t.id ? p : null;
+  });
   const setLoadedDecks = useCallback(
     (fn: DeckSummary[] | ((ds: DeckSummary[]) => DeckSummary[])) => setDecks((ds) => (ds ? (typeof fn === 'function' ? fn(ds) : fn) : ds)),
     [],
@@ -1354,8 +1515,9 @@ function MyArea({
   /** Inscrição atrasada liberada (suíço, rodada 1): o mesmo formulário, entrando com uma derrota. */
   const late = t.status === 'running' && !t.me && t.canLateRegister;
 
+  const wantsDecks = (t.status === 'registration' || late) && Boolean(user);
   useEffect(() => {
-    if ((t.status !== 'registration' && !late) || !user) return;
+    if (!wantsDecks) return;
     let stop = false;
     api
       .decks()
@@ -1364,7 +1526,36 @@ function MyArea({
     return () => {
       stop = true;
     };
-  }, [t.status, late, user, setError]);
+  }, [wantsDecks, user, setError]);
+  // Deck montado em outra aba (ou outro aparelho, pelo botão do seletor) aparece sem recarregar a página.
+  const reloadDecks = useCallback(() => api.decks().then(setDecks), []);
+  useDeckSync(() => void reloadDecks().catch(() => undefined), wantsDecks);
+
+  // Inscrito (aqui ou em outro aparelho): a pendência já não serve.
+  const registered = Boolean(t.me);
+  useEffect(() => {
+    if (registered) clearPendingTour(t.id);
+  }, [registered, t.id]);
+
+  // Voltou do construtor: escolhe sozinho o deck montado para o torneio (ou o mais novo dos meus que vale nele).
+  useEffect(() => {
+    if (!pending || !decks || registered) return;
+    const rule = spoilerRule(t);
+    const spoilerSet = t.spoilerSet ?? currentSpoilerSet();
+    const ok = (d: DeckSummary) => canPlay(d, t.format, rule, spoilerSet);
+    setDeckId((cur) => {
+      if (cur) return cur;
+      const built = pending.deckId ? decks.find((d) => d.id === pending.deckId && ok(d)) : undefined;
+      const fresh = decks
+        .filter((d) => d.mine && ok(d) && deckTime(d.updatedAt) >= pending.at - 60_000)
+        .sort((a, b) => deckTime(b.updatedAt) - deckTime(a.updatedAt))[0];
+      return (built ?? fresh)?.id ?? cur;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, decks, registered]);
+
+  // Torneio com ingresso: quem ainda não tem ingresso vê o painel do ingresso (TicketPanel) no lugar da inscrição.
+  if (t.myTicket && !t.myTicket.has && !t.me) return null;
 
   if (!user) {
     return t.status === 'registration' ? (
@@ -1398,6 +1589,75 @@ function MyArea({
     const playable = decks?.filter((d) => canPlay(d, t.format, rule, spoilerSet)) ?? [];
     const chosen = decks?.find((d) => d.id === deckId);
     const full = t.maxPlayers !== null && t.players.length >= t.maxPlayers && !t.me;
+    /** Leva para o construtor (`open`: ajustar esse deck) e deixa a inscrição pendente até a volta. */
+    const build = onBuildDeck
+      ? (open?: string) => {
+          const tour: PendingTour = { id: t.id, name: t.name, format: t.format, spoilers: rule, spoilerSet, startsAt: t.startsAt, at: Date.now() };
+          setPendingTour(tour);
+          onBuildDeck(tour, open);
+        }
+      : undefined;
+    const noneKey = build
+      ? t.spoilers
+        ? 'tour.noPlayableBuild'
+        : 'tour.noPlayableBuildReleased'
+      : t.spoilers
+        ? 'tour.noPlayableDeck'
+        : 'tour.noPlayableDeckReleased';
+    const none = Boolean(decks && !playable.length);
+    /** Sem deck escolhido, o botão não fica travado: abre a escolha do deck (ou o construtor, se não há nenhum que vale). */
+    const register = () => {
+      if (!deckId) {
+        if (playable.length) setPicking(true);
+        else build?.();
+        return;
+      }
+      void run(() =>
+        api.tournaments.register(t.id, deckId).then((r) => {
+          clearPendingTour(t.id);
+          return r;
+        }),
+      );
+    };
+    const deckField = (
+      <>
+        <button type="button" className="dk-chosen" aria-labelledby="tour-deck" disabled={!decks} onClick={() => setPicking(true)}>
+          {chosen ? (
+            <>
+              <LeaderBanner deck={chosen} />
+              <span className="dk-chosen-info">
+                <b>{chosen.name}</b>
+                <DeckStateChip deck={chosen} />
+              </span>
+            </>
+          ) : (
+            <span className="dk-chosen-info muted">{tr(decks ? 'tour.chooseDeck' : 'common.loading')}</span>
+          )}
+          <span className="dk-chosen-action">
+            {tr(chosen ? 'decks.change' : 'decks.choose')}
+            <Icon name="chevron" size={14} />
+          </span>
+        </button>
+        {picking && decks && (
+          <DeckPicker
+            title={tr('decks.choose')}
+            context={tr('decks.context.tournament', { rules: modeLabel(t) })}
+            decks={decks}
+            value={deckId}
+            canUse={(d) => canPlay(d, t.format, rule, spoilerSet)}
+            whyNot={(d) => whyNotPlayable(d, t.format, rule, spoilerSet)}
+            onPick={(id) => {
+              setDeckId(id);
+              setPicking(false);
+            }}
+            onClose={() => setPicking(false)}
+            onFavorite={toggleFavorite}
+            onEdit={build ? (id) => build(id) : undefined}
+            onRefresh={reloadDecks}
+          />
+        )}
+      </>
+    );
     return (
       <section className="menu-card tour-me">
         <h2>{tr(t.me ? 'tour.myRegistration' : late ? 'tour.lateRegistration' : 'tour.registration')}</h2>
@@ -1428,66 +1688,94 @@ function MyArea({
             )}
           </div>
         )}
-        {!late && !t.me && t.priorityOpen && !t.canRegister ? (
-          <p className="muted">{tr('tour.priorityNotice', { date: dateTime(t.priorityUntil, locale) })}</p>
+        {t.potOnly && !t.me && !t.canRegister ? (
+          <p className="muted">{tr('errors.potAlmiranteOnly')}</p>
         ) : full ? (
           <p className="muted">{tr('tour.full')}</p>
-        ) : (
+        ) : t.me ? (
           <>
             <div className="field">
               <span className="field-label" id="tour-deck">
                 {tr('tour.deckLabel', { format: modeLabel(t) })}
               </span>
-              <button type="button" className="dk-chosen" aria-labelledby="tour-deck" disabled={!decks} onClick={() => setPicking(true)}>
-                {chosen ? (
-                  <>
-                    <LeaderBanner deck={chosen} />
-                    <span className="dk-chosen-info">
-                      <b>{chosen.name}</b>
-                      <DeckStateChip deck={chosen} />
-                    </span>
-                  </>
-                ) : (
-                  <span className="dk-chosen-info muted">{tr(decks ? 'tour.chooseDeck' : 'common.loading')}</span>
-                )}
-                <span className="dk-chosen-action">
-                  {tr(chosen ? 'decks.change' : 'decks.choose')}
-                  <Icon name="chevron" size={14} />
-                </span>
-              </button>
-              {decks && !playable.length && <p className="muted small">{tr(t.spoilers ? 'tour.noPlayableDeck' : 'tour.noPlayableDeckReleased', { format: modeLabel(t) })}</p>}
-            </div>
-            {picking && decks && (
-              <DeckPicker
-                title={tr('decks.choose')}
-                context={tr('decks.context.tournament', { rules: modeLabel(t) })}
-                decks={decks}
-                value={deckId}
-                canUse={(d) => canPlay(d, t.format, rule, spoilerSet)}
-                whyNot={(d) => whyNotPlayable(d, t.format, rule, spoilerSet)}
-                onPick={(id) => {
-                  setDeckId(id);
-                  setPicking(false);
-                }}
-                onClose={() => setPicking(false)}
-                onFavorite={toggleFavorite}
-              />
-            )}
-            <div className="btn-row">
-              <button
-                className="btn primary"
-                disabled={busy || !deckId || (t.me?.deckId === deckId)}
-                onClick={() => run(() => api.tournaments.register(t.id, deckId))}
-              >
-                {tr(t.me ? 'tour.changeDeck' : late ? 'tour.lateRegister' : 'tour.register')}
-              </button>
-              {t.me && (
-                <button className="btn" disabled={busy} onClick={() => run(() => api.tournaments.leave(t.id), tr('tour.confirmLeave'))}>
-                  {tr('tour.cancelRegistration')}
+              {deckField}
+              {none && <p className="muted small">{tr(noneKey, { format: modeLabel(t) })}</p>}
+              {build && (
+                <button type="button" className="btn small tour-build-link" onClick={() => build()}>
+                  <Icon name="plus" size={14} /> {tr('tour.buildNewDeck')}
                 </button>
               )}
             </div>
+            <div className="btn-row">
+              <button className="btn primary" disabled={busy || !deckId || t.me.deckId === deckId} onClick={register}>
+                {tr('tour.changeDeck')}
+              </button>
+              <button className="btn" disabled={busy} onClick={() => run(() => api.tournaments.leave(t.id), tr('tour.confirmLeave'))}>
+                {tr('tour.cancelRegistration')}
+              </button>
+            </div>
           </>
+        ) : (
+          // Primeira inscrição: passo a passo (deck, confirmar, check-in), sem nada travado.
+          <ol className="tour-steps">
+            <li className={['tour-step', chosen ? 'done' : 'current'].join(' ')}>
+              <span className="tour-step-n" aria-hidden="true">
+                {chosen ? <Icon name="check" size={14} /> : '1'}
+              </span>
+              <div className="tour-step-body">
+                <span className="tour-step-title" id="tour-deck">
+                  {tr('tour.step.deck', { format: modeLabel(t) })}
+                </span>
+                {none ? (
+                  <>
+                    <p className="small">{tr(noneKey, { format: modeLabel(t) })}</p>
+                    {build && (
+                      <div className="btn-row">
+                        <button type="button" className="btn primary" onClick={() => build()}>
+                          <Icon name="deck" size={16} /> {tr('tour.buildDeck')}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {deckField}
+                    {build && (
+                      <button type="button" className="btn small tour-build-link" onClick={() => build()}>
+                        <Icon name="plus" size={14} /> {tr('tour.buildNewDeck')}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </li>
+            <li className={['tour-step', chosen ? 'current' : 'todo'].join(' ')}>
+              <span className="tour-step-n" aria-hidden="true">
+                2
+              </span>
+              <div className="tour-step-body">
+                <span className="tour-step-title">{tr(late ? 'tour.step.confirmLate' : 'tour.step.confirm')}</span>
+                {pending && chosen && <p className="small tour-step-ready">{tr('tour.pendingReady', { deck: chosen.name })}</p>}
+                <div className="btn-row">
+                  <button className="btn primary" disabled={busy || !decks} onClick={register}>
+                    {tr(late ? 'tour.lateRegister' : 'tour.register')}
+                  </button>
+                </div>
+                {!chosen && decks && <p className="muted small">{tr(none ? 'tour.step.confirmNeedsBuild' : 'tour.step.confirmNeedsDeck')}</p>}
+              </div>
+            </li>
+            {t.checkIn && !late && (
+              <li className="tour-step todo">
+                <span className="tour-step-n" aria-hidden="true">
+                  3
+                </span>
+                <div className="tour-step-body">
+                  <span className="tour-step-title">{tr('tour.step.checkIn')}</span>
+                  <p className="muted small">{tr('tour.step.checkInHint', { before: minutes(tr, t.checkInMs), date: dateTime(t.startsAt, locale) })}</p>
+                </div>
+              </li>
+            )}
+          </ol>
         )}
       </section>
     );
@@ -1784,13 +2072,17 @@ function MatchRow({
   const name = (p: TournamentMatchInfo['p1'] | null, won: boolean) =>
     p ? (
       <span className="tour-side">
-        <span className={['tour-player', won ? 'won' : m.result ? 'lost' : ''].join(' ')}>{virtualName(tr, p)}</span>
+        <span className={['tour-player', won ? 'won' : m.result ? 'lost' : ''].join(' ')}>
+          <CrewName crew={p.crew}>{virtualName(tr, p)}</CrewName>
+        </span>
         {p.virtual && <span className="tour-badge chamber-virtual">{tr('chamber.virtualTag')}</span>}
         {p.leaderName && <span className="muted small chamber-leader-tag">{p.leaderName}</span>}
       </span>
     ) : null;
   const [askDouble, setAskDouble] = useState(false);
   const [dropBoth, setDropBoth] = useState(false);
+  /** Placar escolhido à espera da confirmação (um clique errado não lança resultado); [0, 0] = apagar. */
+  const [askScore, setAskScore] = useState<[number, number] | null>(null);
   const played = m.wins[0] + m.wins[1] > 0;
   const missing = deadline && !m.result && m.p2 ? [m.p1, m.p2].filter((_, i) => !m.present[i]).map((p) => p.name) : [];
   return (
@@ -1844,7 +2136,15 @@ function MatchRow({
             const winner = a > b ? m.p1.name : m.p2!.name;
             const on = m.wins[0] === a && m.wins[1] === b;
             return (
-              <button key={`${a}-${b}`} className={on ? 'on' : ''} disabled={busy || on} onClick={() => onScore([a, b])}>
+              <button
+                key={`${a}-${b}`}
+                className={on ? 'on' : ''}
+                disabled={busy || on}
+                onClick={() => {
+                  setAskDouble(false);
+                  setAskScore([a, b]);
+                }}
+              >
                 {m.bestOf === 1
                   ? tr('tour.scoreWon', { name: winner })
                   : tr('tour.scoreSeries', { name: winner, a: Math.max(a, b), b: Math.min(a, b) })}
@@ -1857,17 +2157,48 @@ function MatchRow({
             title={tr('tour.doubleLossTitle')}
             onClick={() => {
               setDropBoth(false);
+              setAskScore(null);
               setAskDouble(true);
             }}
           >
             {tr('tour.doubleLoss')}
           </button>
           {current && (played || m.result) && (
-            <button disabled={busy} title={tr('tour.clearScore')} onClick={() => onScore([0, 0])}>
+            <button
+              disabled={busy}
+              title={tr('tour.clearScore')}
+              onClick={() => {
+                setAskDouble(false);
+                setAskScore([0, 0]);
+              }}
+            >
               ✕
             </button>
           )}
         </div>
+      )}
+      {editable && m.p2 && askScore && (
+        <InlineConfirm
+          text={
+            askScore[0] === askScore[1]
+              ? tr('ops.scoreClearConfirm')
+              : m.bestOf === 1
+                ? tr('ops.scoreConfirm', { name: askScore[0] > askScore[1] ? m.p1.name : m.p2.name })
+                : tr('ops.scoreConfirmSeries', {
+                    name: askScore[0] > askScore[1] ? m.p1.name : m.p2.name,
+                    a: Math.max(askScore[0], askScore[1]),
+                    b: Math.min(askScore[0], askScore[1]),
+                  })
+          }
+          busy={busy}
+          confirmLabel={askScore[0] === askScore[1] ? tr('ops.scoreClear') : tr('ops.confirmResult')}
+          onConfirm={() => {
+            const wins = askScore;
+            setAskScore(null);
+            onScore(wins);
+          }}
+          onCancel={() => setAskScore(null)}
+        />
       )}
       {editable && m.p2 && askDouble && (
         <InlineConfirm
@@ -1934,7 +2265,7 @@ function Standings({ t }: { t: TournamentDetail }) {
             <tr key={s.userId} className={[s.dropped ? 'muted' : '', s.virtual ? 'chamber-virtual-row' : t.chamber ? 'chamber-human-row' : ''].join(' ')}>
               <td>{s.rank}</td>
               <td>
-                {virtualName(tr, s)}
+                <CrewName crew={s.crew}>{virtualName(tr, s)}</CrewName>
                 {s.virtual && <span className="tour-badge chamber-virtual">{tr('chamber.virtualTag')}</span>}
                 {s.userId === champion && <span className="tour-badge gold">{tr('tour.badgeChampion')}</span>}
                 {s.dropped && <span className="tour-badge">{tr('tour.badgeDropped')}</span>}
@@ -2003,10 +2334,15 @@ function Players({
               <LeaderArt name={p.leader ? (p.leaderName ?? p.leader) : undefined} image={p.leaderImage} colors={p.colors} size="small" />
               <span className="watch-name">
                 <b>
-                  {p.name}
+                  <CrewName crew={p.crew}>{p.name}</CrewName>
                   {p.supporter && (
                     <span className="supporter-tag" title={tr('support.tagTitleTier', { tier: TIER_LABEL[p.supporter] })}>
                       ❤ {TIER_LABEL[p.supporter]}
+                    </span>
+                  )}
+                  {p.ticketRevoked && !p.dropped && (
+                    <span className="tour-badge tix-revoked" title={tr('tix.revokedTitle')}>
+                      {tr('tix.revokedBadge')}
                     </span>
                   )}
                 </b>
@@ -2213,6 +2549,69 @@ function WarningsPending({
 }
 
 /** Judges do torneio (organizador): adicionar pelo apelido e remover. */
+/**
+ * Torneio privado, para quem gerencia: o link de convite (copiar e trocar por um novo) e quem já o aceitou,
+ * com a opção de tirar cada pessoa do torneio.
+ */
+function InvitePanel({
+  t,
+  invite,
+  busy,
+  run,
+}: {
+  t: TournamentDetail;
+  invite: NonNullable<TournamentDetail['invite']>;
+  busy: boolean;
+  run: (fn: () => Promise<TournamentDetail | void>, confirmText?: string) => Promise<void>;
+}) {
+  const tr = useT();
+  const [copied, setCopied] = useState(false);
+  const link = tournamentLink(t.id, invite.code);
+  // Link novo: o aviso de "copiado" era do antigo.
+  useEffect(() => setCopied(false), [invite.code]);
+  const copy = () =>
+    navigator.clipboard?.writeText(link).then(
+      () => setCopied(true),
+      () => undefined,
+    );
+  return (
+    <div className="tour-late tour-invite">
+      <h3>{tr('tour.inviteTitle')}</h3>
+      <p className="small muted">{tr('tour.inviteHint')}</p>
+      <div className="btn-row tour-invite-link">
+        <input className="admin-search" readOnly value={link} aria-label={tr('tour.inviteLinkLabel')} onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" className="btn small primary" onClick={copy}>
+          {copied ? tr('tour.inviteLinkCopied') : tr('tour.inviteLinkCopy')}
+        </button>
+        <button type="button" className="btn small" disabled={busy} onClick={() => run(() => api.tournaments.regenerateInvite(t.id), tr('tour.inviteRegenerateConfirm'))}>
+          {tr('tour.inviteRegenerate')}
+        </button>
+      </div>
+      <h4 className="tour-invite-guests">{tr('tour.inviteGuests', { n: invite.guests.length })}</h4>
+      {invite.guests.length > 0 ? (
+        <ul className="tour-judge-list">
+          {invite.guests.map((g) => (
+            <li key={g.userId}>
+              <b>{g.name}</b>
+              {g.registered && <span className="muted small">{tr('tour.inviteRegistered')}</span>}
+              <button
+                className="btn small"
+                // Com o torneio em andamento, quem está jogando sai pela lista de inscritos ("Tirar").
+                disabled={busy || (g.registered && t.status !== 'registration')}
+                onClick={() => run(() => api.tournaments.removeInvite(t.id, g.userId), tr('tour.inviteRemoveConfirm', { name: g.name }))}
+              >
+                {tr('tour.inviteRemove')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="small muted">{tr('tour.inviteNoGuests')}</p>
+      )}
+    </div>
+  );
+}
+
 function Judges({
   t,
   busy,
@@ -2285,6 +2684,8 @@ function Prizes({
   const tr = useT();
   /** Item em edição (`new` = cadastrando um novo). */
   const [editing, setEditing] = useState<number | 'new' | null>(null);
+  /** Foto aberta em tamanho grande (dentro do app: no app instalado, abrir a imagem numa aba prendia o jogador nela). */
+  const [viewing, setViewing] = useState<TournamentPrize | null>(null);
   const prizes = t.prizes ?? [];
   if (!prizes.length && !t.canManage) return null;
   const max = t.maxPrizes ?? 10;
@@ -2302,7 +2703,12 @@ function Prizes({
   return (
     <section className="menu-card tour-prizes">
       <div className="tour-prizes-head">
-        <h3>🏆 {tr('tour.prizesTitle')}</h3>
+        <h3>
+          <span className="tp-icon" aria-hidden="true">
+            🏆
+          </span>
+          {tr('tour.prizesTitle')}
+        </h3>
         {t.canManage && editing === null && prizes.length < max && (
           <button className="btn small" disabled={busy} onClick={() => setEditing('new')}>
             {tr('tour.prizeAdd')}
@@ -2320,9 +2726,9 @@ function Prizes({
             ) : (
               <li key={p.id} className="tour-prize-item">
                 {p.imageUrl ? (
-                  <a className="tour-prize-photo" href={p.url ?? p.imageUrl} target="_blank" rel="noopener noreferrer">
-                    <img src={p.imageUrl} alt={p.title} loading="lazy" />
-                  </a>
+                  <button type="button" className="tour-prize-photo" onClick={() => setViewing(p)} aria-label={`${tr('tour.prizePhoto')}: ${p.title}`}>
+                    <img src={p.imageUrl} alt="" loading="lazy" />
+                  </button>
                 ) : (
                   <span className="tour-prize-photo empty" aria-hidden="true">
                     🏆
@@ -2358,7 +2764,41 @@ function Prizes({
       )}
       {editing === 'new' && form()}
       {t.canManage && prizes.length >= max && <p className="muted small">{tr('tour.prizesLimit', { n: max })}</p>}
+      {viewing?.imageUrl && <PrizePhotoView prize={viewing} onClose={() => setViewing(null)} />}
     </section>
+  );
+}
+
+/** Foto do prêmio ampliada, com o botão de fechar (e Esc, ou um toque fora da foto). */
+function PrizePhotoView({ prize, onClose }: { prize: TournamentPrize; onClose: () => void }) {
+  const tr = useT();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="modal-backdrop sheet-backdrop page-sheet centered" onClick={onClose}>
+      <div className="sheet tour-prize-view" role="dialog" aria-modal="true" aria-label={prize.title} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <h3>
+            {prize.place && <span className="tour-badge gold">{prize.place}</span>}
+            {prize.title}
+          </h3>
+          <button className="zoom-close static" onClick={onClose} aria-label={tr('common.close')} autoFocus>
+            ✕
+          </button>
+        </div>
+        <div className="sheet-body">
+          <img src={prize.imageUrl!} alt={prize.title} />
+          {prize.url && (
+            <a className="text-link" href={prize.url} target="_blank" rel="noopener noreferrer">
+              {tr('tour.prizeLink')} ↗
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -2576,7 +3016,17 @@ function Incidents({
             {(data.interventions ?? []).map((i) => (
               <li key={i.id}>
                 <b>{dots(where(i.match), tr('tour.interventionBy', { name: i.byName, role: tr(`tour.interventionRole.${i.role}`) }))}</b>
-                <span className="small">{dots(tr(`tour.intervention.${i.kind}`, { n: i.removedCount }), time(i.at, locale))}</span>
+                <span className="small">
+                  {dots(
+                    tr(`tour.intervention.${i.kind}`, {
+                      n: i.removedCount,
+                      game: i.game,
+                      name: (i.payload as { name?: string } | null)?.name ?? '?',
+                      winner: (i.payload as { winner?: string } | null)?.winner ?? '?',
+                    }),
+                    time(i.at, locale),
+                  )}
+                </span>
                 {i.note && <span className="small tour-incident-note">{i.note}</span>}
               </li>
             ))}

@@ -9,8 +9,8 @@ import type { MessageKey, Translate } from '../i18n';
 export const DAILY_PARAM = 'desafio';
 
 /**
- * Resultado para compartilhar: número do desafio, se resolveu e em quantas tentativas, a sequência e os últimos dias
- * (✅ resolvido, ⬛ não). Nada da mesa nem das jogadas, para não entregar a resposta.
+ * Resultado para compartilhar: número do desafio, se resolveu e em quantas tentativas (e se foi com a dica), a
+ * sequência e os últimos dias (✅ resolvido, ⬛ não). Nada da mesa nem das jogadas, para não entregar a resposta.
  */
 export function dailyShareText(
   t: Translate,
@@ -28,6 +28,7 @@ export function dailyShareText(
   const lines = [
     t('daily.share.title', { n: data.number }),
     result.solved ? t('daily.share.solved', { n: result.attempts }) : t('daily.share.failed', { n: result.attempts }),
+    ...(result.hinted ? [t('daily.share.hinted')] : []),
     ...(streak.current > 0 ? [t('daily.share.streak', { n: streak.current })] : []),
     `${days}${result.solved ? '✅' : '⬛'}`,
     `${origin}/?${DAILY_PARAM}`,
@@ -46,12 +47,13 @@ export function defenseLines(defense: DailyDefense | undefined): MessageKey[] {
   return [
     'daily.defense.block',
     'daily.defense.characters',
+    'daily.defense.highest',
     defense?.eventCounters ? 'daily.defense.events' : 'daily.defense.noEvents',
     defense?.triggers ? 'daily.defense.triggers' : 'daily.defense.noTriggers',
   ];
 }
 
-/** O enunciado livre no idioma da interface (sem ele, o pt-BR; sem nenhum, null). */
+/** Um texto do desafio (enunciado, dica, explicação) no idioma da interface: sem ele, o pt-BR; sem nenhum, null. */
 export function introFor(intro: Partial<Record<string, string>> | null | undefined, locale: string): string | null {
   return intro?.[locale]?.trim() || intro?.['pt-BR']?.trim() || null;
 }

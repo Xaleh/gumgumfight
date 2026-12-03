@@ -72,6 +72,12 @@ export interface CardArt {
    * quando a fonte oficial traz as artes novas da carta (a mesma arte chega com outro identificador).
    */
   spoiler?: string;
+  /**
+   * Identificadores antigos da mesma imagem: a cópia repetida que a importação tirou (a optcgapi grava
+   * "OP05-067_p1" e a lista oficial "OP05-067_P1", com o mesmo arquivo). Escolha gravada num deck com
+   * um deles continua valendo (ver `findArt`).
+   */
+  aliases?: string[];
 }
 
 export interface CardSpoiler {
@@ -232,8 +238,11 @@ export interface Condition {
   opponentCharacterKOThisTurn?: boolean;
   /** "If a card has been removed from your opponent's Life cards during this turn" */
   opponentLifeRemovedThisTurn?: boolean;
-  /** "If you have 5 {X} type Characters with different card names" */
-  distinctTyped?: { type: string; count: number };
+  /**
+   * "If you have 5 {X} type Characters with different card names"; `alsoType`: cada um precisa ter também
+   * esse tipo ("that each have both the {X} and {Y} types", EB06-001).
+   */
+  distinctTyped?: { type: string; alsoType?: string; count: number };
   /** haveNamed: "… Characters with 6000 base power" */
   haveNamedBasePower?: number;
   /** "If the chosen Character has a cost equal to the number of DON!! cards given to it" */
@@ -1298,6 +1307,13 @@ export type Pending =
       /** A ordem dos cliques importa (ex.: ordem das cartas no topo do deck). */
       ordered?: boolean;
       /**
+       * Com `ordered`: a escolha é só a ordem de todas as opções (as cartas que voltam para o fundo do deck numa
+       * busca, as do topo, a Vida). A interface mostra as opções na ordem em que vieram (a primeira, à esquerda,
+       * fica mais acima), deixa arrastá-las e manda todas, na ordem que ficou. Os cliques valem primeiro; as
+       * cartas não clicadas seguem na ordem mostrada.
+       */
+      arrange?: true;
+      /**
        * Todas as cartas olhadas, na ordem (ex.: topo do deck numa busca). As que não
        * estão em `options` aparecem desabilitadas, para o jogador saber o que vai para o fundo.
        */
@@ -1382,6 +1398,13 @@ export type Frame =
       memo?: string[];
       /** Alvos do último passo com alvo (para 'chosen'). */
       last?: string[];
+      /**
+       * Mesa com mais de dois jogadores: a carta que cada oponente revelou num passo repetido para cada um
+       * (`cards`, pelo lugar), e o `last` que o último deles deixou (`tail`: enquanto `last` é esse, valem estas).
+       */
+      lastOf?: { cards: Record<number, string[]>; tail: string[] };
+      /** Mesa com mais de dois jogadores: os jogadores da última linha "o efeito vale para …" deste efeito. */
+      hitNote?: string;
       /** Custo escolhido em "Choose a cost". */
       chosenCost?: number;
       /** Quantidade do acontecimento que disparou o efeito (ex.: cartas descartadas). */
@@ -1634,6 +1657,11 @@ export interface CancelInfo {
   /** O jogador pagou um custo nesta ação (ativou uma habilidade ou respondeu "Pagar e usar"). */
   paid?: true;
   /**
+   * A ação é o "Pagar e usar" de um efeito fora de uma ação cancelável (ex.: disparado no turno do
+   * oponente): a carta do efeito. Cancelar volta à pergunta, e só enquanto as escolhas são desse efeito.
+   */
+  source?: string;
+  /**
    * A ação já terminou (nada mais a escolher), mas ainda pode ser desfeita até a próxima ação do
    * jogador: só quando ele pagou um custo e nada escondido apareceu (clicou para pagar sem querer).
    */
@@ -1673,8 +1701,12 @@ export type Action =
   | { type: 'counter'; player: PlayerId; uid: string; target?: string }
   | { type: 'pass'; player: PlayerId }
   | { type: 'concede'; player: PlayerId }
-  /** O jogador ficou sem tempo (só o servidor das partidas online envia). */
-  | { type: 'timeout'; player: PlayerId; abandoned?: boolean }
+  /**
+   * O jogador ficou sem tempo (só o servidor das partidas online envia). `abandoned`: saiu da mesa e não
+   * voltou. `judge`: o nome do Judge (ou do organizador) que aplicou a derrota por decisão dele; com `match`,
+   * a derrota vale a partida inteira (a série de torneio), não só este jogo.
+   */
+  | { type: 'timeout'; player: PlayerId; abandoned?: boolean; judge?: string; match?: boolean }
   | { type: 'manual'; player: PlayerId; op: ManualOp }
   /**
    * Correção do Judge no modo manual de torneio (só o servidor envia, pela rota do Judge): `op` feita

@@ -43,18 +43,46 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
 }
 
 /**
+ * Fecha o aviso das cartas que o oponente revelou (a busca do bot, por exemplo): ele cobre a mesa até o "Entendi",
+ * e com ele aberto nenhum clique nem arrasto chega às cartas. Depende do deck do bot. Devolve se havia aviso.
+ */
+async function closeReveal(page: Page): Promise<boolean> {
+  const ok = page.locator('.reveal-backdrop').getByRole('button', { name: label('game.revealedOk'), exact: true });
+  if ((await ok.count()) === 0) return false;
+  await ok.click({ timeout: 2000 });
+  return true;
+}
+
+/**
+ * Responde ao que o jogo estiver perguntando, para a partida seguir: o botão de confirmar (não bloquear, não usar
+ * Counter, usar o efeito, a escolha já marcada); sem ele, a primeira opção de uma pergunta com opções (como pagar
+ * um custo); sem ela, marca a primeira carta que a pergunta destaca (o alvo obrigatório de um efeito), e o
+ * confirmar acende na volta seguinte. Devolve se havia o que responder.
+ */
+async function answer(page: Page): Promise<boolean> {
+  for (const selector of ['[data-hotkey~="confirm"]:not(:disabled)', '[data-hotkey~="option"]', '.game .card.hl-option']) {
+    const target = page.locator(selector).first();
+    if ((await target.count()) === 0) continue;
+    // `force`: o botão de decisão pulsa quando só resta concluir, e o clique não deve esperar ele parar.
+    await target.click({ timeout: 2000, force: true });
+    return true;
+  }
+  return false;
+}
+
+/**
  * Joga até o jogador ter, no próprio turno, uma carta da mão que dá para jogar: encerra o turno enquanto não
  * tem e responde ao que o jogo perguntar no meio (não bloquear, não usar Counter, confirmar) pelo botão de
  * confirmar que estiver na tela.
  */
 async function untilPlayable(page: Page): Promise<Locator> {
   const playable = page.locator('.hand.bottom .card.hl-playable');
-  const confirm = page.locator('[data-hotkey~="confirm"]:not(:disabled)');
   await expect(async () => {
+    if (await closeReveal(page)) throw new Error('fechou o aviso das cartas reveladas');
     if (await canEndTurn(page)) {
       if ((await playable.count()) > 0) return;
       await endTurn(page).click();
-    } else if ((await confirm.count()) > 0) await confirm.first().click({ timeout: 2000 });
+    } else await answer(page);
     throw new Error('ainda sem carta para jogar');
   }).toPass({ timeout: 90_000, intervals: [400] });
   return playable.first();
@@ -106,12 +134,20 @@ test.describe('a mesa com o mouse e o teclado', () => {
     await expect(inHand).toHaveCount(0);
     // O ataque: o Líder vira (fica "rested") assim que o ataque é declarado.
     await expect(async () => {
-      // A carta jogada pode perguntar algo antes (um [Ao Jogar], o alvo de um Evento): responde pelo botão de
-      // confirmar. Enquanto a pergunta está na tela o "Encerrar turno" não existe.
-      const confirm = page.locator('[data-hotkey~="confirm"]:not(:disabled)');
-      if (!(await canEndTurn(page)) && (await confirm.count()) > 0) await confirm.first().click({ timeout: 2000 });
-      await expect(endTurn(page)).toBeEnabled({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
+      // A carta jogada pode perguntar algo antes (um [Ao Jogar], como pagar um custo, o alvo de um Evento), e o
+      // bot ataca no turno dele: responde ao que for (`answer`). Enquanto a pergunta está na tela o "Encerrar
+      // turno" não existe. O aviso das cartas que o bot revelou no turno dele cobre a mesa: fecha antes de tudo.
+      if (await closeReveal(page)) throw new Error('fechou o aviso das cartas reveladas');
+      if (!(await canEndTurn(page))) {
+        await answer(page);
+        throw new Error('a vez ainda não está livre');
+      }
+      // No primeiro turno ninguém ataca: se a carta saiu nele (uma de custo 1 na mão inicial), o ataque fica para
+      // o turno seguinte. O Líder que pode atacar tem o contorno de pronto.
+      if ((await page.locator('.side.bottom .leader-zone .card.hl-ready').count()) > 0) return;
+      await endTurn(page).click();
+      throw new Error('o Líder ainda não pode atacar');
+    }).toPass({ timeout: 90_000, intervals: [400] });
     await expect(myLeader(page)).not.toHaveClass(/\brested\b/);
     await drag(page, await point(myLeader(page)), await point(theirLeader(page)));
     await expect(myLeader(page)).toHaveClass(/\brested\b/);
@@ -119,9 +155,9 @@ test.describe('a mesa com o mouse e o teclado', () => {
 
   test('atalhos de teclado: marcar DON!!, escolher o Líder, anexar, abrir o descarte e encerrar o turno', async ({ page }) => {
     await startBotMatch(page);
-    // Os atalhos vêm desligados: liga nas configurações do menu da partida.
+    // Os atalhos vêm ligados: o menu da partida mostra a opção marcada.
     await page.getByRole('button', { name: label('game.menuLabel'), exact: true }).click();
-    await page.getByLabel(label('settings.shortcuts'), { exact: true }).check();
+    await expect(page.getByLabel(label('settings.shortcuts'), { exact: true })).toBeChecked();
     await page.keyboard.press('Escape');
     await expect(page.getByLabel(label('settings.shortcuts'), { exact: true })).toBeHidden();
 
@@ -194,5 +230,69 @@ test.describe('a pergunta no meio de um ataque', () => {
     await expect(battle).toBeHidden();
     await page.getByRole('button', { name: label('game.backToQuestion'), exact: true }).click();
     await expect(battle).toBeVisible();
+  });
+
+  test('os balões de decisão arrastam para outro lugar, lembram a posição e voltam com "Voltar ao lugar" @iphone', async ({ page }) => {
+    await page.goto(`/?sandbox=${Buffer.from(JSON.stringify(spec)).toString('base64url')}`);
+    await page.getByRole('button', { name: label('sandbox.play'), exact: true }).click();
+    await drag(page, await point(myLeader(page)), await point(theirLeader(page)));
+    const peek = page.getByRole('button', { name: label('game.peek'), exact: true });
+    const backToQuestion = page.getByRole('button', { name: label('game.backToQuestion'), exact: true });
+    const top = async (balloon: Locator) => Math.round((await balloon.boundingBox())!.y);
+    const grip = (balloon: Locator) => balloon.getByRole('button', { name: label('game.balloonMove'), exact: true });
+    const pinned = (balloon: Locator) => balloon.getByText(label('game.balloonPinned'), { exact: true });
+    const reset = (balloon: Locator) => balloon.getByRole('button', { name: new RegExp(label('game.balloonReset')) });
+
+    // "Ver a mesa": a pergunta vira um balão por cima da mesa, e ele se arrasta pela alça.
+    await peek.click();
+    const pill = page.locator('.prompt-pill');
+    await expect(backToQuestion).toBeVisible();
+    await expect(pinned(pill)).toBeHidden();
+    // `point` espera o balão parar (ele entra com uma animação curta): só então a posição dele é a de origem.
+    const from = await point(grip(pill));
+    const pillHome = await top(pill);
+    await drag(page, from, { x: from.x, y: from.y + 200 });
+    await expect(pinned(pill)).toBeVisible();
+    const pillAway = await top(pill);
+    expect(pillAway - pillHome).toBeGreaterThan(150);
+    // O contorno do lugar de origem só aparece durante o arrasto.
+    await expect(page.locator('.move-spot')).toBeHidden();
+
+    // A posição fica guardada: o balão fechado e aberto de novo volta no lugar escolhido, e o botão dele responde ali.
+    await backToQuestion.click();
+    await peek.click();
+    await expect(pinned(pill)).toBeVisible();
+    // `poll`: o balão entra com uma animação curta.
+    await expect.poll(() => top(pill)).toBe(pillAway);
+    await reset(pill).click();
+    await expect(pinned(pill)).toBeHidden();
+    await expect.poll(() => top(pill)).toBe(pillHome);
+
+    // A decisão da defesa (o confronto e o botão, na faixa central) se arrasta pelo corpo.
+    await backToQuestion.click();
+    await page.getByRole('button', { name: label('game.dontUse'), exact: true }).click();
+    const decision = page.locator('.decision-group');
+    const decide = decision.locator('[data-hotkey~="confirm"]');
+    await expect(decide).toBeVisible();
+    const home = await top(decision);
+    const body = await point(decision.locator('.battle-info'));
+    await page.mouse.move(body.x, body.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(body.x, body.y - i * 10);
+    // No meio do arrasto, o lugar de origem fica marcado na mesa.
+    await expect(page.getByText(label('game.balloonSpot'), { exact: true })).toBeVisible();
+    await page.mouse.up();
+    await expect(pinned(decision)).toBeVisible();
+    expect(home - (await top(decision))).toBeGreaterThan(100);
+    await reset(decision).click();
+    await expect(pinned(decision)).toBeHidden();
+    await expect.poll(() => top(decision)).toBe(home);
+
+    // Fora do lugar o botão de decisão segue valendo: a etapa de Counter termina.
+    await drag(page, body, { x: body.x, y: body.y - 120 });
+    await expect(pinned(decision)).toBeVisible();
+    // `force`: o botão pulsa quando só resta concluir.
+    await decide.click({ force: true });
+    await expect(decide).toBeHidden();
   });
 });

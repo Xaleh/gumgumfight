@@ -1,5 +1,6 @@
-import { cardDef, cardImage, type GameState, HIDDEN_REF, MAX_CHARACTERS, type PlayerId } from '@gumgum/engine';
-import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from 'react';
+import { cardDef, cardImage, type GameState, HIDDEN_CARD, HIDDEN_REF, MAX_CHARACTERS, type PlayerId } from '@gumgum/engine';
+import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState, useContext } from 'react';
+import { CrewBadge, TableCrews } from './CrewBadge';
 import { useT } from '../i18n';
 import { CardBack, CardView, type Highlight, JollyRoger } from './CardView';
 
@@ -94,6 +95,15 @@ export function FieldCard({
   );
 }
 
+/**
+ * Fim da partida: a mesa vira de frente o que a visão traz e antes ficava escondido (as cartas da Vida e o
+ * topo do deck), para rever como a mesa terminou. Numa partida de torneio ainda não decidida o servidor manda
+ * essas cartas fechadas, e elas seguem viradas para baixo.
+ */
+export function shownAtEnd(state: GameState, uid: string | undefined): uid is string {
+  return state.phase === 'gameover' && uid !== undefined && !uid.startsWith(HIDDEN_REF) && state.cards[uid]?.cardId !== HIDDEN_CARD;
+}
+
 /** Pilha de Vida de um jogador (as viradas para cima mostram a carta). */
 export function LifeZone({ state, player, h }: { state: GameState; player: PlayerId; h: Pick<BoardHandlers, 'onCard' | 'onHover'> }) {
   const t = useT();
@@ -104,7 +114,7 @@ export function LifeZone({ state, player, h }: { state: GameState; player: Playe
       <div className="life-stack" key={ps.life.length} data-anchor={`life-${player}`} style={vars({ '--n': ps.life.length })}>
         {ps.life.map((uid, i) => {
           // Vida virada para cima é pública (3-10-2-1): mostra a carta.
-          if (!ps.lifeFaceUp?.includes(uid)) return <div key={uid} className="life-card" style={vars({ '--i': i })} />;
+          if (!ps.lifeFaceUp?.includes(uid) && !shownAtEnd(state, uid)) return <div key={uid} className="life-card" style={vars({ '--i': i })} />;
           const def = cardDef(state, uid);
           const image = cardImage(state, uid);
           return (
@@ -254,12 +264,14 @@ export function DonRow({
   );
 }
 
-export function DeckPile({ state, player }: { state: GameState; player: PlayerId }) {
+export function DeckPile({ state, player, h }: { state: GameState; player: PlayerId; h: Pick<BoardHandlers, 'onCard' | 'onHover'> }) {
   const t = useT();
   const ps = state.players[player];
+  // No fim da partida, a próxima carta que o jogador compraria fica de frente (quando a visão a traz).
+  const top = ps.deck[0];
   return (
     <div className="pile" title={t('board.deckTitle', { n: ps.deck.length })} data-anchor={`deck-${player}`}>
-      <CardBack />
+      {shownAtEnd(state, top) ? <CardView state={state} uid={top} onClick={() => h.onCard(top)} onHover={h.onHover} /> : <CardBack />}
       <span className="pile-count">{ps.deck.length}</span>
     </div>
   );
@@ -309,7 +321,7 @@ function PlayerSide({ state, player, position, tools, lifeAside, ...h }: SidePro
     </>,
   );
 
-  const deckPile = <DeckPile state={state} player={player} />;
+  const deckPile = <DeckPile state={state} player={player} h={h} />;
   const trashPile = <TrashPile state={state} player={player} h={h} />;
   // Mesa de quem transmite (`lifeAside`): só o descarte fica ao lado do Líder; o deck vai para a ponta, grande.
   const piles = (
@@ -556,6 +568,7 @@ export function MiniHand({
   open,
   canOpen,
   onToggle,
+  anchor = true,
 }: {
   state: GameState;
   player: PlayerId;
@@ -565,6 +578,8 @@ export function MiniHand({
   /** Dá para abrir (o servidor manda as mãos, ou dá para pedir). */
   canOpen: boolean;
   onToggle: () => void;
+  /** É para cá que as cartas voam nas animações (falso quando o leque de quem assiste está na tela: ver `WatchHand`). */
+  anchor?: boolean;
 }) {
   const t = useT();
   const ps = state.players[player];
@@ -572,7 +587,7 @@ export function MiniHand({
   const stack = Math.min(n, 7);
   const title = !canOpen ? t('watch.noHandsHint') : open ? t('board.hideHand') : t('board.showHandOf', { name: ps.name });
   return (
-    <div className={['mini-hand', position, open ? 'open' : '', canOpen ? '' : 'locked'].join(' ')} data-anchor={`hand-${player}`}>
+    <div className={['mini-hand', position, open ? 'open' : '', canOpen ? '' : 'locked'].join(' ')} data-anchor={anchor ? `hand-${player}` : undefined}>
       <button type="button" className="mini-hand-btn" onClick={onToggle} disabled={!canOpen} aria-expanded={open} aria-label={title} title={title}>
         <span className="mini-stack" style={vars({ '--n': Math.max(stack, 1) })}>
           {Array.from({ length: stack }, (_, i) => (
@@ -643,6 +658,81 @@ export function HandFan({
   );
 }
 
+/**
+ * Mão de um jogador para quem assiste (visão do Streamer): o leque fica sempre na tela, com as cartas de
+ * verso, no mesmo lugar em que ele abre para quem transmite (as bordas da tela na mesa lateral; em cima e
+ * embaixo na mesa em pé, só com a ponta à vista). Dá para ver quantas cartas cada um tem, nunca quais.
+ * Quem pode ver as mãos (`onToggle`) vira as cartas para a frente com um clique (`open`); `faces`: as
+ * frentes estão montadas (aberta ou virando de volta). `still`: sem a virada animada (opção "Animações").
+ */
+export function WatchHand({
+  state,
+  player,
+  position,
+  open,
+  faces,
+  onToggle,
+  still,
+  ...h
+}: Pick<BoardHandlers, 'highlight' | 'onCard' | 'onCardDouble' | 'onHover'> & {
+  state: GameState;
+  player: PlayerId;
+  position: 'top' | 'bottom' | 'left' | 'right';
+  open: boolean;
+  faces: boolean;
+  /** Abre o leque (só para quem pode ver as mãos). */
+  onToggle?: () => void;
+  still?: boolean;
+}) {
+  const t = useT();
+  const ps = state.players[player];
+  const hand = ps.hand;
+  const n = hand.length;
+  const canOpen = Boolean(onToggle) && !open;
+  return (
+    <div
+      className={['hand-fan', 'watch', position, open ? 'revealed' : '', canOpen ? 'can-open' : '', still ? 'still' : ''].join(' ')}
+      role="group"
+      aria-label={`${ps.name}: ${t('board.handCount', { n })}`}
+    >
+      <div className="fan-hand" style={vars({ '--n': Math.max(n, 1) })} data-anchor={`hand-${player}`}>
+        {hand.map((uid, i) => {
+          const offset = i - (n - 1) / 2;
+          // A posição é a chave: a carta que chega com a frente (as mãos liberadas) é a mesma que estava de verso, e vira.
+          return (
+            <div
+              key={i}
+              className="hand-card"
+              style={vars({ '--o': offset, '--a': Math.abs(offset), '--z': i, '--i': i })}
+              onClick={canOpen ? onToggle : undefined}
+              title={canOpen ? t('board.showHandOf', { name: ps.name }) : undefined}
+            >
+              <div className="fan-flip">
+                <div className="fan-face back">
+                  <CardBack />
+                </div>
+                {faces && !uid.startsWith(HIDDEN_REF) && (
+                  <div className="fan-face front">
+                    <CardView
+                      state={state}
+                      uid={uid}
+                      highlight={h.highlight(uid)}
+                      onClick={() => h.onCard(uid)}
+                      onDoubleClick={() => h.onCardDouble(uid)}
+                      onHover={h.onHover}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        {n === 0 && open && <span className="hand-fan-empty">{t('board.handEmpty')}</span>}
+      </div>
+    </div>
+  );
+}
+
 /** Faixa do jogador: nome, Líder, Vida e mão. */
 export function PlayerBanner({
   state,
@@ -663,6 +753,7 @@ export function PlayerBanner({
   const ps = state.players[player];
   const max = Math.max(cardDef(state, ps.leader.uid).life ?? 0, ps.life.length);
   const isActive = state.activePlayer === player && state.phase === 'main';
+  const crew = useContext(TableCrews)?.[player];
   return (
     <div className={['banner', align, isActive ? 'active' : '', isActive && pulse ? 'pulse' : ''].join(' ')}>
       <div className="banner-life" title={t('board.lifeTitle', { n: ps.life.length })} aria-label={t('board.lifeTitle', { n: ps.life.length })}>
@@ -673,6 +764,7 @@ export function PlayerBanner({
         ))}
       </div>
       <div className="banner-name">
+        <CrewBadge crew={crew} />
         {ps.name}
         {ps.isBot && <span className="tag">{t('board.bot')}</span>}
         <small>{t('board.handCount', { n: ps.hand.length })}</small>
@@ -706,10 +798,11 @@ interface BoardProps extends BoardHandlers {
   /** Conteúdo a mais na faixa de cada jogador (partidas online). */
   bannerExtra?: (player: PlayerId) => ReactNode;
   /**
-   * Visão do Streamer: as mãos ficam minimizadas (pilha de versos com a conta) e abrem num leque
-   * grande só quando clicadas (`open` = de quem são os leques abertos; as duas podem ficar abertas).
+   * Visão do Streamer: as mãos ficam nos leques de verso das bordas (`WatchHand`, por cima da mesa). Quem
+   * pode ver as mãos tem aqui o botão que vira as cartas (`open` = de quem são os leques abertos; as duas
+   * podem ficar abertas); para os outros (`canOpen` falso para aquele jogador) a faixa fica sem nada.
    */
-  miniHands?: { open: readonly PlayerId[]; canOpen: boolean; onToggle: (player: PlayerId) => void };
+  miniHands?: { open: readonly PlayerId[]; canOpen: (player: PlayerId) => boolean; onToggle: (player: PlayerId) => void };
   /** Visão do Streamer: a Vida grande na lateral do campo (ver `PlayerSide`). */
   lifeAside?: boolean;
 }
@@ -737,14 +830,15 @@ export function Board({
   const t = useT();
   const top = (bottom === 0 ? 1 : 0) as PlayerId;
   const miniHand = (player: PlayerId, position: 'top' | 'bottom') =>
-    miniHands && (
+    miniHands?.canOpen(player) && (
       <MiniHand
         state={state}
         player={player}
         position={position}
         open={miniHands.open.includes(player)}
-        canOpen={miniHands.canOpen}
+        canOpen
         onToggle={() => miniHands.onToggle(player)}
+        anchor={false}
       />
     );
   return (
