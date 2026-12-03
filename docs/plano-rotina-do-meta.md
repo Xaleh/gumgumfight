@@ -150,7 +150,7 @@ rascunho, os pontos, as respostas e as observações.
 O guia do Xebec, que esperava a revisão, é o primeiro rascunho: foi de `op17-xebec.md` para `drafts/`, com os seis
 pontos a conferir que estavam no fim do texto.
 
-## 5. Fase 3: a sessão agendada (em andamento)
+## 5. Fase 3: a sessão agendada (ligada; falta conferir a primeira execução)
 
 O que já está no repositório:
 
@@ -171,17 +171,22 @@ O que já está no repositório:
   lista de cartas baixada do site (`GET /api/cards`), para rodar sem o banco. Cerca de 9 segundos por partida a
   100 ms por decisão.
 
-O que falta, e depende do servidor com as fases 1 e 2 no ar:
+Ligada em 03/12/2026:
 
-- A senha do pacote no servidor (`META_PACK_TOKEN` no `deploy.env`) e no ambiente da sessão (o proxy a coloca no
-  header `X-Meta-Pack-Token` dos pedidos ao site).
-- A **tarefa agendada**: todo dia, 02h de Brasília, uma sessão nova com este repositório e o pedido "siga
-  `docs/rotina-do-meta-sessao.md`".
-- Conferir a primeira execução de ponta a ponta e medir quanto ela consome.
+- A senha do pacote está no servidor (`META_PACK_TOKEN` no `deploy.env`) e no ambiente da sessão (o proxy a coloca
+  no header `X-Meta-Pack-Token` dos pedidos ao site). As duas têm que ser iguais; ao trocar uma, troque a outra.
+- A **tarefa agendada** "Rotina do meta (GumGum Fight)": todo dia, 02h de Brasília, uma sessão nova com este
+  repositório e o pedido de seguir `docs/rotina-do-meta-sessao.md`. Ela roda sem conectores (usa só o `gh` e o
+  site). Para pausar ou mudar o horário: a lista de tarefas agendadas do Claude Code.
+
+O que falta: conferir a primeira execução de ponta a ponta (com um pacote de verdade) e medir quanto ela consome.
 
 O merge continua com o dono do projeto: a sessão só abre o PR.
 
-## 6. Fase 4: a seção "Sala do Tempo" (a fazer)
+## 6. Fase 4: a seção "Sala do Tempo" (fase 1 pronta)
+
+> O plano da seção, com as fases e o que já existe, está em
+> [`plano-secao-sala-do-tempo.md`](plano-secao-sala-do-tempo.md). A lista abaixo é o pedido original.
 
 O menu "Bot do Time" vira **"Sala do Tempo"**, a casa do treino do Time:
 

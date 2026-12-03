@@ -316,7 +316,7 @@ describe('perfis (player, streamer, admin)', () => {
     expect((await search('nami')).map((u) => u.nickname)).toEqual([null]);
   });
 
-  it('Time do bot: marca à parte do perfil e do plano, só o admin muda', async () => {
+  it('Time: marca à parte do perfil e do plano, só o Dev dá e tira', async () => {
     const { app: a } = setup(CLIENT_ID, ['nami@example.com']);
     const admin = await login(a, {});
     const zoro = await login(a, { sub: '2002', email: 'zoro@example.com', name: 'Zoro' });
@@ -324,6 +324,10 @@ describe('perfis (player, streamer, admin)', () => {
     expect(zoro.res.json().user.team).toBe(false);
     const put = (id: string, team: unknown, headers = admin.cookie) => a.inject({ method: 'PUT', url: `/api/admin/users/${id}/team`, headers, payload: { team } });
     expect((await put(zoroId, true, zoro.cookie)).statusCode).toBe(403);
+    // Admin não basta: a marca é do Dev.
+    expect((await put(zoroId, true)).json()).toMatchObject({ errorCode: 'devOnly' });
+    expect((await a.inject({ url: '/api/auth/me', headers: zoro.cookie })).json().user.team).toBe(false);
+    await a.inject({ method: 'PUT', url: `/api/admin/users/${admin.res.json().user.id}/role`, headers: admin.cookie, payload: { role: 'dev' } });
     expect((await put(zoroId, 'sim')).statusCode).toBe(400);
     expect((await put('u-nope', true)).statusCode).toBe(404);
     expect((await put(zoroId, true)).json()).toMatchObject({ id: zoroId, role: 'player', team: true });

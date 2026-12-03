@@ -1357,7 +1357,8 @@ não conta para nenhum relógio. Salas que não puderem ser refeitas (motor mudo
   apagado se a conta já tinha um).
 - **Privacidade**: o nome da conta Google nunca aparece para outros; o nome público é o de `players.name`.
 - **Time** (`users.team`): marca à parte do perfil e do plano (a sincronização da Apoia.se não a toca): joga contra o Bot do
-  Time, vê a tela "Bot do Time" e envia correções (`isTeam`; admins também, para testar).
+  Time, entra na seção "Sala do Tempo" e envia correções (`isTeam`: a marca ou o perfil Dev; admin sem a marca não).
+  Só o Dev dá ou tira a marca.
 - **Plano de apoio** (`users.supporter_tier`, `supporter_until`, `supporter_source`, `supporter_public`): Grumete,
   Capitão ou Almirante (`apps/server/src/support/tiers.ts`). Vem da Apoia.se (`support/apoiase.ts`): o
   servidor consulta `GET https://api.apoia.se/backers/charges/<e-mail>` no login, em `POST /api/support/apoiase/sync`
@@ -2196,7 +2197,32 @@ classificação, do lobby, dos nomes e do kit, enquanto `listPlayers` segue só 
 - Detalhe enxuto: só as mesas com humano em cada rodada (`tables`/`virtualTables` na rodada), classificação com os 32
   primeiros + humanos + oponentes + vizinhos (`standingsTotal`), refs das mesas e da classificação com `virtual` e o
   Líder, e o bloco `chamber` (preset, distribuição com deck e contagem por Líder, "outros", `botRooms`, `presetMissing`).
-  `listFinished`/`listOpen` ignoram a sala (fora do meta); a lista só a mostra ao Time (`canChamber`).
+  `listFinished`/`listOpen` ignoram a sala (fora do meta). `GET /api/tournaments` nunca traz as salas;
+  `GET /api/tournaments?chamber=1` traz só elas, e só para o Time (com `canChamber`).
+
+### Seção "Sala do Tempo" (`components/TimeRoom.tsx`)
+
+A casa do treino do Time ([`docs/plano-secao-sala-do-tempo.md`](plano-secao-sala-do-tempo.md)), na tela `team`
+(`/?tela=time`; o App só a desenha com `isTeam`). Um saguão com as portas, cada uma uma área do mesmo componente
+(`TimeRoomArea`):
+
+- **Treino** (`Train`): o deck do jogador (`DeckPicker`), o adversário entre os decks do meta (`DeckSummary.meta`) ou o
+  sorteio entre os que valem nas regras, as regras (`trainMode`: Standard com as lançadas, com a próxima coleção ou
+  Livre) e quem começa. Com `botRooms` e conta, abre a sala do servidor (`api.online.botRoom(…, 'team')`; 503 = roda
+  no navegador); sem isso, `buildSetup` com `botLevel: 'team'`, o perfil do deck (`api.bot.profile`) e o palpite de mão.
+- **Torneio simulado**: `api.tournaments.chambers()` e o `ChamberForm`; a página da sala é a de torneio de sempre, que
+  volta para a seção (`Tournaments onChamberBack`).
+- **Guias** (`TimeRoomGuide.tsx`): `api.bot.profile(id)` (guia, perfil e `leaders`) + `api.deck(id)`. O guia visual
+  monta o cabeçalho, o resumo do perfil (mão inicial e plano por DON!!), a lista com `guideNumbers` (curva de custo e
+  Counter por tipo), os confrontos e os capítulos (`splitGuide`: um por `##`). O texto passa por `Markdown.tsx`
+  (`parseBlocks`: títulos, parágrafos, listas com um nível, citações, tabelas; negrito, itálico, código e links
+  http/https), que monta elementos do React e nunca HTML cru.
+- **Relatórios** (`BotReports`) e **Oficina** (`MetaRoutine` + `MetaDecksPanel`, só com `dev`), que saíram da antiga
+  tela "Bot do Time" e da aba da Administração.
+
+O App guarda a volta: `{ name: 'team', area }` reabre a seção na área de onde o jogo, o replay ou a sala saiu, e
+`online.team` marca a sala de treino aberta por ela. O visual (`.timeroom` em `styles.css`) define as cores da sala
+por tema e liga cada movimento à opção "Animações" (`anim-full`/`anim-soft`/`anim-off` na raiz da seção).
 
 ---
 
@@ -2557,15 +2583,15 @@ Quem chama, na coluna da direita:
 | GET | `/api/admin/users?q=` | Contas e perfis | Admin |
 | PUT | `/api/admin/users/:id/role` | Muda o perfil (`{ role }`; a si mesmo, só para `dev`) | Admin |
 | PUT | `/api/admin/users/:id/supporter` | Plano de apoio dado à mão (`{ tier, until }`) | Admin |
-| PUT | `/api/admin/users/:id/team` | Entra no (ou sai do) Time do bot (`{ team }`) | Admin |
-| GET | `/api/bot/profiles` · `/api/bot/profiles/:id` | Decks do meta (estado do guia e do perfil); um deck com o perfil e o guia (`?leader=`: num deck de jogador, o do deck do meta de mesmo Líder) | Time |
-| PUT | `/api/bot/profiles/:id` | Salva o guia e/ou o perfil (conferido) no banco (`{ guide?, profile? }`; null volta ao arquivo) | Admin |
+| PUT | `/api/admin/users/:id/team` | Entra no (ou sai do) Time do bot (`{ team }`); 403 `devOnly` | Dev |
+| GET | `/api/bot/profiles` · `/api/bot/profiles/:id` | Decks do meta (estado do guia e do perfil); um deck com o perfil, o guia e `leaders` (nome, cores e imagem dos Líderes dos confrontos do perfil, para o guia visual) (`?leader=`: num deck de jogador, o do deck do meta de mesmo Líder) | Time |
+| PUT | `/api/bot/profiles/:id` | Salva o guia e/ou o perfil (conferido) no banco (`{ guide?, profile? }`; null volta ao arquivo) | Dev |
 | GET | `/api/bot/agent` | O agente fora da partida está ligado | Time |
 | GET | `/api/bot/hand-guess?leader=` | O deck provável do Líder (`{ guess: DeckGuess \| null }`: as cópias esperadas e o Counter, o Evento [Counter] e o [Rush] de cada carta), sem as partidas de quem pede; o bot do navegador deduz a mão do oponente por ele | Público |
-| POST | `/api/bot/profiles/:id/generate` · `/api/bot/matches/:id/review` | Agente: guia → rascunho do perfil; partida do bot x guia → discrepâncias | Admin |
+| POST | `/api/bot/profiles/:id/generate` · `/api/bot/matches/:id/review` | Agente: guia → rascunho do perfil; partida do bot x guia → discrepâncias | Dev |
 | POST | `/api/bot/feedback` | Marcações de jogadas (`marks[]`: posição, passo, esperado, comentário; a visão do bot é refeita do replay), a nota (1–5) e o relatório (`report`, markdown) de uma partida contra o bot; devolve `reportId` | Time |
 | GET | `/api/bot/reports?used=0\|1` | Relatórios das partidas | Time |
-| PUT | `/api/bot/reports/:id` | Marca como usado (`{ used }`) | Admin |
+| PUT | `/api/bot/reports/:id` | Marca como usado (`{ used }`) | Dev |
 | GET | `/api/bot/reports/package?ids=` | Pacote para o Claude (`{ filename, content }`): os relatórios, o guia e o perfil de cada deck do bot e os replays (até 20) | Time |
 | GET | `/api/meta-pack` | Pacotes do meta guardados (`packs[]`: id, data, origem, Líderes), `running` (há uma geração em andamento), `enabled` e `schedule` (a agenda) e `token` (há senha configurada) | Dev ou senha do pacote |
 | GET | `/api/meta-pack/:id` | Um pacote inteiro (`MetaPack`); `latest` = o mais novo; 404 `packNotFound` | Dev ou senha do pacote |
@@ -2573,7 +2599,7 @@ Quem chama, na coluna da direita:
 | GET | `/api/meta-guides?status=draft\|reviewed` | Rascunhos de guia (`guides[]`: id, Líder, rodada, estado, os pontos a conferir, as respostas e observações do Dev e o texto do rascunho) | Dev ou senha do pacote |
 | PUT | `/api/meta-guides/:id` | Grava as respostas (`answers`: por id do ponto; vazia apaga), as observações (`notes`) e/ou a marca de revisado (`reviewed`); 404 `guideNotFound`, 400 `invalidReview` | Dev |
 | GET | `/api/bot/feedback?status=` · `/summary` · `/:id` | Caixa de correções; resumo por deck do bot; uma correção com a posição | Time |
-| PUT | `/api/bot/feedback/:id` | Estado e resposta (`{ status, note }`) | Admin |
+| PUT | `/api/bot/feedback/:id` | Estado e resposta (`{ status, note }`) | Dev |
 | GET | `/api/admin/tutorial?days=` | Funil anônimo das lições do tutorial | Admin |
 | POST | `/api/monitor/errors` | Relato de erro do navegador (`{kind: window\|promise\|render\|test, message, stack?, url?, release?}`, até 16 KB; 20 por IP a cada 10 min, 429 acima) → 204 | Pública |
 | GET | `/api/admin/monitor?resolved=1` | Painel do monitoramento: versão, tempo no ar, memória, erros (abertos; com `resolved=1`, todos) e os canais SSE (abertos agora, desde que subiu e as últimas 48 h) | Admin |

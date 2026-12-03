@@ -37,3 +37,18 @@ export async function expectGameOver(page: Page, timeout?: number) {
   await expect(page.getByText(new RegExp(`^(${label('result.victory')}|${label('result.defeat')})$`))).toBeVisible();
   await expect(page.getByRole('button', { name: label('result.exit'), exact: true })).toBeVisible();
 }
+
+/** Menu → seção "Sala do Tempo" (só o Time e o Dev têm a entrada): no celular, pela gaveta ☰; no desktop, pelo menu da conta. */
+export async function openTimeRoom(page: Page, isMobile: boolean) {
+  await openHome(page);
+  if (isMobile) await page.getByRole('button', { name: label('topbar.openMenu'), exact: true }).click();
+  else await page.locator('.account-btn').click();
+  await page.getByRole('button', { name: label('menu.navTeamBot'), exact: true }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: label('timeroom.title'), exact: true })).toBeVisible();
+}
+
+/** Abre uma porta do saguão da "Sala do Tempo" (`train`, `events`, `guides`, `reports` ou `workshop`). */
+export async function openTimeRoomDoor(page: Page, door: 'train' | 'events' | 'guides' | 'reports' | 'workshop') {
+  await page.locator(`.tr-door[data-door="${door}"]`).click();
+  await expect(page.locator('.tr-panel').first()).toBeVisible();
+}

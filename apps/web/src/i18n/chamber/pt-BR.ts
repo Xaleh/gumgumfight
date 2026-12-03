@@ -2,12 +2,11 @@
 // jogadores virtuais sorteados pela distribuição de Líderes de um evento real (docs/plano-sala-do-tempo.md).
 
 const chamberPtBR = {
-  'chamber.title': 'Sala do Tempo',
-  'chamber.open': '⏳ Sala do Tempo',
-  'chamber.badge': 'Sala do Tempo',
+  'chamber.title': 'Torneio simulado',
+  'chamber.badge': 'Torneio simulado',
   'chamber.intro':
     'Treino do Time num torneio simulado: as vagas que o Time não ocupar são preenchidas por jogadores virtuais, sorteados pela distribuição de Líderes do evento. Humano contra humano joga na sala de sempre; humano contra virtual joga contra o Bot do Time com o deck do Líder sorteado; mesa só de virtuais é decidida no sorteio. Quem abre a sala gera e inicia cada rodada, no ritmo do grupo.',
-  'chamber.newTitle': 'Nova Sala do Tempo',
+  'chamber.newTitle': 'Novo torneio simulado',
   'chamber.event': 'Evento',
   'chamber.eventHelp': 'Os eventos vêm de data/chamber/*.json no servidor: distribuição dos Líderes, tamanho e rodadas sugeridas.',
   'chamber.noPresets': 'Nenhum evento cadastrado no servidor (pasta data/chamber).',
@@ -35,7 +34,7 @@ const chamberPtBR = {
   'chamber.standingsNote': 'Classificação de {total} jogadores: os 32 primeiros, o Time, seus oponentes e vizinhos.',
   'chamber.colLeader': 'Líder',
   'chamber.startHint': 'Ao começar, {n|# vaga é preenchida|# vagas são preenchidas} por virtuais sorteados pela distribuição do evento.',
-  'chamber.confirmStart': 'Começar a Sala do Tempo com {humans|# do Time|# do Time} e {virtuals|# virtual|# virtuais}?',
+  'chamber.confirmStart': 'Começar o torneio simulado com {humans|# do Time|# do Time} e {virtuals|# virtual|# virtuais}?',
   'chamber.presetMissing': 'O evento desta sala não está mais no servidor (data/chamber): ela não pode começar.',
   'chamber.teamOnlyRegister': 'Só quem faz parte do Time entra na Sala do Tempo.',
   'chamber.opponentRecord': '{wins}-{losses} no evento',
@@ -44,7 +43,7 @@ const chamberPtBR = {
   'errors.chamberNeedsBotRooms': 'A Sala do Tempo precisa do treino contra o bot do servidor, que está desligado.',
   'errors.chamberPresetNotFound': 'Evento não encontrado.',
   'errors.invalidChamberPlayers': 'Jogadores do evento: de {min} a {max}.',
-  'errors.chamberNoEdit': 'A Sala do Tempo segue o evento escolhido: apague-a e abra outra para mudar as regras.',
+  'errors.chamberNoEdit': 'O torneio simulado segue o evento escolhido: apague a sala e abra outra para mudar as regras.',
   'errors.chamberNoDecks': 'Nenhum deck pronto vale neste formato: não há como sortear os virtuais.',
 } as const;
 

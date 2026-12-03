@@ -3,12 +3,11 @@
 import type chamberPtBR from './pt-BR';
 
 const chamber: Record<keyof typeof chamberPtBR, string> = {
-  'chamber.title': 'Time Chamber',
-  'chamber.open': '⏳ Time Chamber',
-  'chamber.badge': 'Time Chamber',
+  'chamber.title': 'Simulated tournament',
+  'chamber.badge': 'Simulated tournament',
   'chamber.intro':
     "Team practice in a simulated tournament: the seats the Team doesn't fill are taken by virtual players drawn from the event's leader distribution. Human vs human plays in the usual room; human vs virtual plays the Team Bot with the drawn leader's deck; virtual-only tables are decided by the draw. Whoever opens the chamber generates and starts each round, at the group's pace.",
-  'chamber.newTitle': 'New Time Chamber',
+  'chamber.newTitle': 'New simulated tournament',
   'chamber.event': 'Event',
   'chamber.eventHelp': 'Events come from data/chamber/*.json on the server: leader distribution, size and suggested rounds.',
   'chamber.noPresets': 'No event registered on the server (data/chamber folder).',
@@ -36,7 +35,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'chamber.standingsNote': 'Standings of {total} players: top 32, the Team, their opponents and neighbours.',
   'chamber.colLeader': 'Leader',
   'chamber.startHint': 'On start, {n|# seat is filled|# seats are filled} by virtuals drawn from the event distribution.',
-  'chamber.confirmStart': 'Start the Time Chamber with {humans|# from the Team|# from the Team} and {virtuals|# virtual|# virtuals}?',
+  'chamber.confirmStart': 'Start the simulated tournament with {humans|# from the Team|# from the Team} and {virtuals|# virtual|# virtuals}?',
   'chamber.presetMissing': "This chamber's event is no longer on the server (data/chamber): it cannot start.",
   'chamber.teamOnlyRegister': 'Only Team members can enter the Time Chamber.',
   'chamber.opponentRecord': '{wins}-{losses} in the event',
@@ -45,7 +44,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'errors.chamberNeedsBotRooms': 'The Time Chamber needs server bot training, which is off.',
   'errors.chamberPresetNotFound': 'Event not found.',
   'errors.invalidChamberPlayers': 'Event players: from {min} to {max}.',
-  'errors.chamberNoEdit': 'The Time Chamber follows the chosen event: delete it and open another to change the rules.',
+  'errors.chamberNoEdit': 'The simulated tournament follows the chosen event: delete the room and open another to change the rules.',
   'errors.chamberNoDecks': 'No built-in deck is valid in this format: the virtuals cannot be drawn.',
 };
 

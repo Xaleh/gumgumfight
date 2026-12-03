@@ -1,5 +1,6 @@
 // Textos do Bot do Time (português do Brasil, referência das chaves): o perfil Time, o nível Time do
-// bot, os decks do meta, a marcação de jogadas, o painel do treinador e a aba "Bot do Time" da Administração.
+// bot, os decks do meta, a marcação de jogadas, o painel do treinador e os painéis (decks, relatórios, rotina) que
+// moram na seção "Sala do Tempo" (os textos da própria seção estão em i18n/timeroom).
 
 const teamPtBR = {
   // ---- perfil Time (conta e Administração) ----
@@ -16,7 +17,6 @@ const teamPtBR = {
   'decks.empty.meta': 'Nenhum deck do meta.',
   'decks.tab.meta': 'Decks do meta',
   'menu.botTeam': 'Time',
-  'menu.botTeamTitle': 'Bot do Time: joga os decks do meta com o conhecimento do deck. Exclusivo de quem faz parte do Time.',
   'menu.botTeamServer': 'O Bot do Time joga no servidor; a partida aparece em "Assistir".',
   'errors.invalidBotLevel': 'Nível do bot inválido.',
   // ---- nota do bot no fim da partida ----
@@ -59,9 +59,7 @@ const teamPtBR = {
   'coach.term.nextTurn': 'jogada do próximo turno na mão',
   'coach.term.win': 'partida decidida',
   // ---- tela "Bot do Time": decks do meta e caixa de correções ----
-  'menu.navTeamBot': 'Bot do Time',
-  'admin.tabTeam': 'Bot do Time',
-  'teambot.title': 'Bot do Time',
+  'menu.navTeamBot': 'Sala do Tempo',
   'teambot.decks': 'Decks do meta',
   'teambot.decksHelp': 'Os decks de data/decks/meta: a lista, o guia (markdown) e o perfil que o bot lê. Deck sem perfil joga com os pesos do difícil.',
   'teambot.noDecks': 'Nenhum deck do meta ainda.',

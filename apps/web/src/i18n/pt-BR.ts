@@ -7,6 +7,7 @@ import recapPtBR from './recap/pt-BR';
 import decksPtBR from './decks/pt-BR';
 import teamPtBR from './team/pt-BR';
 import chamberPtBR from './chamber/pt-BR';
+import timeroomPtBR from './timeroom/pt-BR';
 import ticketsPtBR from './tickets/pt-BR';
 import tourformPtBR from './tourform/pt-BR';
 import touropsPtBR from './tourops/pt-BR';
@@ -3226,6 +3227,8 @@ const ptBR = {
   ...teamPtBR,
   // ==== Sala do Tempo: torneio simulado do Time com jogadores virtuais (i18n/chamber) ====
   ...chamberPtBR,
+  // ==== Seção "Sala do Tempo": saguão, treino, guias e Oficina (i18n/timeroom) ====
+  ...timeroomPtBR,
   // ==== Ingressos dos torneios: loja Shopify do organizador, resgate e convidados (i18n/tickets) ====
   ...ticketsPtBR,
   // ==== Formulário de criação e edição de torneio: seções (i18n/tourform) ====

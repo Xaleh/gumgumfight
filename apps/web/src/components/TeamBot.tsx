@@ -1,5 +1,6 @@
-// "Bot do Time" (docs/plano-bot-time.md, tela 3.4): os decks do meta com o guia (à esquerda) e o perfil (à direita), e
-// os relatórios das partidas (as jogadas que o Time marcou como erradas), com o pacote para o Claude.
+// Os painéis do Bot do Time que moram na seção "Sala do Tempo" (docs/plano-secao-sala-do-tempo.md): os decks do meta
+// com o guia e o perfil (a Oficina, do Dev) e os relatórios das partidas (as jogadas que o Time marcou como erradas),
+// com o pacote para o Claude.
 
 import { useEffect, useState } from 'react';
 import { api, type BotReportItem, type FeedbackDeckSummary, type MetaDeckInfo } from '../api';
@@ -9,32 +10,11 @@ import { fmtDateTime, fmtNumber } from '../i18n/format';
 import { saveFile } from '../recap/export';
 import { copyText } from './CoachPanel';
 import { openReplay } from './Reports';
-import { PageMenu } from './AppShell';
-import { MetaRoutine } from './MetaRoutine';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Tela inteira (menu "Bot do Time", para quem é do Time). */
-export function TeamBot({ onExit, onReplay, admin, dev = false }: { onExit: () => void; onReplay: (setup: GameSetup) => void; admin: boolean; dev?: boolean }) {
-  const t = useT();
-  return (
-    <div className="coverage admin teambot">
-      <header className="builder-header">
-        <button className="btn small" onClick={onExit}>
-          {t('admin.menu')}
-        </button>
-        <h2>{t('teambot.title')}</h2>
-        <PageMenu />
-      </header>
-      <div className="coverage-body">
-        <TeamBotPanel onReplay={onReplay} admin={admin} dev={dev} />
-      </div>
-    </div>
-  );
-}
-
-/** O conteúdo (também a aba "Bot do Time" da Administração). */
-export function TeamBotPanel({ onReplay, admin, dev = false }: { onReplay: (setup: GameSetup) => void; admin: boolean; dev?: boolean }) {
+/** Os decks do meta com o estado do guia e do perfil de cada um. `admin`: quem edita (o Dev). */
+export function MetaDecksPanel({ admin }: { admin: boolean }) {
   const t = useT();
   const [decks, setDecks] = useState<MetaDeckInfo[] | null>(null);
   const [summary, setSummary] = useState<FeedbackDeckSummary[]>([]);
@@ -55,20 +35,16 @@ export function TeamBotPanel({ onReplay, admin, dev = false }: { onReplay: (setu
     };
   }, []);
   return (
-    <>
-      {dev && <MetaRoutine />}
-      <section className="menu-card">
-        <h3>{t('teambot.decks')}</h3>
-        <p className="muted small">{t('teambot.decksHelp')}</p>
-        {error && <div className="error">{error}</div>}
-        {decks === null && !error && <p className="muted">{t('common.loading')}</p>}
-        {decks?.length === 0 && <p className="muted">{t('teambot.noDecks')}</p>}
-        {decks && decks.length > 0 && (
-          <DeckTable decks={decks} summary={summary} admin={admin} agent={agent} onSaved={(d) => setDecks((list) => list?.map((x) => (x.id === d.id ? { ...x, ...d } : x)) ?? null)} />
-        )}
-      </section>
-      <Reports onReplay={onReplay} admin={admin} agent={agent} />
-    </>
+    <section className="menu-card">
+      <h3>{t('teambot.decks')}</h3>
+      <p className="muted small">{t('teambot.decksHelp')}</p>
+      {error && <div className="error">{error}</div>}
+      {decks === null && !error && <p className="muted">{t('common.loading')}</p>}
+      {decks?.length === 0 && <p className="muted">{t('teambot.noDecks')}</p>}
+      {decks && decks.length > 0 && (
+        <DeckTable decks={decks} summary={summary} admin={admin} agent={agent} onSaved={(d) => setDecks((list) => list?.map((x) => (x.id === d.id ? { ...x, ...d } : x)) ?? null)} />
+      )}
+    </section>
   );
 }
 
@@ -90,78 +66,80 @@ function DeckTable({ decks, summary, admin, agent, onSaved }: { decks: MetaDeckI
     }
   };
   return (
-    <table className="admin-table teambot-decks">
-      <thead>
-        <tr>
-          <th>{t('teambot.colDeck')}</th>
-          <th>{t('teambot.colArchetype')}</th>
-          <th>{t('teambot.colGuide')}</th>
-          <th>{t('teambot.colProfile')}</th>
-          <th>{t('teambot.colRatings')}</th>
-          <th>{t('teambot.colMarks')}</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {decks.map((d) => {
-          const s = summary.find((x) => x.botDeck === d.id);
-          const row = (
-            <tr key={d.id}>
-              <td>
-                <b>{d.name}</b> <span className="muted small">({d.leader})</span>
-              </td>
-              <td>{d.archetype ? t(`teambot.archetype.${d.archetype}` as MessageKey) : '—'}</td>
-              <td>{d.hasGuide ? '✓' : '—'}</td>
-              <td title={d.profileError ?? undefined}>{d.hasProfile ? '✓' : d.profileError ? t('teambot.profileInvalid') : '—'}</td>
-              <td>{s?.ratings ? `${fmtNumber(s.ratings, locale)} · ★ ${(s.avgRating ?? 0).toFixed(1)}` : '—'}</td>
-              <td>{s?.marks ? t('teambot.marksCount', { open: s.openMarks, n: s.marks }) : '—'}</td>
-              <td>
-                <button className="btn small" onClick={() => show(d.id)}>
-                  {open === d.id ? t('teambot.hideGuide') : t('teambot.showGuide')}
-                </button>
-              </td>
-            </tr>
-          );
-          if (open !== d.id) return row;
-          const dd = detail[d.id];
-          return [
-            row,
-            <tr key={`${d.id}-detail`} className="teambot-detail">
-              <td colSpan={7}>
-                {d.summary && <p>{d.summary}</p>}
-                {d.profileError && <p className="error small">{d.profileError}</p>}
-                {d.overridden && <p className="muted small">{t('teambot.overridden')}</p>}
-                {!dd ? (
-                  <p className="muted">{t('common.loading')}</p>
-                ) : admin ? (
-                  <DeckEditor
-                    deck={d}
-                    guide={dd.guide}
-                    profile={dd.profile}
-                    agent={agent}
-                    onSaved={(saved) => {
-                      setDetail((m) => ({ ...m, [d.id]: { guide: saved.guide, profile: saved.profile } }));
-                      onSaved(saved);
-                    }}
-                  />
-                ) : (
-                  <div className="teambot-detail-cols">
-                    <div>
-                      <b className="small">{t('teambot.guide')}</b>
-                      <pre>{dd.guide ?? t('teambot.noGuide')}</pre>
+    <div className="table-scroll">
+      <table className="admin-table teambot-decks">
+        <thead>
+          <tr>
+            <th>{t('teambot.colDeck')}</th>
+            <th>{t('teambot.colArchetype')}</th>
+            <th>{t('teambot.colGuide')}</th>
+            <th>{t('teambot.colProfile')}</th>
+            <th>{t('teambot.colRatings')}</th>
+            <th>{t('teambot.colMarks')}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {decks.map((d) => {
+            const s = summary.find((x) => x.botDeck === d.id);
+            const row = (
+              <tr key={d.id}>
+                <td>
+                  <b>{d.name}</b> <span className="muted small">({d.leader})</span>
+                </td>
+                <td>{d.archetype ? t(`teambot.archetype.${d.archetype}` as MessageKey) : '—'}</td>
+                <td>{d.hasGuide ? '✓' : '—'}</td>
+                <td title={d.profileError ?? undefined}>{d.hasProfile ? '✓' : d.profileError ? t('teambot.profileInvalid') : '—'}</td>
+                <td>{s?.ratings ? `${fmtNumber(s.ratings, locale)} · ★ ${(s.avgRating ?? 0).toFixed(1)}` : '—'}</td>
+                <td>{s?.marks ? t('teambot.marksCount', { open: s.openMarks, n: s.marks }) : '—'}</td>
+                <td>
+                  <button className="btn small" onClick={() => show(d.id)}>
+                    {open === d.id ? t('teambot.hideGuide') : t('teambot.showGuide')}
+                  </button>
+                </td>
+              </tr>
+            );
+            if (open !== d.id) return row;
+            const dd = detail[d.id];
+            return [
+              row,
+              <tr key={`${d.id}-detail`} className="teambot-detail">
+                <td colSpan={7}>
+                  {d.summary && <p>{d.summary}</p>}
+                  {d.profileError && <p className="error small">{d.profileError}</p>}
+                  {d.overridden && <p className="muted small">{t('teambot.overridden')}</p>}
+                  {!dd ? (
+                    <p className="muted">{t('common.loading')}</p>
+                  ) : admin ? (
+                    <DeckEditor
+                      deck={d}
+                      guide={dd.guide}
+                      profile={dd.profile}
+                      agent={agent}
+                      onSaved={(saved) => {
+                        setDetail((m) => ({ ...m, [d.id]: { guide: saved.guide, profile: saved.profile } }));
+                        onSaved(saved);
+                      }}
+                    />
+                  ) : (
+                    <div className="teambot-detail-cols">
+                      <div>
+                        <b className="small">{t('teambot.guide')}</b>
+                        <pre>{dd.guide ?? t('teambot.noGuide')}</pre>
+                      </div>
+                      <div>
+                        <b className="small">{t('teambot.profile')}</b>
+                        <pre>{dd.profile ? JSON.stringify(dd.profile, null, 2) : t('teambot.noProfile')}</pre>
+                      </div>
                     </div>
-                    <div>
-                      <b className="small">{t('teambot.profile')}</b>
-                      <pre>{dd.profile ? JSON.stringify(dd.profile, null, 2) : t('teambot.noProfile')}</pre>
-                    </div>
-                  </div>
-                )}
-              </td>
-            </tr>,
-          ];
-        })}
-      </tbody>
-    </table>
+                  )}
+                </td>
+              </tr>,
+            ];
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -267,10 +245,22 @@ function DeckEditor({
 /**
  * Os relatórios das partidas: o texto que a mesa monta com as jogadas marcadas como erradas. Cada um pode ser copiado
  * ou baixado num pacote para o Claude (o relatório, o guia e o perfil do deck e o replay); vários selecionados saem
- * num pacote só. O admin marca o que já foi usado e pode abrir o replay ou pedir a revisão do agente.
+ * num pacote só. O Dev (`admin`) marca o que já foi usado e pode abrir o replay ou pedir a revisão do agente.
  */
-function Reports({ onReplay, admin, agent }: { onReplay: (setup: GameSetup) => void; admin: boolean; agent: boolean }) {
+export function BotReports({ onReplay, admin }: { onReplay: (setup: GameSetup) => void; admin: boolean }) {
   const t = useT();
+  const [agent, setAgent] = useState(false);
+  useEffect(() => {
+    if (!admin) return;
+    let stop = false;
+    api.bot
+      .agent()
+      .then((a) => !stop && setAgent(a.enabled))
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+  }, [admin]);
   const locale = useLocale();
   const [filter, setFilter] = useState<'new' | 'used' | 'all'>('new');
   const [reports, setReports] = useState<BotReportItem[] | null>(null);

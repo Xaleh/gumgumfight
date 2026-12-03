@@ -16,6 +16,7 @@ import {
   getPlaymatLogo,
   getUser,
   isAdmin,
+  isDev,
   isRole,
   listUsers,
   type PictureType,
@@ -382,9 +383,11 @@ export function registerAuth(app: FastifyInstance, { db, clientId, keys, browser
     return publicUser(getUser(db, req.params.id)!);
   });
 
-  /** Time do bot: entra ou sai (só admin). Marca à parte do perfil e do plano de apoio. */
+  /** Time (a Sala do Tempo): entra ou sai. Só o Dev dá ou tira a marca; ela fica à parte do perfil e do plano de apoio. */
   app.put<{ Params: { id: string }; Body: { team?: unknown } }>('/api/admin/users/:id/team', async (req, reply) => {
-    if (!admin(req, reply)) return reply;
+    const me = admin(req, reply);
+    if (!me) return reply;
+    if (!isDev(me.role)) return reply.code(403).send(fail('devOnly', 'Só para o perfil Dev.'));
     const team = req.body?.team;
     if (typeof team !== 'boolean') return reply.code(400).send(fail('invalidTeam', 'Informe se a conta entra ou sai do Time.'));
     if (!setUserTeam(db, req.params.id, team)) return reply.code(404).send(fail('accountNotFound', 'Conta não encontrada.'));

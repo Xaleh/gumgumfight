@@ -3,12 +3,11 @@
 import type chamberPtBR from './pt-BR';
 
 const chamber: Record<keyof typeof chamberPtBR, string> = {
-  'chamber.title': 'Salle du Temps',
-  'chamber.open': '⏳ Salle du Temps',
-  'chamber.badge': 'Salle du Temps',
+  'chamber.title': 'Tournoi simulé',
+  'chamber.badge': 'Tournoi simulé',
   'chamber.intro':
     "Entraînement de l’Équipe dans un tournoi simulé : les places que l’Équipe n’occupe pas sont remplies par des joueurs virtuels, tirés selon la répartition des Leaders de l’événement. Humain contre humain joue dans la salle habituelle ; humain contre virtuel affronte le Bot de l’Équipe avec le deck du Leader tiré ; les tables entre virtuels sont décidées par tirage. Celui qui ouvre la salle génère et lance chaque ronde, au rythme du groupe.",
-  'chamber.newTitle': 'Nouvelle Salle du Temps',
+  'chamber.newTitle': 'Nouveau tournoi simulé',
   'chamber.event': 'Événement',
   'chamber.eventHelp': 'Les événements viennent de data/chamber/*.json sur le serveur : répartition des Leaders, taille et rondes suggérées.',
   'chamber.noPresets': 'Aucun événement enregistré sur le serveur (dossier data/chamber).',
@@ -36,7 +35,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'chamber.standingsNote': "Classement de {total} joueurs : les 32 premiers, l’Équipe, ses adversaires et voisins.",
   'chamber.colLeader': 'Leader',
   'chamber.startHint': "Au départ, {n|# place est remplie|# places sont remplies} par des virtuels tirés selon la répartition de l’événement.",
-  'chamber.confirmStart': "Lancer la Salle du Temps avec {humans|# de l’Équipe|# de l’Équipe} et {virtuals|# virtuel|# virtuels} ?",
+  'chamber.confirmStart': 'Lancer le tournoi simulé avec {humans|# de l’Équipe|# de l’Équipe} et {virtuals|# virtuel|# virtuels} ?',
   'chamber.presetMissing': "L’événement de cette salle n’est plus sur le serveur (data/chamber) : elle ne peut pas démarrer.",
   'chamber.teamOnlyRegister': "Seuls les membres de l’Équipe entrent dans la Salle du Temps.",
   'chamber.opponentRecord': "{wins}-{losses} dans l’événement",
@@ -45,7 +44,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'errors.chamberNeedsBotRooms': "La Salle du Temps a besoin de l’entraînement contre le bot du serveur, qui est désactivé.",
   'errors.chamberPresetNotFound': 'Événement introuvable.',
   'errors.invalidChamberPlayers': "Joueurs de l’événement : de {min} à {max}.",
-  'errors.chamberNoEdit': "La Salle du Temps suit l’événement choisi : supprimez-la et ouvrez-en une autre pour changer les règles.",
+  'errors.chamberNoEdit': 'Le tournoi simulé suit l’événement choisi : supprimez la salle et ouvrez-en une autre pour changer les règles.',
   'errors.chamberNoDecks': 'Aucun deck prêt n’est valide dans ce format : impossible de tirer les virtuels.',
 };
 

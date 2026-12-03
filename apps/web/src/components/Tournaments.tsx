@@ -63,7 +63,6 @@ const TournamentLobby = lazy(() => import('./TournamentLobby'));
 /** Painel do meta (aba "Meta" da lista): carregado quando aberto. */
 const TournamentMeta = lazy(() => import('./TournamentMeta'));
 /** Sala do Tempo: o formulário e o painel do evento (só quem é do Time abre; carregados quando precisam). */
-const ChamberForm = lazy(() => import('./Chamber').then((m) => ({ default: m.ChamberForm })));
 const ChamberPanel = lazy(() => import('./Chamber').then((m) => ({ default: m.ChamberPanel })));
 
 // Neste arquivo `t` costuma ser o torneio; a função de tradução (`useT()`) se chama `tr`.
@@ -191,8 +190,11 @@ export function Tournaments({
   onOpen,
   onBuildDeck,
   initialInvite,
+  onChamberBack,
 }: {
   initialId?: string;
+  /** A página de uma sala do torneio simulado volta para a seção "Sala do Tempo" (a lista comum não tem essas salas). */
+  onChamberBack?: () => void;
   /** O código do convite que veio no link de um torneio privado (vale para o torneio `initialId`). */
   initialInvite?: string;
   /** Abriu um torneio (ou voltou para a lista, null): o App põe no endereço e no histórico. */
@@ -223,25 +225,9 @@ export function Tournaments({
   useEffect(() => setOpenIdNow(initialId ?? null), [initialId]);
   /** Criando um torneio: o limite de jogadores de quem cria (null = não está criando). */
   const [creating, setCreating] = useState<number | null>(null);
-  /** Abrindo uma Sala do Tempo (só quem é do Time). */
-  const [chamber, setChamber] = useState(false);
   /** Torneio que acabou de ser criado: a página abre com o convite para os grupos em destaque. */
   const [createdId, setCreatedId] = useState<string | null>(null);
 
-  if (chamber) {
-    return (
-      <Suspense fallback={<p className="muted">{tr('common.loading')}</p>}>
-        <ChamberForm
-          onCancel={() => setChamber(false)}
-          onSaved={(t) => {
-            setChamber(false);
-            setCreatedId(t.id);
-            setOpenId(t.id);
-          }}
-        />
-      </Suspense>
-    );
-  }
   if (creating !== null) {
     return (
       <TournamentForm
@@ -265,6 +251,7 @@ export function Tournaments({
         onExit={onExit}
         onBack={() => setOpenId(null)}
         onDeleted={() => setOpenId(null)}
+        onChamberBack={onChamberBack}
         onPlay={(seat, lobby) => onPlay(seat, openId, lobby)}
         onWatch={(t, lobby) => onWatch(t, openId, lobby)}
         onReplay={(setup) => onReplay(setup, openId)}
@@ -273,7 +260,7 @@ export function Tournaments({
       />
     );
   }
-  return <TournamentList onExit={onExit} onOpen={setOpenId} onCreate={setCreating} onChamber={() => setChamber(true)} />;
+  return <TournamentList onExit={onExit} onOpen={setOpenId} onCreate={setCreating} />;
 }
 
 // ------------------------------------------------------------------ divulgação
@@ -392,13 +379,10 @@ function TournamentList({
   onExit,
   onOpen,
   onCreate,
-  onChamber,
 }: {
   onExit: () => void;
   onOpen: (id: string) => void;
   onCreate: (cap: number) => void;
-  /** Abre o formulário da Sala do Tempo (só quem é do Time vê o botão). */
-  onChamber: () => void;
 }) {
   const { user } = useAuth();
   const tr = useT();
@@ -425,11 +409,6 @@ function TournamentList({
           {tr('tour.backMenu')}
         </button>
         <h2>{tr('tour.title')}</h2>
-        {data?.canChamber && (
-          <button className="btn small tour-create chamber-open" title={tr('chamber.title')} onClick={onChamber}>
-            {tr('chamber.open')}
-          </button>
-        )}
         {data?.canCreate && (
           <button className="btn small primary tour-create" onClick={() => onCreate(data.organize?.maxPlayers ?? 256)}>
             {tr('tour.create')}
@@ -867,8 +846,9 @@ function TournamentPage({
   initialLobby,
   justCreated,
   onExit,
-  onBack,
-  onDeleted,
+  onBack: onBackList,
+  onDeleted: onDeletedList,
+  onChamberBack,
   onPlay,
   onWatch,
   onReplay,
@@ -888,6 +868,7 @@ function TournamentPage({
   /** Volta uma tela: a lista de torneios. */
   onBack: () => void;
   onDeleted: () => void;
+  onChamberBack?: () => void;
   onPlay: (seat: OnlineSeat, lobby?: boolean) => void;
   onWatch: (t: WatchTarget, lobby?: boolean) => void;
   onReplay: (setup: GameSetup) => void;
@@ -896,6 +877,10 @@ function TournamentPage({
   const tr = useT();
   const locale = useLocale();
   const [t, setT] = useState<TournamentDetail | null>(null);
+  // Sala do torneio simulado: "voltar" (e o fim de uma sala apagada) leva para a seção "Sala do Tempo".
+  const toRoom = Boolean(t?.chamber && onChamberBack);
+  const onBack = toRoom ? onChamberBack! : onBackList;
+  const onDeleted = toRoom ? onChamberBack! : onDeletedList;
   const [error, setError] = useState<string | null>(null);
   /** Chegou pelo link de convite de um torneio privado sem estar logado: falta entrar com a conta para aceitar. */
   const [needsSignIn, setNeedsSignIn] = useState(false);
@@ -1042,7 +1027,7 @@ function TournamentPage({
     <div className="coverage tournaments">
       <header className="builder-header">
         <button className="btn small" onClick={onBack}>
-          {tr('tour.backList')}
+          {toRoom ? tr('timeroom.back') : tr('tour.backList')}
         </button>
         <h2>
           {t?.name ?? tr('tour.tournament')}

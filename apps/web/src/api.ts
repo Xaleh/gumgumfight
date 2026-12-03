@@ -657,8 +657,8 @@ export interface User {
   team: boolean;
 }
 
-/** Pode jogar contra o Bot do Time (admins também, para testar). */
-export const isTeam = (u: User | null | undefined) => Boolean(u && (u.team || isAdmin(u.role)));
+/** Entra na Sala do Tempo (a seção do Time): a marca Time, que só o Dev dá, ou o próprio Dev. */
+export const isTeam = (u: User | null | undefined) => Boolean(u && (u.team || isDev(u.role)));
 
 // ------------------------------------------------------------------ apoio ao projeto
 
@@ -817,6 +817,13 @@ export interface GuideReview {
 }
 
 /** Um deck do meta (`data/decks/meta`): o estado do guia e do perfil. */
+/** Um Líder adversário dos confrontos de um perfil (o guia visual mostra a arte e o nome). */
+export interface GuideLeader {
+  name: string;
+  colors: string[];
+  imageUrl?: string;
+}
+
 export interface MetaDeckInfo {
   id: string;
   name: string;
@@ -1436,6 +1443,8 @@ export const api = {
   },
   tournaments: {
     list: () => get<{ tournaments: TournamentSummary[]; canCreate: boolean; organize: OrganizeLimits | null; canChamber?: boolean }>('/api/tournaments'),
+    /** As salas do tempo (torneio simulado), que a lista comum não traz. Só para quem é do Time. */
+    chambers: () => get<{ tournaments: TournamentSummary[]; canChamber?: boolean }>('/api/tournaments?chamber=1'),
     /** Sala do Tempo: os eventos simuláveis (só para quem é do Time). */
     chamberPresets: () => get<{ presets: ChamberPreset[]; botRooms: boolean; minPlayers: number; maxPlayers: number }>('/api/tournaments/chamber/presets'),
     createChamber: (input: ChamberInput) => send<TournamentDetail>('POST', '/api/tournaments/chamber', input),
@@ -1595,7 +1604,7 @@ export const api = {
     profiles: () => get<{ decks: MetaDeckInfo[] }>('/api/bot/profiles'),
     /** `leader`: num deck que não é do meta, o perfil do deck do meta com o mesmo Líder. */
     profile: (id: string, leader?: string) =>
-      get<MetaDeckInfo & { profile: DeckProfile | null; guide: string | null }>(
+      get<MetaDeckInfo & { profile: DeckProfile | null; guide: string | null; leaders?: Record<string, GuideLeader> }>(
         `/api/bot/profiles/${encodeURIComponent(id)}${leader ? `?leader=${encodeURIComponent(leader)}` : ''}`,
       ),
     /** Salva o guia (markdown) e/ou o perfil (JSON; o servidor confere); null volta ao arquivo. Só admin. */

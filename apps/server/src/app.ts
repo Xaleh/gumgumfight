@@ -606,7 +606,7 @@ export function buildApp(
   registerDeckCleanupRoutes(app, { db, user: auth.viewer, now: opts.now });
 
   registerReportRoutes(app, { db, user: auth.viewer, notifier });
-  registerTeamRoutes(app, { db, user: auth.viewer, profiles: metaProfiles, complete: agentComplete });
+  registerTeamRoutes(app, { db, user: auth.viewer, profiles: metaProfiles, complete: agentComplete, cardImages: server.cardImages });
   registerMetaPackRoutes(app, {
     db,
     user: auth.viewer,

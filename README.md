@@ -859,7 +859,8 @@ o próximo deploy a grava em `shared/deploy.env`. Quem já estava logado precisa
 muda o próprio perfil, exceto para se promover a Dev.
 
 Além do perfil, uma conta pode fazer parte do **Time** (interruptor na mesma tela, à parte do perfil e do plano de
-apoio): quem é do Time joga contra o **Bot do Time** e envia correções das jogadas dele (veja [Bot do Time](#bot-do-time)).
+apoio), que **só o Dev** liga ou desliga: quem é do Time entra na seção [Sala do Tempo](#sala-do-tempo), joga contra o
+**Bot do Time** e envia correções das jogadas dele (veja [Bot do Time](#bot-do-time)).
 
 ### Funções de desenvolvimento (só Dev)
 
@@ -934,7 +935,8 @@ em [`docs/bot-tempo.md`, seção 13](docs/bot-tempo.md).
 
 ## Bot do Time
 
-Um quarto nível do bot, **Time**, que só aparece em "Contra o bot" para quem faz parte do Time (e para admins). É o
+Um quarto nível do bot, **Time**, que mora na seção [Sala do Tempo](#sala-do-tempo) (porta **Treino**), para quem faz
+parte do Time (e para o Dev); o "Contra o bot" da tela inicial fica com Fácil, Médio e Difícil. É o
 bot `difícil` com mais relógio e, o que importa, com o **perfil do deck** que ele joga: os decks do meta global ficam em
 `data/decks/meta/` (a lista, o guia em markdown e o perfil JSON que o bot lê; veja o
 [README da pasta](data/decks/meta/README.md)) e aparecem no grupo "Decks do meta" do seletor. O perfil entra na
@@ -955,10 +957,11 @@ escrito a partir das decisões do top 8 de um torneio e revisado).
   relatório (e, por marcação, a visão exata do bot na jogada, refeita do replay, que é o que um teste de posição
   precisa) e baixa o **pacote para o Claude**: um markdown com o relatório, o guia e o perfil atuais do deck e o replay.
   Esse pacote, colado numa conversa com o Claude no repositório, faz o trabalho do agente sem a API.
-- **Tela "Bot do Time"** (menu, para o Time; também uma aba da Administração): os decks do meta com o guia (à esquerda)
-  e o perfil (à direita), o editor de guia e perfil (admin; salvo no banco, por cima dos arquivos, e copiado para o
-  repositório quando estiver pronto) e os **relatórios das partidas**: ver, copiar, baixar o pacote de um relatório ou
-  de vários selecionados (o guia e o perfil de cada deck vão uma vez só) e marcar como usado (admin).
+- **Na seção "Sala do Tempo"** (menu, para o Time): a porta **Guias** mostra o guia de cada deck do meta; a porta
+  **Relatórios** tem os **relatórios das partidas**: ver, copiar, baixar o pacote de um relatório ou de vários
+  selecionados (o guia e o perfil de cada deck vão uma vez só) e marcar como usado (Dev); e a **Oficina** (só o Dev)
+  tem a tabela dos decks do meta com o editor de guia e perfil (salvo no banco, por cima dos arquivos, e copiado para
+  o repositório quando estiver pronto).
 - **Agente fora da partida** (`BOT_AGENT_API_KEY`): escreve o rascunho do perfil a partir do guia e compara as jogadas
   do bot numa partida com o guia (discrepâncias e o conceito genérico que falta). Na tela, os botões "Gerar perfil" e
   "Revisar a partida"; no terminal, `npm run bot:agent -w @gumgum/server -- profile <deck> | review <matchId>`. Sem a chave,
@@ -993,8 +996,8 @@ dessa rotina já existe: toda semana o servidor monta o **pacote do meta**, com 
 - **À mão**: `npm run meta:pack -w @gumgum/server -- [--id AAAA-MM-DD] [--days 7] [--out pacote.json] [--dry]`.
 
 **Revisão dos guias** (só o perfil Dev). Um guia novo chega como **rascunho**, em `data/decks/meta/drafts/`
-(`<id>.md`, o texto, e `<id>.json`, com os pontos a conferir), e o Time não o vê. No alto da tela "Bot do Time", o
-bloco **Rotina do meta** mostra o último pacote, o botão "Gerar o pacote agora" e os **guias para revisar**: o Dev
+(`<id>.md`, o texto, e `<id>.json`, com os pontos a conferir), e o Time não o vê. Na **Oficina** da seção "Sala do
+Tempo", o bloco **Rotina do meta** mostra o último pacote, o botão "Gerar o pacote agora" e os **guias para revisar**: o Dev
 abre o rascunho, responde cada ponto, escreve observações e marca como **revisado**. As respostas ficam no banco e
 saem por `GET /api/meta-guides?status=reviewed` (Dev ou a senha do pacote), para quem vai escrever a lista e o perfil
 do bot. O guia é publicado quando sai de `drafts/` para `data/decks/meta/<id>.md`. O guia do Xebec é o primeiro
@@ -1004,18 +1007,38 @@ rascunho à espera.
 [--profile none] [--games 80] [--ms 100] [--seed 100] [--cards cartas.json]`. Bot contra bot no nível Time, cada
 semente jogada com cada lado começando; a mesma série com e sem o perfil (`--profile none`) diz se o perfil ajudou.
 
-**Sessão agendada** (ainda não ligada): toda noite, uma sessão do Claude Code segue
+**Sessão agendada** (ligada em 03/12/2026): toda noite, às 02h de Brasília, uma sessão do Claude Code segue
 [`docs/rotina-do-meta-sessao.md`](docs/rotina-do-meta-sessao.md): transforma o pacote novo em rascunhos de guia e os
 guias revisados em guia final, lista e perfil do bot, sempre por PR. O que ela já fez fica em
 [`docs/rotina-do-meta-registro.md`](docs/rotina-do-meta-registro.md).
 
-O desenho inteiro, com o que falta (ligar a sessão agendada e a seção "Sala do Tempo" do Time), está em
-[`docs/plano-rotina-do-meta.md`](docs/plano-rotina-do-meta.md).
+O desenho inteiro está em [`docs/plano-rotina-do-meta.md`](docs/plano-rotina-do-meta.md).
 
 ## Sala do Tempo
 
-Um **torneio simulado** para o Time treinar como num evento real (um Regional de 700 jogadores, por exemplo): em
-**Torneios**, quem é do Time abre uma Sala do Tempo a partir de um **evento** (`data/chamber/<id>.json`: formato, tamanho,
+A casa do treino do Time: no menu, **Sala do Tempo** (só para quem tem a marca **Time**, que só o Dev dá ou tira em
+Administração → Usuários, e para o próprio Dev; admin sem a marca não entra). É um saguão, uma sala branca a perder de
+vista, com as portas da seção:
+
+- **Treino**: jogar contra o [Bot do Time](#bot-do-time). Você escolhe o seu deck, o deck do meta do adversário (ou o
+  sorteio entre eles), as regras (cartas lançadas, com a próxima coleção ou Livre) e quem começa.
+- **Torneio simulado**: as salas abertas e "Novo torneio simulado" (abaixo).
+- **Guias**: um cartão por deck do meta. O cartão abre o **guia visual**: a carta do Líder com o arquétipo e o resumo
+  do plano, as cartas que seguram a mão inicial, o plano por DON!! do turno, a lista com a imagem de cada carta, a
+  curva de custo e a composição de Counter, os confrontos com a arte de cada Líder adversário e os capítulos do guia
+  com índice, e o botão "Treinar contra este deck".
+- **Relatórios**: as partidas em que o Time marcou jogadas do bot, com o pacote para análise.
+- **Oficina** (só o Dev): a [rotina do meta](#rotina-do-meta) (pacote, agenda, rascunhos para revisar) e o editor de
+  guia e perfil de cada deck.
+
+Só o Dev atualiza a seção; o Time lê, joga e marca as jogadas do bot. A seção segue o tema claro ou escuro do app e a
+opção "Animações". O desenho e as fases que faltam (o torneio expresso e os guias mais ricos) estão em
+[`docs/plano-secao-sala-do-tempo.md`](docs/plano-secao-sala-do-tempo.md).
+
+### Torneio simulado
+
+Um **torneio simulado** para o Time treinar como num evento real (um Regional de 700 jogadores, por exemplo): na porta
+**Torneio simulado** da seção, quem é do Time abre uma sala a partir de um **evento** (`data/chamber/<id>.json`: formato, tamanho,
 rodadas e top cut sugeridos e a **distribuição dos Líderes**; veja o [README da pasta](data/chamber/README.md)). Só o Time
 se inscreve; quem abriu gerencia e **gera e inicia cada rodada** no ritmo do grupo (sem relógio nem W.O. automático).
 
@@ -1029,8 +1052,8 @@ se inscreve; quem abriu gerencia e **gera e inicia cada rodada** no ritmo do gru
 - A página do torneio mostra a distribuição com o deck de cada Líder, quantos virtuais há de cada um, só as mesas com
   humano (e quantas foram decididas no sorteio), a classificação do evento inteiro (os 32 primeiros, o Time, seus
   oponentes e vizinhos) e, em "Sua partida", o Líder e a campanha do virtual da vez. Top cut e kit de divulgação valem.
-- A Sala do Tempo fica fora do painel do meta e só aparece na lista para o Time. Precisa do treino contra o bot do
-  servidor ligado (`ONLINE_BOT_ROOMS`).
+- O torneio simulado fica fora do painel do meta e da lista de torneios: as salas aparecem só na seção. Precisa do
+  treino contra o bot do servidor ligado (`ONLINE_BOT_ROOMS`).
 
 O desenho e os limites estão em [`docs/plano-sala-do-tempo.md`](docs/plano-sala-do-tempo.md).
 

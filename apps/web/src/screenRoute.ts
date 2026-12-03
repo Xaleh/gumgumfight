@@ -40,7 +40,8 @@ export type Screen =
   /** Bandos, os times de jogadores (`/?bando=<id ou convite>`): a lista, a página de um bando ou um convite. */
   | { name: 'crews'; link?: CrewLink; back?: Screen }
   | { name: 'admin' }
-  | { name: 'team' }
+  /** A seção "Sala do Tempo" (`/?tela=time`). `area`: a área em que ela abre ao voltar de um jogo ou de uma sala. */
+  | { name: 'team'; area?: 'train' | 'events' | 'reports' }
   | { name: 'watch-list' }
   /** Tutorial "Aprender a jogar": a lista de lições e uma lição aberta. */
   | { name: 'learn' }
@@ -59,7 +60,7 @@ export type Screen =
   /** `back`: tela para onde "Voltar" leva (replay aberto da página de um torneio ou da administração). */
   | { name: 'game'; setup: GameSetup; key: number; back?: Screen }
   /** `sealed`: sala de Selado aberta pela tela do Selado (e volta para o deck dele). */
-  | { name: 'online'; seat: OnlineSeat; tournament?: string; lobby?: boolean; sealed?: string }
+  | { name: 'online'; seat: OnlineSeat; tournament?: string; lobby?: boolean; sealed?: string; /** Treino aberto pela "Sala do Tempo" (e volta para ela). */ team?: boolean }
   /** Selado (Pré-release): abrir boosters, montar o deck de 40 e jogar. `pool`: abre direto esse deck. */
   | { name: 'sealed'; pool?: string; hub?: 'sealed' | 'draft' }
   /** Pod de Draft: sala de espera, escolhas e, no fim, a ida para a montagem do deck (tela do Selado). */

@@ -9,7 +9,6 @@ import { DeckCleanupPanel } from './DeckCleanup';
 import { LeagueAdminPanel } from './LeagueAdmin';
 import { MonitorPanel } from './Monitor';
 import { ReportsPanel } from './Reports';
-import { TeamBotPanel } from './TeamBot';
 import { TutorialFunnelPanel } from './TutorialFunnel';
 import { PageMenu } from './AppShell';
 
@@ -26,7 +25,7 @@ const ROLE_HELP: Record<Role, MessageKey> = {
 export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (setup: GameSetup) => void }) {
   const t = useT();
   const { user, refresh } = useAuth();
-  const [tab, setTab] = useState<'users' | 'reports' | 'tutorial' | 'daily' | 'league' | 'payments' | 'sponsors' | 'decks' | 'team' | 'monitor'>('users');
+  const [tab, setTab] = useState<'users' | 'reports' | 'tutorial' | 'daily' | 'league' | 'payments' | 'sponsors' | 'decks' | 'monitor'>('users');
   /** Editor de desafios do dia aberto (ocupa a tela inteira: a gravação joga na mesa). */
   const [dailyEditor, setDailyEditor] = useState<{ start: EditorStart | null } | null>(null);
   const [query, setQuery] = useState('');
@@ -114,15 +113,11 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
           <button className={tab === 'decks' ? 'on' : ''} onClick={() => setTab('decks')}>
             {t('decks.cleanup.tab')}
           </button>
-          <button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>
-            {t('admin.tabTeam')}
-          </button>
           <button className={tab === 'monitor' ? 'on' : ''} onClick={() => setTab('monitor')}>
             {t('monitor.tab')}
           </button>
         </div>
         {tab === 'monitor' && <MonitorPanel />}
-        {tab === 'team' && <TeamBotPanel onReplay={onReplay} admin dev={isDev(user?.role)} />}
         {tab === 'reports' && <ReportsPanel onReplay={onReplay} />}
         {tab === 'tutorial' && <TutorialFunnelPanel />}
         {tab === 'daily' && <DailyAdminPanel onOpen={(start) => setDailyEditor({ start })} />}
@@ -188,10 +183,13 @@ export function Admin({ onExit, onReplay }: { onExit: () => void; onReplay: (set
                         ))}
                       </select>
                     </label>
-                    <label className="admin-user-role admin-team muted small" title={t('admin.teamHelp')}>
-                      <input type="checkbox" checked={u.team} disabled={saving === u.id} onChange={(e) => changeTeam(u, e.target.checked)} />
-                      {t('admin.team')}
-                    </label>
+                    {/* A marca Time (quem entra na Sala do Tempo): só o Dev dá ou tira. */}
+                    {isDev(user?.role) && (
+                      <label className="admin-user-role admin-team muted small" title={t('admin.teamHelp')}>
+                        <input type="checkbox" checked={u.team} disabled={saving === u.id} onChange={(e) => changeTeam(u, e.target.checked)} />
+                        {t('admin.team')}
+                      </label>
+                    )}
                     <SupporterEditor
                       key={`${u.supporterTier}-${u.supporterUntil}`}
                       u={u}

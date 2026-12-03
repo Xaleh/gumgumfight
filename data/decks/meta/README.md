@@ -12,8 +12,8 @@ Por deck, três arquivos com o mesmo nome:
 | `<id>.md` | O **guia** do deck em prosa: plano de jogo, mulligan, cartas-chave, matchups | o Time |
 | `<id>.profile.json` | O **perfil** do deck que o bot lê (`DeckProfile`, `packages/engine/src/bot/profile.ts`): arquétipo, curva, mulligan, papéis das cartas, pesos e matchups | gerado do guia pelo agente (`npm run bot:agent -w @gumgum/server -- profile <id>`) e revisado pelo Time |
 
-Só o `.json` entra no banco pela semente; o guia e o perfil são lidos do disco pelo servidor (tela "Bot do Time" e o
-planejador do bot). O que o admin salva pela tela fica na tabela `meta_profiles`, **por cima** destes arquivos (o
+Só o `.json` entra no banco pela semente; o guia e o perfil são lidos do disco pelo servidor (seção "Sala do Tempo" e o
+planejador do bot). O que o Dev salva pela tela fica na tabela `meta_profiles`, **por cima** destes arquivos (o
 deploy troca a pasta `data/`): quando o guia e o perfil estiverem prontos, copie-os para cá e faça o commit. Deck sem
 perfil joga com os pesos padrão do `hard`.
 
@@ -40,7 +40,7 @@ Um guia novo (ou a versão nova de um guia) entra primeiro como **rascunho**, na
 | `drafts/<id>.md` | O texto do rascunho |
 | `drafts/<id>.json` | `leader`, `name`, `round` (o dia do rascunho, `AAAA-MM-DD`), `pack` (o pacote do meta de origem, ou `null`) e `questions` (`[{ "id": "mulligan", "text": "…" }]`): os pontos que o dono do projeto precisa conferir |
 
-O dono do projeto (perfil Dev) responde os pontos e marca o guia como revisado na tela "Bot do Time", bloco "Rotina do
-meta". **Publicar** é mover o texto, já com as respostas aplicadas, para `<id>.md` nesta pasta e apagar os dois
+O dono do projeto (perfil Dev) responde os pontos e marca o guia como revisado na Oficina da seção "Sala do Tempo",
+bloco "Rotina do meta". **Publicar** é mover o texto, já com as respostas aplicadas, para `<id>.md` nesta pasta e apagar os dois
 arquivos de `drafts/`; a lista e o perfil do bot só são escritos depois dessa revisão. O fluxo inteiro está em
 [`docs/plano-rotina-do-meta.md`](../../../docs/plano-rotina-do-meta.md).

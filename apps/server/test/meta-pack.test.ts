@@ -2,7 +2,8 @@
 // semanal, dossiê das decisões, lista média, composição de Counter), a agenda e o endereço protegido.
 
 import { type Action, actingPlayer, applyAction, type CardData, chooseSimpleBotAction as chooseBotAction, createGame, type DeckList } from '@gumgum/engine';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -180,6 +181,26 @@ describe('agenda do pacote', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(runner.running).toBe(false);
     expect(logs.at(-1)).toContain('pronto');
+  });
+
+  it('o pm2 entrega ao app as opções da rotina que estão no deploy.env, com a senha como foi escrita', () => {
+    const appDir = mkdtempSync(join(tmpdir(), 'gumgum-pm2-'));
+    mkdirSync(join(appDir, 'shared'));
+    const token = 'a$b#c&d;e f"g\'h-0123456789-xyz';
+    writeFileSync(join(appDir, 'shared', 'deploy.env'), `PORT=3310\nMETA_PACK_WEEKDAY=3\nMETA_PACK_TOKEN=${token}\n`);
+    const before = process.env.GUMGUM_APP_DIR;
+    process.env.GUMGUM_APP_DIR = appDir;
+    try {
+      const file = join(__dirname, '..', '..', '..', 'deploy', 'ecosystem.config.cjs');
+      const require = createRequire(import.meta.url);
+      delete require.cache[require.resolve(file)];
+      const env = (require(file) as { apps: { env: Record<string, string> }[] }).apps[0].env;
+      expect(env).toMatchObject({ META_PACK: '', META_PACK_WEEKDAY: '3', META_PACK_HOUR: '', META_PACK_TZ: '', META_PACK_TOKEN: token });
+      expect(metaPackOptions(env)).toEqual({ enabled: true, schedule: { weekday: 3, hour: 1, timeZone: 'America/Sao_Paulo' }, token });
+    } finally {
+      if (before === undefined) delete process.env.GUMGUM_APP_DIR;
+      else process.env.GUMGUM_APP_DIR = before;
+    }
   });
 
   it('configuração: padrão segunda 01h de Brasília; senha curta é ignorada; META_PACK=off desliga a rotina', () => {

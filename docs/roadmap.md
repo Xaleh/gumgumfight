@@ -304,8 +304,9 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Xebec é o primeiro rascunho.
   Fase 3, a parte do repositório: o procedimento da sessão agendada
   ([`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md)), o registro do que ela já fez e a medição no auto-jogo como
-  comando (`npm run meta:bench -w @gumgum/server`). Falta ligar: a senha do pacote no servidor e no ambiente da
-  sessão, a tarefa agendada e a conferência da primeira execução.
+  comando (`npm run meta:bench -w @gumgum/server`). No mesmo dia, depois do merge: a senha do pacote no servidor e no
+  ambiente da sessão e a tarefa agendada (todo dia, 02h de Brasília). Falta conferir a primeira execução com um
+  pacote de verdade.
   *Feito em:* —
 
 - [ ] **D14. Seção "Sala do Tempo" do Time** 🧱
@@ -318,6 +319,11 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   arte original.
   *Pronto quando:* o Time treina, joga o torneio expresso e lê os guias numa seção só, e nada disso aparece para quem
   não é do Time.
+  *Progresso:* 03/12/2026: **fase 1 (a tela) pronta** ([`plano-secao-sala-do-tempo.md`](plano-secao-sala-do-tempo.md)):
+  o saguão com as portas Treino, Torneio simulado, Guias (com o guia visual), Relatórios e Oficina (Dev); o nível Time
+  saiu do treino da tela inicial, as salas saíram da lista de torneios e a aba "Bot do Time" saiu da Administração; a
+  marca Time e as ações de atualizar passaram a ser só do Dev. Faltam a fase 2 (torneio expresso) e a fase 3 (guias
+  mais ricos, com os números do pacote do meta).
   *Feito em:* —
 
 ## Fase E — Social e comunidade

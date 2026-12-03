@@ -1,5 +1,9 @@
 # Plano: Sala do Tempo (torneio simulado do Time)
 
+> Desde 03/12/2026 "Sala do Tempo" é o nome da **seção** do Time (o menu), e este modo aparece nela como **Torneio
+> simulado** ([`plano-secao-sala-do-tempo.md`](plano-secao-sala-do-tempo.md)): as salas são abertas e listadas lá, e
+> não mais na lista de torneios. O motor descrito aqui é o mesmo.
+
 > Status: **implementado** (07/11/2026), fase 0 e fase 1 (top cut, kit de divulgação e recorte da classificação). O que
 > ficou para depois: o editor de presets na Administração e a importação da distribuição do meta global do TCG Matchmaking
 > (hoje o preset é um arquivo JSON em `data/chamber/`, editado à mão). O README ("Sala do Tempo") e a documentação técnica

@@ -8,7 +8,6 @@ import {
   currentSpoilerSet,
   type DeckSummary,
   type FormatId,
-  isTeam,
   modeLabel,
   type OnlineSeat,
   type QueueKind,
@@ -86,10 +85,14 @@ function saveRules(key: string, rules: Rules) {
   }
 }
 
-function savedBotLevel(): BotLevel {
+/** Os níveis do treino da tela inicial (o Bot do Time, nível `team`, joga na seção "Sala do Tempo"). */
+type HomeBotLevel = Exclude<BotLevel, 'team'>;
+
+function savedBotLevel(): HomeBotLevel {
   try {
     const v = localStorage.getItem(LAST_BOT_LEVEL);
-    return v === 'easy' || v === 'normal' || v === 'team' ? v : 'hard';
+    // O nível Time saiu daqui: o Bot do Time mora na seção "Sala do Tempo".
+    return v === 'easy' || v === 'normal' ? v : 'hard';
   } catch {
     return 'hard';
   }
@@ -144,7 +147,7 @@ const FIRST_OPTIONS = [
   ['1', 'menu.botName'],
 ] as const satisfies ReadonlyArray<readonly ['random' | '0' | '1', MessageKey]>;
 
-const BOT_LEVEL_LABEL: Record<BotLevel, MessageKey> = { easy: 'menu.botEasy', normal: 'menu.botNormal', hard: 'menu.botHard', team: 'menu.botTeam' };
+const BOT_LEVEL_LABEL: Record<HomeBotLevel, MessageKey> = { easy: 'menu.botEasy', normal: 'menu.botNormal', hard: 'menu.botHard' };
 
 /**
  * Janela de um modo: as opções que antes ficavam dentro do card (sala, bot, oponente) abrem aqui depois do clique,
@@ -464,13 +467,10 @@ export function Menu({
    */
   const [sheet, setSheet] = useState<'casual' | 'private' | 'bot' | null>(URL_ROOM_CODE ? 'private' : null);
   const closeSheet = useCallback(() => setSheet(null), []);
-  const [savedLevel, setBotLevel] = useState<BotLevel>(savedBotLevel);
-  /** O nível Time (o Bot do Time) só vale para quem é do Time; para os outros, o guardado vira "difícil". */
-  const team = isTeam(user);
-  const botLevel: BotLevel = savedLevel === 'team' && !team ? 'hard' : savedLevel;
-  /** Estilo do bot (D3). O Bot do Time não tem: o estilo dele sai do perfil do deck. */
+  const [botLevel, setBotLevel] = useState<HomeBotLevel>(savedBotLevel);
+  /** Estilo do bot (D3). */
   const [botPersonality, setBotPersonality] = useState<BotPersonality>(savedBotPersonality);
-  const personality: BotPersonality | undefined = botLevel === 'team' || botPersonality === 'balanced' ? undefined : botPersonality;
+  const personality: BotPersonality | undefined = botPersonality === 'balanced' ? undefined : botPersonality;
   const [format, setFormat] = useState<FormatId>(savedFormat);
   /** Coleções disponíveis no Selado (null: ainda não se sabe, ou o servidor é antigo). */
   const [sealedSets, setSealedSets] = useState<number | null>(null);
@@ -663,15 +663,12 @@ export function Menu({
       // Sem apelido: um nome que funcione nas frases do log, que são em terceira pessoa ("You kept their hand" não).
       const names: [string, string] = [nickname ?? t('menu.youName'), t('menu.botName')];
       const builtin = decks.filter((d) => playsIn(d, botMode) && d.kind === 'builtin' && (botMode.format === 'allblue' || !d.allBlue));
-      // O Bot do Time sorteia entre os decks do meta, quando há algum que vale nas regras.
-      const meta = botLevel === 'team' ? builtin.filter((d) => d.meta) : [];
-      const pool = meta.length ? meta : builtin;
+      const pool = builtin;
       if (deck1 === RANDOM && !pool.length) throw new Error(t('menu.noBuiltinDeck', { format: modeLabel(botMode) }));
       const opp = deck1 === RANDOM ? pool[Math.floor(Math.random() * pool.length)].id : deck1;
       const firstPlayer = first === 'random' ? undefined : (Number(first) as PlayerId);
       let notice: string | undefined;
-      // O Bot do Time joga no servidor sempre que dá (o perfil do deck e o relógio maior ficam lá).
-      if (broadcasting || (botLevel === 'team' && botRooms && user)) {
+      if (broadcasting) {
         try {
           onOnline(await api.online.botRoom(mine, opp, botMode, firstPlayer, botLevel === 'easy' ? undefined : botLevel, personality));
           return;
@@ -688,10 +685,6 @@ export function Menu({
         /* sem armazenamento local */
       }
       const setup = await buildSetup('bot', [mine, opp], names, seed, botMode.format, firstPlayer);
-      // Bot do Time no navegador: o perfil do deck do bot (o do deck do meta, ou, num deck de jogador, o do deck do meta
-      // com o mesmo Líder).
-      const oppLeader = decks.find((d) => d.id === opp)?.leader;
-      const botProfile = botLevel === 'team' ? ((await api.bot.profile(opp, oppLeader).catch(() => null))?.profile ?? undefined) : undefined;
       // O deck provável do Líder de quem joga (o que o meta joga com ele, sem as partidas da própria pessoa): o bot
       // deduz a mão do oponente por aqui. Sem rede ou sem deck provável, o bot joga com o modelo fixo.
       const myLeader = decks.find((d) => d.id === mine)?.leader;
@@ -701,7 +694,6 @@ export function Menu({
         spoilers: botMode.spoilers,
         botLevel,
         ...(personality ? { botPersonality: personality } : {}),
-        ...(botProfile ? { botProfile } : {}),
         ...(botHandGuess ? { botHandGuess } : {}),
         ...(notice ? { notice } : {}),
       });
@@ -728,8 +720,8 @@ export function Menu({
   };
   const privateMode = modeOf(privateRules);
   const botMode = modeOf(botRules);
-  /** Resumo das opções do bot no card: "Difícil · Controle" (o Bot do Time não tem estilo) e quem começa. */
-  const botSummary = [t(BOT_LEVEL_LABEL[botLevel]), ...(botLevel === 'team' ? [] : [t(BOT_STYLE_OPTIONS.find(([v]) => v === botPersonality)![1])])].join(' · ');
+  /** Resumo das opções do bot no card: "Difícil · Controle". */
+  const botSummary = [t(BOT_LEVEL_LABEL[botLevel]), t(BOT_STYLE_OPTIONS.find(([v]) => v === botPersonality)![1])].join(' · ');
   /** O deck é completo e vale nas regras. */
   function playsIn(d: DeckSummary | undefined, mode: PlayMode): d is DeckSummary {
     return Boolean(d && canPlay(d, mode.format, spoilerRule(mode)));
@@ -942,7 +934,7 @@ export function Menu({
     { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: onSandbox },
     ...(supportOn ? [{ key: 'support', label: t('support.nav'), icon: 'heart' as const, onClick: () => setShowSupport(true) }] : []),
     ...(onAdmin ? [{ key: 'admin', label: t('menu.navAdmin'), icon: 'shield' as const, onClick: onAdmin }] : []),
-    ...(onTeamBot ? [{ key: 'teambot', label: t('menu.navTeamBot'), icon: 'bot' as const, onClick: onTeamBot }] : []),
+    ...(onTeamBot ? [{ key: 'teambot', label: t('menu.navTeamBot'), icon: 'hourglass' as const, onClick: onTeamBot }] : []),
     ...(onCoverage
       ? [{ key: 'coverage', label: newGaps ? t('menu.navCoverageNew', { n: newGaps }) : t('menu.navCoverage'), icon: 'check' as const, onClick: onCoverage }]
       : []),
@@ -1201,7 +1193,7 @@ export function Menu({
               tag={modeLabel(botMode)}
               desc={t('menu.botDesc')}
               details={`${botSummary} · ${t('menu.opponent', { name: botOpponent })}`}
-              live={(broadcasting || (botLevel === 'team' && botRooms && user)) && stats ? <Live>{t('menu.botLive', { n: stats.playing.bot })}</Live> : <Live off>{t('menu.botLocal')}</Live>}
+              live={broadcasting && stats ? <Live>{t('menu.botLive', { n: stats.playing.bot })}</Live> : <Live off>{t('menu.botLocal')}</Live>}
               note={queueNote}
               action={loading ? t('common.loading') : t('menu.battle')}
               disabled={loading || Boolean(queue)}
@@ -1410,37 +1402,26 @@ export function Menu({
               {t('menu.botLevel')}
             </span>
             <div className="seg" role="group" aria-labelledby="bot-level-label">
-              {(team ? (['easy', 'normal', 'hard', 'team'] as const) : (['easy', 'normal', 'hard'] as const)).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  className={[botLevel === v ? 'on' : '', v === 'team' ? 'team' : ''].join(' ')}
-                  aria-pressed={botLevel === v}
-                  title={v === 'team' ? t('menu.botTeamTitle') : undefined}
-                  onClick={() => setBotLevel(v)}
-                >
+              {(['easy', 'normal', 'hard'] as const).map((v) => (
+                <button key={v} type="button" className={botLevel === v ? 'on' : ''} aria-pressed={botLevel === v} onClick={() => setBotLevel(v)}>
                   {t(BOT_LEVEL_LABEL[v])}
                 </button>
               ))}
             </div>
-            {botLevel === 'team' && botRooms && user && <p className="mode-field-hint">{t('menu.botTeamServer')}</p>}
           </div>
-          {/* O Bot do Time não tem estilo: o dele sai do perfil do deck. */}
-          {botLevel !== 'team' && (
-            <div className="mode-field">
-              <span className="mode-field-label" id="bot-style-label">
-                {t('menu.botStyle')}
-              </span>
-              <div className="bot-styles" role="group" aria-labelledby="bot-style-label">
-                {BOT_STYLE_OPTIONS.map(([v, label, hint]) => (
-                  <button key={v} type="button" className={['bot-style', botPersonality === v ? 'on' : ''].join(' ')} aria-pressed={botPersonality === v} onClick={() => setBotPersonality(v)}>
-                    <span className="bot-style-name">{t(label)}</span>
-                    <span className="bot-style-hint">{t(hint)}</span>
-                  </button>
-                ))}
-              </div>
+          <div className="mode-field">
+            <span className="mode-field-label" id="bot-style-label">
+              {t('menu.botStyle')}
+            </span>
+            <div className="bot-styles" role="group" aria-labelledby="bot-style-label">
+              {BOT_STYLE_OPTIONS.map(([v, label, hint]) => (
+                <button key={v} type="button" className={['bot-style', botPersonality === v ? 'on' : ''].join(' ')} aria-pressed={botPersonality === v} onClick={() => setBotPersonality(v)}>
+                  <span className="bot-style-name">{t(label)}</span>
+                  <span className="bot-style-hint">{t(hint)}</span>
+                </button>
+              ))}
             </div>
-          )}
+          </div>
           {botRooms && (
             <label className={['check', user ? '' : 'disabled'].join(' ')} title={user ? t('menu.broadcastTitle') : undefined}>
               <input type="checkbox" checked={broadcasting} disabled={!user} onChange={(e) => setBroadcast(e.target.checked)} />
