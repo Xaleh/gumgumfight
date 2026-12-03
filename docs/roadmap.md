@@ -205,7 +205,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   eles antes de cada guia ficar pronto (sem perfil, o bot joga a lista com os pesos do `hard`). A lista de cada Líder é
   a média das listas dos torneios encerrados, pesada pelas vitórias de cada uma (o método do guia do Law).
   *Pronto quando:* o Time escolhe os decks dos 8 Líderes em "Decks do meta", cada um com a cobertura de cartas ⚙ conferida.
-  *Progresso:* 03/12/2026: o Law (`op14-law`) entrou, com todas as cartas automatizadas.
+  *Progresso:* 03/12/2026 · [PR #320](https://github.com/Xaleh/gumgumfight/pull/320): o Law (`op14-law`) entrou, com todas as cartas automatizadas.
   *Feito em:* —
 
 - [ ] **D6. Dossiê do deck a partir dos replays** 🧱
@@ -225,7 +225,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Trigger, descarte e matchups (favorável ou desfavorável pelo TCG Matchmaking; como jogar cada um pelos replays). A
   lista de referência é a média das listas, pesada pelos resultados.
   *Pronto quando:* os dois guias revisados estão em `data/decks/meta/` (`op14-law.md` e `op17-xebec.md`).
-  *Progresso:* 03/12/2026: o guia do Law está revisado; o do Xebec aguarda a revisão.
+  *Progresso:* 03/12/2026 · [PR #320](https://github.com/Xaleh/gumgumfight/pull/320): o guia do Law está revisado; o do Xebec aguarda a revisão.
   *Feito em:* —
 
 - [ ] **D8. Guias dos outros decks do top 8**
@@ -240,7 +240,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   bot com as decisões do top 8 (`npm run decisions:tune -w @gumgum/server -- --leader <Líder> --profile <deck>`), antes
   e depois do perfil.
   *Pronto quando:* cada deck com guia tem perfil revisado e a concordância com o top 8 subiu em relação ao bot sem perfil.
-  *Progresso:* 03/12/2026: lista e perfil do Law (`op14-law`), com dois campos novos no perfil que o guia pediu (quem
+  *Progresso:* 03/12/2026 · [PR #320](https://github.com/Xaleh/gumgumfight/pull/320): lista e perfil do Law (`op14-law`), com dois campos novos no perfil que o guia pediu (quem
   começa, `goFirst`, e o mulligan que só segura a mão com a carta-chave, `mulligan.needKeep`) e o descarte pago no
   meio da linha escolhido pelo valor do perfil (o Lucky.Roux não descarta mais a Bonney de 5), com teste de posição.
   No auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série, mesmas sementes): o Law com perfil fez 35 a 45
