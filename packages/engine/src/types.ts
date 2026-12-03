@@ -907,8 +907,13 @@ type EffectStepBody =
   | { do: 'cost'; target: TargetRef; amount: number; duration: Duration }
   /** "Your opponent chooses N cards from their hand and trashes them." (quem escolhe é o oponente) */
   | { do: 'opponentDiscards'; count: number; /** "… and reveals their hand" (só para a tradução). */ reveal?: true }
-  /** "Trash N cards from the top of your deck." */
-  | { do: 'millDeck'; count: number }
+  /**
+   * "Trash N cards from the top of your deck." `whose`: de quem é o deck quando não é o próprio: 'opponent'
+   * ("… of your opponent's deck") ou 'either' ("… of your or your opponent's deck", EB06-024: um deck só, à
+   * escolha de quem usa o efeito). `optional`: "you may trash …" com o deck à escolha: recusar é uma das opções
+   * da mesma pergunta.
+   */
+  | { do: 'millDeck'; count: number; whose?: 'opponent' | 'either'; optional?: true }
   /** "Activate this card's [On Play] effect." (usado por [Trigger]) */
   | { do: 'useOwnEffect'; timing: 'onPlay' | 'onKO' | 'main' | 'counter' }
   /** "… and add this card to your hand." ([Trigger]) */

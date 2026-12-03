@@ -2509,6 +2509,7 @@ const ptBR = {
   'engine.chooseHandCardsToLife': '{source}: escolha até {n|# carta|# cartas} da mão para a Vida.',
   'engine.chooseHandCardsToLifeTop': '{source}: escolha até {n|# carta|# cartas} da mão para o topo da Vida.',
   'engine.peekWhichLife': '{source}: olhar a carta do topo de qual Vida?',
+  'engine.millWhichDeck': '{source}: descartar {n|# carta|# cartas} do topo de qual deck?',
   'engine.lifeTopIsWhere': '{source}: a carta do topo é {card}. Onde deixar?',
   'engine.lifeTopOfIsWhere': '{source}: a carta do topo da Vida de {opponent} é {card}. Onde deixar?',
   // ---- custos opcionais e substituições ----
@@ -2547,6 +2548,10 @@ const ptBR = {
   'engine.optPeekOpponentLife': 'Olhar a Vida do oponente',
   'engine.optPeekLifeOf': 'Olhar a Vida de {player}',
   'engine.optDontPeek': 'Não olhar',
+  'engine.optMillOpponentDeck': 'Deck do oponente',
+  'engine.optMillOwnDeck': 'Seu deck',
+  'engine.optMillDeckOf': 'Deck de {player}',
+  'engine.optDontMill': 'Não descartar',
   // ---- mesa com mais de dois jogadores (Yonko) ----
   'engine.whoseDonToRest': '{source}: virar 1 DON!! ativo de qual oponente?',
   'engine.whoseDonSkipsRefresh': '{source}: o DON!! virado de qual oponente não desvira?',
@@ -2748,6 +2753,7 @@ const ptBR = {
   'log.trashesChosenByOpponent': '{player} descarta {card} (escolhida pelo oponente).',
   'log.trashesWholeHand': '{player} descarta toda a mão ({n|# carta|# cartas}).',
   'log.millsDeck': '{player} descarta {n|# carta|# cartas} do topo do deck.',
+  'log.millsDeckOf': '{player} descarta {n|# carta|# cartas} do topo do deck de {opponent}.',
   'log.reveals': '{player} revela {cards}.',
   'log.revealsAddsToHand': '{player} revela {card} e adiciona à mão.',
   'log.revealsFromDeckToHand': '{player} revela {card} do deck e adiciona à mão.',

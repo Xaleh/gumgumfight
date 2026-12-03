@@ -2504,6 +2504,7 @@ export default {
   'engine.chooseHandCardsToLife': '{source}: ライフに加える手札を{n|#枚}まで選んでください。',
   'engine.chooseHandCardsToLifeTop': '{source}: ライフの上に加える手札を{n|#枚}まで選んでください。',
   'engine.peekWhichLife': '{source}: どちらのライフの一番上のカードを見ますか？',
+  'engine.millWhichDeck': '{source}: どちらのデッキの上から{n|#枚}をトラッシュに置きますか？',
   'engine.lifeTopIsWhere': '{source}: 一番上のカードは{card}です。どこに置きますか？',
   'engine.lifeTopOfIsWhere': '{source}: {opponent}のライフの一番上のカードは{card}です。どこに置きますか？',
   // ---- 任意のコストと置換 ----
@@ -2542,6 +2543,10 @@ export default {
   'engine.optPeekOpponentLife': '相手のライフを見る',
   'engine.optPeekLifeOf': '{player}のライフを見る',
   'engine.optDontPeek': '見ない',
+  'engine.optMillOpponentDeck': '相手のデッキ',
+  'engine.optMillOwnDeck': '自分のデッキ',
+  'engine.optMillDeckOf': '{player}のデッキ',
+  'engine.optDontMill': 'トラッシュに置かない',
   // ---- 3人以上の卓（四皇） ----
   'engine.whoseDonToRest': '{source}：どの相手のアクティブのドン!!を1枚レストにしますか？',
   'engine.whoseDonSkipsRefresh': '{source}：どの相手のレストのドン!!をアクティブにしませんか？',
@@ -2742,6 +2747,7 @@ export default {
   'log.trashesChosenByOpponent': '{player}は{card}をトラッシュに置きます（相手が選択）。',
   'log.trashesWholeHand': '{player}は手札をすべて（{n|#枚}）トラッシュに置きます。',
   'log.millsDeck': '{player}はデッキの上から{n|#枚}をトラッシュに置きます。',
+  'log.millsDeckOf': '{player}は{opponent}のデッキの上から{n|#枚}をトラッシュに置きます。',
   'log.reveals': '{player}は{cards}を公開します。',
   'log.revealsAddsToHand': '{player}は{card}を公開し、手札に加えます。',
   'log.revealsFromDeckToHand': '{player}はデッキから{card}を公開し、手札に加えます。',

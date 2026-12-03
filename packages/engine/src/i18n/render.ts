@@ -1039,8 +1039,10 @@ function step(s: EffectStep, ctx: Ctx): string {
       return `${cap(target(s.target, ctx))} ${verb(s.target, ctx, 'não pode ser', 'não podem ser')} ${inflect(s.target, ctx, 'virado')} ${dur(s.duration)}.`;
     case 'select':
       return `Escolha ${target(s.target, ctx)}.`;
-    case 'millDeck':
-      return `Descarte ${cards(s.count)} do topo do seu deck.`;
+    case 'millDeck': {
+      const deck = s.whose === 'either' ? 'do seu deck ou do deck do oponente' : s.whose === 'opponent' ? 'do deck do oponente' : 'do seu deck';
+      return `${s.optional ? 'Você pode descartar' : 'Descarte'} ${cards(s.count)} do topo ${deck}.`;
+    }
     case 'opponentDiscards':
       return `O oponente escolhe ${cards(s.count)} da própria mão e ${plural(s.count, 'a descarta', 'as descarta')}${s.reveal ? ', e depois revela a mão' : ''}.`;
     case 'opponentHandToBottom':

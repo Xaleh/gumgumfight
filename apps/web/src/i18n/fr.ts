@@ -2506,6 +2506,7 @@ export default {
   'engine.chooseHandCardsToLife': '{source}: choisissez jusqu’à {n|# carte|# cartes} de votre main à ajouter à la Vie.',
   'engine.chooseHandCardsToLifeTop': '{source}: choisissez jusqu’à {n|# carte|# cartes} de votre main à ajouter sur le dessus de la Vie.',
   'engine.peekWhichLife': '{source}: regarder la carte du dessus de quelle Vie ?',
+  'engine.millWhichDeck': '{source}: défausser {n|# carte|# cartes} du dessus de quel deck ?',
   'engine.lifeTopIsWhere': '{source}: la carte du dessus est {card}. Où voulez-vous la laisser ?',
   'engine.lifeTopOfIsWhere': '{source}: la carte du dessus de la Vie de {opponent} est {card}. Où voulez-vous la laisser ?',
   // ---- optional costs and replacements ----
@@ -2544,6 +2545,10 @@ export default {
   'engine.optPeekOpponentLife': 'Regarder la Vie adverse',
   'engine.optPeekLifeOf': 'Regarder la Vie de {player}',
   'engine.optDontPeek': 'Ne pas regarder',
+  'engine.optMillOpponentDeck': 'Le deck adverse',
+  'engine.optMillOwnDeck': 'Votre deck',
+  'engine.optMillDeckOf': 'Le deck de {player}',
+  'engine.optDontMill': 'Ne pas défausser',
   // ---- table à plus de deux joueurs (Yonko) ----
   'engine.whoseDonToRest': '{source}: incliner 1 DON!! redressée de quel adversaire ?',
   'engine.whoseDonSkipsRefresh': '{source}: la DON!! inclinée de quel adversaire ne se redresse pas ?',
@@ -2744,6 +2749,7 @@ export default {
   'log.trashesChosenByOpponent': '{player} défausse {card} (choisie par l’adversaire).',
   'log.trashesWholeHand': '{player} défausse toute sa main ({n|# carte|# cartes}).',
   'log.millsDeck': '{player} défausse {n|# carte|# cartes} du dessus de son deck.',
+  'log.millsDeckOf': '{player} défausse {n|# carte|# cartes} du dessus du deck de {opponent}.',
   'log.reveals': '{player} révèle {cards}.',
   'log.revealsAddsToHand': '{player} révèle {card} et l’ajoute à sa main.',
   'log.revealsFromDeckToHand': '{player} révèle {card} de son deck et l’ajoute à sa main.',

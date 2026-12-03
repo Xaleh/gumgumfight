@@ -425,7 +425,7 @@ const PHRASES: Rule[] = [
   [/When your opponent activates an Event,\s*/gi, 'Quando o oponente ativar um Evento, '],
   [/When you activate an Event,\s*/gi, 'Quando você ativar um Evento, '],
   [/When this Character becomes rested,\s*/gi, 'Quando este Personagem for virado, '],
-  [/When this (Character|Leader)'s attack deals damage to your opponent's Life,\s*/gi, (_, w) => `Quando o ataque deste ${w === 'Leader' ? 'Líder' : 'Personagem'} causar dano à Vida do oponente, `],
+  [/When this (Character|Leader)'s attack deals damage to your opponent(?:'s Life)?,\s*/gi, (_, w) => `Quando o ataque deste ${w === 'Leader' ? 'Líder' : 'Personagem'} causar dano à Vida do oponente, `],
   [/If you have (\d+) or less DON!! cards on your field,\s*/gi, (_, n) => `Se você tiver ${n} ou menos DON!! no seu campo, `],
   [/If you have (\d+) or more Life cards,\s*/gi, (_, n) => `Se você tiver ${n} ou mais cartas de Vida, `],
   [/If your opponent has a Character with (\d+) or more power,\s*/gi, (_, n) => `Se o oponente tiver um Personagem com ${n} ou mais de poder, `],

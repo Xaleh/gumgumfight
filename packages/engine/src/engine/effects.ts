@@ -129,6 +129,9 @@ export function eachOpponent(step: EffectStep): boolean {
     // o passo roda uma vez, com uma opção por Vida.
     case 'peekLife':
       return step.whose === 'opponent';
+    // "your or your opponent's deck" também é um deck só, à escolha (o próprio ou o de um oponente).
+    case 'millDeck':
+      return step.whose === 'opponent';
     case 'handAllToDeck':
     case 'negateOnPlay':
       return step.who === 'opponent';

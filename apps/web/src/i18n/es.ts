@@ -2506,6 +2506,7 @@ export default {
   'engine.chooseHandCardsToLife': '{source}: elige hasta {n|# carta|# cartas} de tu mano para añadir a la Vida.',
   'engine.chooseHandCardsToLifeTop': '{source}: elige hasta {n|# carta|# cartas} de tu mano para añadir arriba de la Vida.',
   'engine.peekWhichLife': '{source}: ¿de quién es la Vida cuya carta superior miras?',
+  'engine.millWhichDeck': '{source}: ¿de qué mazo descartas {n|# carta|# cartas} de la parte superior?',
   'engine.lifeTopIsWhere': '{source}: la carta superior es {card}. ¿Dónde quieres dejarla?',
   'engine.lifeTopOfIsWhere': '{source}: la carta superior de la Vida de {opponent} es {card}. ¿Dónde quieres dejarla?',
   // ---- costes opcionales y reemplazos ----
@@ -2544,6 +2545,10 @@ export default {
   'engine.optPeekOpponentLife': 'Mirar la Vida de tu rival',
   'engine.optPeekLifeOf': 'Mirar la Vida de {player}',
   'engine.optDontPeek': 'No mirar',
+  'engine.optMillOpponentDeck': 'El mazo de tu rival',
+  'engine.optMillOwnDeck': 'Tu mazo',
+  'engine.optMillDeckOf': 'El mazo de {player}',
+  'engine.optDontMill': 'No descartar',
   // ---- mesa con más de dos jugadores (Yonko) ----
   'engine.whoseDonToRest': '{source}: ¿girar 1 DON!! activo de qué rival?',
   'engine.whoseDonSkipsRefresh': '{source}: ¿el DON!! girado de qué rival no se endereza?',
@@ -2744,6 +2749,7 @@ export default {
   'log.trashesChosenByOpponent': '{player} descarta {card} (elegida por el rival).',
   'log.trashesWholeHand': '{player} descarta toda su mano ({n|# carta|# cartas}).',
   'log.millsDeck': '{player} descarta {n|# carta|# cartas} de la parte superior de su mazo.',
+  'log.millsDeckOf': '{player} descarta {n|# carta|# cartas} de la parte superior del mazo de {opponent}.',
   'log.reveals': '{player} revela {cards}.',
   'log.revealsAddsToHand': '{player} revela {card} y la añade a su mano.',
   'log.revealsFromDeckToHand': '{player} revela {card} de su mazo y la añade a su mano.',

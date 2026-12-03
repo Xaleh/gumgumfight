@@ -2074,6 +2074,13 @@ const CLAUSES: ClauseRule[] = [
   [/^Activate this card's \[On Play\] effect$/i, () => [{ do: 'useOwnEffect', timing: 'onPlay' }]],
   [/^Activate this card's \[On K\.O\.\] effect$/i, () => [{ do: 'useOwnEffect', timing: 'onKO' }]],
   [/^Trash (\d+) cards? from the top of your deck$/i, (m) => [{ do: 'millDeck', count: Number(m[1]) }]],
+  [/^Trash (\d+) cards? from the top of your opponent's deck$/i, (m) => [{ do: 'millDeck', count: Number(m[1]), whose: 'opponent' }]],
+  [
+    // EB06-024 Buggy: "you may trash 3 cards from the top of your or your opponent's deck". Um deck só, à escolha;
+    // com "you may", recusar é uma opção da mesma pergunta (sem confirmar antes de escolher o deck).
+    /^(you may )?trash (\d+) cards? from the top of your or your opponent's deck$/i,
+    (m) => [{ do: 'millDeck', count: Number(m[2]), whose: 'either', ...(m[1] ? { optional: true as const } : {}) }],
+  ],
   [
     /^Your opponent chooses (\d+) cards? from their hand and trashes (?:it|them)$/i,
     (m) => [{ do: 'opponentDiscards', count: Number(m[1]) }],
@@ -2784,7 +2791,8 @@ function parseEvent(text: string): GameEvent | null {
   if (/^this Character becomes rested by your opponent's Character's effect$/i.test(t)) return { kind: 'selfRested', byOpponent: true, byCharacter: true };
   if (/^your opponent activates an Event$/i.test(t)) return { kind: 'eventActivated', who: 'opponent' };
   if (/^your opponent activates a \[Blocker\]$/i.test(t)) return { kind: 'blockerActivated', who: 'opponent' };
-  if (/^this (?:Character|Leader)'s attack deals damage to your opponent's Life$/i.test(t)) return { kind: 'attackDamage' };
+  // "… deals damage to your opponent" (EB06-024 Buggy): o dano de um ataque é sempre à Vida do oponente.
+  if (/^this (?:Character|Leader)'s attack deals damage to your opponent(?:'s Life)?$/i.test(t)) return { kind: 'attackDamage' };
   if (/^this Character battles and K\.O\.'s your opponent's Character$/i.test(t)) return { kind: 'battleKO' };
   let m: RegExpMatchArray | null;
   if ((m = t.match(/^(\d+) or more DON!! cards on your field are returned to your DON!! deck$/i))) return { kind: 'donReturned', min: Number(m[1]) };
