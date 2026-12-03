@@ -1,0 +1,23 @@
+{
+  "id": "op14-law",
+  "name": "Trafalgar Law Vermelho (OP14)",
+  "leader": "OP14-001",
+  "cards": [
+    { "id": "OP14-013", "count": 4 },
+    { "id": "OP14-010", "count": 4 },
+    { "id": "OP15-009", "count": 3 },
+    { "id": "OP14-004", "count": 4 },
+    { "id": "EB05-006", "count": 3 },
+    { "id": "OP14-011", "count": 1 },
+    { "id": "OP14-002", "count": 4 },
+    { "id": "OP17-016", "count": 2 },
+    { "id": "OP14-014", "count": 3 },
+    { "id": "PRB02-003", "count": 4 },
+    { "id": "EB05-001", "count": 4 },
+    { "id": "OP14-007", "count": 2 },
+    { "id": "OP14-015", "count": 2 },
+    { "id": "OP14-009", "count": 3 },
+    { "id": "OP17-005", "count": 3 },
+    { "id": "OP14-019", "count": 4 }
+  ]
+}

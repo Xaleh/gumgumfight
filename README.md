@@ -936,7 +936,11 @@ bot `difícil` com mais relógio e, o que importa, com o **perfil do deck** que 
 `data/decks/meta/` (a lista, o guia em markdown e o perfil JSON que o bot lê; veja o
 [README da pasta](data/decks/meta/README.md)) e aparecem no grupo "Decks do meta" do seletor. O perfil entra na
 avaliação como valores (arquétipo, papel de cada carta, carta guardada até o DON!! certo, mulligan, a curva do deck e o
-modelo de Counter por Líder adversário), nunca como regras. Sem perfil, o deck joga como o `difícil`.
+modelo de Counter por Líder adversário), nunca como regras. Duas escolhas do início da partida saem direto do perfil:
+quem começa (`goFirst`; sem isso o bot joga em segundo) e o mulligan (`mulligan.needKeep`: só a carta-chave segura a
+mão); e a carta descartada como custo de um efeito é a que vale menos na mão pelo perfil. Sem perfil, o deck joga
+como o `difícil`. Os decks do meta hoje: Shanks verde, Xebec e Law (este com o guia
+escrito a partir das decisões do top 8 de um torneio e revisado).
 
 - **No servidor sempre que dá**: o treino no nível Time abre uma sala de bot no servidor (aparece em "Assistir");
   lotado, roda no navegador com o mesmo perfil.

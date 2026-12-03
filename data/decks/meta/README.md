@@ -22,3 +22,11 @@ primeiro deck do meta (em ordem de id) com o mesmo Líder: o "G Shanks" de um jo
 `op17-green-shanks`. As cartas do perfil que o deck não tem simplesmente não pesam.
 
 As listas aqui são **pontos de partida**: substitua pela lista do guia quando ele chegar.
+
+## Guia escrito a partir de um torneio
+
+O guia do Law (`op14-law.md`) é o modelo: cada afirmação cita a amostra (decisões gravadas nos replays do top 8 de um
+torneio, tiradas com `npm run decisions -w @gumgum/server -- --tournament <id> --split 8 --bot none`), os matchups
+vêm do TCG Matchmaking, e a **lista de referência é a média das listas** do Líder nos torneios encerrados, cada uma
+pesando pelas vitórias que fez. O dono do projeto revisa o guia antes de ele virar a lista e o perfil do bot. O que o
+guia pede e o perfil ainda não expressa fica anotado no campo `notes` do perfil (item D10 do roadmap).

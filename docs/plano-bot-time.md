@@ -95,6 +95,8 @@ Gerado do guia pelo agente, revisado pelo Time, versionado no repositório:
 archetype: aggro | midrange | control | combo
 plan: [{ turn: 1..N, don: 2..10, play: ["OP17-040"], note: "..." }]   // a curva do deck
 mulligan: { keep: ["OP17-040", ...], minCheap: 2 }                      // o que segura a mão inicial
+          // needKeep: true = só a carta de keep segura a mão (o deck que troca a mão atrás da carta-chave)
+goFirst: true                                                           // começa quando ganha a escolha (padrão: segundo)
 roles: { "OP17-045": "finisher", "ST32-002": "engine", "OP17-048": "defense", ... }
 hold: { "OP17-045": { untilDon: 10 } }                                  // guardar até o turno certo
 weights: { lifeOpp: [...], exposed: 300, handCounter: 1400 }            // sobrescreve DEFAULT_WEIGHTS
@@ -118,6 +120,13 @@ matchups: { "OP10-099": { counterCard: 0.3, note: "quase sem Counter" } }  // o 
    estatísticas. Um humano sabe que o Xebec quase não tem Counter; o bot passa a saber.
 6. **Memória das cartas reveladas**: o que o oponente revelou da mão fica lembrado até sair (seção 8). Termo genérico,
    serve a todo deck.
+7. **Quem começa e o mulligan da carta-chave** (`goFirst`, `mulligan.needKeep`): duas escolhas sem simulação, lidas
+   direto do perfil. O guia do Law manda começar e trocar toda mão sem a Bonney de 5 (36% das mãos ficam; a regra
+   padrão dos 2 baratos seguraria 83%, e os jogadores do top 8 seguraram 30%).
+8. **Descarte pago no meio da linha**: o custo "descarte 1 carta" que vem depois do "sim" de um efeito era respondido,
+   dentro da linha simulada, pelo bot heurístico (a carta mais barata), e o plano guardado repetia essa resposta na
+   partida. Com perfil, sai a carta que vale menos na mão pela avaliação (`discardByProfile`, em `planner.ts`): o
+   Lucky.Roux do Law descarta o Zoro ou o Law repetido, e não a Bonney de 5 guardada. Sem perfil, nada muda.
 
 Sem perfil (deck sem guia), tudo cai para `DEFAULT_WEIGHTS` e o comportamento do `hard`.
 
