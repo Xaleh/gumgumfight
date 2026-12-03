@@ -109,7 +109,7 @@ describe('Bot do Time: correções', () => {
 
     // Só o admin trata; o Time lê a caixa.
     expect((await app.inject({ method: 'PUT', url: `/api/bot/feedback/${mark.id}`, headers: member.headers, payload: { status: 'test' } })).statusCode).toBe(403);
-    const admin = login(db, 'admin');
+    const admin = login(db, 'dev');
     expect((await app.inject({ method: 'PUT', url: `/api/bot/feedback/${mark.id}`, headers: admin.headers, payload: { status: 'nope' } })).statusCode).toBe(400);
     const done = (await app.inject({ method: 'PUT', url: `/api/bot/feedback/${mark.id}`, headers: admin.headers, payload: { status: 'test', note: 'virou o teste "guarda DON!!"' } })).json();
     expect(done).toMatchObject({ status: 'test', note: 'virou o teste "guarda DON!!"' });
@@ -151,6 +151,10 @@ describe('Bot do Time: decks do meta, guia e perfil', () => {
     const law = (await app.inject({ url: '/api/bot/profiles/op14-law', headers: member.headers })).json();
     expect(law.profile).toMatchObject({ goFirst: true, mulligan: { keep: ['EB05-001', 'OP14-013', 'OP14-019'], needKeep: true }, hold: { 'EB05-001': { untilDon: 5 } } });
     expect(law.guide).toMatch(/^# Trafalgar Law/);
+    // Os Líderes dos confrontos do perfil vêm junto (nome e cores), para o guia visual; os que o banco não conhece ficam de fora.
+    expect(Object.keys(law.profile.matchups)).toContain('ST10-002');
+    expect(law.leaders['ST10-002']).toMatchObject({ name: 'Monkey.D.Luffy', colors: expect.arrayContaining(['red']) });
+    expect(Object.keys(law.leaders).every((id) => id in law.profile.matchups)).toBe(true);
     // Um deck de jogador com o mesmo Líder recebe o perfil do deck do meta (`?leader=`); sem Líder conhecido, 404.
     const borrowed = (await app.inject({ url: '/api/bot/profiles/u-2f2fa9ed?leader=OP17-020', headers: member.headers })).json();
     expect(borrowed).toMatchObject({ id: 'op17-green-shanks', profile: { id: 'op17-green-shanks', hold: { 'OP17-022': { untilDon: 10 } } } });
@@ -198,12 +202,17 @@ describe('Bot do Time: editor de guia e perfil, e o agente fora da partida', () 
     return { complete, calls };
   };
 
-  it('o admin salva guia e perfil no banco (por cima dos arquivos) e o perfil é conferido', async () => {
+  it('só o Dev salva guia e perfil no banco (por cima dos arquivos), e o perfil é conferido', async () => {
     const { db, app } = setup();
     const member = login(db, 'player', true);
-    const admin = login(db, 'admin');
+    const admin = login(db, 'dev');
     const put = (who: { headers: Record<string, string> }, payload: object) => app.inject({ method: 'PUT', url: '/api/bot/profiles/op17-xebec', headers: who.headers, payload });
     expect((await put(member, { guide: 'x' })).statusCode).toBe(403);
+    // Admin sem a marca Time nem lê os decks do meta; com a marca, lê mas não edita.
+    expect((await app.inject({ url: '/api/bot/profiles', headers: login(db, 'admin').headers })).json().errorCode).toBe('teamOnly');
+    const teamAdmin = login(db, 'admin', true);
+    expect((await app.inject({ url: '/api/bot/profiles', headers: teamAdmin.headers })).statusCode).toBe(200);
+    expect((await put(teamAdmin, { guide: 'x' })).json().errorCode).toBe('devOnly');
     expect((await put(admin, {})).statusCode).toBe(400);
     expect((await put(admin, { profile: { id: 'op17-xebec', leader: 'OP17-039', archetype: 'tempo' } })).json().errorCode).toBe('invalidProfile');
     expect((await put(admin, { profile: { id: 'outro', leader: 'OP17-039', archetype: 'aggro' } })).json().errorCode).toBe('invalidProfile');
@@ -222,7 +231,7 @@ describe('Bot do Time: editor de guia e perfil, e o agente fora da partida', () 
 
   it('sem a chave, o agente está desligado (503); com ela, o guia vira um rascunho de perfil e a partida é revisada', async () => {
     const off = setup();
-    const admin0 = login(off.db, 'admin');
+    const admin0 = login(off.db, 'dev');
     expect((await off.app.inject({ url: '/api/bot/agent', headers: admin0.headers })).json()).toEqual({ enabled: false });
     expect((await off.app.inject({ method: 'POST', url: '/api/bot/profiles/op17-xebec/generate', headers: admin0.headers, payload: {} })).statusCode).toBe(503);
 
@@ -234,7 +243,7 @@ describe('Bot do Time: editor de guia e perfil, e o agente fora da partida', () 
       '- Turno 3: Fez: baixou o Newgate. Guia: Buckin primeiro. Conceito: travar o atacante antes de desenvolver.',
     ]);
     const app = buildApp(db, { server: { cardImages: true }, agentComplete: complete });
-    const admin = login(db, 'admin');
+    const admin = login(db, 'dev');
     const member = login(db, 'player', true);
     expect((await app.inject({ url: '/api/bot/agent', headers: member.headers })).json()).toEqual({ enabled: true });
     expect((await app.inject({ method: 'POST', url: '/api/bot/profiles/op17-xebec/generate', headers: member.headers, payload: {} })).statusCode).toBe(403);
@@ -284,7 +293,7 @@ describe('Bot do Time: relatório da partida e pacote para o Claude', () => {
     const { db, app } = setup();
     const fan = login(db);
     const member = login(db, 'player', true);
-    const admin = login(db, 'admin');
+    const admin = login(db, 'dev');
     const { matchId, actions } = await recordBotMatch(app, member);
     const bot = actions.findIndex((a, i) => i > 10 && a.player === 1 && (a.type === 'attack' || a.type === 'playCard'));
     const report = '# Bot do Time: relatório da partida\n\n## Jogadas erradas (1)\n\n### 1. Turno 4\n- Jogada errada: ataca o Líder';

@@ -27898,3 +27898,926 @@ div.dk-tile-main {
   align-items: flex-start;
   gap: 6px;
 }
+
+/* ============================================================================================================
+ * Seção "Sala do Tempo" (docs/plano-secao-sala-do-tempo.md): a casa do treino do Time. Tema claro: uma sala
+ * branca, sem paredes, com o horizonte pálido e o piso em perspectiva; tema escuro: a mesma sala à noite. A
+ * arte é toda do app (CSS e um SVG), sem material de terceiros.
+ * Animações (a opção "Animações" do jogador, em `anim-full` / `anim-soft` / `anim-off`): a areia da ampulheta,
+ * o balanço dela e o piso que corre são enfeites e valem só em `anim-full`; a entrada das portas vale em
+ * `anim-full` e `anim-soft`; em `anim-off` nada se move.
+ * ========================================================================================================== */
+.timeroom {
+  --tr-ink: #12304b;
+  --tr-gold: #d99a0b;
+  --tr-gold-soft: rgba(247, 205, 72, 0.22);
+  --tr-sky-1: #ffffff;
+  --tr-sky-2: #eef4f8;
+  --tr-floor: #dfe9f0;
+  --tr-grid: rgba(18, 48, 75, 0.16);
+  --tr-glow: rgba(247, 205, 72, 0.35);
+  --tr-card: #ffffff;
+  --tr-card-line: #dbe5ec;
+  /* A sala clareia o que está dentro dela: os painéis do app herdam estas cores. */
+  --bg: #eef3f6;
+  --bg2: #f7fafc;
+  --panel: #ffffff;
+  --panel2: #f2f6f9;
+  --line: #dbe5ec;
+  --text: #1d3348;
+  --muted: #647a8e;
+  --heading: #12304b;
+  min-height: 100%;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--tr-sky-1) 0, var(--tr-sky-2) 460px);
+}
+:root[data-theme='dark'] .timeroom {
+  --tr-ink: #f3e9d2;
+  --tr-gold: #f2b733;
+  --tr-gold-soft: rgba(242, 183, 51, 0.16);
+  --tr-sky-1: #0c1a2c;
+  --tr-sky-2: #13263d;
+  --tr-floor: #0e1d30;
+  --tr-grid: rgba(210, 228, 245, 0.14);
+  --tr-glow: rgba(242, 183, 51, 0.22);
+  --tr-card: #182c44;
+  --tr-card-line: #2f4863;
+  --bg: #0b1726;
+  --bg2: #122238;
+  --panel: #182c44;
+  --panel2: #1f3650;
+  --line: #2f4863;
+  --text: #f3e9d2;
+  --muted: #a9b6c6;
+  --heading: #f3e9d2;
+}
+.timeroom .builder-header {
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
+  backdrop-filter: blur(6px);
+}
+.timeroom .builder-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tr-ink);
+}
+.timeroom .builder-header h2 svg {
+  color: var(--tr-gold);
+}
+.tr-body {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 14px 14px 40px;
+}
+
+/* ---- Saguão: o horizonte, o piso e a ampulheta ---- */
+.tr-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 22px 16px 26px;
+  text-align: center;
+  background:
+    radial-gradient(60% 46% at 50% 58%, var(--tr-glow) 0%, transparent 70%),
+    linear-gradient(180deg, var(--tr-sky-1) 0%, var(--tr-sky-2) 58%, var(--tr-floor) 58%, var(--tr-sky-2) 100%);
+  border-bottom: 1px solid var(--line);
+}
+.tr-hero-floor {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  top: 58%;
+  height: 220%;
+  background-image: linear-gradient(var(--tr-grid) 2px, transparent 2px), linear-gradient(90deg, var(--tr-grid) 2px, transparent 2px);
+  background-size: 64px 64px;
+  transform: perspective(340px) rotateX(72deg);
+  transform-origin: top center;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 60%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 60%, transparent 100%);
+  pointer-events: none;
+}
+.tr-hourglass {
+  position: relative;
+  width: 74px;
+  height: auto;
+  flex: none;
+  filter: drop-shadow(0 6px 10px rgba(var(--shadow-rgb), 0.18));
+}
+.tr-hourglass-cap {
+  fill: var(--tr-gold);
+}
+.tr-hourglass-glass {
+  stroke: var(--tr-gold);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.tr-hourglass-shadow {
+  fill: rgba(var(--shadow-rgb), 0.16);
+}
+.tr-hourglass-stream {
+  stroke: #e2a41c;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 5 6;
+}
+.tr-hero-text {
+  position: relative;
+  max-width: 620px;
+}
+.tr-hero-text h1 {
+  margin: 2px 0 6px;
+  font-size: clamp(28px, 7vw, 44px);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--tr-ink);
+}
+.tr-hero-text p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.tr-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tr-gold);
+}
+
+/* ---- As portas ---- */
+.tr-doors {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.tr-door {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  min-height: 92px;
+  background: var(--tr-card);
+  border: 1px solid var(--tr-card-line);
+  border-radius: 20px;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(var(--shadow-rgb), 0.07);
+}
+.tr-door:hover,
+.tr-door:focus-visible {
+  border-color: var(--tr-gold);
+  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), 0.12);
+}
+/* O ícone mora num vão de porta: o arco no alto, o batente dourado. */
+.tr-door-icon {
+  flex: none;
+  width: 54px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  border-radius: 27px 27px 8px 8px;
+  border: 2px solid var(--tr-gold);
+  background: linear-gradient(180deg, var(--tr-gold-soft) 0%, transparent 100%);
+  color: var(--tr-ink);
+}
+.tr-door-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tr-door-text b {
+  font-size: 17px;
+  color: var(--tr-ink);
+}
+.tr-door-text > span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.tr-door-text > .tr-door-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--tr-gold);
+}
+.tr-door-go {
+  flex: none;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--muted);
+}
+.tr-door.dev {
+  border-style: dashed;
+}
+.tr-door.dev .tr-door-icon {
+  border-color: var(--tr-ink);
+  background: transparent;
+}
+.tr-door.dev .tr-door-meta {
+  color: var(--tr-ink);
+}
+
+/* ---- Áreas ---- */
+.tr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tr-back {
+  align-self: flex-start;
+}
+.tr-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tr-panel-head h2 {
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  color: var(--tr-ink);
+}
+.tr-panel-head h2 svg {
+  color: var(--tr-gold);
+}
+.tr-panel-head p {
+  margin: 0;
+  max-width: 640px;
+  line-height: 1.4;
+}
+.tr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tr-chip.strong {
+  border-color: var(--tr-gold);
+  background: var(--tr-gold-soft);
+}
+.tr-chip.ok {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: transparent;
+}
+
+/* ---- Treino ---- */
+.tr-train-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.tr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.tr-field-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tr-field .seg {
+  align-self: flex-start;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.tr-deck-pick,
+.tr-opp {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  background: var(--tr-card);
+  border: 2px solid var(--tr-card-line);
+  border-radius: 16px;
+  cursor: pointer;
+  min-width: 0;
+}
+.tr-deck-pick:hover,
+.tr-opp:hover:not(:disabled) {
+  border-color: var(--tr-gold);
+}
+.tr-deck-pick-name,
+.tr-opp > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tr-deck-pick-name b,
+.tr-opp b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr-deck-why {
+  color: var(--danger-text);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.tr-opps {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.tr-opp.on {
+  border-color: var(--tr-gold);
+  background: linear-gradient(90deg, var(--tr-gold-soft), var(--tr-card));
+  box-shadow: 0 2px 10px rgba(var(--shadow-rgb), 0.1);
+}
+.tr-opp.off,
+.tr-opp:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tr-train-go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tr-train-go .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- Torneio simulado e a lista dos guias ---- */
+.tr-rooms,
+.tr-guide-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.tr-guide-tile {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--tr-card);
+  border: 1px solid var(--tr-card-line);
+  border-radius: 18px;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(var(--shadow-rgb), 0.07);
+}
+.tr-guide-tile:hover,
+.tr-guide-tile:focus-visible {
+  border-color: var(--tr-gold);
+}
+.tr-guide-tile-art {
+  flex: none;
+  width: 92px;
+  min-height: 112px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--card-color, var(--knob));
+  color: #fff;
+  font-size: 34px;
+  font-weight: 900;
+  border-right: 3px solid var(--card-color, var(--knob));
+}
+.tr-guide-tile-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 16%;
+}
+.tr-guide-tile-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+.tr-guide-tile-body b {
+  font-size: 16px;
+  color: var(--tr-ink);
+}
+.tr-guide-tile-summary {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tr-guide-tile.pending .tr-guide-tile-art {
+  filter: grayscale(0.7);
+  opacity: 0.75;
+}
+
+/* ---- O guia de um deck ---- */
+.tr-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tr-guide-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 22px;
+  border: 1px solid var(--tr-card-line);
+  background:
+    radial-gradient(70% 90% at 0% 0%, var(--tr-gold-soft) 0%, transparent 70%),
+    var(--tr-card);
+  box-shadow: 0 2px 12px rgba(var(--shadow-rgb), 0.08);
+}
+.tr-guide-leader {
+  --cw: 132px;
+  flex: none;
+}
+.tr-guide-head {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+}
+.tr-guide-head h2 {
+  margin: 0;
+  font-size: clamp(22px, 5.5vw, 32px);
+  line-height: 1.1;
+  color: var(--tr-ink);
+}
+.tr-guide-head .tr-chips {
+  justify-content: center;
+}
+.tr-guide-summary {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.tr-guide-train {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tr-guide-block {
+  padding: 14px;
+  border-radius: 20px;
+  border: 1px solid var(--tr-card-line);
+  background: var(--tr-card);
+  box-shadow: 0 2px 10px rgba(var(--shadow-rgb), 0.06);
+}
+.tr-guide-block > h3 {
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  color: var(--tr-ink);
+}
+.tr-guide-block > h3 svg {
+  color: var(--tr-gold);
+}
+.tr-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.tr-quick-cards {
+  --cw: 62px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tr-plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tr-plan li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.tr-plan-don {
+  flex: none;
+  min-width: 74px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: var(--tr-ink);
+  color: var(--tr-sky-1);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+.tr-plan-play {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tr-guide-stats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.tr-guide-curve,
+.tr-guide-counter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tr-counter-bar {
+  display: flex;
+  height: 18px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+}
+.tr-counter-part {
+  flex-basis: 0;
+  min-width: 4px;
+}
+.tr-counter-part.big,
+.tr-counter-dot.big {
+  background: #2f6db5;
+}
+.tr-counter-part.small,
+.tr-counter-dot.small {
+  background: #36c8ff;
+}
+.tr-counter-part.none,
+.tr-counter-dot.none {
+  background: var(--knob);
+}
+.tr-counter-part.events,
+.tr-counter-dot.events {
+  background: var(--tr-gold);
+}
+.tr-counter-part.stages,
+.tr-counter-dot.stages {
+  background: var(--purple);
+}
+.tr-counter-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+}
+.tr-counter-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tr-counter-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.tr-guide-group h4 {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tr-guide-cards {
+  --cw: 78px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tr-guide-card,
+.tr-mini-card {
+  position: relative;
+}
+.tr-matchups {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.tr-matchup {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+}
+.tr-matchup > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.tr-matchup p {
+  margin: 4px 0 0;
+  line-height: 1.45;
+}
+.tr-guide-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.tr-guide-index .tr-chip {
+  white-space: normal;
+}
+.tr-guide-index .tr-chip:hover {
+  border-color: var(--tr-gold);
+}
+.tr-chapter {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px dashed var(--line);
+  scroll-margin-top: 70px;
+}
+.tr-chapter > h4 {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  color: var(--tr-ink);
+}
+.tr-chapter-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--tr-gold-soft);
+  color: var(--tr-gold);
+}
+
+/* ---- Markdown dos guias ---- */
+.md {
+  line-height: 1.55;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md > :last-child {
+  margin-bottom: 0;
+}
+.md p {
+  margin: 0 0 10px;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  margin: 16px 0 6px;
+  font-size: 15px;
+  color: var(--heading);
+}
+.md h4,
+.md h3 {
+  font-size: 16px;
+}
+.md ul,
+.md ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+.md li {
+  margin: 3px 0;
+}
+.md li > ul {
+  margin: 3px 0 0;
+}
+.md blockquote {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--gold);
+  border-radius: 0 12px 12px 0;
+  background: var(--panel2);
+}
+.md code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  font-size: 0.92em;
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 14px 0;
+}
+.md a {
+  color: var(--blue);
+}
+.md-table {
+  overflow-x: auto;
+  margin: 0 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.md-table th,
+.md-table td {
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.md-table th {
+  background: var(--panel2);
+  white-space: nowrap;
+}
+.md-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ---- Telas largas ---- */
+@media (min-width: 640px) {
+  .tr-hero {
+    min-height: 300px;
+    flex-direction: row;
+    gap: 26px;
+    text-align: left;
+  }
+  .tr-hourglass {
+    width: 104px;
+  }
+  .tr-doors,
+  .tr-rooms,
+  .tr-guide-cards-grid,
+  .tr-matchups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tr-opps {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+  .tr-train-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .tr-train-grid > .tr-field:first-child {
+    grid-row: span 2;
+  }
+  .tr-guide-hero {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 20px;
+  }
+  .tr-guide-leader {
+    --cw: 168px;
+  }
+  .tr-guide-head {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .tr-guide-head .tr-chips {
+    justify-content: flex-start;
+  }
+  .tr-guide-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tr-guide-cards {
+    --cw: 92px;
+  }
+  .tr-guide-block {
+    padding: 18px;
+  }
+}
+@media (min-width: 980px) {
+  .tr-doors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tr-guide-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---- Movimento ---- */
+@keyframes tr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes tr-sand {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+@keyframes tr-float {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes tr-floor {
+  to {
+    background-position: 0 64px, 0 0;
+  }
+}
+.timeroom:not(.anim-off) .tr-door {
+  animation: tr-rise 0.32s ease-out both;
+  transition:
+    transform 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.timeroom:not(.anim-off) .tr-door:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.timeroom:not(.anim-off) .tr-door:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.timeroom:not(.anim-off) .tr-door:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.timeroom:not(.anim-off) .tr-door:nth-child(5) {
+  animation-delay: 0.16s;
+}
+.timeroom:not(.anim-off) .tr-door:hover {
+  transform: translateY(-2px);
+}
+.timeroom:not(.anim-off) .tr-panel,
+.timeroom:not(.anim-off) .tr-guide {
+  animation: tr-rise 0.24s ease-out both;
+}
+.timeroom.anim-full .tr-hourglass-stream {
+  animation: tr-sand 0.9s linear infinite;
+}
+.timeroom.anim-full .tr-hourglass {
+  animation: tr-float 5s ease-in-out infinite;
+}
+.timeroom.anim-full .tr-hero-floor {
+  animation: tr-floor 6s linear infinite;
+}
+.timeroom.anim-off *,
+.timeroom.anim-off *::before,
+.timeroom.anim-off *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeroom *,
+  .timeroom *::before,
+  .timeroom *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

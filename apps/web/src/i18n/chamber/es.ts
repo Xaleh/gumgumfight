@@ -3,12 +3,11 @@
 import type chamberPtBR from './pt-BR';
 
 const chamber: Record<keyof typeof chamberPtBR, string> = {
-  'chamber.title': 'Sala del Tiempo',
-  'chamber.open': '⏳ Sala del Tiempo',
-  'chamber.badge': 'Sala del Tiempo',
+  'chamber.title': 'Torneo simulado',
+  'chamber.badge': 'Torneo simulado',
   'chamber.intro':
     'Entrenamiento del Equipo en un torneo simulado: las plazas que el Equipo no ocupe las llenan jugadores virtuales, sorteados según la distribución de Líderes del evento. Humano contra humano juega en la sala de siempre; humano contra virtual juega contra el Bot del Equipo con el mazo del Líder sorteado; las mesas solo de virtuales se deciden por sorteo. Quien abre la sala genera e inicia cada ronda, al ritmo del grupo.',
-  'chamber.newTitle': 'Nueva Sala del Tiempo',
+  'chamber.newTitle': 'Nuevo torneo simulado',
   'chamber.event': 'Evento',
   'chamber.eventHelp': 'Los eventos vienen de data/chamber/*.json en el servidor: distribución de Líderes, tamaño y rondas sugeridas.',
   'chamber.noPresets': 'Ningún evento registrado en el servidor (carpeta data/chamber).',
@@ -36,7 +35,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'chamber.standingsNote': 'Clasificación de {total} jugadores: los 32 primeros, el Equipo, sus rivales y vecinos.',
   'chamber.colLeader': 'Líder',
   'chamber.startHint': 'Al empezar, {n|# plaza se llena|# plazas se llenan} con virtuales sorteados según la distribución del evento.',
-  'chamber.confirmStart': '¿Empezar la Sala del Tiempo con {humans|# del Equipo|# del Equipo} y {virtuals|# virtual|# virtuales}?',
+  'chamber.confirmStart': '¿Empezar el torneo simulado con {humans|# del Equipo|# del Equipo} y {virtuals|# virtual|# virtuales}?',
   'chamber.presetMissing': 'El evento de esta sala ya no está en el servidor (data/chamber): no puede empezar.',
   'chamber.teamOnlyRegister': 'Solo quien forma parte del Equipo entra en la Sala del Tiempo.',
   'chamber.opponentRecord': '{wins}-{losses} en el evento',
@@ -45,7 +44,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'errors.chamberNeedsBotRooms': 'La Sala del Tiempo necesita el entrenamiento contra el bot del servidor, que está apagado.',
   'errors.chamberPresetNotFound': 'Evento no encontrado.',
   'errors.invalidChamberPlayers': 'Jugadores del evento: de {min} a {max}.',
-  'errors.chamberNoEdit': 'La Sala del Tiempo sigue el evento elegido: bórrala y abre otra para cambiar las reglas.',
+  'errors.chamberNoEdit': 'El torneo simulado sigue el evento elegido: borra la sala y abre otra para cambiar las reglas.',
   'errors.chamberNoDecks': 'Ningún mazo predefinido vale en este formato: no hay cómo sortear los virtuales.',
 };
 

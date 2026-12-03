@@ -7,6 +7,7 @@ import recap from './recap/fr';
 import decks from './decks/fr';
 import team from './team/fr';
 import chamber from './chamber/fr';
+import timeroom from './timeroom/fr';
 import tickets from './tickets/fr';
 import tourform from './tourform/fr';
 import tourops from './tourops/fr';
@@ -3212,6 +3213,7 @@ export default {
   ...decks,
   ...team,
   ...chamber,
+  ...timeroom,
   ...tickets,
   ...tourform,
   ...tourops,

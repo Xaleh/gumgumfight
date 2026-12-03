@@ -66,8 +66,11 @@ export interface User {
   team: boolean;
 }
 
-/** Pode jogar contra o Bot do Time e marcar as jogadas dele (admins também, para testar). */
-export const isTeam = (u: User | null | undefined) => Boolean(u && (u.team || isAdmin(u.role)));
+/**
+ * Entra na Sala do Tempo (docs/plano-secao-sala-do-tempo.md): joga contra o Bot do Time, abre o torneio simulado, lê
+ * os guias e marca as jogadas do bot. Vale a marca Time, que só o Dev dá, e o próprio Dev; admin sem a marca não entra.
+ */
+export const isTeam = (u: User | null | undefined) => Boolean(u && (u.team || isDev(u.role)));
 
 /** Benefícios de apoiador também valem para quem administra o site (para testar e moderar). */
 export const hasSupporterPerk = (u: User | null | undefined, min: SupporterTier) => Boolean(u && (isAdmin(u.role) || atLeast(u.supporterTier, min)));

@@ -169,15 +169,21 @@ describe('Sala do Tempo: rotas', () => {
     // A sala não se edita (segue o evento).
     expect((await req(app, 'PUT', `/api/tournaments/${t.id}`, team, { name: 'Outro', format: 'egb', structure: 'swiss' })).statusCode).toBe(409);
 
-    // Só o Time se inscreve; a lista mostra a sala só para o Time.
+    // Só o Time se inscreve. A lista comum de torneios não traz a sala; a lista da seção (`?chamber=1`), só para o Time.
     expect((await req(app, 'POST', `/api/tournaments/${t.id}/register`, player, { deckId: 'st01-luffy' })).statusCode).toBe(403);
     expect((await req(app, 'POST', `/api/tournaments/${t.id}/register`, team, { deckId: 'st01-luffy' })).statusCode).toBe(200);
     const forPlayer = (await req(app, 'GET', '/api/tournaments', player)).json();
     expect(forPlayer.tournaments).toHaveLength(0);
     expect(forPlayer.canChamber).toBe(false);
+    expect((await req(app, 'GET', '/api/tournaments?chamber=1', player)).json().tournaments).toHaveLength(0);
     const forTeam = (await req(app, 'GET', '/api/tournaments', team)).json();
-    expect(forTeam.tournaments.map((x: { id: string; chamber: boolean }) => [x.id, x.chamber])).toEqual([[t.id, true]]);
+    expect(forTeam.tournaments).toHaveLength(0);
     expect(forTeam.canChamber).toBe(true);
+    const rooms = (await req(app, 'GET', '/api/tournaments?chamber=1', team)).json();
+    expect(rooms.tournaments.map((x: { id: string; chamber: boolean }) => [x.id, x.chamber])).toEqual([[t.id, true]]);
+    // Admin sem a marca Time não entra; o Dev entra.
+    expect((await req(app, 'GET', '/api/tournaments/chamber/presets', login(db, 'admin'))).statusCode).toBe(403);
+    expect((await req(app, 'GET', '/api/tournaments/chamber/presets', login(db, 'dev'))).statusCode).toBe(200);
 
     // Treino de uma pessoa só: o lobby da sala não tem chat.
     expect((await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, team)).json().chat).toBe(false);

@@ -3,12 +3,11 @@
 import type chamberPtBR from './pt-BR';
 
 const chamber: Record<keyof typeof chamberPtBR, string> = {
-  'chamber.title': 'Raum von Geist und Zeit',
-  'chamber.open': '⏳ Raum von Geist und Zeit',
-  'chamber.badge': 'Raum von Geist und Zeit',
+  'chamber.title': 'Simuliertes Turnier',
+  'chamber.badge': 'Simuliertes Turnier',
   'chamber.intro':
     'Teamtraining in einem simulierten Turnier: Plätze, die das Team nicht belegt, füllen virtuelle Spieler, die nach der Leader-Verteilung des Events gezogen werden. Mensch gegen Mensch spielt im gewohnten Raum; Mensch gegen Virtuellen spielt gegen den Team-Bot mit dem Deck des gezogenen Leaders; Tische nur mit Virtuellen werden per Los entschieden. Wer den Raum öffnet, erzeugt und startet jede Runde im Tempo der Gruppe.',
-  'chamber.newTitle': 'Neuer Raum von Geist und Zeit',
+  'chamber.newTitle': 'Neues simuliertes Turnier',
   'chamber.event': 'Event',
   'chamber.eventHelp': 'Die Events kommen aus data/chamber/*.json auf dem Server: Leader-Verteilung, Größe und empfohlene Runden.',
   'chamber.noPresets': 'Kein Event auf dem Server hinterlegt (Ordner data/chamber).',
@@ -36,7 +35,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'chamber.standingsNote': 'Tabelle von {total} Spielern: die ersten 32, das Team, seine Gegner und Nachbarn.',
   'chamber.colLeader': 'Leader',
   'chamber.startHint': 'Beim Start {n|wird # Platz|werden # Plätze} mit Virtuellen gefüllt, die nach der Verteilung des Events gezogen werden.',
-  'chamber.confirmStart': 'Den Raum von Geist und Zeit mit {humans|# aus dem Team|# aus dem Team} und {virtuals|# Virtuellen|# Virtuellen} starten?',
+  'chamber.confirmStart': 'Das simulierte Turnier mit {humans|# aus dem Team|# aus dem Team} und {virtuals|# Virtuellen|# Virtuellen} starten?',
   'chamber.presetMissing': 'Das Event dieses Raums ist nicht mehr auf dem Server (data/chamber): er kann nicht starten.',
   'chamber.teamOnlyRegister': 'Nur Teammitglieder betreten den Raum von Geist und Zeit.',
   'chamber.opponentRecord': '{wins}-{losses} im Event',
@@ -45,7 +44,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'errors.chamberNeedsBotRooms': 'Der Raum von Geist und Zeit braucht das Bot-Training auf dem Server, das aus ist.',
   'errors.chamberPresetNotFound': 'Event nicht gefunden.',
   'errors.invalidChamberPlayers': 'Spieler des Events: von {min} bis {max}.',
-  'errors.chamberNoEdit': 'Der Raum von Geist und Zeit folgt dem gewählten Event: lösche ihn und öffne einen neuen, um die Regeln zu ändern.',
+  'errors.chamberNoEdit': 'Das simulierte Turnier folgt dem gewählten Event: lösche den Raum und öffne einen neuen, um die Regeln zu ändern.',
   'errors.chamberNoDecks': 'Kein fertiges Deck ist in diesem Format gültig: die Virtuellen können nicht gezogen werden.',
 };
 

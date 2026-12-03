@@ -1552,9 +1552,11 @@ describe('modo espectador', () => {
     const team = await open({ ...BOB, cookie: sanji.cookie }, 'team');
     expect(team.statusCode, team.body).toBe(201);
     expect(getRoom(app, team.json().roomId).data.botLevel).toBe('team');
-    // Admin também pode (para testar).
+    // Admin sem a marca Time não pode; o Dev pode.
     const admin = login(db, 'nami', 'admin');
-    expect((await open({ 'x-deck-owner': 'carol-0123456789abcdef', cookie: admin.cookie }, 'team')).statusCode).toBe(201);
+    expect((await open({ 'x-deck-owner': 'carol-0123456789abcdef', cookie: admin.cookie }, 'team')).statusCode).toBe(403);
+    const dev = login(db, 'robin', 'dev');
+    expect((await open({ 'x-deck-owner': 'carol-0123456789abcdef', cookie: dev.cookie }, 'team')).statusCode).toBe(201);
   });
 
   it('estilo do bot na sala (D3): fica na sala e na informação dela; estilo inválido recusado; o Bot do Time não tem', async () => {

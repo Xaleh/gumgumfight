@@ -3,12 +3,11 @@
 import type chamberPtBR from './pt-BR';
 
 const chamber: Record<keyof typeof chamberPtBR, string> = {
-  'chamber.title': '精神と時の部屋',
-  'chamber.open': '⏳ 精神と時の部屋',
-  'chamber.badge': '精神と時の部屋',
+  'chamber.title': '模擬トーナメント',
+  'chamber.badge': '模擬トーナメント',
   'chamber.intro':
     'チームの模擬大会での練習です。チームが埋めない席は、イベントのリーダー分布から抽選した仮想プレイヤーが埋めます。人間同士はいつもの部屋で対戦し、人間対仮想は抽選されたリーダーのデッキを使うチームボットと対戦し、仮想同士の卓は抽選で決まります。部屋を開いた人が各ラウンドを生成して開始します。',
-  'chamber.newTitle': '新しい精神と時の部屋',
+  'chamber.newTitle': '新しい模擬トーナメント',
   'chamber.event': 'イベント',
   'chamber.eventHelp': 'イベントはサーバーの data/chamber/*.json から読み込まれます（リーダー分布、人数、推奨ラウンド数）。',
   'chamber.noPresets': 'サーバーにイベントが登録されていません（data/chamber フォルダー）。',
@@ -36,7 +35,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'chamber.standingsNote': '{total} 人の順位表：上位32人、チーム、その対戦相手と前後。',
   'chamber.colLeader': 'リーダー',
   'chamber.startHint': '開始時に {n|# 席|# 席} がイベントの分布から抽選した仮想プレイヤーで埋まります。',
-  'chamber.confirmStart': 'チーム {humans|# 人|# 人} と仮想 {virtuals|# 人|# 人} で精神と時の部屋を始めますか？',
+  'chamber.confirmStart': 'チーム {humans|# 人|# 人} と仮想 {virtuals|# 人|# 人} で模擬トーナメントを始めますか？',
   'chamber.presetMissing': 'この部屋のイベントはサーバー（data/chamber）にありません。開始できません。',
   'chamber.teamOnlyRegister': 'チームのメンバーだけが精神と時の部屋に入れます。',
   'chamber.opponentRecord': 'イベントで {wins}-{losses}',
@@ -45,7 +44,7 @@ const chamber: Record<keyof typeof chamberPtBR, string> = {
   'errors.chamberNeedsBotRooms': '精神と時の部屋にはサーバーのボット練習が必要ですが、無効になっています。',
   'errors.chamberPresetNotFound': 'イベントが見つかりません。',
   'errors.invalidChamberPlayers': 'イベントの参加人数は {min}〜{max} です。',
-  'errors.chamberNoEdit': '精神と時の部屋は選んだイベントに従います。ルールを変えるには削除して開き直してください。',
+  'errors.chamberNoEdit': '模擬トーナメントは選んだイベントに従います。ルールを変えるには部屋を削除して開き直してください。',
   'errors.chamberNoDecks': 'このフォーマットで有効な内蔵デッキがなく、仮想プレイヤーを抽選できません。',
 };
 

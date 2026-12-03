@@ -1,25 +1,23 @@
-// Rotina do meta (roadmap D13, fase 2): na tela "Bot do Time", o Dev vê o bloco "Rotina do meta", abre o rascunho de
-// um guia, responde os pontos a conferir e marca como revisado. Quem não é Dev (nem o admin) não vê o bloco, e o Time
+// Rotina do meta (roadmap D13, fase 2): na Oficina da seção "Sala do Tempo", o Dev vê o bloco "Rotina do meta", abre o
+// rascunho de um guia, responde os pontos a conferir e marca como revisado. Quem não é Dev não tem a Oficina, e o Time
 // não vê o guia enquanto ele é rascunho.
 
 import { expect, test } from './support/fixtures';
 import { login } from './support/accounts';
-import { openHome } from './support/app';
+import { openTimeRoom, openTimeRoomDoor } from './support/app';
 import type { Page } from '@playwright/test';
 import { label } from './support/i18n';
 
-/** Menu → "Bot do Time": no celular, pela gaveta ☰; no desktop, pelo menu da conta. */
-async function openTeamBot(page: Page, isMobile: boolean) {
-  await openHome(page);
-  if (isMobile) await page.getByRole('button', { name: label('topbar.openMenu'), exact: true }).click();
-  else await page.locator('.account-btn').click();
-  await page.getByRole('button', { name: label('menu.navTeamBot'), exact: true }).first().click();
+/** Menu → "Sala do Tempo" → Oficina (só o Dev). */
+async function openWorkshop(page: Page, isMobile: boolean) {
+  await openTimeRoom(page, isMobile);
+  await openTimeRoomDoor(page, 'workshop');
 }
 
 test.describe('Rotina do meta', () => {
-  test('o Dev responde os pontos do rascunho e marca como revisado; o admin não vê o bloco @iphone', async ({ page, newPlayer, isMobile }) => {
+  test('o Dev responde os pontos do rascunho e marca como revisado; o Time não tem a Oficina @iphone', async ({ page, newPlayer, isMobile }) => {
     await login(page, 'Dev do Meta', 'dev');
-    await openTeamBot(page, isMobile);
+    await openWorkshop(page, isMobile);
     await expect(page.getByRole('heading', { name: label('teambot.routine'), exact: true })).toBeVisible();
     await expect(page.getByText(label('teambot.packNone'), { exact: true })).toBeVisible();
 
@@ -36,7 +34,7 @@ test.describe('Rotina do meta', () => {
     await expect(draft.getByText(label('teambot.draftStatus.reviewed'), { exact: true })).toBeVisible();
 
     // Ficou gravado: ao voltar à tela, o guia continua revisado, com a resposta.
-    await openTeamBot(page, isMobile);
+    await openWorkshop(page, isMobile);
     const again = page.locator('.meta-draft').filter({ hasText: 'Rocks.D.Xebec' });
     await expect(again.getByText(label('teambot.draftStatus.reviewed'), { exact: true })).toBeVisible();
     await again.getByRole('button', { name: label('teambot.draftOpen'), exact: true }).click();
@@ -45,13 +43,15 @@ test.describe('Rotina do meta', () => {
     await again.getByRole('button', { name: label('teambot.draftUnmark'), exact: true }).click();
     await expect(again.getByText(label('teambot.draftStatus.draft'), { exact: true })).toBeVisible();
 
-    // O admin entra na tela do Bot do Time, mas a rotina e os rascunhos são só do Dev; o deck aparece sem guia.
-    const admin = await newPlayer();
-    await login(admin, 'Admin do Time', 'admin');
-    await openTeamBot(admin, isMobile);
-    await expect(admin.getByRole('heading', { name: label('teambot.decks'), exact: true })).toBeVisible();
-    await expect(admin.locator('.teambot-decks tbody tr').first()).toBeVisible();
-    await expect(admin.getByRole('heading', { name: label('teambot.routine'), exact: true })).toHaveCount(0);
-    await expect(admin.locator('.meta-draft')).toHaveCount(0);
+    // Quem é do Time entra na seção, mas a Oficina (a rotina e os rascunhos) é só do Dev; o deck aparece com o guia em preparo.
+    const member = await newPlayer();
+    await login(member, 'Membro do Time', undefined, { team: true });
+    await openTimeRoom(member, isMobile);
+    await expect(member.locator('.tr-door[data-door="workshop"]')).toHaveCount(0);
+    await openTimeRoomDoor(member, 'guides');
+    const tile = member.locator('.tr-guide-tile').filter({ hasText: 'Rocks.D.Xebec' });
+    await expect(tile.getByText(label('timeroom.guides.pending'), { exact: true })).toBeVisible();
+    await expect(member.getByRole('heading', { name: label('teambot.routine'), exact: true })).toHaveCount(0);
+    await expect(member.locator('.meta-draft')).toHaveCount(0);
   });
 });

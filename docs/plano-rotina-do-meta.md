@@ -183,7 +183,10 @@ O que falta: conferir a primeira execução de ponta a ponta (com um pacote de v
 
 O merge continua com o dono do projeto: a sessão só abre o PR.
 
-## 6. Fase 4: a seção "Sala do Tempo" (a fazer)
+## 6. Fase 4: a seção "Sala do Tempo" (fase 1 pronta)
+
+> O plano da seção, com as fases e o que já existe, está em
+> [`plano-secao-sala-do-tempo.md`](plano-secao-sala-do-tempo.md). A lista abaixo é o pedido original.
 
 O menu "Bot do Time" vira **"Sala do Tempo"**, a casa do treino do Time:
 

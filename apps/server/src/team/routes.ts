@@ -20,7 +20,7 @@
 
 import { type Action, type DeckList, identityAliases, isBotLevel, validateProfile, viewFor } from '@gumgum/engine';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { isAdmin, isTeam, type User } from '../auth/store';
+import { isDev, isTeam, type User } from '../auth/store';
 import { type DB, getCards, getDeck } from '../db';
 import { describeAction, positionAt } from '../decisions/extract';
 import { fail } from '../errors';
@@ -37,6 +37,8 @@ interface Deps {
   profiles: MetaProfiles;
   /** O agente fora da partida (null = desligado). */
   complete?: Complete | null;
+  /** CARD_IMAGES=off: as imagens das cartas não saem do servidor. */
+  cardImages?: boolean;
 }
 
 const MAX_TEXT = 2000;
@@ -56,8 +58,8 @@ const safeJson = (s: string): unknown => {
 
 type MatchRow = { id: number; mode: string; queue: string | null; deck0: string | null; deck1: string | null };
 
-export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, complete = null }: Deps) {
-  /** Conta do Time (ou admin), ou responde 401/403. */
+export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, complete = null, cardImages = true }: Deps) {
+  /** Conta do Time (ou o Dev), ou responde 401/403. */
   const member = (req: FastifyRequest, reply: FastifyReply): User | null => {
     const u = user(req);
     if (!u) {
@@ -151,11 +153,11 @@ export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, c
     return { reports: listReports(db, { used }) };
   });
 
-  /** Marca (ou desmarca) um relatório como já usado para melhorar o bot. Só admin. */
+  /** Marca (ou desmarca) um relatório como já usado para melhorar o bot. Só o Dev. */
   app.put<{ Params: { id: string }; Body: { used?: unknown } }>('/api/bot/reports/:id', async (req, reply) => {
     const me = member(req, reply);
     if (!me) return reply;
-    if (!isAdmin(me.role)) return reply.code(403).send(fail('adminOnly', 'Só administradores tratam as correções.'));
+    if (!isDev(me.role)) return reply.code(403).send(fail('devOnly', 'Só para o perfil Dev.'));
     if (typeof req.body?.used !== 'boolean') return reply.code(400).send(fail('invalidStatus', 'Estado inválido.'));
     if (!setReportUsed(db, Number(req.params.id), req.body.used, me.id)) return reply.code(404).send(fail('notFound', 'Não encontrado'));
     return getReports(db, [Number(req.params.id)])[0];
@@ -190,15 +192,20 @@ export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, c
     const id = list.some((d) => d.id === req.params.id) ? req.params.id : (profiles.profileFor(null, leader)?.id ?? req.params.id);
     const info = list.find((d) => d.id === id);
     if (!info) return reply.code(404).send(fail('notFound', 'Não encontrado'));
-    return { ...info, profile: profiles.profile(info.id), guide: profiles.guide(info.id) };
+    const profile = profiles.profile(info.id);
+    // Os Líderes dos confrontos do perfil (nome, cores e imagem), para o guia visual mostrar cada um.
+    const leaders = Object.fromEntries(
+      getCards(db, Object.keys(profile?.matchups ?? {})).map((c) => [c.id, { name: c.name, colors: c.colors, ...(cardImages && c.imageUrl ? { imageUrl: c.imageUrl } : {}) }]),
+    );
+    return { ...info, profile, guide: profiles.guide(info.id), leaders };
   });
 
-  /** Admin logado do Time, ou 401/403. */
+  /** O Dev (só ele atualiza a Sala do Tempo: guia, perfil, agente), ou 401/403. */
   const admin = (req: FastifyRequest, reply: FastifyReply): User | null => {
     const u = member(req, reply);
     if (!u) return null;
-    if (!isAdmin(u.role)) {
-      void reply.code(403).send(fail('adminOnly', 'Só administradores editam os decks do meta.'));
+    if (!isDev(u.role)) {
+      void reply.code(403).send(fail('devOnly', 'Só para o perfil Dev.'));
       return null;
     }
     return u;
@@ -297,7 +304,7 @@ export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, c
   app.put<{ Params: { id: string }; Body: { status?: unknown; note?: unknown } }>('/api/bot/feedback/:id', async (req, reply) => {
     const me = member(req, reply);
     if (!me) return reply;
-    if (!isAdmin(me.role)) return reply.code(403).send(fail('adminOnly', 'Só administradores tratam as correções.'));
+    if (!isDev(me.role)) return reply.code(403).send(fail('devOnly', 'Só para o perfil Dev.'));
     const status = req.body?.status;
     if (!isFeedbackStatus(status)) return reply.code(400).send(fail('invalidStatus', 'Estado inválido.'));
     if (!setFeedbackStatus(db, Number(req.params.id), status, field(req.body?.note, MAX_TEXT), me.id)) return reply.code(404).send(fail('notFound', 'Não encontrado'));

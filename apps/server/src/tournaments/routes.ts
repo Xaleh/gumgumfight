@@ -827,18 +827,20 @@ export function registerTournamentRoutes(
     };
   };
 
-  app.get('/api/tournaments', async (req) => {
+  app.get<{ Querystring: { chamber?: string } }>('/api/tournaments', async (req) => {
     const u = user(req);
     const mine = u ? tournamentsOf(db, u.id) : new Set<string>();
     const limits = organizeLimits(u);
-    // A Sala do Tempo só aparece para quem é do Time (a página de cada uma continua pública pelo link).
+    // As salas do tempo (torneio simulado) moram na seção "Sala do Tempo": a lista comum não as traz, e `?chamber=1`
+    // traz só elas, para quem é do Time (a página de cada uma continua pública pelo link).
     const team = isTeam(u);
+    const chambers = req.query.chamber === '1';
     // Os privados, só para quem os vê: inscritos, quem aceitou o convite, os Judges e o organizador.
     const invited = u ? invitedTournaments(db, u.id) : new Set<string>();
     const visible = (t: Tournament) => !t.private || mine.has(t.id) || invited.has(t.id) || seesTournament(db, t, u);
     return {
       tournaments: listTournaments(db)
-        .filter((t) => (team || t.chamber === null) && visible(t))
+        .filter((t) => (chambers ? team && t.chamber !== null : t.chamber === null) && visible(t))
         .map((t) => summary(t, mine)),
       canCreate: Boolean(limits),
       /** Limites de quem pede (null = não organiza). */

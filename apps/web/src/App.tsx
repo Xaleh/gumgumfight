@@ -23,7 +23,7 @@ import { OAuthConsent } from './components/OAuthConsent';
 import { PublicProfile } from './components/PublicProfile';
 import { ReplayEmbed } from './components/ReplayEmbed';
 import { Stats } from './components/Stats';
-import { TeamBot } from './components/TeamBot';
+import { TimeRoom } from './components/TimeRoom';
 import { Tournaments } from './components/Tournaments';
 import { Yonko } from './components/Yonko';
 import { YonkoOnline } from './components/YonkoOnline';
@@ -370,7 +370,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
     extra: [
       { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: () => setScreen({ name: 'sandbox' }) },
       ...(isAdmin(role) ? [{ key: 'admin', label: t('menu.navAdmin'), icon: 'shield' as const, onClick: () => setScreen({ name: 'admin' }) }] : []),
-      ...(isTeam(user) ? [{ key: 'teambot', label: t('menu.navTeamBot'), icon: 'bot' as const, onClick: () => setScreen({ name: 'team' }) }] : []),
+      ...(isTeam(user) ? [{ key: 'teambot', label: t('menu.navTeamBot'), icon: 'hourglass' as const, current: screen.name === 'team', onClick: () => setScreen({ name: 'team' }) }] : []),
       ...(dev ? [{ key: 'coverage', label: t('menu.navCoverage'), icon: 'check' as const, onClick: () => setScreen({ name: 'coverage' }) }] : []),
     ],
   };
@@ -476,11 +476,15 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
     }
     if (screen.name === 'team' && isTeam(user)) {
       return (
-        <TeamBot
-          admin={isAdmin(role)}
+        <TimeRoom
           dev={dev}
+          initialArea={screen.area}
           onExit={() => setScreen({ name: 'menu' })}
-          onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team' } })}
+          onStart={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team', area: 'train' } })}
+          onOnline={(seat) => setScreen({ name: 'online', seat, team: true })}
+          onTournament={(id) => setScreen({ name: 'tournaments', id })}
+          onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team', area: 'reports' } })}
+          onBuildDecks={(id) => setScreen({ name: 'builder', ...(id ? { open: id } : {}), back: { name: 'team', area: 'train' } })}
         />
       );
     }
@@ -498,6 +502,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
           onReplay={(setup, tournament) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'tournaments', id: tournament } })}
           onLeague={(id) => setScreen({ name: 'league', id })}
           onBuildDeck={(tour, open) => setScreen({ name: 'builder', tour, ...(open ? { open } : {}), back: { name: 'tournaments', id: tour.id } })}
+          onChamberBack={isTeam(user) ? () => setScreen({ name: 'team', area: 'events' }) : undefined}
         />
       );
     }
@@ -527,7 +532,13 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
           seat={screen.seat}
           onExit={() =>
             setScreen(
-              screen.tournament ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby } : screen.sealed ? { name: 'sealed', pool: screen.sealed } : { name: 'menu' },
+              screen.tournament
+                ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby }
+                : screen.sealed
+                  ? { name: 'sealed', pool: screen.sealed }
+                  : screen.team
+                    ? { name: 'team', area: 'train' }
+                    : { name: 'menu' },
             )
           }
           onSwitch={(seat) => setScreen({ ...screen, seat })}

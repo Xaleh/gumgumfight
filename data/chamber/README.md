@@ -1,9 +1,9 @@
-# Sala do Tempo: presets dos eventos
+# Torneio simulado (Sala do Tempo): presets dos eventos
 
 Cada arquivo `<id>.json` desta pasta é um **evento simulável** na Sala do Tempo (`docs/plano-sala-do-tempo.md`): um
 torneio do Time em que as vagas que os humanos não ocupam são preenchidas por jogadores virtuais, sorteados pela
-distribuição de Líderes do evento real. A lista aparece para quem é do Time em Torneios → Sala do Tempo; os arquivos são
-relidos a cada consulta (editar e salvar basta, sem reiniciar).
+distribuição de Líderes do evento real. A lista aparece para quem é do Time em Sala do Tempo → Torneio simulado; os
+arquivos são relidos a cada consulta (editar e salvar basta, sem reiniciar).
 
 | Campo | O que é |
 |---|---|
