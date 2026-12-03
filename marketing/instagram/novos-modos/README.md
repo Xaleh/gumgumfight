@@ -39,8 +39,8 @@ uma música por cima.
 
 ## Semana dos modos novos
 
-Sugestão de ordem, um por dia. Encaixa depois da semana de lançamento do perfil, no lugar da semana 2 do
-[planejamento](../planejamento.md) (que desce uma semana).
+Sugestão de ordem, um por dia. A semana não tem data no [planejamento](../planejamento.md#pacotes-prontos-sem-data):
+encaixe duas a três semanas antes de um pré-release, ou depois das seis semanas de novidades.
 
 | Dia | Publicação | Arquivo | Story do dia |
 |---|---|---|---|

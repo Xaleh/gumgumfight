@@ -17,8 +17,9 @@ As telas são do app de verdade, gravadas no celular. A mesa do Yonko é a do co
 
 ## Ordem sugerida
 
-Um tema por semana, no ritmo do [planejamento](../planejamento.md): Reel na segunda, carrossel na quarta e os dois
-stories na sexta. A ordem abaixo vai do que qualquer pessoa usa sem login até o que pede mais contexto.
+Um tema por semana: o Reel e o story em vídeo na segunda, o carrossel e o story de figurinha na quarta. As datas
+estão no [planejamento](../planejamento.md#semanas-4-a-9-uma-novidade-por-semana), de 14/12 a 22/01. A ordem vai do
+que qualquer pessoa usa sem login até o que pede mais contexto:
 
 1. Desafio do dia
 2. All Blue

@@ -66,8 +66,8 @@ Destaques (as capas estão em `perfil/destaque-*.jpg`): **Jogar**, **Decks**, **
 
 ## 2. Planejamento
 
-O calendário com datas, a lista do que fazer antes do lançamento, os quadros fixos para depois que o kit acabar e
-o que medir estão em [`planejamento.md`](planejamento.md).
+O calendário com datas, a lista do que fazer antes do lançamento, as seis semanas de novidades (14/12 a 22/01), os
+quadros fixos para depois e o que medir estão em [`planejamento.md`](planejamento.md).
 
 ## 3. Legendas
 
