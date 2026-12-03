@@ -19471,6 +19471,24 @@ div.dk-tile-main {
 .teambot-select input {
   margin: 0;
 }
+/* Rotina do meta (só o Dev): o pacote semanal e os rascunhos de guia para revisar. */
+.meta-routine h4 {
+  margin: 16px 0 2px;
+}
+.meta-draft-guide {
+  max-height: 55vh;
+  overflow: auto;
+}
+.meta-draft .teambot-editor textarea {
+  font-family: inherit;
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  /* 16px: o Safari do iPhone não dá zoom ao focar o campo. */
+  .meta-draft .teambot-editor textarea {
+    font-size: 16px;
+  }
+}
 
 /* ==== Sala do Tempo (torneio simulado do Time com jogadores virtuais) ==== */
 .tour-badge.chamber {

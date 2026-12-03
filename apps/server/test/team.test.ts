@@ -137,10 +137,12 @@ describe('Bot do Time: decks do meta, guia e perfil', () => {
     expect((await app.inject({ url: '/api/bot/profiles', headers: fan.headers })).statusCode).toBe(403);
     const list = (await app.inject({ url: '/api/bot/profiles', headers: member.headers })).json().decks;
     const xebec = list.find((d: { id: string }) => d.id === 'op17-xebec');
-    expect(xebec).toMatchObject({ leader: 'OP17-039', hasGuide: true, hasProfile: true, archetype: 'control', profileError: null });
+    // O guia do Xebec é um rascunho à espera da revisão do Dev (data/decks/meta/drafts): o Time ainda não o vê.
+    expect(xebec).toMatchObject({ leader: 'OP17-039', hasGuide: false, hasProfile: true, archetype: 'control', profileError: null });
     const full = (await app.inject({ url: '/api/bot/profiles/op17-xebec', headers: member.headers })).json();
     expect(full.profile).toMatchObject({ id: 'op17-xebec', archetype: 'control', hold: { 'OP17-118': { untilDon: 10 } } });
-    expect(full.guide).toMatch(/^# Rocks.D.Xebec/);
+    expect(full.guide).toBeNull();
+    expect((await app.inject({ url: '/api/bot/profiles/op14-law', headers: member.headers })).json().guide).toMatch(/^# Trafalgar Law/);
     expect((await app.inject({ url: '/api/bot/profiles/nope', headers: member.headers })).statusCode).toBe(404);
     // Shanks Verde: o perfil de controle da partida #903 é válido.
     expect(list.find((d: { id: string }) => d.id === 'op17-green-shanks')).toMatchObject({ leader: 'OP17-020', hasGuide: true, hasProfile: true, archetype: 'control', profileError: null });
@@ -215,7 +217,7 @@ describe('Bot do Time: editor de guia e perfil, e o agente fora da partida', () 
     // Voltar ao arquivo: null nos dois.
     const back = (await put(admin, { guide: null, profile: null })).json();
     expect(back).toMatchObject({ archetype: 'control', overridden: false });
-    expect(back.guide).toMatch(/^# Rocks.D.Xebec/);
+    expect(back.guide).toBeNull();
   });
 
   it('sem a chave, o agente está desligado (503); com ela, o guia vira um rascunho de perfil e a partida é revisada', async () => {
@@ -236,6 +238,8 @@ describe('Bot do Time: editor de guia e perfil, e o agente fora da partida', () 
     const member = login(db, 'player', true);
     expect((await app.inject({ url: '/api/bot/agent', headers: member.headers })).json()).toEqual({ enabled: true });
     expect((await app.inject({ method: 'POST', url: '/api/bot/profiles/op17-xebec/generate', headers: member.headers, payload: {} })).statusCode).toBe(403);
+    // O guia do Xebec ainda é rascunho (não publicado): o agente parte do guia que o admin salvou pela tela.
+    expect((await app.inject({ method: 'PUT', url: '/api/bot/profiles/op17-xebec', headers: admin.headers, payload: { guide: '# Rocks.D.Xebec (OP17-039)\n\nA mão é o recurso do deck.' } })).statusCode).toBe(200);
     // A primeira resposta é inválida: o agente tenta de novo com o motivo; a segunda vale (o id é o do deck).
     const gen = await app.inject({ method: 'POST', url: '/api/bot/profiles/op17-xebec/generate', headers: admin.headers, payload: {} });
     expect(gen.statusCode, gen.body).toBe(200);

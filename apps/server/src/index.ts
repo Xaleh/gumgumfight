@@ -10,6 +10,7 @@ import { watchProcess } from './monitor/routes';
 import { seed } from './seed';
 import { scheduleSpoilerSync } from './spoiler-sync';
 import { scheduleGlobalStatsSync } from './stats/global';
+import { metaPackRunner, scheduleMetaPack } from './meta/schedule';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '0.0.0.0';
@@ -55,7 +56,11 @@ if (serverOptions.globalStats && globalHours) {
   scheduleGlobalStatsSync(db, { api: serverOptions.globalStats, hours: globalHours, log: (msg) => console.log(msg) });
 }
 
-const app = buildApp(db, { logger: process.env.NODE_ENV !== 'test' });
+// Pacote do meta: a rotina semanal gera o pacote num processo à parte (o botão do Dev usa o mesmo gerador).
+const packRunner = metaPackRunner((msg) => console.log(msg));
+if (serverOptions.metaPack?.enabled) scheduleMetaPack(db, { schedule: serverOptions.metaPack.schedule, runner: packRunner });
+
+const app = buildApp(db, { logger: process.env.NODE_ENV !== 'test', metaPackRunner: packRunner });
 // pm2 reload / Ctrl+C: fecha os canais das partidas online (os navegadores reconectam no
 // processo novo, que refaz as salas a partir do banco).
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

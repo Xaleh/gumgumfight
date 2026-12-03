@@ -217,6 +217,10 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   escolha de alvo ou confirmação, nem a carta que saiu da Vida (Trigger).
   *Pronto quando:* o admin baixa, pela tela "Bot do Time", o dossiê de um Líder num torneio encerrado, com essas
   decisões separadas por Líder adversário.
+  *Progresso:* 03/12/2026: o dossiê passou a ser gerado no servidor (`apps/server/src/meta/dossier.ts`), dentro do
+  pacote do meta da rotina semanal (D13, fase 1), que o Dev lê por `GET /api/meta-pack/latest`. Falta o botão na
+  tela (vem com a seção do D14), a separação de todas as decisões por Líder adversário e o que o extrator ainda não
+  grava (as cartas da mão, o efeito de cada escolha, a carta da Vida).
   *Feito em:* —
 
 - [ ] **D7. Guia escrito piloto (Law e Xebec)**
@@ -226,6 +230,8 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   lista de referência é a média das listas, pesada pelos resultados.
   *Pronto quando:* os dois guias revisados estão em `data/decks/meta/` (`op14-law.md` e `op17-xebec.md`).
   *Progresso:* 03/12/2026 · [PR #320](https://github.com/Xaleh/gumgumfight/pull/320): o guia do Law está revisado; o do Xebec aguarda a revisão.
+  03/12/2026: o guia do Xebec virou rascunho em `data/decks/meta/drafts/` (D13, fase 2): a revisão dele é feita na
+  tela "Bot do Time", e o Time só o vê depois de publicado.
   *Feito em:* —
 
 - [ ] **D8. Guias dos outros decks do top 8**
@@ -271,6 +277,47 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Líder sem guia entra no top 8.
   *Pronto quando:* ao encerrar um torneio, o dossiê e a lista média dos Líderes com guia são atualizados e o aviso do
   Líder sem guia aparece na tela "Bot do Time".
+  *Progresso:* 03/12/2026: a atualização a cada torneio virou a rotina semanal do D13: o pacote do meta (fase 1) traz
+  o dossiê e a lista média dos Líderes do top 8 e diz quais já têm deck do meta, guia e perfil (`deck` em cada Líder).
+  O aviso na tela vem com a seção do D14.
+  *Feito em:* —
+
+- [ ] **D13. Rotina semanal do meta** 🧱
+  Guias, listas e perfis do Bot do Time atualizados toda semana sem o dono do projeto rodar nada à mão
+  ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md)). Toda segunda, à 01h, o servidor monta o **pacote
+  do meta** (Líderes do top 8 dos torneios da semana; sem torneio, os 8 mais jogados e os 8 mais vitoriosos do meta
+  semanal), com o dossiê, a lista média, os confrontos e a composição de Counter de cada Líder. Uma sessão agendada
+  do Claude Code baixa o pacote, escreve os rascunhos dos guias e abre o PR. O guia novo fica "não revisado" no app,
+  visível só para o Dev, que responde os pontos a conferir e marca como revisado; na noite seguinte a sessão aplica as
+  respostas, escreve a lista e o perfil do bot, mede no auto-jogo e abre o PR que publica o guia para o Time.
+  Fases: (1) pacote do meta no servidor; (2) revisão do guia no app; (3) procedimento da sessão agendada, script de
+  medição no repositório e a tarefa agendada.
+  *Pronto quando:* um Líder novo no top 8 do semanal chega como rascunho de guia num PR sem ninguém rodar nada; o Dev
+  revisa no app; e, na noite seguinte, a lista e o perfil do bot chegam em outro PR, com a medição.
+  *Progresso:* 03/12/2026 · [PR #321](https://github.com/Xaleh/gumgumfight/pull/321), fases 1 a 3 (parte do repositório).
+  Fase 1: o pacote do meta (`apps/server/src/meta/`, tabela `meta_packs`), a agenda (segunda,
+  01h de Brasília, num processo à parte, esperando o torneio encerrar), as rotas `/api/meta-pack` (Dev ou a senha
+  `META_PACK_TOKEN`) e o comando `npm run meta:pack -w @gumgum/server`.
+  Fase 2: o rascunho do guia fica em `data/decks/meta/drafts/` (texto e pontos a conferir), fora da vista
+  do Time; o Dev responde os pontos e marca como revisado no bloco "Rotina do meta" da tela "Bot do Time" (tabela
+  `guide_reviews`, rotas `/api/meta-guides`), que também mostra o último pacote e o botão de gerar agora. O guia do
+  Xebec é o primeiro rascunho.
+  Fase 3, a parte do repositório: o procedimento da sessão agendada
+  ([`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md)), o registro do que ela já fez e a medição no auto-jogo como
+  comando (`npm run meta:bench -w @gumgum/server`). Falta ligar: a senha do pacote no servidor e no ambiente da
+  sessão, a tarefa agendada e a conferência da primeira execução.
+  *Feito em:* —
+
+- [ ] **D14. Seção "Sala do Tempo" do Time** 🧱
+  O menu "Bot do Time" vira "Sala do Tempo", a casa do treino do Time
+  ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md), seção 6): só entra quem tem o perfil Time, que só o Dev dá
+  ou tira; o jogo contra o Bot do Time sai da tela principal e a Sala do Tempo sai da seção de torneios, e os dois vêm
+  para cá; **torneio expresso** contra bots do Time com os decks do meta do momento, em que o jogador escolhe só o
+  número de rodadas; os **guias** como cartões, com apresentação visual (cartas, curva, confrontos) e não só texto; e
+  os botões do Dev (gerar o pacote, estado da rotina, revisar os guias). Visual de sala branca a perder de vista, com
+  arte original.
+  *Pronto quando:* o Time treina, joga o torneio expresso e lê os guias numa seção só, e nada disso aparece para quem
+  não é do Time.
   *Feito em:* —
 
 ## Fase E — Social e comunidade

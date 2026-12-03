@@ -67,6 +67,9 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `GLOBAL_STATS_SYNC` | `6` | Horas entre as buscas das filas do TCG Matchmaking; `off` desliga |
 | `BOT_AGENT_API_KEY` | (vazio) | Chave da API da Anthropic do agente do Bot do Time (guia → perfil, revisão de partidas; veja [Bot do Time](#bot-do-time)); vazio = agente desligado (segredo: só no `deploy.env`) |
 | `BOT_AGENT_MODEL` | `claude-opus-5-5` | Modelo usado pelo agente |
+| `META_PACK` | `on` | Rotina semanal do pacote do meta (veja [Rotina do meta](#rotina-do-meta)); `off` desliga a agenda (o botão do Dev e o comando continuam) |
+| `META_PACK_WEEKDAY`, `META_PACK_HOUR`, `META_PACK_TZ` | `1`, `1`, `America/Sao_Paulo` | Dia da semana (0 = domingo … 6 = sábado), hora e fuso em que o pacote é gerado: segunda, 01h de Brasília (olha os sete dias anteriores) |
+| `META_PACK_TOKEN` | (vazio) | Senha (24 caracteres ou mais) com que a sessão agendada baixa o pacote, no header `X-Meta-Pack-Token`; vazio = só o Dev lê (segredo: só no `deploy.env`) |
 | `GOOGLE_CLIENT_ID` | (vazio)                    | Client ID do login com Google; vazio = login desligado |
 | `ADMIN_EMAILS`  | (vazio)                       | E-mails (separados por vírgula) das contas Google que viram Admin ao entrar (um Dev continua Dev) |
 | `ONLINE_BOT_ROOMS` | `on`                       | Transmitir o treino contra o bot (o servidor joga pelo bot; exige login); `off` desliga |
@@ -967,6 +970,47 @@ escrito a partir das decisões do top 8 de um torneio e revisado).
 
 O plano completo, as telas e as fases estão em [`docs/plano-bot-time.md`](docs/plano-bot-time.md); os conceitos do bot,
 em [`docs/bot-tempo.md`](docs/bot-tempo.md).
+
+### Rotina do meta
+
+O meta muda a cada semana, e os guias, as listas e os perfis do Bot do Time têm que acompanhar. A primeira parte
+dessa rotina já existe: toda semana o servidor monta o **pacote do meta**, com o material de que um guia precisa.
+
+- **Quando**: toda semana (padrão: segunda, 01h de Brasília; `META_PACK_WEEKDAY`, `META_PACK_HOUR`,
+  `META_PACK_TZ`), olhando os sete dias anteriores. Se um torneio do Standard ainda está em andamento, a rotina espera ele encerrar. A geração roda num
+  processo à parte, para não pesar nas partidas em andamento.
+- **Quais Líderes**: os do **top 8** dos torneios públicos do Standard encerrados na semana. Sem torneio na semana, os
+  **8 mais jogados e os 8 mais vitoriosos** do meta semanal (a fila semanal do Standard no TCG Matchmaking; sem ela,
+  as partidas do site).
+- **O que vem, por Líder**: o **dossiê** das decisões dos replays (quem começa, mulligan, curva por DON!!, ataques por
+  Vida do oponente, ativações, Counter e bloqueio, Trigger, escolhas de alvo), a **lista média** (cada lista pesa
+  pelas vitórias; entram as 50 cópias de mais peso), os **confrontos** no meta global e a **composição de Counter**
+  de cada Líder (o que o perfil do bot usa para estimar a mão do oponente). Sem nome nem conta de jogador: só a
+  colocação.
+- **Onde fica**: no banco (os últimos 12 pacotes). `GET /api/meta-pack` lista e `GET /api/meta-pack/latest` devolve o
+  mais novo, para o perfil Dev ou para quem manda a senha `META_PACK_TOKEN` no header `X-Meta-Pack-Token` (a senha só
+  lê). `POST /api/meta-pack/run` gera o pacote na hora (só o Dev).
+- **À mão**: `npm run meta:pack -w @gumgum/server -- [--id AAAA-MM-DD] [--days 7] [--out pacote.json] [--dry]`.
+
+**Revisão dos guias** (só o perfil Dev). Um guia novo chega como **rascunho**, em `data/decks/meta/drafts/`
+(`<id>.md`, o texto, e `<id>.json`, com os pontos a conferir), e o Time não o vê. No alto da tela "Bot do Time", o
+bloco **Rotina do meta** mostra o último pacote, o botão "Gerar o pacote agora" e os **guias para revisar**: o Dev
+abre o rascunho, responde cada ponto, escreve observações e marca como **revisado**. As respostas ficam no banco e
+saem por `GET /api/meta-guides?status=reviewed` (Dev ou a senha do pacote), para quem vai escrever a lista e o perfil
+do bot. O guia é publicado quando sai de `drafts/` para `data/decks/meta/<id>.md`. O guia do Xebec é o primeiro
+rascunho à espera.
+
+**Medição de um deck no auto-jogo**: `npm run meta:bench -w @gumgum/server -- --deck op14-law --vs op17-xebec
+[--profile none] [--games 80] [--ms 100] [--seed 100] [--cards cartas.json]`. Bot contra bot no nível Time, cada
+semente jogada com cada lado começando; a mesma série com e sem o perfil (`--profile none`) diz se o perfil ajudou.
+
+**Sessão agendada** (ainda não ligada): toda noite, uma sessão do Claude Code segue
+[`docs/rotina-do-meta-sessao.md`](docs/rotina-do-meta-sessao.md): transforma o pacote novo em rascunhos de guia e os
+guias revisados em guia final, lista e perfil do bot, sempre por PR. O que ela já fez fica em
+[`docs/rotina-do-meta-registro.md`](docs/rotina-do-meta-registro.md).
+
+O desenho inteiro, com o que falta (ligar a sessão agendada e a seção "Sala do Tempo" do Time), está em
+[`docs/plano-rotina-do-meta.md`](docs/plano-rotina-do-meta.md).
 
 ## Sala do Tempo
 

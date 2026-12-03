@@ -164,6 +164,11 @@ gumgumfight/
 │   ├── src/oauth-client-cli.ts  cadastro dos clientes OAuth (npm run oauth:client)
 │   ├── src/decisions/           extrator de decisões dos replays (extract.ts), ajuste de pesos por imitação (tune.ts);
 │   │                            CLIs decisions-cli.ts e decisions-tune-cli.ts (npm run decisions, decisions:tune)
+│   ├── src/meta/                rotina do meta: pack.ts (pacote semanal), dossier.ts (dossiê por Líder), lists.ts (lista média,
+│   │                            Counter), store.ts (meta_packs), schedule.ts (agenda e processo à parte), reviews.ts
+│   │                            (rascunhos de guia em data/decks/meta/drafts e a revisão do Dev, guide_reviews), routes.ts,
+│   │                            bench.ts (medição no auto-jogo); CLIs meta-pack-cli.ts e meta-bench-cli.ts (npm run
+│   │                            meta:pack, meta:bench)
 │   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), hands-delay.ts (atraso de quem vê as mãos)
 │   ├── src/stats/               catalog.ts (tiers, Elo), derive.ts (refaz replay), store.ts (SQL), routes.ts,
 │   │                            global.ts e global-routes.ts (meta global: TCG Matchmaking pela OPTCG Logpose API)
@@ -633,6 +638,12 @@ no pacote de produção é `release/server/decisions-cli.mjs`. `--tournament <id
 3. `seed(db)`: cartas provisórias de `data/cards` (nunca sobrescrevem cartas da API), spoilers de `data/spoilers`,
    decks prontos de `data/decks`, traduções de `data/translations`.
 4. `scheduleSpoilerSync`: 15 s após subir e depois a cada `SPOILER_SYNC` horas (padrão 6).
+   `scheduleMetaPack` (`meta/schedule.ts`; desligado com `META_PACK=off`): a cada 10 minutos confere se é o dia e a
+   hora do pacote do meta (padrão: segunda, 01h de `America/Sao_Paulo`, janela de 5 horas) e se o pacote do dia ainda
+   não existe; espera um torneio público do Standard em andamento encerrar (na última hora da janela, gera assim
+   mesmo) e roda `meta-pack-cli` num **processo filho** (`spawnMetaPackCli`: o mesmo Node, o arquivo vizinho do
+   `index`, achado por `cliPath` em `paths.ts`, que vale no `src/` e no pacote de produção). Uma tentativa por dia;
+   o gerador (`metaPackRunner`) é o mesmo do botão do Dev e nunca roda dois ao mesmo tempo.
 5. `buildApp(db)` e `listen(PORT, HOST)`. `SIGINT`/`SIGTERM` fecham o app (e os canais SSE) com limite de 1,5 s.
 
 ### Módulos e rotas
@@ -644,7 +655,8 @@ de todas as rotas e o `SseMetrics` que vai para as rotas online e do Yonko; ver 
 `stats/global-routes.ts`), `registerPartnerMatchRoutes`,
 `registerTokenRoutes`, `registerOAuthRoutes`, `registerOnlineRoutes` (devolve o `Lobby`; recebe o
 `Notifier`), `registerFriendRoutes`, `registerCrewRoutes` e `registerLeagueRoutes` (bandos e liga por pontos),
-`registerTournamentRoutes` (recebe o `Lobby` e o `Notifier`),
+`registerTournamentRoutes` (recebe o `Lobby` e o `Notifier`), `registerTeamRoutes` (Bot do Time) e
+`registerMetaPackRoutes` (pacote do meta; recebe o `MetaPackRunner` que o `index.ts` também entrega à agenda),
 `/api/matches`, e por fim o static + fallback para `index.html`. A tabela completa de rotas está no
 [Apêndice B](#b-rotas-da-api).
 
@@ -1012,7 +1024,7 @@ baixadas quando tocam) + `public/`.
 - **Transações**: `transaction(db, fn)` (BEGIN/COMMIT/ROLLBACK) nas gravações compostas (importar cartas, gravar
   partida, iniciar torneio, migrar dados do navegador para a conta).
 
-### Tabelas (53)
+### Tabelas (55)
 
 | Tabela | Chave | Conteúdo | Quem escreve |
 |---|---|---|---|
@@ -1072,6 +1084,8 @@ baixadas quando tocam) + `public/`.
 | `bot_feedback` | `id` autoincrement | Correções do Bot do Time: `match_id`, `user_id`, `kind` (`mark`/`rating`), `bot_level`, `bot_seat`, `bot_deck`, `leader`, `opp_leader`, `action_index`, `step` (o passo da linha marcado), `turn`, `bot_action` (JSON), `expected` (JSON), **`position` (JSON: a visão do bot na jogada)**, `rating`, `comment`, `status` (`open/test/fixed/dismissed`), `note`, `resolved_at/by` | `POST /api/bot/feedback`, admin |
 | `bot_reports` | `id` autoincrement | Relatório de uma partida contra o Bot do Time (o texto que a mesa monta com os passos marcados como errados): `match_id`, `user_id`, `bot_level`, `bot_deck`, `leader`, `opp_leader`, `rating`, `marks`, **`report` (markdown)**, `used_at/by`, `created_at`; um por pessoa e partida (o reenvio substitui) | `POST /api/bot/feedback`, admin |
 | `meta_profiles` | `deck_id` | Guia (`guide`, markdown) e perfil (`profile`, JSON `DeckProfile`) de um deck do meta salvos pela tela "Bot do Time", por cima dos arquivos de `data/decks/meta` (a semente); `updated_by`, `updated_at` | `PUT /api/bot/profiles/:id` |
+| `meta_packs` | `id` (dia local da execução, `AAAA-MM-DD`) | Pacote do meta da rotina semanal ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md)): `created_at`, `source` (`tournaments`: Líderes do top 8 dos torneios da semana; `meta`: sem torneio, os do meta semanal), `leaders` (quantos) e **`body` (JSON `MetaPack`)**: por Líder, o dossiê das decisões, a lista média, os confrontos e o deck do meta que já existe; a composição de Counter por Líder; as cartas citadas. Sem nome nem conta de jogador. Ficam os 12 mais novos | `meta-pack-cli` (a agenda, `POST /api/meta-pack/run` ou à mão) |
+| `guide_reviews` | `deck_id` (o id do rascunho) | Revisão de um rascunho de guia pelo Dev ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md), fase 2): `round` (a rodada do rascunho a que as respostas pertencem; respostas de outra rodada são ignoradas), `answers` (JSON `{ id do ponto: resposta }`), `notes`, `reviewed_at` e `reviewed_by` (NULL = não revisado), `updated_at`. O rascunho em si (texto e pontos) está em `data/decks/meta/drafts/` | `PUT /api/meta-guides/:id` |
 | `monitor_errors` | `id` (impressão digital, 16 hex) | Erros do monitoramento (A2), agrupados: `source` (`server`/`web`), `kind` (`route`, `uncaught`, `rejection`, `window`, `promise`, `render`, `test`), `message`, `stack`, `url` (rota ou caminho, sem query), `status`, `release`, `user_agent`, `count`, `first_seen`, `last_seen`, `resolved_at` (null = aberto; o mesmo erro de novo reabre). Sem conta nem IP; no máximo 500 linhas (saem as mais antigas por `last_seen`). Índice por `last_seen` | hook `onError` (5xx), `watchProcess`, `POST /api/monitor/errors`; admin resolve e apaga |
 | `monitor_sse_hours` | `(hour, channel)` `WITHOUT ROWID` | Canais SSE por hora (UTC, `AAAA-MM-DDTHH`) e canal (`online`/`yonko`): `opened`, `client_closed` (quedas), `server_closed`, `reconnects` (o mesmo lugar em até 2 min), `peak`, `seconds` (duração somada). Somado a cada minuto (o deploy não zera a hora); 30 dias | `SseMetrics.flush` |
 | `sqlite_sequence` | — | interna (autoincrement) | — |
@@ -2485,6 +2499,9 @@ salas contam dentro das 400 do teto geral. As medições não foram feitas na KV
 | `CARD_RELEASE_SOURCE` | `bandai` | `off`: a coleção só vira oficial quando a optcgapi a publica |
 | `GOOGLE_CLIENT_ID` | vazio (login desligado) | OAuth Web client |
 | `ADMIN_EMAILS` | vazio | contas que viram Admin ao entrar |
+| `META_PACK` | `on` | `off` desliga a agenda do pacote do meta; nunca roda em testes (a agenda é do `index.ts`) |
+| `META_PACK_WEEKDAY` / `META_PACK_HOUR` / `META_PACK_TZ` | `2` / `1` / `America/Sao_Paulo` | dia da semana (0 = domingo), hora e fuso do pacote do meta; valor inválido volta ao padrão |
+| `META_PACK_TOKEN` | vazio | senha do pacote (24 caracteres ou mais; menor é ignorada), lida no header `X-Meta-Pack-Token`; só em `shared/deploy.env` |
 | `ONLINE_BOT_ROOMS` | `on` | transmitir o treino contra o bot (servidor joga pelo bot; exige login) |
 | `ONLINE_MAX_ROOMS` / `ONLINE_MAX_BOT_ROOMS` | `400` / `100` | tetos de salas ativas (todas / treino contra o bot transmitido) |
 | `PM2_MAX_MEMORY` | `1500M` | só em `shared/deploy.env` da VM: memória em que o pm2 reinicia o app |
@@ -2506,6 +2523,8 @@ Quem chama, na coluna da direita:
 - **Judge**: Judge do torneio, o organizador ou Admin.
 - **Streamer**: perfil Streamer, Organizador ou Admin (`seesHands`: o Organizador tem tudo o que o Streamer tem).
 - **Admin**: perfis Admin e Dev.
+- **Dev**: só o perfil Dev.
+- **Senha do pacote**: o header `X-Meta-Pack-Token` com o valor de `META_PACK_TOKEN` (só leitura; 401 sem ele ou com outro valor).
 - **Token (scope)**: também aceita um token de parceiro com o scope; as outras rotas respondem 403 `token_not_allowed` a tokens.
 - **Cliente OAuth**: `client_id` + `client_secret` de um app cadastrado.
 - **Link assinado**: o `t` gerado por `POST /api/matches/:id/replay-link` (1 h, só aquela partida).
@@ -2548,6 +2567,11 @@ Quem chama, na coluna da direita:
 | GET | `/api/bot/reports?used=0\|1` | Relatórios das partidas | Time |
 | PUT | `/api/bot/reports/:id` | Marca como usado (`{ used }`) | Admin |
 | GET | `/api/bot/reports/package?ids=` | Pacote para o Claude (`{ filename, content }`): os relatórios, o guia e o perfil de cada deck do bot e os replays (até 20) | Time |
+| GET | `/api/meta-pack` | Pacotes do meta guardados (`packs[]`: id, data, origem, Líderes), `running` (há uma geração em andamento), `enabled` e `schedule` (a agenda) e `token` (há senha configurada) | Dev ou senha do pacote |
+| GET | `/api/meta-pack/:id` | Um pacote inteiro (`MetaPack`); `latest` = o mais novo; 404 `packNotFound` | Dev ou senha do pacote |
+| POST | `/api/meta-pack/run` | Gera agora o pacote do dia (no fuso da agenda), num processo à parte: 202 `{ id }`; 409 `packRunning` com outro em andamento | Dev |
+| GET | `/api/meta-guides?status=draft\|reviewed` | Rascunhos de guia (`guides[]`: id, Líder, rodada, estado, os pontos a conferir, as respostas e observações do Dev e o texto do rascunho) | Dev ou senha do pacote |
+| PUT | `/api/meta-guides/:id` | Grava as respostas (`answers`: por id do ponto; vazia apaga), as observações (`notes`) e/ou a marca de revisado (`reviewed`); 404 `guideNotFound`, 400 `invalidReview` | Dev |
 | GET | `/api/bot/feedback?status=` · `/summary` · `/:id` | Caixa de correções; resumo por deck do bot; uma correção com a posição | Time |
 | PUT | `/api/bot/feedback/:id` | Estado e resposta (`{ status, note }`) | Admin |
 | GET | `/api/admin/tutorial?days=` | Funil anônimo das lições do tutorial | Admin |
@@ -2708,6 +2732,8 @@ npm run cards:import -- --images           # copiar para a CDN própria as image
 npm run cards:import -- --images-from ./promos-cn --images-lang cn   # subir imagens de uma pasta para a CDN própria
 npm run db:seed                            # reaplicar decks prontos / cartas provisórias / traduções
 npm run oauth:client -- add sweetapp "sweetapp" --redirect https://… [--scopes "…"] [--webhook https://…]  # cliente OAuth (parceiros)
+npm run meta:pack -w @gumgum/server -- --dry --out pacote.json   # pacote do meta (rotina semanal) sem gravar no banco
+npm run meta:bench -w @gumgum/server -- --deck op14-law --vs op17-xebec --games 80   # um deck do meta no auto-jogo (com --profile none: sem o perfil)
 npm run translations:check -w @gumgum/server
 npm run cards:check-official -w @gumgum/server
 npm run simulate -w @gumgum/engine -- 500  # N partidas bot x bot (bot heurístico)

@@ -62,6 +62,43 @@ export interface ServerOptions {
    * Anthropic (BOT_AGENT_API_KEY, BOT_AGENT_MODEL). Sem a chave, os botões somem e o CLI avisa.
    */
   botAgent?: BotAgentOptions | null;
+  /**
+   * Rotina semanal do pacote do meta (META_PACK, META_PACK_WEEKDAY, META_PACK_HOUR, META_PACK_TZ) e a senha de
+   * quem baixa o pacote de fora do site (META_PACK_TOKEN).
+   */
+  metaPack?: MetaPackOptions;
+}
+
+export interface MetaPackOptions {
+  /** META_PACK=off desliga a rotina agendada (o botão do Dev e o CLI continuam). */
+  enabled: boolean;
+  /** Dia da semana (0 = domingo; padrão 1, segunda), hora local (padrão 1) e fuso (padrão America/Sao_Paulo). */
+  schedule: { weekday: number; hour: number; timeZone: string };
+  /** META_PACK_TOKEN: senha (24 caracteres ou mais) de quem lê o pacote sem conta, como a sessão agendada. Segredo: só no `deploy.env`. */
+  token: string | null;
+}
+
+/** Tamanho mínimo da senha do pacote: abaixo disso ela é ignorada (o endereço fica só para o perfil Dev). */
+export const META_PACK_TOKEN_MIN = 24;
+
+export function metaPackOptions(env = process.env): MetaPackOptions {
+  const int = (v: string | undefined, min: number, max: number, fallback: number) => {
+    const n = Number(v);
+    return v?.trim() && Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+  };
+  let timeZone = env.META_PACK_TZ?.trim() || 'America/Sao_Paulo';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+  } catch {
+    timeZone = 'America/Sao_Paulo';
+  }
+  const token = env.META_PACK_TOKEN?.trim() ?? '';
+  return {
+    // Como as outras rotinas periódicas, a agenda não roda nos testes (o servidor dos testes de ponta a ponta sobe o index.ts).
+    enabled: !off(env.META_PACK) && env.NODE_ENV !== 'test',
+    schedule: { weekday: int(env.META_PACK_WEEKDAY, 0, 6, 1), hour: int(env.META_PACK_HOUR, 0, 23, 1), timeZone },
+    token: token.length >= META_PACK_TOKEN_MIN ? token : null,
+  };
 }
 
 export interface BotAgentOptions {
@@ -187,6 +224,7 @@ export const serverOptions: ServerOptions = {
   replayLinkSecret: process.env.REPLAY_LINK_SECRET?.trim() || null,
   globalStats: globalStatsOptions(),
   botAgent: botAgentOptions(),
+  metaPack: metaPackOptions(),
 };
 
 /**

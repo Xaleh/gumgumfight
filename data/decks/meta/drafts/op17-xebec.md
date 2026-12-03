@@ -190,13 +190,3 @@ Como jogar cada um **(leitura, para você corrigir)**:
   mais se usou Counter no Líder (33 de 49 vezes em que dava).
 - **Teach**: é o confronto com mais ataques em Personagem (40%); a Stussy ativa em cima do Teach de 8.
 - **Franky**: quase só Vida (12% em Personagem) e muita defesa do próprio Líder (Counter em 19 de 27).
-
-## Pontos para você conferir
-
-1. Começar ou ir em segundo: o torneio e o global apontam para lados opostos.
-2. O critério de mulligan (o arquivo não diz quais cartas estavam na mão).
-3. A ordem de descarte: o arquivo mistura o descarte do Líder com o do Newgate.
-4. As notas de "como jogar" de cada matchup: os números são dados, o texto é leitura.
-5. A lista de referência: a do 8º lugar não usa Streusen nem Boa Hancock, que aparecem em outras listas.
-6. O Xebec de 10 como Counter de +2000 (só vale se todos os seus Personagens em campo não têm Counter): o
-   Buckin em campo desliga isso. Não medi quantas vezes isso atrapalhou.
