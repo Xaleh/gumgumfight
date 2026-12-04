@@ -30,6 +30,10 @@ trocar, crie outra sessão e outra tarefa agendada. O das sessões de trabalho �
   mesmo ambiente (o que guarda a senha do pacote) e no modelo Sonnet 5.5, e uma tarefa agendada que mande para ela, todo dia às 02h de
   Brasília, o pedido abaixo.
 - O pedido fica guardado na tarefa agendada. Esta página é a cópia: ao mudar um, mude o outro.
+- **O pedido só muda de dentro da conversa do despachante.** Outra sessão não consegue (a mudança é recusada). Para
+  trocar, escreva na sessão "Rotina do meta: despachante (Sonnet)": "Atualize o pedido da tarefa agendada desta
+  conversa para o texto que vem depois da linha `---` em `docs/rotina-do-meta-despachante.md` na `main`." Pausar ou
+  mudar o horário continua valendo de qualquer lugar.
 - As sessões das noites anteriores ficam na lista de sessões com a etiqueta `rotina-do-meta`. Podem ser arquivadas
   depois que o PR delas foi resolvido.
 
