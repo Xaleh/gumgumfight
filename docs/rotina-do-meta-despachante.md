@@ -2,7 +2,7 @@
 
 A rotina do meta não roda numa sessão só. Toda noite, às 02h de Brasília, a tarefa agendada
 **"Rotina do meta (GumGum Fight): despachante"** acorda uma sessão fixa do Claude Code, a **"Rotina do meta:
-despachante"**. Ela confere o que há para fazer e cria até duas sessões novas, cada uma com este repositório e a
+despachante (Sonnet)"**. Ela confere o que há para fazer e cria até duas sessões novas, cada uma com este repositório e a
 sua branch:
 
 | Sessão | Quando é criada | Branch | O que faz |
@@ -16,12 +16,17 @@ Sem nada a fazer, o despachante termina com uma linha e não cria sessão.
 primeira noite (04/12/2026) ela terminou em 45 segundos, sem PR, com o envio da branch recusado. Uma sessão criada
 por outra sessão recebe o repositório, e por isso existe o despachante.
 
+**Modelos** (desde 04/12/2026, para a rotina pesar menos no limite da assinatura). O despachante roda no
+**Sonnet 5.5**: ele só faz quatro consultas e cria sessões. As duas sessões de trabalho rodam no **Opus 5.5**, que
+o pedido passa em `model` ao criá-las. O modelo do despachante é o da sessão dele e não muda depois de criada: para
+trocar, crie outra sessão e outra tarefa agendada. O das sessões de trabalho é uma linha do pedido.
+
 **Cuidados.**
 
-- A sessão "Rotina do meta: despachante" **não pode ser arquivada**: a tarefa agendada aponta para ela.
+- A sessão "Rotina do meta: despachante (Sonnet)" **não pode ser arquivada**: a tarefa agendada aponta para ela.
 - Para pausar a rotina ou mudar o horário: a lista de tarefas agendadas do Claude Code.
 - Para refazer do zero (sessão perdida ou arquivada): crie uma sessão do Claude Code com este repositório, no
-  mesmo ambiente (o que guarda a senha do pacote), e uma tarefa agendada que mande para ela, todo dia às 02h de
+  mesmo ambiente (o que guarda a senha do pacote) e no modelo Sonnet 5.5, e uma tarefa agendada que mande para ela, todo dia às 02h de
   Brasília, o pedido abaixo.
 - O pedido fica guardado na tarefa agendada. Esta página é a cópia: ao mudar um, mude o outro.
 - As sessões das noites anteriores ficam na lista de sessões com a etiqueta `rotina-do-meta`. Podem ser arquivadas
@@ -74,11 +79,12 @@ Para cada parte necessária, chame `mcp__claude-code-remote__create_session` com
 
 - `source_url`: `https://github.com/Xaleh/gumgumfight`
 - `permission_mode`: `auto`
+- `model`: `claude-opus-5-5`
 - `tags`: `["rotina-do-meta"]`
 - Parte A: `title` "Rotina do meta: rascunhos <DATA>", `outcome_branch` `claude/rotina-meta-rascunhos-<DATA>`, `prompt` = o texto A abaixo.
 - Parte B: `title` "Rotina do meta: publica <DATA>", `outcome_branch` `claude/rotina-meta-publica-<DATA>`, `prompt` = o texto B abaixo.
 
-Troque `<DATA>` pela data do passo 1 nos textos. Não passe `model`, `effort` nem `environment_id`. Não espere as sessões terminarem (elas levam de minutos a mais de uma hora) e não as acompanhe.
+Troque `<DATA>` pela data do passo 1 nos textos. Não passe `effort` nem `environment_id`. Não espere as sessões terminarem (elas levam de minutos a mais de uma hora) e não as acompanhe.
 
 ### Texto A
 
@@ -104,7 +110,7 @@ Você é a sessão da rotina do meta do GumGum Fight (repositório Xaleh/gumgumf
 
 Tarefa: atualize a `main` (`git fetch origin main`), crie a sua branch a partir de `origin/main`, leia `docs/rotina-do-meta-sessao.md` inteiro (e o que ele cita: `docs/plano-rotina-do-meta.md` e `docs/rotina-do-meta-registro.md`) e siga **só a parte B** (publicar os guias revisados: guia final, lista, perfil do bot, medição, testes e documentação) do começo ao fim, com as regras do documento. A parte A (rascunhos do pacote novo) roda em outra sessão nesta mesma noite: não a faça e não escreva rascunhos.
 
-Uma diferença em relação ao documento: **não acrescente a linha no registro** (`docs/rotina-do-meta-registro.md`). A sessão da parte A mexe nesse arquivo na mesma noite e os dois PRs entrariam em conflito. Ponha no corpo do PR a linha que iria para o registro.
+**Não mexa no registro** (`docs/rotina-do-meta-registro.md`): ele é da parte A, que roda em outra sessão nesta mesma noite, e os dois PRs entrariam em conflito. Ponha no corpo do PR a linha que iria para o registro.
 
 Autorizações do dono do projeto, que valem para esta sessão:
 - Abrir o pull request da parte B contra a `main` (título "Rotina do meta: publica <ids dos guias>"). Abrir esse PR está pedido de forma explícita aqui.
