@@ -641,6 +641,9 @@ function migrateSupport(db: DB) {
   if (!tCols.includes('private')) db.exec('ALTER TABLE tournaments ADD COLUMN private INTEGER NOT NULL DEFAULT 0');
   // invite_code: o código do link de convite do torneio privado (trocado quando o organizador gera um link novo).
   if (!tCols.includes('invite_code')) db.exec('ALTER TABLE tournaments ADD COLUMN invite_code TEXT');
+  // bracket: a chave da primeira rodada montada pelo organizador no torneio privado em eliminação simples (JSON
+  // com as vagas em ordem, duas por mesa; null numa vaga = bye). null = a chave sai do sorteio.
+  if (!tCols.includes('bracket')) db.exec('ALTER TABLE tournaments ADD COLUMN bracket TEXT');
   db.exec(`
     -- Quem aceitou o convite de um torneio privado (abriu o link logado): vê o torneio e pode se inscrever.
     CREATE TABLE IF NOT EXISTS tournament_invites (

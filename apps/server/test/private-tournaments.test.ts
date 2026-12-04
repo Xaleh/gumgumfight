@@ -73,6 +73,8 @@ describe('torneio privado', () => {
       ['DELETE', ''],
       ['POST', '/start'],
       ['POST', '/invite/regenerate'],
+      ['PUT', '/bracket'],
+      ['DELETE', '/bracket'],
       ['DELETE', `/invites/${outsider.id}`],
       ['GET', '/matches/1/call'],
       ['GET', '/matches/1/plays'],
@@ -249,5 +251,115 @@ describe('torneio privado', () => {
     const locked = await req(app, 'PUT', `/api/tournaments/${open.id}`, admin, body({ name: 'Copa' }));
     expect(locked.statusCode).toBe(409);
     expect(locked.json().errorCode).toBe('tourPrivateInLeague');
+  });
+
+  it('chave montada pelo organizador: na eliminação simples privada, ele dita quem enfrenta quem na primeira rodada, a ordem das mesas e os byes', async () => {
+    const { db, app } = setup();
+    const org = login(db, { role: 'organizer' });
+    const [a, b, c, d, outsider] = [login(db), login(db), login(db), login(db), login(db)];
+    const t = (await req(app, 'POST', '/api/tournaments', org, body({ structure: 'single' }))).json();
+    const url = `/api/tournaments/${t.id}`;
+    const save = (who: Who, slots: unknown) => req(app, 'PUT', `${url}/bracket`, who, { slots });
+    const view = async (who: Who) => (await req(app, 'GET', url, who)).json();
+    for (const who of [a, b, c, d]) expect((await accept(app, t.id, who, t.invite.code)).statusCode).toBe(200);
+    for (const [who, deck] of [[a, 'st01-luffy'], [b, 'st02-kid'], [c, 'st03-crocodile']] as const) expect((await register(app, t.id, who, deck)).statusCode).toBe(200);
+
+    // Sem chave montada, o início sorteia; o organizador recebe só o ponto de partida do editor, e os jogadores, nada.
+    let mine = await view(org);
+    expect(mine).toMatchObject({ manualBracket: false, bracket: { manual: false, changed: false } });
+    expect(mine.bracket.slots).toHaveLength(4);
+    expect([...mine.bracket.slots].filter(Boolean).sort()).toEqual([a.id, b.id, c.id].sort());
+    expect(await view(a)).toMatchObject({ manualBracket: false, bracket: null });
+
+    // Só quem gerencia monta; a chave tem de ter todos os inscritos, uma vez cada, sem mesa vazia e do tamanho certo.
+    expect((await save(a, [a.id, null, b.id, c.id])).statusCode).toBe(403);
+    expect((await save(org, 'x')).statusCode).toBe(400);
+    for (const bad of [[a.id, b.id], [a.id, b.id, null, null], [a.id, a.id, b.id, c.id], [a.id, b.id, c.id, outsider.id], [a.id, null, b.id, null]]) {
+      const res = await save(org, bad);
+      expect([bad, res.statusCode]).toEqual([bad, 409]);
+      expect(res.json().errorCode).toBe('bracketOutOfDate');
+    }
+    // A fica de bye na mesa 1; B enfrenta C na mesa 2.
+    mine = (await save(org, [null, a.id, b.id, c.id])).json();
+    expect(mine).toMatchObject({ manualBracket: true, bracket: { manual: true, changed: false, slots: [a.id, null, b.id, c.id] } });
+    // Antes do início, os jogadores não sabem da chave (o organizador ainda pode mudar).
+    expect(await view(a)).toMatchObject({ manualBracket: false, bracket: null });
+
+    // Quem se inscreve depois entra sem sorteio (na vaga do bye, aqui) e o organizador é avisado de que a chave mudou.
+    expect((await register(app, t.id, d, 'st04-kaido')).statusCode).toBe(200);
+    mine = await view(org);
+    expect(mine.bracket).toEqual({ manual: true, changed: true, slots: [a.id, d.id, b.id, c.id] });
+    // Ele remonta: A x C na mesa 1 e D x B na mesa 2 (os vencedores das duas fazem a final).
+    mine = (await save(org, [a.id, c.id, d.id, b.id])).json();
+    expect(mine.bracket).toEqual({ manual: true, changed: false, slots: [a.id, c.id, d.id, b.id] });
+
+    // O início usa a chave montada, sem sorteio; a ordem dos jogadores é a das mesas.
+    const started = (await req(app, 'POST', `${url}/start`, org, { begin: true })).json();
+    expect(started).toMatchObject({ status: 'running', manualBracket: true, bracket: null });
+    expect(started.rounds[0].matches.map((m: { table: number; p1: { userId: string }; p2: { userId: string } | null }) => [m.table, m.p1.userId, m.p2?.userId ?? null])).toEqual([
+      [1, a.id, c.id],
+      [2, d.id, b.id],
+    ]);
+    expect(started.players.map((p: { userId: string; seed: number }) => [p.userId, p.seed])).toEqual([[a.id, 1], [c.id, 2], [d.id, 3], [b.id, 4]]);
+    // Com o torneio em andamento todos veem que a chave foi montada, e ela não muda mais.
+    expect(await view(a)).toMatchObject({ manualBracket: true, bracket: null });
+    for (const res of [await save(org, [a.id, b.id, c.id, d.id]), await req(app, 'DELETE', `${url}/bracket`, org)]) {
+      expect(res.statusCode).toBe(409);
+      expect(res.json().errorCode).toBe('tourStarted');
+    }
+    // A final sai dos vencedores das duas mesas.
+    for (const m of started.rounds[0].matches) await req(app, 'PUT', `${url}/matches/${m.id}/result`, org, { result: 'p1' });
+    const final = (await req(app, 'POST', `${url}/next`, org, { begin: true })).json().rounds[1].matches;
+    expect(final.map((m: { p1: { userId: string }; p2: { userId: string } }) => [m.p1.userId, m.p2.userId])).toEqual([[a.id, d.id]]);
+  });
+
+  it('chave montada: byes ditados, volta ao sorteio, saída de inscrito e só no privado em eliminação simples', async () => {
+    const { db, app } = setup();
+    const org = login(db, { role: 'organizer' });
+    const [a, b, c] = [login(db), login(db), login(db)];
+    const t = (await req(app, 'POST', '/api/tournaments', org, body({ structure: 'single' }))).json();
+    const url = `/api/tournaments/${t.id}`;
+    for (const [who, deck] of [[a, 'st01-luffy'], [b, 'st02-kid'], [c, 'st03-crocodile']] as const) {
+      await accept(app, t.id, who, t.invite.code);
+      expect((await register(app, t.id, who, deck)).statusCode).toBe(200);
+    }
+    const save = (slots: unknown, at = url) => req(app, 'PUT', `${at}/bracket`, org, { slots });
+
+    // Voltar ao sorteio apaga a chave montada.
+    expect((await save([b.id, c.id, a.id, null])).json().bracket).toMatchObject({ manual: true, slots: [b.id, c.id, a.id, null] });
+    expect((await req(app, 'DELETE', `${url}/bracket`, org)).json()).toMatchObject({ manualBracket: false, bracket: { manual: false } });
+
+    // Um inscrito sai depois da chave salva: a vaga dele vira bye (aqui, com 2 jogadores, a chave encolhe e os dois se enfrentam).
+    await save([b.id, c.id, a.id, null]);
+    expect((await req(app, 'DELETE', `${url}/register`, c)).statusCode).toBe(200);
+    expect((await req(app, 'GET', url, org)).json().bracket).toEqual({ manual: true, changed: true, slots: [b.id, a.id] });
+    expect((await register(app, t.id, c, 'st03-crocodile')).statusCode).toBe(200);
+
+    // C fica de bye na mesa 1; o início respeita o bye e a mesa 2.
+    await save([c.id, null, b.id, a.id]);
+    const started = (await req(app, 'POST', `${url}/start`, org, {})).json();
+    expect(started.rounds[0].matches.map((m: { p1: { userId: string }; p2: { userId: string } | null; result: string | null }) => [m.p1.userId, m.p2?.userId ?? null, m.result])).toEqual([
+      [c.id, null, 'bye'],
+      [b.id, a.id, null],
+    ]);
+
+    // Fora do torneio privado em eliminação simples, a chave é sempre sorteada.
+    for (const extra of [{ structure: 'single', private: false }, { structure: 'swiss' }]) {
+      const other = (await req(app, 'POST', '/api/tournaments', org, body({ name: 'Outro', ...extra }))).json();
+      expect(other).toMatchObject({ manualBracket: false, bracket: null });
+      const res = await save([a.id, b.id], `/api/tournaments/${other.id}`);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().errorCode).toBe('bracketUnavailable');
+    }
+    // Editar para suíço (ou para público) desfaz a chave montada.
+    const again = (await req(app, 'POST', '/api/tournaments', org, body({ name: 'De novo', structure: 'single' }))).json();
+    for (const [who, deck] of [[a, 'st01-luffy'], [b, 'st02-kid']] as const) {
+      await accept(app, again.id, who, again.invite.code);
+      await register(app, again.id, who, deck);
+    }
+    expect((await save([b.id, a.id], `/api/tournaments/${again.id}`)).json().manualBracket).toBe(true);
+    await req(app, 'PUT', `/api/tournaments/${again.id}`, org, body({ name: 'De novo', structure: 'swiss' }));
+    const back = (await req(app, 'PUT', `/api/tournaments/${again.id}`, org, body({ name: 'De novo', structure: 'single' }))).json();
+    expect(back).toMatchObject({ manualBracket: false, bracket: { manual: false } });
   });
 });

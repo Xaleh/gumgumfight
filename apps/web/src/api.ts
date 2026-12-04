@@ -1459,6 +1459,10 @@ export const api = {
     /** Torneio privado (quem gerencia): tira a pessoa do torneio (o acesso e, antes do início, a inscrição). */
     removeInvite: (id: string, userId: string) =>
       send<TournamentDetail>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/invites/${encodeURIComponent(userId)}`),
+    /** Torneio privado em eliminação simples: o organizador monta a chave da primeira rodada (no lugar do sorteio). */
+    saveBracket: (id: string, slots: Array<string | null>) => send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}/bracket`, { slots }),
+    /** Desfaz a chave montada: a primeira rodada volta a ser sorteada no início. */
+    resetBracket: (id: string) => send<TournamentDetail>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/bracket`),
     create: (t: TournamentInput) => send<TournamentDetail>('POST', '/api/tournaments', t),
     update: (id: string, t: TournamentInput) => send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}`, t),
     remove: (id: string) => send<void>('DELETE', `/api/tournaments/${encodeURIComponent(id)}`),
@@ -2756,6 +2760,18 @@ export interface TournamentGuest {
   registered: boolean;
 }
 
+/**
+ * A chave da primeira rodada como vai valer com os inscritos de agora. `slots`: as vagas em ordem, duas por
+ * mesa (o id do inscrito; null = bye); os vencedores de mesas vizinhas se cruzam na fase seguinte.
+ */
+export interface TournamentBracket {
+  /** O organizador montou a chave (false = o início sorteia, e `slots` é só o ponto de partida do editor). */
+  manual: boolean;
+  slots: Array<string | null>;
+  /** Alguém entrou ou saiu depois de a chave ser salva: ela foi ajustada sem sorteio. */
+  changed: boolean;
+}
+
 export interface TournamentDetail {
   id: string;
   name: string;
@@ -2832,6 +2848,13 @@ export interface TournamentDetail {
   private?: boolean;
   /** Para quem gerencia o torneio privado: o código do link de convite e quem já o aceitou. */
   invite?: { code: string | null; guests: TournamentGuest[] } | null;
+  /**
+   * A chave da primeira rodada foi (ou, para quem gerencia, vai ser) montada pelo organizador, e não sorteada
+   * (só no torneio privado em eliminação simples; servidores antigos não mandam).
+   */
+  manualBracket?: boolean;
+  /** Para quem gerencia o torneio privado em eliminação simples, antes do início: a chave da primeira rodada. */
+  bracket?: TournamentBracket | null;
   /** Limite de jogadores que quem pede pode escolher ao editar. */
   maxPlayersCap: number;
   canManage: boolean;

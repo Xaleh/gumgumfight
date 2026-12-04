@@ -22,13 +22,23 @@ export async function openLobbyChat(page: Page, id: string) {
 
 /**
  * Menu → Torneios → Criar torneio (suíço, Standard, sem data: o organizador começa à mão). `bestOf3`: as partidas
- * do suíço em melhor de 3. `isPrivate`: liga "Torneio privado" (só entra quem abre o link de convite). Devolve o id.
+ * do suíço em melhor de 3. `isPrivate`: liga "Torneio privado" (só entra quem abre o link de convite). `single`:
+ * eliminação simples no lugar do suíço. Devolve o id.
  */
-export async function createTournament(page: Page, name: string, { bestOf3 = false, isPrivate = false } = {}): Promise<string> {
+export async function createTournament(page: Page, name: string, { bestOf3 = false, isPrivate = false, single = false } = {}): Promise<string> {
   await page.getByRole('button', { name: label('menu.navTournaments'), exact: true }).first().click();
   await page.getByRole('button', { name: label('tour.create'), exact: true }).click();
   await page.getByLabel(label('tour.name'), { exact: true }).fill(name);
+  if (single) {
+    await page
+      .getByRole('group', { name: label('tour.structure'), exact: true })
+      .getByRole('button')
+      .filter({ hasText: label('labels.structure.single') })
+      .click();
+  }
   if (isPrivate) await page.getByRole('switch', { name: label('tour.privateOption'), exact: true }).check();
+  // No torneio privado em eliminação simples, o formulário avisa que a chave pode ser montada à mão.
+  if (single && isPrivate) await expect(page.getByText(label('bracket.formHint'), { exact: true })).toBeVisible();
   if (bestOf3) {
     await page
       .getByRole('group', { name: label('tour.swissMatches'), exact: true })

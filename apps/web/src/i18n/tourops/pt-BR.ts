@@ -1,4 +1,4 @@
-// Operação do torneio pelo Judge e pelo organizador (filtro do lobby, W.O., vencedor sem jogo) e a mesa final.
+// Operação do torneio pelo Judge e pelo organizador (filtro do lobby, W.O., vencedor sem jogo, chave montada à mão) e a mesa final.
 
 const tourops = {
   'ops.filterPlaceholder': 'Buscar jogador: apelido, nome ou e-mail',
@@ -57,6 +57,29 @@ const tourops = {
   'ops.idleBanner': 'Mesa {table} ({a} x {b}): {name} está ausente (sem jogar)',
   'ops.idleSince': 'sem mexer em nada desde {time}',
   'ops.idleTag': '⏳ sem jogar',
+  // Chave da primeira rodada montada pelo organizador (torneio privado em eliminação simples).
+  'bracket.title': 'Chave da primeira rodada',
+  'bracket.statusDraw': 'Sorteada no início',
+  'bracket.statusManual': 'Montada por você, sem sorteio',
+  'bracket.hint': 'No torneio privado você pode montar a chave no lugar do sorteio: quem enfrenta quem, a ordem das mesas e quem fica de bye. Os vencedores de mesas vizinhas (1 e 2, 3 e 4…) se enfrentam na fase seguinte.',
+  'bracket.needTwo': 'São precisos pelo menos 2 inscritos para montar a chave.',
+  'bracket.build': 'Montar a chave',
+  'bracket.edit': 'Editar a chave',
+  'bracket.reset': 'Voltar ao sorteio',
+  'bracket.resetConfirm': 'Desfazer a chave montada? A primeira rodada volta a ser sorteada no início do torneio.',
+  'bracket.editHint': 'Toque em duas vagas para trocá-las de lugar. O bye também troca de lugar: quem fica sozinho na mesa passa direto para a fase seguinte.',
+  'bracket.shuffle': 'Embaralhar',
+  'bracket.save': 'Salvar a chave',
+  'bracket.emptyTable': 'Uma mesa não pode ficar sem jogador.',
+  'bracket.changed': 'A lista de inscritos mudou depois que você salvou a chave, e ela foi ajustada sem sorteio. Confira as mesas antes de começar.',
+  'bracket.lateHint': 'Se alguém se inscrever ou sair depois, a chave é ajustada sem sorteio (quem chega ocupa um bye ou a última mesa) e você confere aqui antes de começar.',
+  'bracket.slot': 'Mesa {table}: {name}',
+  'bracket.winnersMeet': 'Os vencedores das mesas {a} e {b} se enfrentam',
+  'bracket.manualNote': 'Chave da primeira rodada montada pelo organizador, sem sorteio.',
+  'bracket.formHint': 'No torneio privado, você pode montar a chave da primeira rodada à mão no lugar do sorteio: na página do torneio, antes de começar.',
+  'bracket.confirmStart': 'Fechar as inscrições e começar o torneio com {n} jogadores? A primeira rodada sai com a chave que você montou.',
+  'errors.bracketUnavailable': 'A chave montada pelo organizador só existe no torneio privado em eliminação simples.',
+  'errors.bracketOutOfDate': 'A chave não confere com os inscritos de agora (alguém entrou ou saiu?). Confira a chave e salve de novo.',
 } as const;
 
 export default tourops;

@@ -24,8 +24,9 @@ import { randomInt } from 'node:crypto';
 import { type DB, getCards } from '../db';
 import { listReports } from '../reports/store';
 import { tournamentSpoilerSet } from '../spoiler-set';
-import { elimBestOf, type Pairing, singleFirstRound, singleNextRound, singleRounds, standings, swissPairings, swissRounds } from './pairing';
+import { elimBestOf, fitBracket, manualFirstRound, type Pairing, singleFirstRound, singleNextRound, singleRounds, standings, swissPairings, swissRounds } from './pairing';
 import {
+  allowsManualBracket,
   finishTournament,
   getTournament,
   insertRound,
@@ -39,6 +40,7 @@ import {
   markRoundSwept,
   noShow,
   type RoundSpec,
+  setBracket,
   startRound,
   startTournament,
   type Tournament,
@@ -117,9 +119,19 @@ export function staleDecks(db: DB, t: Pick<Tournament, 'format' | 'spoilers'> & 
 /**
  * Fecha as inscrições, sorteia a ordem e gera a primeira rodada. Exige pelo menos 2 inscritos.
  * Com spoilers, grava a coleção aceita (a próxima a ser lançada agora): ela fica no histórico.
+ * Com a chave montada pelo organizador (torneio privado em eliminação simples), não há sorteio: vale a
+ * chave, ajustada a quem está inscrito agora (ver `fitBracket`), e a ordem dos jogadores é a das mesas.
  */
 export function beginTournament(db: DB, t: Tournament, players: TournamentPlayer[], at: string) {
   const spoilerSet = tournamentSpoilerSet(db, t);
+  if (t.bracket && allowsManualBracket(t)) {
+    const slots = fitBracket(t.bracket, players.map((p) => p.userId));
+    // A chave que valeu fica gravada (os inscritos podem ter mudado depois de o organizador salvar).
+    setBracket(db, t.id, slots);
+    const order = slots.filter((id): id is string => id !== null);
+    startTournament(db, t.id, order, singleRounds(players.length), elimRound(t, 1, manualFirstRound(slots)), at, spoilerSet);
+    return;
+  }
   // Embaralha (Fisher-Yates) para sortear a ordem dos cabeças de chave e da 1ª rodada.
   const order = players.map((p) => p.userId);
   for (let i = order.length - 1; i > 0; i--) {

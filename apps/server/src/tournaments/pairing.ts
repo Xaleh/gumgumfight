@@ -14,7 +14,8 @@
 //
 // Eliminação simples: a chave tem o tamanho da próxima potência de 2; as vagas que
 // sobram viram byes para os primeiros cabeças de chave. Os cabeças 1 e 2 só podem
-// se cruzar na final.
+// se cruzar na final. No torneio privado, o organizador pode montar a chave da primeira
+// rodada à mão no lugar do sorteio (quem enfrenta quem, a ordem das mesas e quem fica de bye).
 //
 // Melhor de N: cada partida (série) termina quando alguém vence a maioria dos jogos.
 //
@@ -299,6 +300,73 @@ export function singleFirstRound(players: TPlayer[]): Pairing[] {
     const b = seeded[order[i + 1] - 1];
     if (a && b) out.push({ p1: a.userId, p2: b.userId });
     else if (a || b) out.push({ p1: (a ?? b)!.userId, p2: null });
+  }
+  return out;
+}
+
+/**
+ * Chave montada pelo organizador (torneio privado em eliminação simples): as vagas da primeira rodada em
+ * ordem, duas por mesa (`slots[0]` x `slots[1]` é a mesa 1, `slots[2]` x `slots[3]` a mesa 2…). null = vaga
+ * vazia: quem fica sozinho na mesa passa de bye. Os vencedores de mesas vizinhas (1 e 2, 3 e 4…) se cruzam
+ * na rodada seguinte (ver `singleNextRound`), então a ordem das mesas desenha a chave inteira.
+ */
+export type BracketSlots = Array<string | null>;
+
+/** Vagas da chave da eliminação simples para `players` jogadores (a próxima potência de 2). */
+export const bracketSize = (players: number) => 2 ** singleRounds(players);
+
+/**
+ * A chave vale para estes inscritos? Tem o tamanho certo, todos os inscritos uma vez cada (e mais ninguém)
+ * e nenhuma mesa vazia.
+ */
+export function bracketFits(slots: BracketSlots, ids: string[]): boolean {
+  if (!ids.length || slots.length !== bracketSize(ids.length)) return false;
+  const placed = slots.filter((id): id is string => id !== null);
+  if (placed.length !== ids.length || new Set(placed).size !== placed.length) return false;
+  const known = new Set(ids);
+  if (!placed.every((id) => known.has(id))) return false;
+  return slots.every((id, i) => i % 2 === 1 || id !== null || slots[i + 1] !== null);
+}
+
+/**
+ * Ajusta a chave montada aos inscritos de agora (`ids`, na ordem de inscrição), sem sorteio: o mesmo
+ * resultado sempre, para o organizador ver antes o que vai valer no início. A chave que já vale sai igual.
+ * Senão: quem saiu deixa a vaga (a mesa vazia some); quem se inscreveu depois entra no fim, cada um numa
+ * mesa; com mesas demais para o tamanho da chave, as últimas mesas de um jogador só se juntam de duas em
+ * duas; com mesas de menos, as últimas mesas cheias se desfazem (cada jogador fica com um bye). Os
+ * confrontos montados que ainda cabem na chave continuam como estavam.
+ */
+export function fitBracket(saved: BracketSlots, ids: string[]): BracketSlots {
+  if (!ids.length) return [];
+  const left = new Set(ids);
+  const take = (id: string | null | undefined) => (id && left.delete(id) ? id : null);
+  const tables: string[][] = [];
+  for (let i = 0; i < saved.length; i += 2) {
+    const table = [take(saved[i]), take(saved[i + 1])].filter((id): id is string => id !== null);
+    if (table.length) tables.push(table);
+  }
+  for (const id of ids) if (left.has(id)) tables.push([id]);
+  const last = (size: number) => tables.map((t) => t.length).lastIndexOf(size);
+  const target = bracketSize(ids.length) / 2;
+  // Contas: com mesas demais sobram pelo menos duas de um jogador só; com mesas de menos, há uma cheia.
+  while (tables.length > target) {
+    const [moved] = tables.splice(last(1), 1)[0];
+    tables[last(1)].push(moved);
+  }
+  while (tables.length < target) {
+    const i = last(2);
+    tables.splice(i, 1, [tables[i][0]], [tables[i][1]]);
+  }
+  return tables.flatMap((t) => [t[0], t[1] ?? null]);
+}
+
+/** Primeira rodada da chave montada pelo organizador (que vale para os inscritos: ver `bracketFits`). */
+export function manualFirstRound(slots: BracketSlots): Pairing[] {
+  const out: Pairing[] = [];
+  for (let i = 0; i < slots.length; i += 2) {
+    const [a, b] = [slots[i], slots[i + 1]];
+    if (a && b) out.push({ p1: a, p2: b });
+    else if (a || b) out.push({ p1: (a ?? b)!, p2: null });
   }
   return out;
 }
