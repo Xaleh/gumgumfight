@@ -2,7 +2,7 @@
 // semanal, dossiê das decisões, lista média, composição de Counter), a agenda e o endereço protegido.
 
 import { type Action, actingPlayer, applyAction, type CardData, chooseSimpleBotAction as chooseBotAction, createGame, type DeckList } from '@gumgum/engine';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +15,7 @@ import { benchLine, runBench } from '../src/meta/bench';
 import { averageList, counterMix } from '../src/meta/lists';
 import { buildMetaPack, pickMeta } from '../src/meta/pack';
 import { GuideDrafts, parseDraft } from '../src/meta/reviews';
+import { DATA_DIR } from '../src/paths';
 import { duePackId, localParts, type MetaPackRunner, metaPackRunner, scheduleMetaPack } from '../src/meta/schedule';
 import { getMetaPack, KEEP_PACKS, listMetaPacks, saveMetaPack } from '../src/meta/store';
 import { seed } from '../src/seed';
@@ -344,13 +345,21 @@ describe('revisão dos guias', () => {
     expect(parseDraft({ ...draft(), questions: [...draft().questions, { id: 'lista', text: 'de novo' }] })).toBe('ponto repetido: lista');
   });
 
-  it('o rascunho do repositório (Xebec) é válido e fica fora dos decks do meta', () => {
+  it('os rascunhos do repositório são válidos; o do Xebec foi publicado e saiu da pasta', () => {
     const db = openDb(':memory:');
-    const xebec = new GuideDrafts(db).list().find((g) => g.id === 'op17-xebec');
-    expect(xebec).toMatchObject({ leader: 'OP17-039', status: 'draft', answers: {}, notes: null });
-    expect(xebec!.questions.map((q) => q.id)).toEqual(['quem-comeca', 'mulligan', 'descarte', 'matchups', 'lista', 'xebec-counter']);
-    expect(xebec!.guide).toMatch(/^# Rocks.D.Xebec/);
-    expect(xebec!.guide).not.toContain('Pontos para você conferir');
+    const drafts = new GuideDrafts(db).list();
+    // O guia do Xebec foi revisado e publicado (data/decks/meta/op17-xebec.md): os dois arquivos do rascunho saíram.
+    expect(drafts.find((g) => g.id === 'op17-xebec')).toBeUndefined();
+    const dir = join(DATA_DIR, 'decks', 'meta', 'drafts');
+    const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')) : [];
+    // Todo par de arquivos da pasta é um rascunho válido, sem respostas e com 3 a 8 pontos a conferir.
+    expect(drafts.map((g) => `${g.id}.json`)).toEqual(files.sort());
+    for (const g of drafts) {
+      expect(g).toMatchObject({ status: 'draft', answers: {}, notes: null });
+      expect(g.questions.length).toBeGreaterThanOrEqual(3);
+      expect(g.questions.length).toBeLessThanOrEqual(8);
+      expect(g.guide).toMatch(/^# /);
+    }
   });
 
   it('só o Dev responde e marca como revisado; a senha do pacote lê; rascunho novo zera as respostas', async () => {

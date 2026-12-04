@@ -232,6 +232,10 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Progresso:* 03/12/2026 · [PR #320](https://github.com/Xaleh/gumgumfight/pull/320): o guia do Law está revisado; o do Xebec aguarda a revisão.
   03/12/2026: o guia do Xebec virou rascunho em `data/decks/meta/drafts/` (D13, fase 2): a revisão dele é feita na
   tela "Bot do Time", e o Time só o vê depois de publicado.
+  04/12/2026 (rotina do meta, parte B): o guia do Xebec, revisado em 03/12/2026, foi publicado em
+  `data/decks/meta/op17-xebec.md` com as respostas aplicadas (quem começa, mulligan, ordem do Líder e do Newgate,
+  Buckin só de Counter, e os confrontos com Buggy, espelho, Law e Teach). Gunko e Franky não foram comentados e seguem
+  como leitura; a ordem do descarte do Líder ficou sem regra.
   *Feito em:* —
 
 - [ ] **D8. Guias dos outros decks do top 8**
@@ -255,13 +259,25 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   primeira versão do perfil), 66 a 94 e 95 a 65; sem perfil, 29 a 51 contra o Xebec (80 partidas). As diferenças
   entre as duas versões do mulligan estão dentro do ruído dessa amostra. Falta medir a concordância com o top 8
   (precisa do banco com os replays) e o perfil do Xebec, que espera a revisão do guia.
+  04/12/2026 (rotina do meta, parte B): lista e perfil do Xebec (`op17-xebec`). A lista passou a ser a média das 11
+  listas do pacote do meta de 04/12/2026 (entraram 4 Gloriosa, 3 Buckin, 1 Boa Hancock e 2 Don Marlon; saíram 2 Wang
+  Zhi, 2 Ganzui, 2 Fullalead, 2 Streusen e 2 Kaido). O perfil joga em segundo, segura a mão com Kyo, Don Marlon ou
+  Stussy e trata o Buckin como carta de defesa. No auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série,
+  sementes a partir de 100): contra o Law, 60 a 20 com o perfil e 62 a 18 sem; contra o Shanks Verde, 68 a 12 com o
+  perfil e 62 a 18 sem. As duas diferenças estão dentro do ruído de 80 partidas. O mulligan caiu de 34 para 14 trocas
+  em 80. Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
   O que um guia pede e o perfil ainda não consegue dizer vira termo na avaliação do bot, com teste de posição. Do guia
   do Law já saíram: a cópia repetida que se descarta primeiro (Lucky.Roux), o descarte defensivo só quando o ataque
   decide a derrota (Law de 9), a preferência entre atacar Vida ou Personagem em cada confronto, e quem recebe o poder
-  na troca do Líder.
+  na troca do Líder. Do guia do Xebec (04/12/2026): quem começa por confronto (começar contra Buggy e Law, em segundo
+  no espelho); o mulligan diferente começando ou em segundo, e atrás de uma carta específica por confronto; ativar o
+  Líder antes do Newgate e não pagar o Newgate quando o Líder falha; a ordem do descarte do Líder; a carta que nunca
+  vai para a mesa (Buckin, só Counter); no espelho, não atacar com o Shiki primeiro e controlar o tamanho da mão;
+  contra o Law, bater no campo e não baixar o Xebec de 10 quando isso habilita o Newgate de 10 dele; contra o Buggy,
+  bater com os Personagens antes do Líder; contra o Teach, guardar o Unblockable para o fim.
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 

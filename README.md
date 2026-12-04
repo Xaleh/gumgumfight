@@ -955,8 +955,8 @@ avaliação como valores (arquétipo, papel de cada carta, carta guardada até o
 modelo de Counter por Líder adversário), nunca como regras. Duas escolhas do início da partida saem direto do perfil:
 quem começa (`goFirst`; sem isso o bot joga em segundo) e o mulligan (`mulligan.needKeep`: só a carta-chave segura a
 mão); e a carta descartada como custo de um efeito é a que vale menos na mão pelo perfil. Sem perfil, o deck joga
-como o `difícil`. Os decks do meta hoje: Shanks verde, Xebec e Law (este com o guia
-escrito a partir das decisões do top 8 de um torneio e revisado).
+como o `difícil`. Os decks do meta hoje: Shanks verde, Xebec e Law (estes dois com o guia
+escrito a partir das decisões gravadas num torneio e revisado).
 
 - **No servidor sempre que dá**: o treino no nível Time abre uma sala de bot no servidor (aparece em "Assistir");
   lotado, roda no navegador com o mesmo perfil.
@@ -1011,8 +1011,8 @@ dessa rotina já existe: toda semana o servidor monta o **pacote do meta**, com 
 Tempo", o bloco **Rotina do meta** mostra o último pacote, o botão "Gerar o pacote agora" e os **guias para revisar**: o Dev
 abre o rascunho, responde cada ponto, escreve observações e marca como **revisado**. As respostas ficam no banco e
 saem por `GET /api/meta-guides?status=reviewed` (Dev ou a senha do pacote), para quem vai escrever a lista e o perfil
-do bot. O guia é publicado quando sai de `drafts/` para `data/decks/meta/<id>.md`. O guia do Xebec é o primeiro
-rascunho à espera.
+do bot. O guia é publicado quando sai de `drafts/` para `data/decks/meta/<id>.md`. O guia do Xebec foi o primeiro
+a fazer esse caminho (rascunho em 02/12/2026, revisado em 03/12 e publicado pela rotina de 04/12).
 
 **Medição de um deck no auto-jogo**: `npm run meta:bench -w @gumgum/server -- --deck op14-law --vs op17-xebec
 [--profile none] [--games 80] [--ms 100] [--seed 100] [--cards cartas.json]`. Bot contra bot no nível Time, cada

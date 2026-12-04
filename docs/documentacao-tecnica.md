@@ -2591,6 +2591,7 @@ salas contam dentro das 400 do teto geral. As medições não foram feitas na KV
 | `ADMIN_EMAILS` | vazio | contas que viram Admin ao entrar |
 | `META_PACK` | `on` | `off` desliga a agenda do pacote do meta; nunca roda em testes (a agenda é do `index.ts`) |
 | `META_PACK_WEEKDAY` / `META_PACK_HOUR` / `META_PACK_TZ` | `2` / `1` / `America/Sao_Paulo` | dia da semana (0 = domingo), hora e fuso do pacote do meta; valor inválido volta ao padrão |
+| `META_GUIDE_DRAFTS_DIR` | vazio (`data/decks/meta/drafts`) | outra pasta para os rascunhos de guia; os testes de ponta a ponta usam uma pasta própria (`e2e/serve.ts`) |
 | `META_PACK_TOKEN` | vazio | senha do pacote (24 caracteres ou mais; menor é ignorada), lida no header `X-Meta-Pack-Token`; só em `shared/deploy.env` |
 | `ONLINE_BOT_ROOMS` | `on` | transmitir o treino contra o bot (servidor joga pelo bot; exige login) |
 | `ONLINE_MAX_ROOMS` / `ONLINE_MAX_BOT_ROOMS` | `400` / `100` | tetos de salas ativas (todas / treino contra o bot transmitido) |

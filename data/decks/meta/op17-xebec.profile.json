@@ -2,17 +2,19 @@
   "id": "op17-xebec",
   "leader": "OP17-039",
   "archetype": "control",
-  "summary": "Midrange que vira controle pela mão: o Líder ataca todo turno e compra 2 descartando 1; a defesa são os Eventos de custo 0 com [Counter] e as habilidades de Newgate e Linlin; fecha com o Xebec de custo 10 e o Shiki.",
+  "summary": "Controle pela mão: o Líder ataca todo turno e descarta 1 para tentar comprar 2; a defesa são os dois Eventos de custo 0 (+2000), o Buckin (só Counter), os Blockers Gloriosa e Kaido, o Newgate e a Linlin; fecha com o Shiki e o Xebec de 10.",
+  "goFirst": false,
   "plan": [
-    { "don": 2, "play": ["OP17-050", "OP17-045"], "note": "Streusen arruma o topo para o Líder revelar Rocks Pirates; Kyo compra 1" },
-    { "don": 4, "play": ["OP17-054", "OP17-042", "OP17-041"], "note": "Buckin trava o atacante; Kaido e Wang Zhi são os Blockers" },
-    { "don": 6, "play": ["OP17-049", "OP17-040"], "note": "Linlin e Newgate: a vantagem de cartas" },
-    { "don": 8, "play": ["OP17-048", "OP17-040"], "note": "Shiki (Rush, -3000) ou Newgate + 2 DON!! no Líder" },
-    { "don": 10, "play": ["OP17-118"], "note": "Rocks.D.Xebec: compra 1 e baixa até 2 Rocks Pirates da mão" }
+    { "don": 3, "play": ["OP17-045", "OP17-054", "OP17-052"], "note": "Kyo (compra 1), ou Stussy ou Don Marlon; o Líder ataca e descarta para comprar 2" },
+    { "don": 4, "play": ["OP17-052", "OP17-042", "OP17-046", "OP17-044"], "note": "em segundo: Don Marlon (traz de volta um Evento de custo 0), Kaido, Gloriosa ou Captain John" },
+    { "don": 5, "play": ["OP17-049", "OP17-046"], "note": "Charlotte Linlin; ou a Gloriosa, que manda um Personagem de custo 5 ou menos para o fundo do deck" },
+    { "don": 6, "play": ["OP17-040", "OP17-046", "OP17-049"], "note": "em segundo: Newgate (compra 1; +3000 no Líder descartando 1)" },
+    { "don": 7, "play": ["OP17-048", "OP17-040", "OP17-046"], "note": "Shiki (Rush em Personagem, -3000 descartando um Rocks Pirates) ou Newgate" },
+    { "don": 8, "play": ["OP17-048", "OP17-054", "OP17-046"], "note": "em segundo: Shiki, ou a Stussy para travar o maior atacante" },
+    { "don": 10, "play": ["OP17-118"], "note": "Xebec de 10: compra 1 e baixa até 2 Rocks Pirates da mão (Shiki sozinho, ou Kyo + Shiki)" }
   ],
-  "mulligan": { "keep": ["OP17-050", "OP17-045"], "minCheap": 2 },
+  "mulligan": { "keep": ["OP17-045", "OP17-052", "OP17-054"], "needKeep": true },
   "roles": {
-    "OP17-050": "engine",
     "OP17-045": "engine",
     "OP17-040": "engine",
     "OP17-049": "engine",
@@ -20,19 +22,34 @@
     "OP17-048": "finisher",
     "OP17-055": "defense",
     "OP17-056": "defense",
-    "OP17-057": "defense",
+    "OP08-051": "defense",
+    "OP17-046": "blocker",
     "OP17-042": "blocker",
-    "OP17-041": "blocker",
     "OP17-054": "removal",
     "OP17-052": "tech",
     "OP17-044": "tech",
-    "OP17-043": "tech"
+    "OP17-050": "tech",
+    "EB05-028": "tech"
   },
   "hold": { "OP17-118": { "untilDon": 10 }, "OP17-048": { "untilDon": 7 } },
   "weights": { "handFuel": 3600 },
   "matchups": {
-    "OP17-039": { "counterCard": 0.25, "counterBig": 0.9, "note": "espelho: quase sem Counter impresso, só os Eventos de +2000" },
-    "OP10-099": { "counterCard": 0.72, "note": "Kid amarelo (aggro): atacar com margem; os Blockers seguram o Kid" }
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, desfavorável (40%): a Gloriosa pega o Saint Killingham de 5; guardar a Stussy para ativar no maior atacante (leitura do rascunho, não comentada na revisão)" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, desfavorável (44%): ir primeiro e baixar 2 Kyo; tirar na pancada a Alvida que nega, se ele a deitar; se ele não deitar Personagens cedo, pressionar a Vida; bater com os Personagens primeiro por causa do Trigger; Captain John com Kyo em campo complica para ele" },
+    "OP17-058": { "counterCard": 0.51, "counterBig": 0.62, "note": "Kaido OP17, levemente desfavorável (46%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, equilibrado (48%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, equilibrado (48%)" },
+    "ST30-001": { "note": "Luffy & Ace, equilibrado (48%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "espelho (50%): ir em segundo; não atacar com o Shiki primeiro (o Shiki dele bate na volta); controlar o tamanho da mão; Kyo em campo é essencial; a Stussy trava o Xebec de 10 dele" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, levemente favorável (55%)" },
+    "OP15-058": { "note": "Enel, levemente favorável (56%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, favorável (58%): quase só Vida e muita defesa do próprio Líder (leitura do rascunho, não comentada na revisão)" },
+    "OP13-004": { "note": "Sabo, favorável (58%)" },
+    "OP13-001": { "note": "Luffy OP13, favorável (59%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, favorável (60%)" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, favorável no global (61%), 0-3 nos torneios da amostra" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, favorável (62%): ir primeiro; bater no campo para tirar recurso dele; Gloriosa na Bonney; o Xebec de 10 em campo habilita o Newgate de 10 dele; levar para o fim do jogo com a Vida alta" },
+    "OP09-081": { "counterCard": 0.62, "counterBig": 0.37, "note": "Teach, favorável (73%): contra o preto, baixar Personagens e bater na Vida, guardando o Unblockable para o fim; contra o amarelo e preto, controlar o campo com Gloriosa e Shiki e cuidar da ordem dos ataques por causa dos Triggers" }
   },
-  "notes": "Rascunho de exemplo escrito à mão a partir do guia op17-xebec.md; o Time revisa."
+  "notes": "Escrito à mão a partir do guia op17-xebec.md, revisado pelo dono do projeto em 03/12/2026. goFirst: em segundo, a escolha geral da revisão. Mulligan: a mão fica com uma jogada do começo (Kyo, Don Marlon ou Stussy: 12 cópias em 50, 76% das mãos ficam; os jogadores dos torneios trocaram 22 de 38); a Stussy entra por ser jogada de 3 DON!! na amostra, a revisão não a cita. Buckin com o papel defense: vale mais na mão do que em campo, a aproximação de 'nunca é jogado, só Counter'. handFuel 3600 vem do perfil anterior e não foi ajustado. matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026 (parcela de cartas com Counter nas listas de cada Líder nos torneios, pesadas pelas vitórias); só Líderes com 3 listas ou mais. O perfil não diz: começar contra Buggy e Law e ir em segundo no espelho (goFirst é um só); o mulligan diferente indo primeiro (Don Marlon, Evento de custo 0, Linlin) ou em segundo (Kyo, um custo 4, Newgate) e o mulligan atrás de uma carta específica por confronto; ativar o Líder antes do Newgate e não pagar o descarte do Newgate quando o Líder falha; a ordem do descarte do Líder; que o Buckin nunca vai para a mesa; no espelho, não atacar com o Shiki primeiro e controlar o tamanho da mão; contra o Law, bater no campo e não baixar o Xebec de 10 quando isso habilita o Newgate de 10 dele; contra o Buggy, bater com os Personagens antes do Líder e tirar a Alvida; contra o Teach, guardar o Unblockable (There's No Authority, [Main]) para o fim; na lista, no máximo 1 carta que não é Rocks Pirates."
 }
