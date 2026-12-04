@@ -158,10 +158,10 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   abre o descarte, Esc fecha, Espaço encerra o turno).
 - Antes de arrastar, o teste espera o elemento parar e não ter nada por cima (as cartas e os DON!! chegam voando no
   começo do turno). Só no desktop: o arrasto com o dedo (deslizar pela mão ergue a carta) continua sem teste.
-- "Parar", desde 2026-12-04, é também não ter animação em andamento (`settled`, em `e2e/support/motion.ts`, chamado pelo
-  `point` antes do `hover`). A espera do Playwright sozinha não bastava: ele dá o elemento por parado com a mesma caixa
-  em dois quadros seguidos, e no Chromium uma animação de `transform` passa os dois ou três primeiros quadros pendente,
-  no tempo 0. O balão do "Ver a mesa", que entra com `pop-in`, era medido 17 px abaixo do lugar dele em 1 de cada 10
+- "Parar", desde 2026-12-04, é também não ter animação em andamento (`settled`, chamado pelo `point` antes do `hover`;
+  os dois em `e2e/support/motion.ts`, para os outros testes usarem). A espera do Playwright sozinha não bastava: ele dá
+  o elemento por parado com a mesma caixa em dois quadros seguidos, e no Chromium uma animação de `transform` passa os
+  dois ou três primeiros quadros pendente, no tempo 0. O balão do "Ver a mesa", que entra com `pop-in`, era medido 17 px abaixo do lugar dele em 1 de cada 10
   execuções do teste dos balões de decisão: o arrasto começava fora da alça, ou o lugar de origem anotado era o errado.
 - O mesmo teste achou um defeito da mesa: o clique dado até 60 ms depois de soltar um arrasto era engolido quando o
   clique do próprio arrasto não vinha (a mesa redesenhada no meio). O "Ver a mesa" clicado logo depois do ataque não
@@ -196,7 +196,11 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   "Encerrar turno" acender; o turno passa para um bot; e as opções da mesa abrem com a escolha das animações, que
   desligadas valem na hora (a mesa leva `anim-off`). Entrou com o redesenho da mesa (playmats, animações de voo).
 - `yonko.spec.ts`, arrasto (só no `desktop`): joga até ter uma carta que dá para jogar, arrasta-a da mão até a mesa
-  de quem joga (a mesa mostra que aceita a carta) e a carta sai da mão.
+  de quem joga (a mesa mostra que aceita a carta) e a carta sai da mão. Desde 2026-12-04 o ponto do arrasto vem do
+  `point` (`e2e/support/motion.ts`), que espera a carta aparecer e parar. Antes o teste media a caixa da carta e
+  apertava o mouse na hora; quando a carta que dava para jogar era a recém-comprada, ela ainda vinha voando do deck, o
+  lugar dela na mão estava escondido (`data-motion-hide`) e o toque caía no leque, sem carta: o arrasto não começava
+  (cerca de 1 em cada 20 execuções).
 - `friends.spec.ts` (só no `desktop`): três contas amigas. Uma abre **Amigos**, toca em **Convidar**, vê a escolha do formato
   por cima da folha (1 contra 1 e o Yonko; Esc fecha só a escolha) e escolhe o Yonko; chega à sala de espera da mesa. A segunda vê a faixa do convite na tela
   inicial e senta direto na mesa. Da sala de espera, a primeira chama a terceira pelo painel **Chamar amigos**, e a

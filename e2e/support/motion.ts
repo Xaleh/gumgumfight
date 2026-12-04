@@ -1,4 +1,5 @@
-// Espera um elemento acabar de entrar na tela antes de medir a posição dele ou de mirar nele com o mouse.
+// Espera um elemento acabar de entrar na tela antes de medir a posição dele ou de mirar nele com o mouse: `settled`
+// (as animações acabaram) e `point` (o ponto onde apertar o mouse).
 
 import type { Locator } from '@playwright/test';
 
@@ -29,4 +30,19 @@ export async function settled(target: Locator) {
       await Promise.all(list.map((animation) => animation.finished.catch(() => undefined)));
     }
   });
+}
+
+/**
+ * O meio de um elemento na tela (ou um ponto dentro dele, em fração da largura e da altura), depois de ele aparecer,
+ * parar de se mexer e de nada estar por cima desse ponto. As cartas e os DON!! chegam voando no começo do turno, e
+ * até a carta voadora pousar o lugar dela fica escondido (`data-motion-hide`): o toque dado ali cai no que está embaixo.
+ * `settled` vem antes do `hover`: sozinho, o `hover` dá por parado o elemento cuja animação de entrada ainda não
+ * saiu do lugar, e o ponto devolvido seria o de partida da animação.
+ */
+export async function point(target: Locator, fx = 0.5, fy = 0.5) {
+  await settled(target);
+  const size = (await target.boundingBox())!;
+  await target.hover({ trial: true, position: { x: size.width * fx, y: size.height * fy } });
+  const box = (await target.boundingBox())!;
+  return { x: box.x + box.width * fx, y: box.y + box.height * fy };
 }

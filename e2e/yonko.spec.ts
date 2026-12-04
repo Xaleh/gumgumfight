@@ -3,6 +3,7 @@
 import { expect, test } from './support/fixtures';
 import { openHome } from './support/app';
 import { label } from './support/i18n';
+import { point } from './support/motion';
 
 /**
  * O botão que responde ao que a mesa pergunta: o botão em destaque da faixa de ação ou, quando a pergunta abre numa
@@ -139,10 +140,12 @@ test.describe('Yonko', () => {
     }).toPass({ timeout: 4 * 60_000, intervals: [400] });
 
     // Arrasta a carta da mão até o meio da mesa de quem joga: no caminho a mesa mostra que aceita a carta.
+    // A carta que dá para jogar pode ser a que acabou de ser comprada: ela ainda vem voando do deck (o lugar dela na
+    // mão fica escondido até o pouso, e o toque ali cairia no leque, sem carta) e as outras se ajeitam no leque.
+    // `point` espera a carta aparecer e parar; o ponto é no alto dela, que segue sob o mouse quando ela se ergue.
     const uid = await playable.getAttribute('data-hand-uid');
-    const from = (await playable.boundingBox())!;
+    const start = await point(page.locator(`.yk-hand [data-hand-uid="${uid}"] .card`), 0.5, 0.15);
     const to = (await table.boundingBox())!;
-    const start = { x: from.x + from.width / 2, y: from.y + 24 };
     const end = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
