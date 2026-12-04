@@ -2,7 +2,7 @@
 // do Líder, a lista com as cartas, a curva, a composição de Counter, os confrontos do perfil e os capítulos do guia.
 
 import type { CardData, DeckProfile } from '@gumgum/engine';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { api, type GuideLeader, type MetaDeckInfo } from '../api';
 import { type MessageKey, useT } from '../i18n';
 import { StaticCardZoom } from './CardInfo';
@@ -315,5 +315,20 @@ export function BackButton({ onBack }: { onBack: () => void }) {
     <button className="btn small tr-back" onClick={onBack}>
       {t('timeroom.back')}
     </button>
+  );
+}
+
+/** O título de uma área da seção, com a explicação e, à direita, o botão dela. */
+export function PanelHead({ icon, title, help, children }: { icon: IconName; title: string; help?: string; children?: ReactNode }) {
+  return (
+    <div className="tr-panel-head">
+      <div>
+        <h2>
+          <Icon name={icon} size={20} /> {title}
+        </h2>
+        {help && <p className="muted small">{help}</p>}
+      </div>
+      {children}
+    </div>
   );
 }

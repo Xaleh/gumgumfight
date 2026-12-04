@@ -166,17 +166,11 @@ export interface ChamberLeaderDeck extends ChamberLeader {
   meta: boolean;
 }
 
-/**
- * Para cada Líder do preset, o deck pronto válido no torneio: o escolhido no preset, senão o
- * primeiro deck do meta com o Líder, senão qualquer deck pronto com o Líder. `others`: os decks
- * prontos válidos entre os quais a fatia "outros" (e os Líderes sem deck) são sorteados.
- */
-export function chamberDecks(
-  db: DB,
-  preset: ChamberPreset,
-  t: Pick<Tournament, 'format' | 'spoilers'> & Partial<Pick<Tournament, 'spoilerSet' | 'status'>>,
-  at: Date,
-): { leaders: ChamberLeaderDeck[]; others: StoredDeck[] } {
+/** As regras de um torneio que decidem se um deck vale nele. */
+export type ChamberRules = Pick<Tournament, 'format' | 'spoilers'> & Partial<Pick<Tournament, 'spoilerSet' | 'status'>>;
+
+/** Os decks prontos que um virtual pode jogar num torneio com estas regras (válidos no formato e com todas as cartas no banco). */
+export function playableBuiltins(db: DB, t: ChamberRules, at: Date): StoredDeck[] {
   // Deck com carta que o banco não tem (um deck do meta de uma coleção ainda não importada) não dá para jogar:
   // a partida contra o virtual nem começaria ("Líder inválido"). As regras do formato não olham para isso.
   const inBank = (d: StoredDeck) => {
@@ -184,9 +178,18 @@ export function chamberDecks(
     return getCards(db, ids).length === ids.length;
   };
   // Os decks prontos do All Blue só valem como oponente numa Sala do Tempo desse formato.
-  const builtin = listDecks(db).filter(
+  return listDecks(db).filter(
     (d) => d.kind === 'builtin' && (t.format === 'allblue' || d.group !== 'allblue') && inBank(d) && deckIssue(db, d, t, at) === null,
   );
+}
+
+/**
+ * Para cada Líder do preset, o deck pronto válido no torneio: o escolhido no preset, senão o
+ * primeiro deck do meta com o Líder, senão qualquer deck pronto com o Líder. `others`: os decks
+ * prontos válidos entre os quais a fatia "outros" (e os Líderes sem deck) são sorteados.
+ */
+export function chamberDecks(db: DB, preset: ChamberPreset, t: ChamberRules, at: Date): { leaders: ChamberLeaderDeck[]; others: StoredDeck[] } {
+  const builtin = playableBuiltins(db, t, at);
   const byId = new Map(builtin.map((d) => [d.id, d]));
   const rank = (d: StoredDeck) => (d.group === 'meta' ? 0 : 1);
   const leaders = preset.leaders.map((l): ChamberLeaderDeck => {

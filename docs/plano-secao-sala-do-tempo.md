@@ -1,6 +1,7 @@
 # Plano: a seção "Sala do Tempo" (a casa do treino do Time)
 
-> Status: **fase 1 (a tela) pronta** (03/12/2026); faltam a fase 2 (torneio expresso) e a fase 3 (guias mais ricos).
+> Status: **fase 1 (a tela) pronta** (03/12/2026) e **fase 2 (torneio expresso) pronta** (04/12/2026); falta a fase 3
+> (guias mais ricos).
 > Item D14 do [roadmap](roadmap.md).
 > Não confundir com [`plano-sala-do-tempo.md`](plano-sala-do-tempo.md), que é o desenho do **torneio simulado** (um dos
 > modos que passa a morar aqui).
@@ -33,7 +34,7 @@ A entrada é um **saguão** com as portas da seção (cada porta com o ícone nu
 |---|---|---|
 | **Treino** | Jogar contra o Bot do Time: o seu deck, o deck do meta do adversário (ou sorteio entre eles), quem começa e as regras. | Time |
 | **Torneio simulado** | As salas abertas e em andamento, e "Nova sala" (o formulário que estava na lista de torneios). | Time |
-| **Torneio expresso** | Fase 2. | Time |
+| **Torneio expresso** | Um torneio de treino só seu: o deck, o número de rodadas e "Começar". O campo é o meta do momento; a rodada seguinte sai quando a sua mesa termina. | Time |
 | **Guias** | Um cartão por deck do meta (guia pronto ou em preparo), com a arte do Líder. O cartão abre o **guia visual**. | Time |
 | **Relatórios** | As partidas em que o Time marcou jogadas do bot, com o pacote para análise. | Time (o Dev marca como usado e pede a revisão) |
 | **Oficina** | Rotina do meta (pacote, agenda, rascunhos para revisar) e o editor de guia e perfil de cada deck. | Dev |
@@ -53,10 +54,10 @@ Em vez do markdown num bloco de texto corrido:
 
 ## 3. Fases (uma por PR)
 
-1. **A tela** (este PR). O saguão e as portas Treino, Torneio simulado, Guias, Relatórios e Oficina. O nível Time sai
+1. **A tela** (pronta). O saguão e as portas Treino, Torneio simulado, Guias, Relatórios e Oficina. O nível Time sai
    do treino da tela inicial; o botão e os cards da Sala do Tempo saem da lista de torneios; a aba "Bot do Time" sai
    da Administração. A marca Time passa a ser dada só pelo Dev, e as ações de atualizar passam a ser só do Dev.
-2. **Torneio expresso.** O jogador escolhe o deck e o número de rodadas; o servidor monta a sala com os decks do meta
+2. **Torneio expresso** (pronta; seção 5). O jogador escolhe o deck e o número de rodadas; o servidor monta a sala com os decks do meta
    do momento (os de `data/decks/meta`, na proporção do último pacote do meta), inscreve, começa e gera cada rodada
    sozinho quando a mesa do jogador termina. Usa o motor do torneio simulado (`tournaments.chamber`), sem top cut e em
    melhor de 1.
@@ -96,7 +97,70 @@ Em vez do markdown num bloco de texto corrido:
   ao treino e abre o formulário do torneio simulado; quem não é do Time (nem o admin sem a marca) não vê o menu nem
   entra pelo endereço; o Dev vê a Oficina (`e2e/meta-routine.spec.ts` revisa um rascunho por ela).
 
-## 5. Limites conhecidos
+## 5. Fase 2 em detalhe: o torneio expresso
+
+### O que o jogador vê
+
+Na porta **Torneio expresso**: o seu deck (o último usado na seção já vem escolhido), o número de rodadas e o **campo**
+(os decks do meta com a barra da fração de cada um, e de onde a fração saiu). "Começar o torneio" abre o evento já com
+a primeira mesa pronta. Daí em diante a área mostra a campanha: uma bolinha por rodada (vitória, derrota, a de agora,
+por vir), o placar, o próximo adversário (o Líder, o piloto e a campanha dele) e "Jogar a rodada N". Ao sair do jogo, a
+tela volta para cá com a rodada seguinte; depois da última, o resultado fica em destaque (placar e colocação) e o
+torneio entra no histórico. "Ver o evento" abre a página de torneio de sempre (classificação e mesas); "Abandonar"
+encerra o evento.
+
+### As decisões
+
+| Pergunta | Resposta |
+|---|---|
+| Quantos jogadores? | **2^rodadas**: de 2 rodadas (4 jogadores) a 7 (128). É o tamanho em que o suíço termina com um invicto. |
+| Que regras? | Standard com as cartas lançadas, suíço em **melhor de 1**, **sem top cut**. |
+| E deck do meta com carta de spoiler? | Se algum deck do meta só vale com a próxima coleção, o evento liga os spoilers (senão ele ficaria de fora). |
+| Que decks entram? | Só os de `data/decks/meta` que valem nas regras do evento. Sem nenhum, o torneio não abre. |
+| Em que proporção? | Pela primeira medida do último pacote do meta que diz algo sobre algum deles: as partidas do Líder no **meta global** (a soma dos confrontos), as do **meta semanal**, ou as aparições no **top 8** dos torneios da semana. Sem pacote, ou sem nenhuma medida, partes iguais. |
+| E o Líder que a medida não traz? | Fica com metade do menor peso: entra no evento, mas pouco. |
+| Dois decks do meta com o mesmo Líder? | Dividem a fatia do Líder. |
+| Mesa só de virtuais? | Decidida no sorteio, como no torneio simulado, com a taxa de vitória entre os Líderes do pacote (confrontos com 20 partidas ou mais; sem o par, 50%). |
+| Quantos ao mesmo tempo? | **Um por conta.** Abrir outro com um em andamento devolve o que já está aberto. |
+| O que fica guardado? | Os 20 últimos de cada conta; ao abrir um novo, os mais antigos saem. |
+| E se o jogador abandonar? | O evento encerra na hora (não há mais ninguém para jogar) e entra no histórico como abandonado, sem colocação. |
+| E o resultado lançado à mão? | Quem abriu é o organizador do evento e pode lançar o placar pela página do torneio; o relógio dos torneios gera a rodada seguinte em até 5 s. |
+
+### Servidor
+
+- `tournaments/express.ts`: `expressField` (os decks do meta jogáveis e a fração de cada um, por `packWeights`),
+  `packMatchups` (a matriz de confrontos do pacote), `expressPreset` (o evento no formato de um preset do torneio
+  simulado) e `runExpress` (inicia a rodada gerada e, com a rodada completa, gera a seguinte ou encerra).
+- O torneio é um torneio simulado com `tournaments.chamber = '@express'` e o evento congelado em
+  `tournaments.chamber_preset` (coluna nova): o pacote do meta pode mudar no dia seguinte sem mexer num torneio em
+  andamento. O resto é o motor de `tournaments/chamber.ts`.
+- `runExpress` é chamado ao criar, quando um jogo de torneio termina (`onTournamentGame`, em `app.ts`), quando o
+  jogador abandona e a cada volta do relógio dos torneios (cobre o resultado lançado à mão).
+- Rotas (só o Time): `GET /api/tournaments/express` (o campo de agora, os limites de rodadas e os torneios da conta) e
+  `POST /api/tournaments/express` (`{ deckId, rounds, name? }`). Os expressos ficam fora de `GET /api/tournaments` e
+  também de `GET /api/tournaments?chamber=1` (a lista da porta Torneio simulado).
+
+### Web
+
+- `components/TimeRoomExpress.tsx`: a área (`Express`), o cartão da campanha (`RunCard`) e as contas da tela
+  (`expressSteps`: a situação de cada rodada; `sharePercents`: as frações em porcentagens inteiras que somam 100).
+- `App.tsx`: o jogo aberto pelo expresso (`online.team` com `tournament`) e a página do evento voltam para a área
+  `express` da seção.
+- A barra do campo cresce ao abrir (em `full` e `soft`) e a bolinha da rodada de agora pulsa (só em `full`); em `off`
+  nada se move.
+- Textos nos seis idiomas (`i18n/timeroom/`).
+
+### Testes
+
+- Servidor (`test/express.test.ts`): os pesos e os confrontos tirados do pacote, o campo, quem pode abrir, rodadas e
+  deck inválidos, sem deck do meta, treino contra o bot desligado, a criação (os virtuais na proporção), um por conta,
+  as listas sem o expresso, a rodada seguinte ao fim do jogo, o resultado lançado à mão e o abandono.
+- Web (`test/timeRoom.test.ts`): `expressSteps` e `sharePercents`.
+- Ponta a ponta (`e2e/time-room.spec.ts`, desktop e celular): sem deck do meta jogável a área avisa e não deixa
+  começar; com três decks do meta de teste (`e2e/support/meta-decks-cli.ts`), o Time abre um torneio de duas rodadas,
+  joga as duas mesas contra o Bot do Time e vê o resultado e o histórico.
+
+## 6. Limites conhecidos
 
 - A arte é CSS e SVG: sem ilustração pintada. Uma ilustração original pode entrar depois como fundo do saguão.
 - O guia visual tira a lista do deck (`data/decks/meta/<id>.json`) e os confrontos do perfil; deck sem perfil mostra
@@ -104,4 +168,9 @@ Em vez do markdown num bloco de texto corrido:
 - Quem era admin e treinava contra o Bot do Time sem a marca Time perde o acesso até o Dev dar a marca.
 - O banco dos testes de ponta a ponta só tem as cartas do repositório (starters, OP01 e OP02): os decks do meta não são
   válidos lá, então o começo da partida de treino fica coberto pelos testes do servidor (sala do bot no nível `team`),
-  e não pelo navegador.
+  e não pelo navegador. O teste do torneio expresso grava três decks do meta de teste (cópias de Starter Decks) e os
+  tira no fim.
+- No torneio expresso o virtual joga o deck do meta com o Bot do Time; deck do meta sem perfil joga com as regras
+  gerais do bot, como no treino.
+- A proporção do campo é a do pacote do meta do dia em que o torneio foi aberto; não há como escolher outro pacote
+  nem editar as frações pela tela.

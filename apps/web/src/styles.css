@@ -28691,6 +28691,195 @@ div.dk-tile-main {
 }
 
 /* ---- Telas largas ---- */
+/* ---- Torneio expresso ---- */
+.tr-express-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tr-shares,
+.tr-runs,
+.tr-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tr-shares {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--tr-card);
+  border: 1px solid var(--tr-card-line);
+  border-radius: 16px;
+}
+.tr-share {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'art name pct'
+    'art bar bar';
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 3px;
+}
+.tr-share .leader-art {
+  grid-area: art;
+}
+.tr-share-name {
+  grid-area: name;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr-share-pct {
+  grid-area: pct;
+  font-variant-numeric: tabular-nums;
+  color: var(--tr-ink);
+}
+.tr-share-bar {
+  grid-area: bar;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--panel2);
+  overflow: hidden;
+}
+.tr-share-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--tr-gold), #f7cd48);
+  transform-origin: left center;
+}
+.tr-run {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: linear-gradient(160deg, var(--tr-gold-soft), var(--tr-card) 55%);
+  border: 2px solid var(--tr-gold);
+  border-radius: 20px;
+  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), 0.1);
+}
+.tr-run.ended {
+  align-items: flex-start;
+  gap: 6px;
+}
+.tr-run.ended.dropped {
+  border-color: var(--tr-card-line);
+  background: var(--tr-card);
+}
+.tr-run-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tr-run-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tr-gold);
+}
+.tr-run-score {
+  font-size: 30px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--tr-ink);
+}
+.tr-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tr-step {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--tr-card-line);
+  background: var(--tr-card);
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 14px;
+}
+.tr-step.win {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: #fff;
+}
+.tr-step.loss {
+  border-color: var(--danger-text);
+  color: var(--danger-text);
+}
+.tr-step.now {
+  border-color: var(--tr-gold);
+  color: var(--tr-ink);
+  box-shadow: 0 0 0 4px var(--tr-gold-soft);
+}
+.tr-run-opp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.tr-run-opp > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tr-run-opp b {
+  font-size: 18px;
+  color: var(--tr-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr-runs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.tr-run-row {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--tr-card);
+  border: 1px solid var(--tr-card-line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.tr-run-row:hover {
+  border-color: var(--tr-gold);
+}
+.tr-run-row-score {
+  min-width: 46px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--tr-ink);
+}
+.tr-run-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tr-run-row-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (min-width: 640px) {
   .tr-hero {
     min-height: 300px;
@@ -28703,9 +28892,13 @@ div.dk-tile-main {
   }
   .tr-doors,
   .tr-rooms,
+  .tr-runs,
   .tr-guide-cards-grid,
   .tr-matchups {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tr-run {
+    padding: 20px;
   }
   .tr-opps {
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -28772,6 +28965,16 @@ div.dk-tile-main {
     background-position: 0 64px, 0 0;
   }
 }
+@keyframes tr-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes tr-pulse {
+  50% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
 .timeroom:not(.anim-off) .tr-door {
   animation: tr-rise 0.32s ease-out both;
   transition:
@@ -28791,12 +28994,22 @@ div.dk-tile-main {
 .timeroom:not(.anim-off) .tr-door:nth-child(5) {
   animation-delay: 0.16s;
 }
+.timeroom:not(.anim-off) .tr-door:nth-child(6) {
+  animation-delay: 0.2s;
+}
 .timeroom:not(.anim-off) .tr-door:hover {
   transform: translateY(-2px);
 }
 .timeroom:not(.anim-off) .tr-panel,
 .timeroom:not(.anim-off) .tr-guide {
   animation: tr-rise 0.24s ease-out both;
+}
+/* As barras do campo crescem ao entrar (uma vez); o anel da rodada da vez pulsa só com as animações completas. */
+.timeroom:not(.anim-off) .tr-share-bar > span {
+  animation: tr-grow 0.5s ease-out both;
+}
+.timeroom.anim-full .tr-step.now {
+  animation: tr-pulse 1.8s ease-in-out infinite;
 }
 .timeroom.anim-full .tr-hourglass-stream {
   animation: tr-sand 0.9s linear infinite;

@@ -1065,7 +1065,7 @@ baixadas quando tocam) + `public/`.
 | `daily_results` | `(owner_hash, day)` | Resultado de cada dono (`user:<id>` ou navegador) no dia, a partir de quando abriu a mesa do desafio (linha com 0 tentativas; o cartão da home não conta): `attempts` (tentativas terminadas), `solved_at` (null = ainda não resolveu), `hinted` (pediu a dica antes de resolver), `updated_at`. Índice por dia. A sequência de dias seguidos e a taxa de acerto por desafio saem daqui | `POST /api/daily/play`, `POST /api/daily/hint` |
 | `daily_challenges` | `id` (`a-` + 10 hex) | Desafio montado na Administração: `spec` (JSON `ChallengeSpec` com as listas dos dois decks congeladas), `solution` e `wrong` (JSON: ações com os uids reais da mesa montada), `note`, `created_by`, `created_at`. Entra na fila depois do catálogo, na ordem de criação | `POST /api/admin/daily/challenges` (depois de conferido); `DELETE` enquanto não saiu |
 | `daily_queue` | `challenge_id` | Fila arrumada na Administração (catálogo e banco): `position` (ordem manual dos que ainda não saíram; NULL = depois deles, na ordem padrão) e `pinned_day` (único: o dia em que o desafio sai; uma data que passou sem publicação deixa de valer); `level` (nível corrigido pela Administração; NULL = o do desafio) e `retired` (1 = fora da fila automática, 0 = de volta, NULL = o padrão do desafio) | `PUT /api/admin/daily/queue`, `PUT /api/admin/daily/challenges/:id/pin`, `PUT /api/admin/daily/challenges/:id/meta` |
-| `tournaments` | `id` (`t-` + 10 hex) | configuração, `status`, `round`, `organizer_id` | organizador |
+| `tournaments` | `id` (`t-` + 10 hex) | configuração, `status`, `round`, `organizer_id`; torneio simulado: `chamber` (id do preset de `data/chamber/`, ou `@express` no torneio expresso), `chamber_size` (jogadores do evento) e `chamber_preset` (JSON do evento congelado na abertura; só o expresso grava, NULL = o preset vem do arquivo) | organizador; `POST /api/tournaments/chamber` e `/express` |
 | `tournament_players` | `(tournament_id, user_id)` | `name`, `deck_id`, **`deck` (JSON `DeckList` congelado)**, `seed`, `dropped` | inscrição, início, drop |
 | `tournament_virtuals` | `(tournament_id, id)` | Sala do Tempo: `name`, `leader`, `deck_id`, `skill`, `seed` dos jogadores virtuais (`id` = `v:17`, usado em `tournament_matches`) | início da Sala do Tempo |
 
@@ -2200,6 +2200,36 @@ classificação, do lobby, dos nomes e do kit, enquanto `listPlayers` segue só 
   `listFinished`/`listOpen` ignoram a sala (fora do meta). `GET /api/tournaments` nunca traz as salas;
   `GET /api/tournaments?chamber=1` traz só elas, e só para o Time (com `canChamber`).
 
+### Torneio expresso (`tournaments/express.ts`)
+
+Um torneio simulado de uma conta só, montado e tocado pelo servidor
+([`docs/plano-secao-sala-do-tempo.md`](plano-secao-sala-do-tempo.md), seção 5). É o motor acima com duas diferenças: o
+evento não vem de `data/chamber/`, e ninguém clica para gerar a rodada.
+
+- **O evento**: `expressField(db, pack, at)` junta os decks prontos do grupo `meta` que valem no Standard
+  (`playableBuiltins`; com os spoilers ligados só se algum deles depender disso) e dá a cada um a fração de
+  `packWeights`: a primeira medida do último pacote (`getMetaPack(db, 'latest')`) que traz algum dos Líderes, entre a
+  soma das partidas dos confrontos (com `matchupQueue`), as partidas de `pack.meta` e as aparições em
+  `pack.tournaments[].top`; quem a medida não traz fica com metade do menor peso, e dois decks do mesmo Líder dividem a
+  fatia. `packMatchups` monta a matriz das mesas estatísticas (pares com 20 partidas ou mais, entre 5% e 95%).
+  `expressPreset` devolve isso como um `ChamberPreset` de `2^rodadas` jogadores, sem "outros", sem top cut e em Bo1.
+- **Onde fica**: `tournaments.chamber = '@express'` (`EXPRESS_CHAMBER`; não é nome de arquivo) e o preset em
+  `tournaments.chamber_preset` (JSON). `presetOf` em `routes.ts` lê primeiro o preset guardado (`frozenPreset`) e só
+  depois o arquivo, então todo o resto do torneio simulado (jogar contra o virtual, a página, a classificação) vale
+  sem mudança.
+- **Quem toca**: `runExpress(db, id, at)` inicia a rodada gerada (`startRound`) e, com `roundComplete`, chama
+  `advanceChamber` (gera a seguinte ou encerra), em laço até precisar do jogador. Chamam: a criação, o fim de um jogo
+  de torneio (`onTournamentGame` em `app.ts`, depois de `reportFromGame`), o abandono (`removePlayer`) e o relógio dos
+  torneios (`runAllExpress`, para o resultado lançado à mão).
+- **Rotas** (só `isTeam`): `GET /api/tournaments/express` → `{ botRooms, minRounds, maxRounds, field: { format,
+  spoilers, spoilerSet, basis, pack, decks[] }, runs[] }` (cada `run`: o torneio, o deck e a campanha da conta: `wins`,
+  `losses`, `rank`, `dropped`); `POST /api/tournaments/express` (`{ deckId, rounds, name? }`) cria, inscreve, começa e
+  devolve o detalhe. Erros: `chamberTeamOnly` (403), `chamberNeedsBotRooms` (409), `invalidExpressRounds` (400, com
+  `min`/`max`), `expressRunning` (409, com o `id` do que está aberto), `expressNoDecks` (409) e os do deck.
+- **Limites**: um em andamento por conta; os 20 últimos de cada conta ficam (`KEEP_EXPRESS`; os mais antigos são
+  apagados ao abrir um novo). `listTournaments(db, limit, EXPRESS_CHAMBER)` tira os expressos de `GET /api/tournaments`
+  e de `?chamber=1`; `listChamberBy` lista os de uma conta.
+
 ### Seção "Sala do Tempo" (`components/TimeRoom.tsx`)
 
 A casa do treino do Time ([`docs/plano-secao-sala-do-tempo.md`](plano-secao-sala-do-tempo.md)), na tela `team`
@@ -2212,6 +2242,11 @@ A casa do treino do Time ([`docs/plano-secao-sala-do-tempo.md`](plano-secao-sala
   no navegador); sem isso, `buildSetup` com `botLevel: 'team'`, o perfil do deck (`api.bot.profile`) e o palpite de mão.
 - **Torneio simulado**: `api.tournaments.chambers()` e o `ChamberForm`; a página da sala é a de torneio de sempre, que
   volta para a seção (`Tournaments onChamberBack`).
+- **Torneio expresso** (`TimeRoomExpress.tsx`): `api.tournaments.express()` (o campo e os torneios da conta) e, com um
+  em andamento, `api.tournaments.get(id)`. A montagem mostra o deck, as rodadas e o campo (`sharePercents`); o cartão
+  da campanha (`RunCard`) tira de `expressSteps` a situação de cada rodada e abre a mesa com `api.tournaments.play`
+  (`onExpressPlay` → tela `online` com `tournament` e `team`). O torneio visto por último fica em `sessionStorage`
+  (`gumgum.timeroom.express`): ao voltar do último jogo, o resultado dele aparece em destaque.
 - **Guias** (`TimeRoomGuide.tsx`): `api.bot.profile(id)` (guia, perfil e `leaders`) + `api.deck(id)`. O guia visual
   monta o cabeçalho, o resumo do perfil (mão inicial e plano por DON!!), a lista com `guideNumbers` (curva de custo e
   Counter por tipo), os confrontos e os capítulos (`splitGuide`: um por `##`). O texto passa por `Markdown.tsx`
@@ -2221,7 +2256,8 @@ A casa do treino do Time ([`docs/plano-secao-sala-do-tempo.md`](plano-secao-sala
   tela "Bot do Time" e da aba da Administração.
 
 O App guarda a volta: `{ name: 'team', area }` reabre a seção na área de onde o jogo, o replay ou a sala saiu, e
-`online.team` marca a sala de treino aberta por ela. O visual (`.timeroom` em `styles.css`) define as cores da sala
+`online.team` marca a sala de treino aberta por ela (com `tournament`, a mesa do torneio expresso, que volta para a
+área `express`; a página do evento volta por `onChamberBack(express)`). O visual (`.timeroom` em `styles.css`) define as cores da sala
 por tema e liga cada movimento à opção "Animações" (`anim-full`/`anim-soft`/`anim-off` na raiz da seção).
 
 ---
@@ -2718,6 +2754,7 @@ Quem chama, na coluna da direita:
 | POST | `/api/tournaments/:id/ticket/redeem` | Resgata um ingresso por código (`{ code }`) | Sessão |
 | GET | `/api/tournaments/:id/tickets` | Ingressos vendidos e lista de convidados | Organizador |
 | PUT · DELETE | `/api/tournaments/:id/guests` | Inclui (`{ emails }`) ou tira (`?email=`) convidados | Organizador |
+| GET · POST | `/api/tournaments/express` | Torneio expresso: o campo de agora (decks do meta e a fração de cada um), os limites de rodadas e os torneios da conta; cria e começa um (`{ deckId, rounds, name? }`) | Time |
 | POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, private, … }`; `prize` e `sponsorId` só valem vindos do admin) | Organizador ou Admin |
 | POST | `/api/tournaments/:id/invite/accept` | Torneio privado: aceita o convite (`{ code }`, o do link); devolve o torneio | Sessão |
 | POST · DELETE | `/api/tournaments/:id/invite/regenerate` · `/invites/:userId` | Torneio privado: gera um link de convite novo; tira uma pessoa (o acesso e, antes do início, a inscrição) | Organizador |

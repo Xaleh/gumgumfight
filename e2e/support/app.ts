@@ -47,8 +47,8 @@ export async function openTimeRoom(page: Page, isMobile: boolean) {
   await expect(page.getByRole('heading', { level: 1, name: label('timeroom.title'), exact: true })).toBeVisible();
 }
 
-/** Abre uma porta do saguão da "Sala do Tempo" (`train`, `events`, `guides`, `reports` ou `workshop`). */
-export async function openTimeRoomDoor(page: Page, door: 'train' | 'events' | 'guides' | 'reports' | 'workshop') {
+/** Abre uma porta do saguão da "Sala do Tempo" (`train`, `events`, `express`, `guides`, `reports` ou `workshop`). */
+export async function openTimeRoomDoor(page: Page, door: 'train' | 'events' | 'express' | 'guides' | 'reports' | 'workshop') {
   await page.locator(`.tr-door[data-door="${door}"]`).click();
   await expect(page.locator('.tr-panel').first()).toBeVisible();
 }

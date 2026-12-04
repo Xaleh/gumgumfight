@@ -194,7 +194,7 @@ export function Tournaments({
 }: {
   initialId?: string;
   /** A página de uma sala do torneio simulado volta para a seção "Sala do Tempo" (a lista comum não tem essas salas). */
-  onChamberBack?: () => void;
+  onChamberBack?: (express: boolean) => void;
   /** O código do convite que veio no link de um torneio privado (vale para o torneio `initialId`). */
   initialInvite?: string;
   /** Abriu um torneio (ou voltou para a lista, null): o App põe no endereço e no histórico. */
@@ -868,7 +868,7 @@ function TournamentPage({
   /** Volta uma tela: a lista de torneios. */
   onBack: () => void;
   onDeleted: () => void;
-  onChamberBack?: () => void;
+  onChamberBack?: (express: boolean) => void;
   onPlay: (seat: OnlineSeat, lobby?: boolean) => void;
   onWatch: (t: WatchTarget, lobby?: boolean) => void;
   onReplay: (setup: GameSetup) => void;
@@ -879,8 +879,9 @@ function TournamentPage({
   const [t, setT] = useState<TournamentDetail | null>(null);
   // Sala do torneio simulado: "voltar" (e o fim de uma sala apagada) leva para a seção "Sala do Tempo".
   const toRoom = Boolean(t?.chamber && onChamberBack);
-  const onBack = toRoom ? onChamberBack! : onBackList;
-  const onDeleted = toRoom ? onChamberBack! : onDeletedList;
+  const backToRoom = () => onChamberBack!(Boolean(t?.chamber?.express));
+  const onBack = toRoom ? backToRoom : onBackList;
+  const onDeleted = toRoom ? backToRoom : onDeletedList;
   const [error, setError] = useState<string | null>(null);
   /** Chegou pelo link de convite de um torneio privado sem estar logado: falta entrar com a conta para aceitar. */
   const [needsSignIn, setNeedsSignIn] = useState(false);

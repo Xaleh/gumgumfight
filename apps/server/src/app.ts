@@ -87,6 +87,7 @@ import { registerDailyRoutes } from './daily/routes';
 import type { Rhythm } from './daily/store';
 import { registerMonitorRoutes } from './monitor/routes';
 import { SseMetrics } from './monitor/sse';
+import { runExpress } from './tournaments/express';
 import { reportFromGame } from './tournaments/store';
 import { currentSpoilerSet } from './spoiler-set';
 
@@ -552,7 +553,11 @@ export function buildApp(
     botDelayMs: opts.botDelayMs,
     inactiveMs: server.tournamentIdleMs,
     limits: { ...stripUndefined(server.onlineLimits ?? {}), ...opts.onlineLimits },
-    onTournamentGame: (game) => reportFromGame(db, game),
+    onTournamentGame: (game) => {
+      reportFromGame(db, game);
+      // Torneio expresso: a mesa do jogador terminou, a rodada seguinte sai na hora (ou o torneio encerra).
+      runExpress(db, game.tournamentId, new Date((opts.now ?? Date.now)()).toISOString());
+    },
     onMatch: (id) => webhooks.matchFinished(id),
     notifier,
     botProfile: (deckId, leader) => metaProfiles.profileFor(deckId, leader)?.profile,
