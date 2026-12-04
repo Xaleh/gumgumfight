@@ -770,7 +770,7 @@ export function Table({
     setSelected(null);
   };
 
-  const { onPointerDown, onClickCapture } = useTableGestures({ mode, dropValid, onCard, onDrop, setDrag, setLifted, setZoom, setMode });
+  const { onPointerDown, onPointerDownCapture, onClickCapture } = useTableGestures({ mode, dropValid, onCard, onDrop, setDrag, setLifted, setZoom, setMode });
 
   // ------------------------------------------------------------ render
 
@@ -960,6 +960,7 @@ export function Table({
       style={playmatLogo ? vars({ '--lat-logo': `url("${playmatLogo}")` }) : undefined}
       ref={gameRef}
       onPointerDown={onPointerDown}
+      onPointerDownCapture={onPointerDownCapture}
       onClickCapture={onClickCapture}
       onContextMenu={(e) => e.preventDefault()}
     >

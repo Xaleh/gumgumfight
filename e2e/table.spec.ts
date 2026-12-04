@@ -6,6 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import { startBotMatch } from './support/app';
 import { label } from './support/i18n';
+import { settled } from './support/motion';
 
 const myLeader = (page: Page) => page.locator('.side.bottom .leader-zone .card');
 const theirLeader = (page: Page) => page.locator('.side.top .leader-zone .card');
@@ -25,8 +26,11 @@ const canEndTurn = (page: Page) => endTurn(page).isEnabled({ timeout: 500 }).cat
 /**
  * O meio de um elemento na tela (ou um ponto dentro dele, em fração da largura e da altura), depois de ele parar
  * de se mexer e de nada estar por cima desse ponto (as cartas e os DON!! chegam voando no começo do turno).
+ * `settled` vem antes do `hover`: sozinho, o `hover` dá por parado o elemento cuja animação de entrada ainda não
+ * saiu do lugar (ver ./support/motion.ts), e o ponto devolvido seria o de partida da animação.
  */
 async function point(target: Locator, fx = 0.5, fy = 0.5) {
+  await settled(target);
   const size = (await target.boundingBox())!;
   await target.hover({ trial: true, position: { x: size.width * fx, y: size.height * fy } });
   const box = (await target.boundingBox())!;
@@ -274,8 +278,9 @@ test.describe('a pergunta no meio de um ataque', () => {
     const decision = page.locator('.decision-group');
     const decide = decision.locator('[data-hotkey~="confirm"]');
     await expect(decide).toBeVisible();
-    const home = await top(decision);
+    // A posição de origem só depois do `point`, que espera a faixa parar.
     const body = await point(decision.locator('.battle-info'));
+    const home = await top(decision);
     await page.mouse.move(body.x, body.y);
     await page.mouse.down();
     for (let i = 1; i <= 12; i++) await page.mouse.move(body.x, body.y - i * 10);

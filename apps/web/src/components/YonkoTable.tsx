@@ -1472,7 +1472,7 @@ export function YonkoTable({
 
   return (
     <PickOrderContext.Provider value={pickOrder}>
-      <div className={['yk', `anim-${animations}`, s.phase === 'gameover' ? 'over' : '', drag ? 'dragging' : ''].join(' ')} onPointerDown={gestures.onPointerDown} onClickCapture={gestures.onClickCapture}>
+      <div className={['yk', `anim-${animations}`, s.phase === 'gameover' ? 'over' : '', drag ? 'dragging' : ''].join(' ')} onPointerDown={gestures.onPointerDown} onPointerDownCapture={gestures.onPointerDownCapture} onClickCapture={gestures.onClickCapture}>
         <header className="yk-top">
           <button type="button" className="yk-back" onClick={leave} aria-label={t('yonko.exit')}>
             <Icon name="chevron" size={18} />

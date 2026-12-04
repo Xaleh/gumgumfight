@@ -1,7 +1,8 @@
 // Os gestos da mesa: o toque longo (abre a carta) e o arrasto (carta da mão, atacante, DON!! da fileira e DON!!
 // anexado). O `Table` diz o que é um destino válido e o que fazer ao soltar.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { clickGuard } from '../../game/clickGuard';
 import type { Drag, DragKind, Mode } from './shared';
 
 const LONG_PRESS_MS = 420;
@@ -55,7 +56,8 @@ export function useTableGestures({
     mouse: boolean;
   } | null>(null);
   const dragRef = useRef<Drag | null>(null);
-  const suppressClick = useRef(false);
+  /** O clique que sobra de um arrasto ou de um toque longo não vale (ver `clickGuard`). */
+  const [guard] = useState(() => clickGuard());
   const dropRef = useRef<(d: Drag) => void>(() => undefined);
   dropRef.current = onDrop;
   const dropValidRef = useRef(dropValid);
@@ -67,7 +69,7 @@ export function useTableGestures({
     setTimeout(() => {
       const p = press.current;
       if (!p || !uid || dragRef.current) return;
-      suppressClick.current = true;
+      guard.arm();
       press.current = null;
       setLifted(null);
       setZoom(uid);
@@ -188,15 +190,15 @@ export function useTableGestures({
       if (d) {
         dragRef.current = null;
         setDrag(null);
-        suppressClick.current = true;
+        guard.arm();
         dropRef.current(d);
       } else if (p?.hand && p.browsed && p.uid) {
         // Deslizou pela mão e soltou numa carta: age como um toque nela.
-        suppressClick.current = true;
+        guard.arm();
         onCardRef.current(p.uid);
       }
       // O clique (se houver) chega logo depois do pointerup; depois disso, libera.
-      setTimeout(() => (suppressClick.current = false), 60);
+      guard.release();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -205,16 +207,21 @@ export function useTableGestures({
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
+      guard.dispose();
     };
-  }, []);
+  }, [guard]);
 
   const onClickCapture = (e: React.MouseEvent) => {
-    if (suppressClick.current) {
-      suppressClick.current = false;
+    if (guard.swallow()) {
       e.stopPropagation();
       e.preventDefault();
     }
   };
+  /**
+   * Na captura, antes de qualquer filho: vale também para o toque que um filho não deixa subir (a alça de um balão)
+   * e para o que não começa numa carta (um botão da janela da pergunta).
+   */
+  const onPointerDownCapture = () => guard.press();
 
-  return { onPointerDown, onClickCapture };
+  return { onPointerDown, onPointerDownCapture, onClickCapture };
 }
