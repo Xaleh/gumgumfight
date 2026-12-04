@@ -4,6 +4,7 @@ import { audio } from './audio';
 import { useAuth } from './auth';
 import { Admin } from './components/Admin';
 import { type NavItem, PageNavContext } from './components/AppShell';
+import { CardGallery } from './components/CardGallery';
 import { Coverage } from './components/Coverage';
 import { Crews } from './components/Crews';
 import { DeckBuilder } from './components/DeckBuilder';
@@ -357,6 +358,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
     nav: [
       { key: 'play', label: t('menu.navPlay'), icon: 'swords', onClick: () => flip(-1, { name: 'menu' }) },
       { key: 'builder', label: t('menu.navMyDecks'), icon: 'deck', current: screen.name === 'builder', onClick: () => setScreen({ name: 'builder' }) },
+      { key: 'cards', label: t('cards.nav'), icon: 'cards', current: screen.name === 'cards', onClick: () => setScreen({ name: 'cards' }) },
       { key: 'watch', label: t('menu.navWatch'), icon: 'eye', current: screen.name === 'watch-list', onClick: () => setScreen({ name: 'watch-list' }) },
       { key: 'stats', label: t('menu.navStats'), icon: 'chart', current: screen.name === 'stats', onClick: () => setScreen({ name: 'stats' }) },
       { key: 'learn', label: t('menu.navLearn'), icon: 'learn', current: screen.name === 'learn', onClick: () => setScreen({ name: 'learn' }) },
@@ -387,6 +389,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
         />
       );
     }
+    if (screen.name === 'cards') return <CardGallery onExit={() => flip(-1, { name: 'menu' })} />;
     if (screen.name === 'daily') return <DailyChallenge onExit={() => setScreen({ name: 'menu' })} />;
     if (screen.name === 'learn') {
       return (
@@ -620,6 +623,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
         onDaily={() => setScreen({ name: 'daily' })}
         onCoverage={dev ? () => setScreen({ name: 'coverage' }) : undefined}
         onStats={() => flip(1, { name: 'stats' })}
+        onCards={() => flip(1, { name: 'cards' })}
         onOnline={(seat) => setScreen({ name: 'online', seat })}
         onWatch={() => setScreen({ name: 'watch-list' })}
         onWatchRoom={(target) => setScreen({ name: 'watch', target, home: true })}

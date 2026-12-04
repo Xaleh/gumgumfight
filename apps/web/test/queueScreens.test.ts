@@ -3,7 +3,7 @@ import { queueChipInTable, queuePolicy } from '../src/queueScreens';
 
 describe('fila e telas: quando a busca por oponente continua', () => {
   it('telas de navegar e ler mantêm a fila', () => {
-    for (const screen of ['menu', 'stats', 'profile', 'learn', 'tournaments', 'watch-list', 'watch']) expect(queuePolicy(screen)).toBe('keep');
+    for (const screen of ['menu', 'stats', 'profile', 'learn', 'tournaments', 'watch-list', 'watch', 'cards']) expect(queuePolicy(screen)).toBe('keep');
   });
 
   it('replay mantém a fila; partida contra o bot pede para sair', () => {

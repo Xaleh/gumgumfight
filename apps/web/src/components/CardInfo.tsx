@@ -1,5 +1,6 @@
 import { buildCardDef, type CardData, type CardDef, type CardStatus } from '@gumgum/engine';
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { GLOSSARY, lessonNumber } from '../game/tutorial/lessons';
 import { splitTerms } from '../game/tutorial/terms';
 import { hasKey, type MessageKey, useT, useTryT } from '../i18n';
@@ -229,4 +230,28 @@ export function CardHoverPreview({ card, anchor }: { card: CardData; anchor: HTM
       <CardTextInfo def={def} />
     </div>
   );
+}
+
+/** Popover e zoom de carta, como no construtor de decks. */
+export function useCardPeek() {
+  const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
+  const [hovered, setHoveredState] = useState<{ card: CardData; anchor: HTMLElement } | null>(null);
+  const [zoom, setZoom] = useState<CardData | null>(null);
+  const setHovered = useCallback((card: CardData | null, anchor?: HTMLElement) => setHoveredState(card && anchor ? { card, anchor } : null), []);
+  useEffect(() => {
+    if (!hovered) return;
+    const off = () => setHoveredState(null);
+    window.addEventListener('scroll', off, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', off, { capture: true });
+  }, [hovered]);
+  useEffect(() => {
+    if (hovered && !hovered.anchor.isConnected) setHoveredState(null);
+  });
+  const layer = (
+    <>
+      {canHover && hovered && !zoom && <CardHoverPreview card={hovered.card} anchor={hovered.anchor} />}
+      {zoom && <StaticCardZoom card={zoom} onClose={() => setZoom(null)} />}
+    </>
+  );
+  return { canHover, setHovered, setZoom, layer };
 }

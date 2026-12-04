@@ -32,6 +32,8 @@ export type Screen =
   /** `tour`: montando um deck para se inscrever num torneio (a inscrição ficou pendente; `back` leva de volta a ele). */
   | { name: 'builder'; link?: DeckLink; linkInvalid?: boolean; open?: string; yonko?: boolean; tour?: PendingTour; back?: Screen }
   | { name: 'coverage' }
+  /** O catálogo de todas as cartas, só para consultar (`/?tela=cartas`). */
+  | { name: 'cards' }
   | { name: 'stats' }
   /** Perfil público de um jogador (`/?perfil=<id>`); `back`: tela para onde "Voltar" leva. */
   | { name: 'profile'; id: string; back?: Screen }
@@ -96,6 +98,7 @@ const TELAS = {
   admin: 'admin',
   team: 'time',
   coverage: 'cobertura',
+  cards: 'cartas',
 } as const;
 
 const YONKO_CODE = /^[A-Z0-9]{6}$/;
@@ -155,6 +158,7 @@ export function screenSearch(s: Screen): string {
     case 'admin':
     case 'team':
     case 'coverage':
+    case 'cards':
       tela(s.name);
       break;
     // A home e as mesas (partida contra o bot, replay, assistir, Yonko): o endereço da home.
@@ -219,6 +223,8 @@ export function screenFromUrl(url: URL): Screen | null {
       return { name: 'team' };
     case TELAS.coverage:
       return { name: 'coverage' };
+    case TELAS.cards:
+      return { name: 'cards' };
     default:
       return null;
   }

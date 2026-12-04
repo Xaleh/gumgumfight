@@ -31,6 +31,7 @@ import { matchesCardQuery, parseCardQuery } from '../cardSearch';
 import { deckNumbers } from '../deckLibrary';
 import type { DeckLink } from '../deeplink';
 import { useLongPress } from '../hooks/useLongPress';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { type MessageKey, type Translate, useT, useTryT } from '../i18n';
 import { CardHoverPreview, fillSlots, StaticCardZoom } from './CardInfo';
 import { CardFilterBar, cardRarities, type RarityFilter, SPOILER_SET as SPOILERS } from './CardFilterBar';
@@ -87,17 +88,6 @@ const PAGE = 60;
 interface Hovered {
   card: CardData;
   anchor: HTMLElement;
-}
-
-function useMediaQuery(query: string) {
-  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const on = () => setMatch(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [query]);
-  return match;
 }
 
 /**
@@ -1273,7 +1263,7 @@ function legalityNote(legality: ReturnType<typeof cardLegality>, t: Translate): 
 }
 
 /** Selo no catálogo para cartas banidas ou rotacionadas (bloco ①). */
-function LegalityBadge({ id }: { id: string }) {
+export function LegalityBadge({ id }: { id: string }) {
   const t = useT();
   const legality = cardLegality(id, 'standard');
   if (legality === 'legal') return null;

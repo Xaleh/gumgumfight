@@ -377,6 +377,7 @@ export function Menu({
   onDaily,
   onCoverage,
   onStats,
+  onCards,
   onOnline,
   onWatch,
   onWatchRoom,
@@ -406,6 +407,8 @@ export function Menu({
   /** Cobertura das cartas (só para Dev). */
   onCoverage?: () => void;
   onStats: () => void;
+  /** A seção "Cartas": o catálogo de todas as cartas, para consultar. */
+  onCards: () => void;
   /** Lista de partidas online para assistir (modo espectador). */
   onWatch: () => void;
   /** Assistir direto a uma partida da lista "Ao vivo agora". */
@@ -904,6 +907,7 @@ export function Menu({
   const nav: NavItem[] = [
     { key: 'play', label: t('menu.navPlay'), icon: 'swords', current: true, onClick: toTop },
     { key: 'builder', label: t('menu.navMyDecks'), icon: 'deck', onClick: () => onBuildDecks() },
+    { key: 'cards', label: t('cards.nav'), icon: 'cards', onClick: onCards },
     { key: 'watch', label: t('menu.navWatch'), icon: 'eye', onClick: onWatch },
     { key: 'replay', label: t('menu.navReplays'), icon: 'play', onClick: () => setShowReplay(true) },
     { key: 'stats', label: t('menu.navStats'), icon: 'chart', onClick: onStats },

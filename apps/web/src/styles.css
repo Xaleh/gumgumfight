@@ -7488,6 +7488,23 @@ button.hint-pill::after,
   }
 }
 
+/* Seção "Cartas": só o catálogo do construtor, em toda a largura; ele rola por dentro com a busca presa no topo. */
+.builder.cards-page {
+  height: 100%;
+}
+.cards-page .builder-catalog {
+  flex: 1;
+  max-height: none;
+}
+.cards-page .card-grid {
+  --cw: 110px;
+}
+@media (max-width: 1100px) {
+  .cards-page .card-grid {
+    --cw: 84px;
+  }
+}
+
 /* Carta ampliada ao lado da carta sob o mouse (construtor): só leitura, não captura o mouse. */
 .card-hover {
   position: fixed;

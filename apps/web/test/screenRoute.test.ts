@@ -43,6 +43,7 @@ describe('endereço de cada tela', () => {
       { name: 'admin' },
       { name: 'team' },
       { name: 'coverage' },
+      { name: 'cards' },
     ];
     for (const s of screens) expect(roundTrip(s)).toEqual(s);
   });
