@@ -27,6 +27,7 @@ import { DeckPicker, RANDOM_DECK } from './DeckPicker';
 import { cardColorVar, useFavoriteToggle } from './DeckTile';
 import { Icon, type IconName } from './Icons';
 import { LeaderArt } from './LeaderArt';
+import { DraftReviewPage } from './GuideDraftReview';
 import { MetaRoutine } from './MetaRoutine';
 import { BotReports, MetaDecksPanel } from './TeamBot';
 import { Express } from './TimeRoomExpress';
@@ -46,7 +47,8 @@ export type TimeRoomArea =
   | { name: 'guides' }
   | { name: 'guide'; id: string }
   | { name: 'reports' }
-  | { name: 'workshop' };
+  | { name: 'workshop' }
+  | { name: 'review'; id: string };
 
 const LAST_RULES = 'gumgum.timeroom.rules';
 
@@ -289,6 +291,7 @@ export function TimeRoom({
             </section>
           )}
           {area.name === 'guide' && <TimeRoomGuide deckId={area.id} onBack={() => setArea({ name: 'guides' })} onTrain={(id) => setArea({ name: 'train', opp: id })} />}
+          {area.name === 'review' && dev && <DraftReviewPage id={area.id} onBack={() => setArea({ name: 'workshop' })} />}
           {area.name === 'reports' && (
             <section className="tr-panel">
               <BackButton onBack={hall} />
@@ -299,7 +302,7 @@ export function TimeRoom({
             <section className="tr-panel">
               <BackButton onBack={hall} />
               <PanelHead icon="sliders" title={t('timeroom.door.workshop')} help={t('timeroom.workshop.help')} />
-              <MetaRoutine />
+              <MetaRoutine onReview={(id) => setArea({ name: 'review', id })} />
               <MetaDecksPanel admin />
             </section>
           )}

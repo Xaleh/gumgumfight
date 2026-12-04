@@ -361,6 +361,8 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   observações e o "marcar como revisado" ficam no fim do guia.
   *Pronto quando:* o Dev abre o rascunho pela Oficina, responde os pontos nos capítulos, marca como revisado, e a
   rotina da noite lê as respostas como antes.
+  *Andamento:* feito em 04/12/2026, à espera do merge (`components/GuideDraftReview.tsx`; os pontos vão para o capítulo
+  pelo id ou pelo texto; barra de progresso no pé; `e2e/meta-routine.spec.ts`).
   *Feito em:* —
 
 - [ ] **D16. Rotina do meta, parte C: os relatórios do Time melhoram o bot**

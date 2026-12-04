@@ -28637,6 +28637,131 @@ div.dk-tile-main {
   margin: 4px 0 0;
   line-height: 1.45;
 }
+/* Revisão do rascunho no guia visual (GuideDraftReview): os pontos a conferir dentro dos capítulos e a barra presa
+   ao pé da tela com o progresso e os botões. */
+.tr-review {
+  padding-bottom: 8px;
+}
+.tr-review-leader .leader-art {
+  width: 120px;
+  height: 120px;
+  font-size: 48px;
+}
+.tr-chip.tr-review-done {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+.tr-guide-index .tr-chip.tr-review-has {
+  border-color: var(--tr-gold);
+}
+.tr-review-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--tr-gold);
+}
+.tr-review-q {
+  margin: 14px 0 4px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px dashed var(--tr-gold);
+  background: color-mix(in srgb, var(--tr-gold) 9%, var(--panel2));
+}
+.tr-review-q.done {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ok) 70%, var(--line));
+  background: color-mix(in srgb, var(--ok) 8%, var(--panel2));
+}
+.tr-review-q-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+.tr-review-q-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--tr-gold);
+  white-space: nowrap;
+}
+.tr-review-q.done .tr-review-q-tag {
+  background: var(--ok);
+}
+.tr-review-q-head b {
+  line-height: 1.4;
+}
+.tr-review-q textarea,
+.tr-review-notes textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+  resize: vertical;
+}
+.tr-review-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tr-review-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-top: 14px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  border: 1px solid var(--tr-card-line);
+  background: var(--tr-card);
+  box-shadow: 0 -4px 16px rgba(var(--shadow-rgb), 0.12);
+}
+.tr-review-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+  flex: 1;
+}
+.tr-review-meter {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--knob) 50%, transparent);
+  overflow: hidden;
+}
+.tr-review-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+}
+.tr-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 /* Os confrontos do guia (GuideMatchups): a cor de cada lado, do verde do favorável ao vermelho do desfavorável. */
 .v-good {
   --mu: var(--ok);

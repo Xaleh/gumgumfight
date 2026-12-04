@@ -59,6 +59,13 @@ Em vez do markdown num bloco de texto corrido:
   Líder do perfil com a nota dele, na cor do lado que a nota diz.
 - **Capítulos**: cada seção do guia (`##`) vira um cartão com ícone (plano, mulligan, curva, Counter, Trigger,
   matchups...), com o markdown renderizado (títulos, listas, tabelas, negrito), e um índice para pular entre eles.
+- **Revisão do rascunho** (roadmap D15; `components/GuideDraftReview.tsx`): "Revisar no guia", na Oficina, abre o
+  rascunho com a mesma cara do guia publicado (capítulos, confrontos em cartões, a arte do Líder). Cada ponto a
+  conferir aparece no fim do capítulo de que fala, com o campo de resposta ali: o assunto sai do id do ponto
+  ("quem-comeca" → Quem começa, "lider-vida" → Habilidade do Líder) ou, sem ele, do texto; o que não tem capítulo vai
+  para "Outros pontos a conferir". O capítulo "Pontos a conferir" do rascunho some, porque os pontos foram para os
+  capítulos. As observações ficam no fim, e uma barra presa ao pé da tela mostra quantos pontos faltam, salva e marca
+  como revisado. A rotina da noite lê as respostas como antes (`GET /api/meta-guides?status=reviewed`).
 
 ## 3. Fases (uma por PR)
 
@@ -101,11 +108,14 @@ Em vez do markdown num bloco de texto corrido:
 - Servidor: quem entra (marca Time, Dev) e quem não (admin sem a marca); só o Dev dá a marca e edita; a lista de
   torneios sem as salas e a lista só delas.
 - Web: o renderizador de markdown e os números do guia visual (curva, Counter); os confrontos lidos dos guias do Law,
-  do Xebec e do rascunho do Gunko (`test/timeRoom.test.ts`).
+  do Xebec e do rascunho do Gunko; na revisão, cada ponto dos rascunhos da rotina no capítulo certo
+  (`test/timeRoom.test.ts`).
+- Servidor: os rascunhos de `/api/meta-guides` trazem os Líderes que citam (`meta-pack.test.ts`).
 - Servidor: o guia de um deck traz os Líderes do perfil, os da tabela do guia e o do próprio deck (`team.test.ts`).
 - Ponta a ponta (`e2e/time-room.spec.ts`, desktop e celular): o Time abre a seção, vê as portas, abre um guia, chega
   ao treino e abre o formulário do torneio simulado; quem não é do Time (nem o admin sem a marca) não vê o menu nem
-  entra pelo endereço; o Dev vê a Oficina (`e2e/meta-routine.spec.ts` revisa um rascunho por ela).
+  entra pelo endereço; o Dev vê a Oficina (`e2e/meta-routine.spec.ts` revisa um rascunho no guia: o ponto do
+  mulligan no capítulo Mulligan, os outros no fim, a barra de progresso, marcar e desmarcar).
 
 ## 5. Fase 2 em detalhe: o torneio expresso
 
@@ -176,6 +186,8 @@ encerra o evento.
 - O guia visual tira a lista do deck (`data/decks/meta/<id>.json`) e os confrontos do capítulo de matchups do guia
   (ou, sem a tabela, do perfil); deck sem perfil nem tabela mostra só a lista e os capítulos. Os cartões dependem do
   formato da tabela e da lista "como jogar" (o do guia do Law, que os rascunhos da rotina seguem).
+- Na revisão, um ponto cujo id e texto não falam de nenhum capítulo (um nome de carta, como "buster-call") vai para
+  "Outros pontos a conferir", no fim do guia.
 - Quem era admin e treinava contra o Bot do Time sem a marca Time perde o acesso até o Dev dar a marca.
 - O banco dos testes de ponta a ponta só tem as cartas do repositório (starters, OP01 e OP02): os decks do meta não são
   válidos lá, então o começo da partida de treino fica coberto pelos testes do servidor (sala do bot no nível `team`),

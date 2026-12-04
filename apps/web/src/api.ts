@@ -825,6 +825,8 @@ export interface GuideReview {
   reviewedAt: string | null;
   updatedAt: string | null;
   guide: string;
+  /** Os Líderes que o rascunho cita (o do deck e os dos confrontos), para a revisão no guia visual. */
+  leaders?: Record<string, GuideLeader>;
 }
 
 /** Um deck do meta (`data/decks/meta`): o estado do guia e do perfil. */

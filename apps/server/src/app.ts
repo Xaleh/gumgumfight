@@ -623,6 +623,7 @@ export function buildApp(
     runner: opts.metaPackRunner ?? metaPackRunner((msg) => app.log.info(msg)),
     drafts: new GuideDrafts(db, opts.guideDraftsDir),
     handledReports,
+    cardImages: server.cardImages,
     now: opts.now,
   });
   registerSupportRoutes(app, {

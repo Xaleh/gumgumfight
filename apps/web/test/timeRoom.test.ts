@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CardData } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
+import { isPointsSection, placeQuestions, questionTopic, topicOf } from '../src/components/GuideDraftReview';
 import { parseMatchups, verdictOf } from '../src/components/GuideMatchups';
 import { parseBlocks, splitGuide } from '../src/components/Markdown';
 import { firstLine, trainMode } from '../src/components/TimeRoom';
@@ -187,3 +188,41 @@ describe('confrontos do guia em cartões', () => {
     expect(parseMatchups('Só texto.\n\n- **Buggy**: corrida', null)).toBeNull();
   });
 });
+
+describe('revisão do rascunho no guia: cada ponto no seu capítulo', () => {
+  const read = (file: string) => readFileSync(join(__dirname, '../../../data/decks/meta', file), 'utf8');
+
+  it('dá o assunto pelo id do ponto e, sem ele, pelo texto', () => {
+    expect(questionTopic({ id: 'quem-comeca', text: 'x' })).toBe('comeca');
+    expect(questionTopic({ id: 'lider-vida', text: 'x' })).toBe('lider');
+    expect(questionTopic({ id: 'ataque-personagem', text: 'x' })).toBe('ataque');
+    expect(questionTopic({ id: 'lista-sleeptids', text: 'x' })).toBe('lista');
+    expect(questionTopic({ id: 'buggy-10', text: 'O Buggy de 10 entra na lista?' })).toBe('lista');
+    expect(questionTopic({ id: 'buster-call', text: 'Guardar o Buster Call para o fim?' })).toBeNull();
+    expect(topicOf('Habilidade do Líder')).toBe('lider');
+    expect(topicOf('Ataque: Vida ou Personagens')).toBe('ataque');
+    expect(isPointsSection('Pontos a conferir')).toBe(true);
+  });
+
+  it('nos rascunhos da rotina, os pontos caem nos capítulos certos e "Pontos a conferir" não recebe nenhum', () => {
+    for (const id of ['op09-buggy', 'op18-spandam', 'op18-gunko', 'st10-rp-luffy']) {
+      const { sections } = splitGuide(read(`drafts/${id}.md`));
+      const { questions } = JSON.parse(read(`drafts/${id}.json`)) as { questions: Array<{ id: string; text: string }> };
+      const { bySection, rest } = placeQuestions(sections, questions);
+      const where = new Map([...bySection].flatMap(([i, qs]) => qs.map((q) => [q.id, sections[i].title] as const)));
+      expect(where.size + rest.length, id).toBe(questions.length);
+      expect([...bySection.keys()].some((i) => isPointsSection(sections[i].title)), id).toBe(false);
+      if (where.has('mulligan')) expect(where.get('mulligan')).toBe('Mulligan');
+      if (where.has('quem-comeca')) expect(where.get('quem-comeca')).toBe('Quem começa');
+      if (where.has('matchups')) expect(where.get('matchups')).toBe('Matchups');
+      if (where.has('lista')) expect(where.get('lista')).toMatch(/^Lista de referência/);
+      if (where.has('descarte')) expect(where.get('descarte')).toBe('Descarte');
+    }
+    const spandam = placeQuestions(splitGuide(read('drafts/op18-spandam.md')).sections, JSON.parse(read('drafts/op18-spandam.json')).questions);
+    const titles = splitGuide(read('drafts/op18-spandam.md')).sections.map((s) => s.title);
+    const of = (qid: string) => [...spandam.bySection].find(([, qs]) => qs.some((q) => q.id === qid))?.[0];
+    expect(titles[of('lider-vida')!]).toBe('Habilidade do Líder');
+    expect(titles[of('trigger')!]).toBe('Trigger');
+  });
+});
+

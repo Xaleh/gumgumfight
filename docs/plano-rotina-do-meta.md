@@ -19,7 +19,7 @@ Três atores, cada um com a sua parte:
 |---|---|---|
 | **Servidor** | Toda semana (padrão: segunda, 01h de Brasília) | Monta o **pacote do meta**: escolhe os Líderes, refaz os replays e entrega, por Líder, o dossiê das decisões, a lista média, os confrontos e a composição de Counter. Fica no banco. |
 | **Sessões agendadas do Claude Code** | Toda noite, 02h de Brasília | Uma baixa o pacote novo e escreve os **rascunhos dos guias** num PR. Outra olha os guias que o dono revisou e faz a lista, o perfil e a medição, em outro PR. Quem as cria é o [despachante](rotina-do-meta-despachante.md), só quando há o que fazer. Usam a assinatura do Claude: não há conta de API. |
-| **Dono do projeto (Dev)** | Quando quiser | Aprova os PRs e **revisa cada guia no app**: responde os pontos a conferir e marca como revisado. |
+| **Dono do projeto (Dev)** | Quando quiser | Aprova os PRs e **revisa cada guia no app** ("Revisar no guia", na Oficina): responde os pontos a conferir, cada um no capítulo de que fala, e marca como revisado. |
 
 O ciclo de um guia:
 
