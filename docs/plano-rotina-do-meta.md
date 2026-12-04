@@ -147,8 +147,9 @@ No alto da tela "Bot do Time", o bloco **Rotina do meta** (`MetaRoutine.tsx`):
 A sessão agendada lê `GET /api/meta-guides?status=reviewed` com a senha do pacote: cada guia vem com o texto do
 rascunho, os pontos, as respostas e as observações.
 
-O guia do Xebec, que esperava a revisão, é o primeiro rascunho: foi de `op17-xebec.md` para `drafts/`, com os seis
-pontos a conferir que estavam no fim do texto.
+O guia do Xebec, que esperava a revisão, foi o primeiro rascunho: foi de `op17-xebec.md` para `drafts/`, com os seis
+pontos a conferir que estavam no fim do texto. Revisado em 03/12/2026, foi publicado pela sessão de 04/12/2026 (parte
+B), com a lista média do pacote e o perfil do bot.
 
 ## 5. Fase 3: a sessão agendada (ligada; falta conferir a primeira execução)
 

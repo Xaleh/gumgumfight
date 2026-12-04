@@ -60,7 +60,9 @@ if (serverOptions.globalStats && globalHours) {
 const packRunner = metaPackRunner((msg) => console.log(msg));
 if (serverOptions.metaPack?.enabled) scheduleMetaPack(db, { schedule: serverOptions.metaPack.schedule, runner: packRunner });
 
-const app = buildApp(db, { logger: process.env.NODE_ENV !== 'test', metaPackRunner: packRunner });
+// META_GUIDE_DRAFTS_DIR: outra pasta para os rascunhos de guia (os testes de ponta a ponta usam uma pasta própria,
+// porque os rascunhos do repositório mudam a cada noite da rotina do meta).
+const app = buildApp(db, { logger: process.env.NODE_ENV !== 'test', metaPackRunner: packRunner, guideDraftsDir: process.env.META_GUIDE_DRAFTS_DIR || undefined });
 // pm2 reload / Ctrl+C: fecha os canais das partidas online (os navegadores reconectam no
 // processo novo, que refaz as salas a partir do banco).
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
