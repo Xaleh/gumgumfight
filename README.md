@@ -115,6 +115,10 @@ branch é publicado ("Run workflow" fora da `main` só roda os testes). Em cada 
 2. Copia o pacote por SSH para uma pasta de releases no servidor e troca o link `current`.
 3. Recarrega o app no pm2 e confere `/api/health`. **Se falhar, volta sozinho para a versão anterior.**
 4. Mantém os 5 últimos releases. O banco fica numa pasta compartilhada e sobrevive aos deploys.
+5. Mantém no ar, por 7 dias, os arquivos de `/assets` das versões anteriores (`KEEP_ASSETS_DAYS` em
+   `shared/deploy.env`; `0` desliga). Quem estava com o app aberto durante o deploy continua abrindo as telas
+   carregadas sob demanda (a decklist do fim da partida, o lobby do torneio, os outros idiomas) sem a página
+   recarregar. Passado o prazo, o arquivo antigo responde 404 e a página recarrega sozinha para pegar a versão nova.
 
 O app fica atrás de um proxy reverso (Nginx no host ou Nginx Proxy Manager em Docker), sem porta exposta
 diretamente. Os outros apps do servidor não são tocados: o deploy usa um Node ≥ 22.13 próprio (via nvm, se o
@@ -183,8 +187,15 @@ pm2 restart gumgumfight     # reiniciar
   Nada que identifique a pessoa ou a partida é guardado: as URLs perdem a query string (os links das salas levam o
   token do lugar), e tokens, ids longos e e-mails viram `[…]`.
 - **Canais ao vivo (SSE)** das partidas online, dos espectadores e do Yonko: quantos estão abertos agora, e por hora
-  os abertos, as quedas (o navegador ou a rede fechou), os encerrados pelo servidor, as reconexões (o mesmo lugar volta
-  em até 2 min) e o pico. O histórico por hora fica 30 dias no banco e sobrevive aos deploys.
+  os abertos, os fechados pelo navegador, os encerrados pelo servidor, as reconexões, as voltas e o pico. O histórico
+  por hora fica 30 dias no banco e sobrevive aos deploys. Como ler:
+  - **Fechados** não é sinal de problema: o navegador fechou o canal porque a pessoa saiu da mesa, fechou a aba ou a
+    rede caiu (o servidor não sabe qual), e toda partida normal termina assim.
+  - **Reconexões** são as quedas de verdade: o canal caiu e foi reaberto sozinho (rede instável, celular que trocou de
+    app, ou o servidor reiniciando num deploy).
+  - **Voltas**: o mesmo lugar abriu o canal de novo em até 2 min por conta própria (recarregou a página, ou saiu da
+    mesa e voltou).
+  - Até 04/12/2026 a coluna de reconexões somava as duas coisas e a de fechados se chamava "quedas".
 - **Teste:** os botões **Forçar erro no servidor** e **Forçar erro no navegador** geram um erro de verdade em cada
   lado; ele aparece na lista marcado como *teste*.
 - **Site fora do ar:** o monitor **"GumGum Fight (site)"** no **UptimeRobot** (serviço externo, plano gratuito)

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -8,7 +8,7 @@ import { createSession, type Role, setUserRole, upsertGoogleUser } from '../src/
 import { type DB, openDb } from '../src/db';
 import { SseMetrics } from '../src/monitor/sse';
 import { cleanPath, fingerprint, listErrors, MAX_ERROR_ROWS, recordError, scrub } from '../src/monitor/store';
-import { WEB_REPORTS_PER_IP } from '../src/monitor/routes';
+import { currentRelease, WEB_REPORTS_PER_IP } from '../src/monitor/routes';
 import { seed } from '../src/seed';
 
 const ALICE = { 'x-deck-owner': 'alice-0123456789abcdef' };
@@ -126,7 +126,7 @@ describe('monitoramento: rotas', () => {
     await app.close();
   });
 
-  it('conta canais SSE abertos, quedas e reconexões', async () => {
+  it('conta canais SSE abertos e fechados, e separa a reconexão (o canal caiu) da volta (o mesmo lugar abriu de novo)', async () => {
     const { db, app } = setup();
     const admin = as(db, 'admin');
     const created = await app.inject({ method: 'POST', url: '/api/online/rooms', headers: ALICE, payload: { deckId: 'st01-luffy', format: 'egb' } });
@@ -134,12 +134,14 @@ describe('monitoramento: rotas', () => {
     await app.inject({ method: 'POST', url: '/api/online/rooms/join', headers: BOB, payload: { code, deckId: 'st02-kid' } });
     await app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = app.server.address() as { port: number };
-    const open = async () => {
+    const open = async ({ query = '', headers = {} }: { query?: string; headers?: Record<string, string> } = {}) => {
       const ctrl = new AbortController();
-      const res = await fetch(`http://127.0.0.1:${port}/api/online/rooms/${roomId}/events?t=${token}`, { signal: ctrl.signal });
+      const res = await fetch(`http://127.0.0.1:${port}/api/online/rooms/${roomId}/events?t=${token}${query}`, { signal: ctrl.signal, headers });
       const reader = res.body!.getReader();
       let text = '';
       while (!text.includes('event: state')) text += new TextDecoder().decode((await reader.read()).value);
+      // O canal começa com um evento com `id`: é ele que faz o navegador mandar `Last-Event-ID` ao reabrir sozinho.
+      expect(text.startsWith('retry: 2000\nid: 1\nevent: hello\n')).toBe(true);
       return ctrl;
     };
     const sse = async () => (await app.inject({ url: '/api/admin/monitor', headers: admin })).json().sse;
@@ -154,20 +156,68 @@ describe('monitoramento: rotas', () => {
 
     const first = await open();
     expect((await sse()).open).toEqual({ online: 1, yonko: 0, total: 1 });
-    first.abort(); // queda: o navegador fechou
+    first.abort(); // o navegador fechou (saiu da mesa, fechou a aba ou a rede caiu: o servidor não sabe qual)
     await waitFor((s) => s.open.total === 0);
-    const second = await open(); // o mesmo lugar volta: reconexão
-    const s = await sse();
+    const second = await open(); // o mesmo lugar abre de novo por conta própria: volta
+    let s = await sse();
     expect(s.open.online).toBe(1);
-    expect(s.sinceStart.online).toMatchObject({ opened: 2, clientClosed: 1, serverClosed: 0, reconnects: 1 });
-    expect(s.hours.at(-1)).toMatchObject({ opened: 2, clientClosed: 1, reconnects: 1, peak: 1 });
+    expect(s.sinceStart.online).toMatchObject({ opened: 2, clientClosed: 1, serverClosed: 0, reconnects: 0, returns: 1 });
+    expect(s.hours.at(-1)).toMatchObject({ opened: 2, clientClosed: 1, reconnects: 0, returns: 1, peak: 1 });
     second.abort();
+    await waitFor((x) => x.open.total === 0);
+    // O navegador reabre sozinho o canal que caiu (manda `Last-Event-ID`): reconexão, e não volta.
+    const third = await open({ headers: { 'last-event-id': '1' } });
+    third.abort();
+    await waitFor((x) => x.open.total === 0);
+    // O app reabre o canal (o servidor respondeu com erro, ou o canal ficou mudo): reconexão também.
+    const fourth = await open({ query: '&r=watchdog' });
+    s = await sse();
+    expect(s.sinceStart.online).toMatchObject({ opened: 4, clientClosed: 3, reconnects: 2, returns: 1 });
+    expect(s.hours.at(-1)).toMatchObject({ opened: 4, clientClosed: 3, reconnects: 2, returns: 1, peak: 1 });
+    fourth.abort();
     await waitFor((x) => x.open.total === 0);
     await app.close();
   });
 });
 
+describe('monitoramento: versão no ar', () => {
+  it('acha o VERSION do pacote pela pasta dele, e não só pelo script chamado (sob o pm2, o script é o do pm2)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gg-release-'));
+    mkdirSync(join(dir, 'server'));
+    writeFileSync(join(dir, 'VERSION'), '0123456789abcdef0123456789abcdef01234567\n');
+    expect(currentRelease({}, [join(dir, 'server', '..')])).toBe('0123456789ab');
+    // A pasta de trabalho do pm2 é a raiz do pacote.
+    expect(currentRelease({}, [join(dir, 'nao-existe'), dir])).toBe('0123456789ab');
+    expect(currentRelease({ RELEASE: ' v9 ' }, [dir])).toBe('v9');
+    expect(currentRelease({}, [join(dir, 'server')])).toBe('dev');
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe('SseMetrics', () => {
+  it('banco de antes da coluna das voltas: a coluna entra e as horas antigas continuam lá', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gg-sse-old-'));
+    const old = new DatabaseSync(join(dir, 'm.db'));
+    old.exec(`CREATE TABLE monitor_sse_hours (
+      hour TEXT NOT NULL, channel TEXT NOT NULL, opened INTEGER NOT NULL DEFAULT 0, client_closed INTEGER NOT NULL DEFAULT 0,
+      server_closed INTEGER NOT NULL DEFAULT 0, reconnects INTEGER NOT NULL DEFAULT 0, peak INTEGER NOT NULL DEFAULT 0,
+      seconds INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (hour, channel)) WITHOUT ROWID`);
+    old.exec("INSERT INTO monitor_sse_hours VALUES ('2026-11-25T09', 'online', 5, 4, 1, 2, 3, 100)");
+    old.close();
+    const db = openDb(join(dir, 'm.db'));
+    const t = Date.UTC(2026, 10, 25, 10, 0, 0);
+    const m = new SseMetrics({ db, now: () => t });
+    m.track('online', 'r1:a').close();
+    m.track('online', 'r1:a').close();
+    expect(m.snapshot().hours).toEqual([
+      { hour: '2026-11-25T09', opened: 5, clientClosed: 4, serverClosed: 1, reconnects: 2, returns: 0, peak: 3, seconds: 100 },
+      { hour: '2026-11-25T10', opened: 2, clientClosed: 2, serverClosed: 0, reconnects: 0, returns: 1, peak: 1, seconds: 0 },
+    ]);
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+
   it('separa o que o servidor encerrou das quedas, e grava por hora somando', () => {
     const db = openDb(':memory:');
     let t = Date.UTC(2026, 10, 25, 10, 0, 0);
@@ -179,17 +229,22 @@ describe('SseMetrics', () => {
     a.close();
     a.close(); // a segunda vez não conta
     b.close();
-    t += 3 * 60_000; // passou da janela: não é reconexão
+    t += 3 * 60_000; // passou da janela: não é volta
     m.track('online', 'r1:a').close();
+    t += 10_000; // dentro da janela: volta
+    m.track('online', 'r1:a').close();
+    // O canal repõe um que caiu: reconexão, mesmo sem o servidor ter visto o lugar antes (depois de reiniciar, por exemplo).
+    m.track('online', 'r9:z', true).close();
+    m.track('online', 'r9:z', true).close(); // de novo, logo depois: reconexão, e não volta
     const snap = m.snapshot();
     expect(snap.open.total).toBe(0);
-    expect(snap.sinceStart.online).toMatchObject({ opened: 2, serverClosed: 1, clientClosed: 1, reconnects: 0, avgSeconds: 15 });
-    expect(snap.sinceStart.yonko).toMatchObject({ opened: 1, clientClosed: 1 });
-    expect(snap.hours).toEqual([{ hour: '2026-11-25T10', opened: 3, clientClosed: 2, serverClosed: 1, reconnects: 0, peak: 2, seconds: 60 }]);
+    expect(snap.sinceStart.online).toMatchObject({ opened: 5, serverClosed: 1, clientClosed: 4, reconnects: 2, returns: 1, avgSeconds: 6 });
+    expect(snap.sinceStart.yonko).toMatchObject({ opened: 1, clientClosed: 1, reconnects: 0, returns: 0 });
+    expect(snap.hours).toEqual([{ hour: '2026-11-25T10', opened: 6, clientClosed: 5, serverClosed: 1, reconnects: 2, returns: 1, peak: 2, seconds: 60 }]);
     // Um processo novo (deploy) na mesma hora soma, não sobrescreve.
     const m2 = new SseMetrics({ db, now: () => t });
     m2.track('online', 'r2:c');
-    expect(m2.snapshot().hours[0]).toMatchObject({ opened: 4, peak: 2 });
+    expect(m2.snapshot().hours[0]).toMatchObject({ opened: 7, reconnects: 2, returns: 1, peak: 2 });
   });
 
   it('banco ocupado por outro processo: o relógio não derruba o servidor e as contagens ficam para a próxima', async () => {
@@ -210,7 +265,7 @@ describe('SseMetrics', () => {
     other.exec('ROLLBACK');
     m.stop(); // ao parar, grava o que ficou
     expect(new SseMetrics({ db, now: () => t }).snapshot().hours).toEqual([
-      { hour: '2026-11-25T10', opened: 2, clientClosed: 1, serverClosed: 0, reconnects: 0, peak: 1, seconds: 0 },
+      { hour: '2026-11-25T10', opened: 2, clientClosed: 1, serverClosed: 0, reconnects: 0, returns: 0, peak: 1, seconds: 0 },
     ]);
     other.close();
     db.close();

@@ -4,7 +4,7 @@
 
 import type { Action, CardDef, GameState, LogEntry } from '@gumgum/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, type YonkoRoomInfo, type YonkoSeatRef } from '../api';
+import { api, ApiError, type SseReopen, type YonkoRoomInfo, type YonkoSeatRef } from '../api';
 
 interface Snapshot {
   room: YonkoRoomInfo;
@@ -31,10 +31,11 @@ export function useYonkoOnline(ref: YonkoSeatRef) {
     let es: EventSource | null = null;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
-    const connect = () => {
+    // `reopen`: o canal anterior caiu e este o repõe (o servidor conta como reconexão, e não como volta à mesa).
+    const connect = (reopen?: SseReopen) => {
       if (stopped) return;
       es?.close();
-      es = new EventSource(api.yonko.eventsUrl(ref.id, ref.token));
+      es = new EventSource(api.yonko.eventsUrl(ref.id, ref.token, reopen));
       es.onopen = () => setLink('open');
       es.addEventListener('state', (e) => {
         const s = JSON.parse((e as MessageEvent).data) as Snapshot;
@@ -67,13 +68,13 @@ export function useYonkoOnline(ref: YonkoSeatRef) {
         retry = setTimeout(async () => {
           try {
             const mine = await api.yonko.active();
-            if (mine.some((m) => m.id === ref.id)) connect();
+            if (mine.some((m) => m.id === ref.id)) connect('retry');
             else {
               stopped = true;
               setLink('closed');
             }
           } catch {
-            connect();
+            connect('retry');
           }
         }, 2000);
       };

@@ -13,6 +13,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isAdmin, type User } from '../auth/store';
 import type { DB } from '../db';
 import { fail } from '../errors';
@@ -24,18 +25,37 @@ export const WEB_REPORTS_PER_IP = 20;
 const WEB_WINDOW_MS = 10 * 60_000;
 const WEB_KINDS = new Set(['window', 'promise', 'render', 'test']);
 
-/** A versão que está no ar: `RELEASE`, o arquivo `VERSION` do pacote (commit) ou `dev`. */
-export function currentRelease(env = process.env): string {
+/**
+ * A versão que está no ar: `RELEASE`, o arquivo `VERSION` do pacote (commit) ou `dev`.
+ *
+ * O `VERSION` fica na raiz do pacote, ao lado de `server/`. Ele é procurado a partir deste arquivo (no pacote, o
+ * `server/index.mjs`), do script chamado e da pasta de trabalho. Só o script não basta: sob o pm2, `process.argv[1]`
+ * é o contêiner do próprio pm2, e a pasta de trabalho é a raiz do pacote (por isso a produção mostrava `dev`).
+ */
+export function currentRelease(env = process.env, dirs = releaseDirs()): string {
   if (env.RELEASE?.trim()) return env.RELEASE.trim().slice(0, 40);
-  for (const dir of [dirname(process.argv[1] ?? '.'), process.cwd()]) {
+  for (const dir of dirs) {
     try {
-      const v = readFileSync(join(dir, '..', 'VERSION'), 'utf8').trim();
+      const v = readFileSync(join(dir, 'VERSION'), 'utf8').trim();
       if (v) return v.slice(0, 12);
     } catch {
       // sem pacote: desenvolvimento
     }
   }
   return 'dev';
+}
+
+/** Onde o `VERSION` pode estar: a pasta acima deste arquivo e do script chamado, e a pasta de trabalho. */
+function releaseDirs(): string[] {
+  const dirs: string[] = [];
+  try {
+    dirs.push(join(dirname(fileURLToPath(import.meta.url)), '..'));
+  } catch {
+    // sem `import.meta.url` de arquivo: segue pelos outros
+  }
+  if (process.argv[1]) dirs.push(join(dirname(process.argv[1]), '..'));
+  dirs.push(process.cwd());
+  return dirs;
 }
 
 /** Exceções e promessas rejeitadas sem tratamento: grava antes de o processo cair (sem mudar esse comportamento). */

@@ -1,6 +1,6 @@
 import type { Action, CardDef, GameState, LogEntry, PlayerId } from '@gumgum/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, type CoachEntry, errorMessage, type OnlineRoomInfo, type OnlineSeat, type SpectatorMessage, type WatchTarget } from '../api';
+import { api, ApiError, type CoachEntry, errorMessage, type OnlineRoomInfo, type OnlineSeat, type SpectatorMessage, type SseReopen, type WatchTarget } from '../api';
 import { t } from '../i18n';
 
 /** Mensagem de erro de uma resposta do servidor: o `errorCode` traduzido, se o dicionário o conhece; senão o `error` que veio. */
@@ -180,11 +180,12 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     const seen = () => {
       lastMessage = Date.now();
     };
-    const connect = () => {
+    // `reopen`: o canal anterior caiu e este o repõe (o servidor conta como reconexão, e não como volta à mesa).
+    const connect = (reopen?: SseReopen) => {
       if (stopped) return;
       es?.close();
       seen();
-      es = new EventSource(watching ? api.online.watchUrl(seat.roomId, hands, judge) : api.online.eventsUrl(seat.roomId, seat.token));
+      es = new EventSource(watching ? api.online.watchUrl(seat.roomId, hands, judge, reopen) : api.online.eventsUrl(seat.roomId, seat.token, reopen));
       es.onopen = () => {
         seen();
         setConn('open');
@@ -293,16 +294,16 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
                 else setConn('gone');
                 return;
               }
-              connect();
+              connect('retry');
               return;
             }
             const active = await api.online.active();
-            if (active.some((r) => r.roomId === seat.roomId)) connect();
+            if (active.some((r) => r.roomId === seat.roomId)) connect('retry');
             else setConn('gone');
           } catch (e) {
             // Espectador: a sala sumiu (404) ou o canal foi recusado (ex.: sem permissão para ver as mãos).
             if (watching && e instanceof ApiError && e.status === 404) setConn('gone');
-            else connect();
+            else connect('retry');
           }
         }, 3000);
       };
@@ -312,7 +313,7 @@ export function useOnlineGame(target: OnlineSeat | WatchTarget) {
     const watchdog = setInterval(() => {
       if (stopped || finished.current || Date.now() - lastMessage < 50_000) return;
       setConn('lost');
-      connect();
+      connect('watchdog');
     }, 10_000);
     return () => {
       stopped = true;

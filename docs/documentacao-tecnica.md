@@ -1087,7 +1087,7 @@ baixadas quando tocam) + `public/`.
 | `meta_packs` | `id` (dia local da execução, `AAAA-MM-DD`) | Pacote do meta da rotina semanal ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md)): `created_at`, `source` (`tournaments`: Líderes do top 8 dos torneios da semana; `meta`: sem torneio, os do meta semanal), `leaders` (quantos) e **`body` (JSON `MetaPack`)**: por Líder, o dossiê das decisões, a lista média, os confrontos e o deck do meta que já existe; a composição de Counter por Líder; as cartas citadas. Sem nome nem conta de jogador. Ficam os 12 mais novos | `meta-pack-cli` (a agenda, `POST /api/meta-pack/run` ou à mão) |
 | `guide_reviews` | `deck_id` (o id do rascunho) | Revisão de um rascunho de guia pelo Dev ([`plano-rotina-do-meta.md`](plano-rotina-do-meta.md), fase 2): `round` (a rodada do rascunho a que as respostas pertencem; respostas de outra rodada são ignoradas), `answers` (JSON `{ id do ponto: resposta }`), `notes`, `reviewed_at` e `reviewed_by` (NULL = não revisado), `updated_at`. O rascunho em si (texto e pontos) está em `data/decks/meta/drafts/` | `PUT /api/meta-guides/:id` |
 | `monitor_errors` | `id` (impressão digital, 16 hex) | Erros do monitoramento (A2), agrupados: `source` (`server`/`web`), `kind` (`route`, `uncaught`, `rejection`, `window`, `promise`, `render`, `test`), `message`, `stack`, `url` (rota ou caminho, sem query), `status`, `release`, `user_agent`, `count`, `first_seen`, `last_seen`, `resolved_at` (null = aberto; o mesmo erro de novo reabre). Sem conta nem IP; no máximo 500 linhas (saem as mais antigas por `last_seen`). Índice por `last_seen` | hook `onError` (5xx), `watchProcess`, `POST /api/monitor/errors`; admin resolve e apaga |
-| `monitor_sse_hours` | `(hour, channel)` `WITHOUT ROWID` | Canais SSE por hora (UTC, `AAAA-MM-DDTHH`) e canal (`online`/`yonko`): `opened`, `client_closed` (quedas), `server_closed`, `reconnects` (o mesmo lugar em até 2 min), `peak`, `seconds` (duração somada). Somado a cada minuto (o deploy não zera a hora); 30 dias | `SseMetrics.flush` |
+| `monitor_sse_hours` | `(hour, channel)` `WITHOUT ROWID` | Canais SSE por hora (UTC, `AAAA-MM-DDTHH`) e canal (`online`/`yonko`): `opened`, `client_closed` (o navegador fechou: saída normal ou queda), `server_closed`, `reconnects` (o canal caiu e foi reaberto), `returns` (o mesmo lugar abriu de novo em até 2 min), `peak`, `seconds` (duração somada). Até 04/12/2026 `reconnects` somava as duas coisas. Somado a cada minuto (o deploy não zera a hora); 30 dias | `SseMetrics.flush` |
 | `sqlite_sequence` | — | interna (autoincrement) | — |
 
 Diagrama das relações principais:
@@ -1501,7 +1501,8 @@ ações. Isso atravessa Nginx e Nginx Proxy Manager sem configuração especial 
    `match_cards`/`deck_lists`, atualiza bounty na ranqueada, avisa o torneio (`reportFromGame`). A sala fica 15 min para
    tela de resultado, replay (`GET /replay`, só depois do fim) e revanche; depois o varredor apaga sala e linha.
 6. **Reinício do servidor**: `lobby.restore` lê `live_matches`, refaz cada sala (`createGame` + replay das ações),
-   relógios recomeçam do valor salvo; navegadores reconectam (o `EventSource` reconecta sozinho em 2 s, `retry: 2000`).
+   relógios recomeçam do valor salvo; navegadores reconectam (o `EventSource` reconecta sozinho em 2 s, `retry: 2000`;
+   se o servidor responde com erro enquanto sobe, o app confere a sala e reabre o canal).
 7. **Notificações** (`RoomDeps.onEvent` → `roomNotice` em `online/routes.ts` → `Notifier`): `start` avisa quem esperava
    na sala (nunca quem acabou de entrar: `start(by)`) e `turn` avisa quando `actingPlayer` passa para um jogador
    humano, no máximo uma vez a cada 30 s por assento (`TURN_NOTICE_MS`). Só recebe quem está longe do app: sem
@@ -2328,6 +2329,8 @@ cria a conta e a sessão no banco temporário com `upsertGoogleUser`/`createSess
 Deploy: `scp` do `.tgz` para `~/apps/gumgumfight/releases/<sha>`, `remote-deploy.sh`: grava `GOOGLE_CLIENT_ID`/
 `ADMIN_EMAILS` em `shared/deploy.env`, troca o symlink `current` (atomicamente, `mv -T`), `pm2 startOrReload`,
 espera `/api/health` até 30 s; **se falhar volta o symlink e recarrega a versão anterior**; mantém 5 releases;
+antes de ativar, traz para `web/assets` do release novo os arquivos do anterior com menos de `KEEP_ASSETS_DAYS` dias
+(padrão 7; hard link), para a aba aberta numa versão antiga ainda achar as telas carregadas sob demanda;
 importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/health`. Secrets do environment `production`:
 `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Variables: `GOOGLE_CLIENT_ID`, `ADMIN_EMAILS`.
 
@@ -2353,14 +2356,21 @@ importa `IMPORT_SETS` se pedido; o workflow então confere `https://<site>/api/h
   `unhandledrejection`, e o `ErrorBoundary` relata as telas que caíram; no máximo 10 relatos por página, o mesmo erro
   uma vez por minuto, sem o barulho de `ResizeObserver`, `Script error.` e extensões; `POST /api/monitor/errors` com
   `fetch(keepalive)`. A versão do navegador é o nome do arquivo do build (`import.meta.url`); a do servidor, `RELEASE`
-  ou o `VERSION` do pacote.
+  ou o `VERSION` do pacote (`currentRelease` procura a partir do próprio `server/index.mjs` e da pasta de trabalho:
+  sob o pm2, `process.argv[1]` é o contêiner do pm2).
 - **Agrupamento**: impressão digital = origem + tipo + mensagem e 3 primeiras linhas da pilha, sem números, ids,
   linha/coluna nem o hash do build. **Limpeza** (`scrub`): sem query string (o `?t=` dos canais leva o token do lugar),
   sem tokens `ggf_`, sequências longas de hex/base64url nem e-mails.
 - **Canais SSE** (`SseMetrics`): `stream` (`online/routes.ts`) e o canal da mesa (`yonko/routes.ts`) chamam `track`
-  ao abrir; `conn.end()` marca o encerramento como do servidor; o resto é queda. Reconexão = a mesma chave (sala +
-  token; espectador: sala + IP) em até 2 min. Totais desde que o processo subiu em memória; por hora em
-  `monitor_sse_hours`, somados a cada minuto e no `onClose`.
+  ao abrir; `conn.end()` marca o encerramento como do servidor; o resto é "fechado pelo navegador", que **não é
+  sinal de problema**: o servidor não distingue sair da mesa no fim da partida, fechar a aba e a rede cair, e toda
+  partida normal termina assim. Quem separa a queda da saída é o canal seguinte (`isReconnect`): **reconexão** = o
+  canal repõe um que caiu, porque o navegador reabriu sozinho (manda `Last-Event-ID`; todo canal começa com
+  `SSE_HELLO`, um evento com `id`) ou porque o app reabriu depois de um erro ou de o canal ficar mudo (`?r=retry` /
+  `?r=watchdog`, de `useOnlineGame`/`useYonkoOnline`); vale também depois de um reinício do servidor. **Volta** = a
+  mesma chave (sala + token; espectador: sala + IP) abre um canal novo por conta própria em até 2 min (recarregou a
+  página, saiu da mesa e voltou). Totais desde que o processo subiu em memória; por hora em `monitor_sse_hours`,
+  somados a cada minuto e no `onClose`.
 - **Painel**: Administração → Monitoramento (`components/Monitor.tsx`), atualiza a cada 15 s.
 - **Site fora do ar**: o monitor "GumGum Fight (site)" no **UptimeRobot** (serviço externo, plano gratuito,
   configurado na conta do UptimeRobot, fora deste repositório) faz um GET em `https://gumgumfight.app/api/health` a

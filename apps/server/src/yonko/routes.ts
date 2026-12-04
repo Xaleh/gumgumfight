@@ -8,7 +8,7 @@ import { crewBadgeOf } from '../crews/store';
 import { randomBytes, randomInt } from 'node:crypto';
 import { type CardData, type DeckList, validateDeck, yonkoBannedIn, yonkoTableDeck } from '@gumgum/engine';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { SseMetrics } from '../monitor/sse';
+import { isReconnect, SSE_HELLO, type SseMetrics } from '../monitor/sse';
 import type { User } from '../auth/store';
 import { type DB, deleteYonkoTable, getCards, getDeck, listCards, listDecks, listYonkoTables, saveYonkoTable } from '../db';
 import { type ErrorParams, fail } from '../errors';
@@ -292,8 +292,8 @@ export function registerYonkoRoutes(app: FastifyInstance, deps: YonkoDeps) {
     res.hijack();
     const raw = res.raw;
     raw.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' });
-    raw.write('retry: 2000\n\n');
-    const metric = deps.sse?.track('yonko', `${table.id}:${token}`);
+    raw.write(SSE_HELLO);
+    const metric = deps.sse?.track('yonko', `${table.id}:${token}`, isReconnect(req));
     const conn: YonkoConnection = {
       token,
       sentDefs: new Set(),

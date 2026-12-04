@@ -59,7 +59,7 @@ em várias branches ao mesmo tempo.
 
 - [x] **A2. Monitoramento em produção**
   Captura de erros do navegador e do servidor (com página de consulta ou serviço externo gratuito), métricas das
-  conexões SSE (abertas, quedas, reconexões) e alerta quando o site cai.
+  conexões SSE (abertas, fechadas, reconexões, voltas) e alerta quando o site cai.
   *Pronto quando:* um erro forçado no navegador e no servidor aparece no painel, e uma queda simulada gera alerta.
   *Feito em:* 2026-11-25, [PR #235](https://github.com/Xaleh/gumgumfight/pull/235)
 
