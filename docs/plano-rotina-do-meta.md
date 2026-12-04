@@ -186,7 +186,7 @@ tarefa agendada nasce **sem repositório** (o envio da branch e o `gh` são recu
 pedir um. Pedir no texto da tarefa que ela anexasse o repositório não resolveu. O desenho que ficou:
 
 - A tarefa agendada **"Rotina do meta (GumGum Fight): despachante"** (todo dia, 02h de Brasília) acorda uma sessão
-  fixa, a **"Rotina do meta: despachante"**, que tem o repositório. Ela não faz o trabalho: confere o pacote mais
+  fixa, a **"Rotina do meta: despachante (Sonnet)"**, que tem o repositório. Ela não faz o trabalho: confere o pacote mais
   novo, os guias revisados, os PRs abertos e o registro, e cria uma sessão nova para cada parte que tem o que
   fazer ("Rotina do meta: rascunhos `<data>`" e "Rotina do meta: publica `<data>`"), cada uma com o repositório e a
   sua branch. Sessão criada por outra sessão recebe o repositório. O detalhe, os cuidados (a sessão do despachante
@@ -198,9 +198,16 @@ pedir um. Pedir no texto da tarefa que ela anexasse o repositório não resolveu
   agendadas do Claude Code.
 - As duas partes rodam ao mesmo tempo, em PRs separados. Por isso só a parte A escreve no registro: duas sessões
   acrescentando linha no mesmo arquivo dariam conflito entre os PRs.
+- **Modelos**: o despachante roda no Sonnet 5.5 e as duas sessões de trabalho no Opus 5.5. Na primeira rodada as
+  três rodaram no Fable 5.2 (herdado de quem as criou), o equivalente a uns US$ 19 a preço de tabela numa noite
+  com as duas partes; a troca, no mesmo dia, é para a rotina pesar menos no limite da assinatura.
 
 A primeira rodada do desenho novo foi disparada à mão em 04/12/2026 (manhã), com o pacote `2026-12-04` e o guia
-revisado do Xebec: o despachante criou as duas sessões em menos de um minuto, sem pedir confirmação.
+revisado do Xebec: o despachante criou as duas sessões em menos de um minuto, sem pedir confirmação. As duas
+fizeram o trabalho e enviaram as branches, mas pararam antes do PR: no contêiner delas (quase duas vezes mais
+lento), `apps/server/test/daily-catalog.test.ts` passava de 60 s seguidos e o vitest saía com erro, com todos os
+testes passando. O teste foi corrigido (#327) e os PRs #328 (rascunhos) e #329 (Xebec) foram abertos por outra
+sessão, a pedido do dono do projeto.
 
 O que falta: conferir a primeira noite sem ninguém disparar (05/12/2026) e medir quanto a rotina consome.
 

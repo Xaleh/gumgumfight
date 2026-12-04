@@ -28637,6 +28637,232 @@ div.dk-tile-main {
   margin: 4px 0 0;
   line-height: 1.45;
 }
+/* Os confrontos do guia (GuideMatchups): a cor de cada lado, do verde do favorável ao vermelho do desfavorável. */
+.v-good {
+  --mu: var(--ok);
+}
+.v-goodSoft {
+  --mu: color-mix(in srgb, var(--ok) 55%, var(--tr-gold));
+}
+.v-even {
+  --mu: var(--tr-gold);
+}
+.v-badSoft {
+  --mu: color-mix(in srgb, var(--danger) 60%, var(--tr-gold));
+}
+.v-bad {
+  --mu: var(--danger);
+}
+.v-none {
+  --mu: var(--line);
+}
+.tr-matchup[class*='v-'] {
+  border-left: 4px solid var(--mu);
+  background: color-mix(in srgb, var(--mu) 8%, var(--panel2));
+}
+.tr-matchup .tr-mu-chip {
+  margin-left: 6px;
+}
+.tr-mu {
+  margin: 10px 0 14px;
+}
+.tr-mu-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.tr-mu-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mu);
+  background: color-mix(in srgb, var(--mu) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mu) 45%, transparent);
+}
+.tr-mu-sum b {
+  font-size: 15px;
+}
+.tr-mu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+.tr-mu-caption {
+  margin: 0 0 8px;
+}
+.tr-mu-subhead {
+  margin: 18px 0 0;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* No celular, dois cartões por linha: a arte menor e a porcentagem embaixo do nome. */
+@media (max-width: 560px) {
+  .tr-mu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tr-mu-tile {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .tr-mu-who {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .tr-mu-who .leader-art.small {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+  }
+  .tr-mu-pct {
+    font-size: 24px;
+    width: 100%;
+  }
+  .tr-mu-foot {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tr-mu-chip {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+}
+.tr-mu-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mu) 16%, var(--panel2)), var(--panel2) 70%);
+  border: 1px solid color-mix(in srgb, var(--mu) 40%, var(--line));
+  box-shadow: inset 4px 0 0 var(--mu);
+}
+.tr-mu-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tr-mu-who .leader-art.small,
+.tr-mu-avatars .leader-art.small {
+  box-shadow: 0 0 0 3px var(--mu), 0 4px 10px rgba(var(--shadow-rgb), 0.2);
+}
+.tr-mu-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.2;
+}
+.tr-mu-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr-mu-pct {
+  font-family: Bangers, Impact, sans-serif;
+  font-size: 30px;
+  letter-spacing: 0.02em;
+  color: var(--mu);
+  line-height: 1;
+}
+.tr-mu-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--knob) 50%, transparent);
+  overflow: hidden;
+}
+.tr-mu-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mu);
+}
+/* A marca dos 50%: de que lado da metade o confronto está. */
+.tr-mu-bar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--text);
+  opacity: 0.35;
+}
+.tr-mu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tr-mu-chip {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--mu);
+  white-space: nowrap;
+}
+.tr-mu-howto {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.tr-mu-how {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mu) 8%, var(--panel2));
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--mu);
+}
+.tr-mu-avatars {
+  display: flex;
+  flex: none;
+}
+.tr-mu-avatars .leader-art + .leader-art {
+  margin-left: -14px;
+}
+.tr-mu-how-body {
+  flex: 1;
+  min-width: 0;
+}
+.tr-mu-how-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.tr-mu-how-head b {
+  font-size: 16px;
+}
+.tr-mu-how p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+.tr-mu-reading {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  cursor: help;
+}
 .tr-guide-index {
   display: flex;
   flex-wrap: wrap;

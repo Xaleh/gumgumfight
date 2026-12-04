@@ -48,6 +48,11 @@ test.describe('Sala do Tempo', () => {
     await expect(page.getByRole('heading', { name: label('timeroom.guide.list', { n: 50 }), exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: label('timeroom.guide.chapters'), exact: true })).toBeVisible();
     await expect(page.locator('.tr-chapter').first()).toBeVisible();
+    // Matchups: a tabela de confrontos vira cartões na cor do lado (verde favorável, vermelho desfavorável), e cada
+    // item de "como jogar" traz a foto do Líder na frente.
+    await expect(page.locator('.tr-mu-tile.v-good').first()).toBeVisible();
+    await expect(page.locator('.tr-mu-tile.v-bad').first()).toContainText('%');
+    await expect(page.locator('.tr-mu-how').filter({ hasText: 'Xebec' }).locator('.leader-art')).toBeVisible();
     // A página não passa da largura da tela (tabelas e índice do guia cabem no celular).
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 

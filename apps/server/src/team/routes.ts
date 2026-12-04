@@ -193,11 +193,17 @@ export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, c
     const info = list.find((d) => d.id === id);
     if (!info) return reply.code(404).send(fail('notFound', 'Não encontrado'));
     const profile = profiles.profile(info.id);
-    // Os Líderes dos confrontos do perfil (nome, cores e imagem), para o guia visual mostrar cada um.
+    const guide = profiles.guide(info.id);
+    // Os Líderes dos confrontos (nome, cores e imagem), para o guia visual mostrar cada um: os do perfil, os que o guia
+    // cita pelo número (a tabela de confrontos) e o do próprio deck (o espelho). Carta que não é Líder fica de fora.
+    const cited = [...(guide ?? '').matchAll(/\b[A-Z]{1,4}\d{2}-\d{3}\b/g)].map((m) => m[0]);
+    const ids = [...new Set([...Object.keys(profile?.matchups ?? {}), info.leader, ...cited])];
     const leaders = Object.fromEntries(
-      getCards(db, Object.keys(profile?.matchups ?? {})).map((c) => [c.id, { name: c.name, colors: c.colors, ...(cardImages && c.imageUrl ? { imageUrl: c.imageUrl } : {}) }]),
+      getCards(db, ids)
+        .filter((c) => c.category === 'leader')
+        .map((c) => [c.id, { name: c.name, colors: c.colors, ...(cardImages && c.imageUrl ? { imageUrl: c.imageUrl } : {}) }]),
     );
-    return { ...info, profile, guide: profiles.guide(info.id), leaders };
+    return { ...info, profile, guide, leaders };
   });
 
   /** O Dev (só ele atualiza a Sala do Tempo: guia, perfil, agente), ou 401/403. */

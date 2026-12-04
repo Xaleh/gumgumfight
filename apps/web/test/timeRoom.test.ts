@@ -1,7 +1,10 @@
 // Seção "Sala do Tempo": o markdown dos guias (blocos e capítulos), os números da lista de um deck e as regras do treino.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CardData } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
+import { parseMatchups, verdictOf } from '../src/components/GuideMatchups';
 import { parseBlocks, splitGuide } from '../src/components/Markdown';
 import { firstLine, trainMode } from '../src/components/TimeRoom';
 import { expressSteps, sharePercents } from '../src/components/TimeRoomExpress';
@@ -129,5 +132,58 @@ describe('Torneio expresso', () => {
     expect(sharePercents([2, 1])).toEqual([67, 33]);
     expect(sharePercents([])).toEqual([]);
     expect(sharePercents([0, 0])).toEqual([0, 0]);
+  });
+});
+
+describe('confrontos do guia em cartões', () => {
+  const chapter = (file: string) => splitGuide(readFileSync(join(__dirname, '../../../data/decks/meta', file), 'utf8')).sections.find((s) => sectionIcon(s.title) === 'chart')!.body;
+
+  it('dá o lado pelo texto da leitura e, sem ele, pela porcentagem', () => {
+    expect(verdictOf('favorável', 40)).toBe('good');
+    expect(verdictOf('levemente favorável', null)).toBe('goodSoft');
+    expect(verdictOf('levemente desfavorável', null)).toBe('badSoft');
+    expect(verdictOf('Desfavorável', 70)).toBe('bad');
+    expect(verdictOf('equilibrado', null)).toBe('even');
+    expect(verdictOf('', 50)).toBe('even');
+    expect(verdictOf('', 60)).toBe('good');
+    expect(verdictOf('', 35)).toBe('bad');
+    expect(verdictOf('', null)).toBeNull();
+  });
+
+  it('lê a tabela e a lista "como jogar" do guia do Law', () => {
+    const p = parseMatchups(chapter('op14-law.md'), 'OP14-001')!;
+    expect(p.rows).toHaveLength(14);
+    expect(p.rows[0]).toEqual({ name: 'Luffy', id: 'ST10-002', mirror: false, pct: 78, games: 205, verdict: 'good' });
+    expect(p.rows.find((r) => r.mirror)).toMatchObject({ id: 'OP14-001', pct: 50, games: 96, verdict: 'even' });
+    expect(p.rows.find((r) => r.id === 'OP17-039')).toMatchObject({ pct: 38, games: 383, verdict: 'bad' });
+    expect(p.rows.find((r) => r.id === 'EB05-010')).toMatchObject({ verdict: 'badSoft' });
+    expect(p.howTo.map((h) => [h.name, h.rows.map((r) => r.id), h.verdict])).toEqual([
+      ['Xebec', ['OP17-039'], 'bad'],
+      ['Spandam', ['OP18-079'], 'bad'],
+      ['Espelho', ['OP14-001'], 'even'],
+      ['Buggy', ['OP09-042'], 'good'],
+      ['Gunko', ['OP18-060'], 'even'],
+      ['Enel', ['OP15-058'], 'bad'],
+    ]);
+    expect(p.howTo[0].text).toMatch(/^ele defende de graça/);
+    // O resto do capítulo segue como markdown, na ordem: a abertura, a tabela, o torneio, "como jogar", a lista.
+    expect(p.blocks.map((b) => b.kind)).toEqual(['paragraph', 'matchups', 'paragraph', 'paragraph', 'howTo']);
+  });
+
+  it('acha o Líder pelo nome curto, junta dois Líderes num item e marca a leitura do rascunho', () => {
+    const xebec = parseMatchups(chapter('op17-xebec.md'), 'OP17-039')!;
+    expect(xebec.rows.find((r) => r.mirror)).toMatchObject({ games: 1434 });
+    const law = xebec.howTo.find((h) => h.name === 'Law vermelho')!;
+    expect(law).toMatchObject({ verdict: 'good', reading: false });
+    expect(law.rows.map((r) => r.id)).toEqual(['OP14-001']);
+    expect(xebec.howTo.find((h) => h.name === 'Teach')!.rows.map((r) => r.id)).toEqual(['OP09-081']);
+    expect(xebec.howTo.find((h) => h.name === 'Gunko')).toMatchObject({ reading: true, verdict: 'bad' });
+    expect(xebec.howTo.find((h) => h.name === 'Gunko')!.text).toMatch(/^0-3 no torneio/);
+    const gunko = parseMatchups(chapter('drafts/op18-gunko.md'), 'OP18-060')!;
+    expect(gunko.howTo[0].rows.map((r) => r.id)).toEqual(['ST10-002', 'OP13-001']);
+  });
+
+  it('sem a tabela de confrontos, o capítulo fica como está', () => {
+    expect(parseMatchups('Só texto.\n\n- **Buggy**: corrida', null)).toBeNull();
   });
 });

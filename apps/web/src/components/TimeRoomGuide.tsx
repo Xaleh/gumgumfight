@@ -8,6 +8,7 @@ import { type MessageKey, useT } from '../i18n';
 import { StaticCardZoom } from './CardInfo';
 import { StaticCard } from './CardView';
 import { CostCurve } from './DeckTile';
+import { GuideMatchups, parseMatchups, VERDICT_KEY, verdictOf } from './GuideMatchups';
 import { Icon, type IconName } from './Icons';
 import { LeaderArt } from './LeaderArt';
 import { Markdown, splitGuide } from './Markdown';
@@ -108,6 +109,15 @@ export function TimeRoomGuide({ deckId, onBack, onTrain }: { deckId: string; onB
 
   const numbers = useMemo(() => (data ? guideNumbers(data.list, data.byId) : null), [data]);
   const parts = useMemo(() => (data?.guide ? splitGuide(data.guide) : null), [data]);
+  // O capítulo de matchups com a tabela de confrontos vira cartões; com ele, o bloco das notas do perfil sai (repetiria).
+  const matchupChapters = useMemo(() => {
+    const out = new Map<number, NonNullable<ReturnType<typeof parseMatchups>>>();
+    parts?.sections.forEach((s, i) => {
+      const parsed = sectionIcon(s.title) === 'chart' ? parseMatchups(s.body, data?.leader?.id ?? data?.info.leader ?? null) : null;
+      if (parsed) out.set(i, parsed);
+    });
+    return out;
+  }, [parts, data]);
   const groups = useMemo(() => {
     if (!data) return [];
     const entries = data.list.flatMap((e) => {
@@ -137,7 +147,7 @@ export function TimeRoomGuide({ deckId, onBack, onTrain }: { deckId: string; onB
     );
   }
   const { info, profile, leader } = data;
-  const matchups = Object.entries(profile?.matchups ?? {}).filter(([, m]) => m.note);
+  const matchups = matchupChapters.size ? [] : Object.entries(profile?.matchups ?? {}).filter(([, m]) => m.note);
   const counterTotal = Math.max(1, numbers.total);
   const cardName = (id: string) => data.byId.get(id)?.name ?? id;
   return (
@@ -258,11 +268,14 @@ export function TimeRoomGuide({ deckId, onBack, onTrain }: { deckId: string; onB
           <div className="tr-matchups">
             {matchups.map(([id, m]) => {
               const opp = data.leaders[id];
+              // A nota do perfil começa pela leitura ("Xebec, desfavorável (38%): ...").
+              const verdict = verdictOf((m.note ?? '').split(':')[0], null);
               return (
-                <div key={id} className="tr-matchup">
+                <div key={id} className={`tr-matchup v-${verdict ?? 'none'}`}>
                   <LeaderArt name={opp?.name ?? id} image={opp?.imageUrl} colors={opp?.colors} size="small" />
                   <div>
                     <b>{opp?.name ?? id}</b> {opp && <span className="muted small">{id}</span>}
+                    {verdict && <span className="tr-mu-chip">{t(VERDICT_KEY[verdict])}</span>}
                     <p>{m.note}</p>
                   </div>
                 </div>
@@ -297,7 +310,7 @@ export function TimeRoomGuide({ deckId, onBack, onTrain }: { deckId: string; onB
                 </span>
                 {s.title}
               </h4>
-              <Markdown text={s.body} shift={3} />
+              {matchupChapters.has(i) ? <GuideMatchups parsed={matchupChapters.get(i)!} leaders={data.leaders} /> : <Markdown text={s.body} shift={3} />}
             </section>
           ))}
         </section>
