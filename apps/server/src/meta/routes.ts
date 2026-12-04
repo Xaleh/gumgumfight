@@ -15,10 +15,10 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isDev, type User } from '../auth/store';
 import type { MetaPackOptions } from '../config';
-import type { DB } from '../db';
+import { type DB, getCards } from '../db';
 import { fail } from '../errors';
 import { type HandledReport, routineReports } from './botReports';
-import type { GuideDrafts, ReviewPatch } from './reviews';
+import type { GuideDrafts, GuideReview, ReviewPatch } from './reviews';
 import { localParts, type MetaPackRunner } from './schedule';
 import { getMetaPack, listMetaPacks } from './store';
 
@@ -30,6 +30,8 @@ interface Deps {
   drafts: GuideDrafts;
   /** Os relatórios que a rotina já tratou (`data/rotina-do-meta/relatorios-tratados.json`). */
   handledReports: () => Map<number, HandledReport>;
+  /** CARD_IMAGES=off: as imagens das cartas não saem do servidor. */
+  cardImages?: boolean;
   now?: () => number;
 }
 
@@ -38,7 +40,20 @@ export const TOKEN_HEADER = 'x-meta-pack-token';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options, runner, drafts, handledReports, now = Date.now }: Deps) {
+export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options, runner, drafts, handledReports, cardImages = true, now = Date.now }: Deps) {
+  /**
+   * O rascunho com os Líderes que ele cita (o do deck e os da tabela de confrontos): nome, cores e imagem, para a
+   * revisão no guia visual mostrar a arte de cada um.
+   */
+  const withLeaders = (g: GuideReview) => {
+    const ids = [...new Set([g.leader, ...[...g.guide.matchAll(/\b[A-Z]{1,4}\d{2}-\d{3}\b/g)].map((m) => m[0])])];
+    const leaders = Object.fromEntries(
+      getCards(db, ids)
+        .filter((c) => c.category === 'leader')
+        .map((c) => [c.id, { name: c.name, colors: c.colors, ...(cardImages && c.imageUrl ? { imageUrl: c.imageUrl } : {}) }]),
+    );
+    return { ...g, leaders };
+  };
   const hasToken = (req: FastifyRequest): boolean => {
     const header = req.headers[TOKEN_HEADER];
     const sent = typeof header === 'string' ? header.trim() : '';
@@ -88,7 +103,7 @@ export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options
     if (!reader(req, reply)) return reply;
     const status = req.query.status;
     const all = drafts.list();
-    return { guides: status === 'draft' || status === 'reviewed' ? all.filter((g) => g.status === status) : all };
+    return { guides: (status === 'draft' || status === 'reviewed' ? all.filter((g) => g.status === status) : all).map(withLeaders) };
   });
 
   app.put<{ Params: { id: string }; Body: { answers?: unknown; notes?: unknown; reviewed?: unknown } }>('/api/meta-guides/:id', async (req, reply) => {
@@ -109,7 +124,7 @@ export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options
     const saved = drafts.save(req.params.id, patch, me.id);
     if (saved === null) return reply.code(404).send(fail('guideNotFound', 'Rascunho não encontrado.'));
     if (typeof saved === 'string') return reply.code(400).send(fail('invalidReview', `Respostas inválidas: ${saved}`, { reason: saved }));
-    return saved;
+    return withLeaders(saved);
   });
 
   // Parte C da rotina: os relatórios do Time que ainda esperam (nem tratados pela rotina, nem marcados pelo Dev).

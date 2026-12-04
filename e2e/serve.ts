@@ -21,7 +21,7 @@ mkdirSync(TMP_DIR, { recursive: true });
 // própria. Os rascunhos do repositório (data/decks/meta/drafts) entram e saem a cada noite da rotina.
 const draftsDir = join(TMP_DIR, 'drafts');
 mkdirSync(draftsDir, { recursive: true });
-writeFileSync(join(draftsDir, 'op17-xebec.md'), '# Rocks.D.Xebec Azul (OP17): guia do deck\n\n> **Rascunho para revisão.** Texto do teste.\n\n## Plano de jogo\n\nA mão é o recurso do deck.\n');
+writeFileSync(join(draftsDir, 'op17-xebec.md'), '# Rocks.D.Xebec Azul (OP17): guia do deck\n\n> **Rascunho para revisão.** Texto do teste.\n\n## Plano de jogo\n\nA mão é o recurso do deck.\n\n## Mulligan\n\nTroque a mão sem personagem de 4.\n');
 writeFileSync(
   join(draftsDir, 'op17-xebec.json'),
   JSON.stringify({

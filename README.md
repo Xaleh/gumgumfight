@@ -1009,7 +1009,8 @@ dessa rotina já existe: toda semana o servidor monta o **pacote do meta**, com 
 **Revisão dos guias** (só o perfil Dev). Um guia novo chega como **rascunho**, em `data/decks/meta/drafts/`
 (`<id>.md`, o texto, e `<id>.json`, com os pontos a conferir), e o Time não o vê. Na **Oficina** da seção "Sala do
 Tempo", o bloco **Rotina do meta** mostra o último pacote, o botão "Gerar o pacote agora" e os **guias para revisar**: o Dev
-abre o rascunho, responde cada ponto, escreve observações e marca como **revisado**. As respostas ficam no banco e
+clica em **Revisar no guia**, lê o rascunho com a cara do guia publicado e responde cada ponto no capítulo de que ele
+fala (os que não têm capítulo ficam no fim); escreve observações e marca como **revisado** na barra do pé da tela. As respostas ficam no banco e
 saem por `GET /api/meta-guides?status=reviewed` (Dev ou a senha do pacote), para quem vai escrever a lista e o perfil
 do bot. O guia é publicado quando sai de `drafts/` para `data/decks/meta/<id>.md`. O guia do Xebec foi o primeiro
 a fazer esse caminho (rascunho em 02/12/2026, revisado em 03/12 e publicado pela rotina de 04/12).

@@ -94,6 +94,9 @@ Cada rascunho são dois arquivos em `data/decks/meta/drafts/`:
   id do pacote. `questions` são os **pontos a conferir**: de 3 a 8 perguntas, cada uma com um `id` curto em minúsculas
   (`mulligan`, `quem-comeca`, `lista`) e o `text`. Pergunte o que a amostra não respondeu, onde os jogadores do
   torneio e o global divergem, e as escolhas de lista em aberto. Pergunta boa se responde em uma ou duas frases.
+  O Dev responde no guia visual, com cada ponto no capítulo de que fala: comece o `id` pela palavra do capítulo
+  (`lista-`, `plano-`, `quem-comeca`, `mulligan-`, `curva-`, `matchups-`, `counter-`, `ataque-`, `trigger-`,
+  `descarte-`, `lider-`), senão ele vai para "Outros pontos a conferir", no fim.
 
 **O PR.** Título: `Rotina do meta: rascunhos do pacote <id>`. No corpo: a origem do pacote (torneios da semana ou
 meta semanal), uma linha por Líder (rascunho escrito, amostra pequena, sem mudança relevante, rascunho anterior à

@@ -362,6 +362,21 @@ describe('revisão dos guias', () => {
     }
   });
 
+  it('cada rascunho traz os líderes que cita (o dele e os da tabela), para a revisão no guia mostrar a arte', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gg-drafts-'));
+    writeFileSync(join(dir, 'op14-law.json'), JSON.stringify(draft()));
+    writeFileSync(join(dir, 'op14-law.md'), '# Law\n\n## Matchups\n\n| Oponente | % |\n| --- | --- |\n| Uta (ST30-001) | 55% |\n\nO OP14-015 é personagem.');
+    const { db, app } = setup(undefined, dir);
+    const dev = upsertGoogleUser(db, { sub: 'dev', email: 'dev@example.com', emailVerified: true, name: 'dev', picture: null });
+    setUserRole(db, dev.id, 'dev');
+    const asDev = { cookie: `gg_session=${createSession(db, dev.id)}` };
+    const [guide] = (await app.inject({ url: '/api/meta-guides', headers: { 'x-meta-pack-token': TOKEN } })).json().guides;
+    expect(guide.leaders['ST30-001']).toMatchObject({ name: expect.any(String), colors: expect.any(Array) });
+    expect(guide.leaders['OP14-015']).toBeUndefined();
+    // A resposta do PUT também traz os líderes: a tela troca o rascunho pelo salvo sem perder a arte.
+    expect((await app.inject({ method: 'PUT', url: '/api/meta-guides/op14-law', headers: asDev, payload: { notes: 'x' } })).json().leaders).toHaveProperty('ST30-001');
+  });
+
   it('só o Dev responde e marca como revisado; a senha do pacote lê; rascunho novo zera as respostas', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'gg-drafts-'));
     writeFileSync(join(dir, 'op14-law.json'), JSON.stringify(draft()));

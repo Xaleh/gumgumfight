@@ -2661,8 +2661,8 @@ Quem chama, na coluna da direita:
 | GET | `/api/meta-pack` | Pacotes do meta guardados (`packs[]`: id, data, origem, Líderes), `running` (há uma geração em andamento), `enabled` e `schedule` (a agenda) e `token` (há senha configurada) | Dev ou senha do pacote |
 | GET | `/api/meta-pack/:id` | Um pacote inteiro (`MetaPack`); `latest` = o mais novo; 404 `packNotFound` | Dev ou senha do pacote |
 | POST | `/api/meta-pack/run` | Gera agora o pacote do dia (no fuso da agenda), num processo à parte: 202 `{ id }`; 409 `packRunning` com outro em andamento | Dev |
-| GET | `/api/meta-guides?status=draft\|reviewed` | Rascunhos de guia (`guides[]`: id, Líder, rodada, estado, os pontos a conferir, as respostas e observações do Dev e o texto do rascunho) | Dev ou senha do pacote |
-| PUT | `/api/meta-guides/:id` | Grava as respostas (`answers`: por id do ponto; vazia apaga), as observações (`notes`) e/ou a marca de revisado (`reviewed`); 404 `guideNotFound`, 400 `invalidReview` | Dev |
+| GET | `/api/meta-guides?status=draft\|reviewed` | Rascunhos de guia (`guides[]`: id, Líder, rodada, estado, os pontos a conferir, as respostas e observações do Dev, o texto do rascunho e `leaders`: o Líder do deck e os citados no texto, com nome, cores e imagem, para a revisão no guia visual) | Dev ou senha do pacote |
+| PUT | `/api/meta-guides/:id` | Grava as respostas (`answers`: por id do ponto; vazia apaga), as observações (`notes`) e/ou a marca de revisado (`reviewed`); devolve o rascunho como o GET (com `leaders`); 404 `guideNotFound`, 400 `invalidReview` | Dev |
 | GET | `/api/meta-reports` | Parte C da rotina: os relatórios do Bot do Time que a rotina não tratou (`data/rotina-do-meta/relatorios-tratados.json`) e o Dev não marcou como usados, até 10, do mais antigo (`reports[]`: id, partida, deck e Líder do bot, Líder do oponente, nota, marcações, o relatório sem o nome de quem jogou e o traço do lado do bot) | Dev ou senha do pacote |
 | GET | `/api/bot/feedback?status=` · `/summary` · `/:id` | Caixa de correções; resumo por deck do bot; uma correção com a posição | Time |
 | PUT | `/api/bot/feedback/:id` | Estado e resposta (`{ status, note }`) | Dev |

@@ -1,5 +1,5 @@
-// Rotina do meta (roadmap D13, fase 2): na Oficina da seção "Sala do Tempo", o Dev vê o bloco "Rotina do meta", abre o
-// rascunho de um guia, responde os pontos a conferir e marca como revisado. Quem não é Dev não tem a Oficina, e o Time
+// Rotina do meta (roadmap D13, fase 2; D15): na Oficina da seção "Sala do Tempo", o Dev vê o bloco "Rotina do meta", abre o
+// rascunho de um guia no guia visual, responde cada ponto no capítulo dele e marca como revisado. Quem não é Dev não tem a Oficina, e o Time
 // não vê o rascunho: continua com o guia publicado do deck.
 
 import { expect, test } from './support/fixtures';
@@ -22,24 +22,33 @@ test.describe('Rotina do meta', () => {
     await expect(page.getByText(label('teambot.packNone'), { exact: true })).toBeVisible();
 
     // O rascunho do teste (e2e/serve.ts: uma versão nova do guia do Xebec) aparece para revisar, com os seis pontos.
+    // "Revisar no guia" abre o rascunho com a cara do guia: o ponto do mulligan fica no capítulo Mulligan, os outros no fim.
     const draft = page.locator('.meta-draft').filter({ hasText: 'Rocks.D.Xebec' });
     await expect(draft.getByText(label('teambot.draftStatus.draft'), { exact: true })).toBeVisible();
-    await draft.getByRole('button', { name: label('teambot.draftOpen'), exact: true }).click();
-    await expect(draft.locator('.meta-draft-guide')).toContainText('Rocks.D.Xebec Azul (OP17): guia do deck');
-    const answers = draft.getByPlaceholder(label('teambot.draftAnswer'));
+    await draft.getByRole('button', { name: label('timeroom.review.open'), exact: true }).click();
+    const review = page.locator('.tr-review');
+    await expect(review.getByRole('heading', { name: 'Rocks.D.Xebec Azul (OP17)', exact: true })).toBeVisible();
+    const mulligan = review.locator('.tr-chapter').filter({ has: page.getByRole('heading', { name: 'Mulligan' }) });
+    await expect(mulligan.locator('.tr-review-q')).toHaveCount(1);
+    await expect(mulligan.locator('.tr-review-q')).toContainText('Ponto a conferir: mulligan?');
+    const answers = review.getByPlaceholder(label('teambot.draftAnswer'));
     await expect(answers).toHaveCount(6);
-    await answers.nth(0).fill('Ir em segundo, menos contra o Law.');
-    await draft.getByPlaceholder(label('teambot.draftNotesPlaceholder')).fill('Trocar a lista de referência.');
-    await draft.getByRole('button', { name: label('teambot.draftMark'), exact: true }).click();
+    await review.getByRole('textbox', { name: 'Ponto a conferir: quem-comeca?' }).fill('Ir em segundo, menos contra o Law.');
+    await expect(review.locator('.tr-review-bar')).toContainText(label('timeroom.review.progress', { n: 1, total: 6 }));
+    await review.getByPlaceholder(label('teambot.draftNotesPlaceholder')).fill('Trocar a lista de referência.');
+    await review.getByRole('button', { name: label('teambot.draftMark'), exact: true }).click();
+    await expect(review.getByText(label('teambot.draftStatus.reviewed'), { exact: true })).toBeVisible();
+    await review.getByRole('button', { name: label('timeroom.back'), exact: true }).first().click();
     await expect(draft.getByText(label('teambot.draftStatus.reviewed'), { exact: true })).toBeVisible();
 
     // Ficou gravado: ao voltar à tela, o guia continua revisado, com a resposta.
     await openWorkshop(page, isMobile);
     const again = page.locator('.meta-draft').filter({ hasText: 'Rocks.D.Xebec' });
     await expect(again.getByText(label('teambot.draftStatus.reviewed'), { exact: true })).toBeVisible();
-    await again.getByRole('button', { name: label('teambot.draftOpen'), exact: true }).click();
-    await expect(again.getByPlaceholder(label('teambot.draftAnswer')).nth(0)).toHaveValue('Ir em segundo, menos contra o Law.');
-    // E o Dev pode voltar atrás.
+    await again.getByRole('button', { name: label('timeroom.review.open'), exact: true }).click();
+    await expect(page.locator('.tr-review').getByRole('textbox', { name: 'Ponto a conferir: quem-comeca?' })).toHaveValue('Ir em segundo, menos contra o Law.');
+    await page.locator('.tr-review').getByRole('button', { name: label('timeroom.back'), exact: true }).first().click();
+    // E o Dev pode voltar atrás, direto no cartão.
     await again.getByRole('button', { name: label('teambot.draftUnmark'), exact: true }).click();
     await expect(again.getByText(label('teambot.draftStatus.draft'), { exact: true })).toBeVisible();
 
