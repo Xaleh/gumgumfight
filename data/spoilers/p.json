@@ -2,5 +2,47 @@
   "set": "P",
   "title": "Promocionais anunciadas (ainda sem versão em inglês à venda)",
   "feed": true,
-  "cards": []
+  "cards": [
+    {
+      "id": "P-108",
+      "name": "Monkey.D.Luffy",
+      "category": "character",
+      "colors": ["green"],
+      "cost": 3,
+      "power": 2000,
+      "counter": 1000,
+      "attributes": ["Strike"],
+      "types": ["Supernovas", "Straw Hat Crew"],
+      "text": "[Blocker] (After your opponent declares an attack, you may rest this card to make it the new target of the attack.)\n[On K.O.] Set up to 2 of your DON!! cards as active.",
+      "rarity": "P",
+      "spoiler": { "source": "oplaytcg.com", "url": "https://oplaytcg.com/en/cards/P-108" }
+    },
+    {
+      "id": "P-158",
+      "name": "Minotaur",
+      "category": "character",
+      "colors": ["purple"],
+      "cost": 5,
+      "power": 6000,
+      "counter": 2000,
+      "attributes": ["Strike"],
+      "types": ["Impel Down", "Jailer Beast"],
+      "text": "",
+      "rarity": "P",
+      "spoiler": { "source": "oplaytcg.com", "url": "https://oplaytcg.com/en/cards/P-158" }
+    },
+    {
+      "id": "P-163",
+      "name": "Dracule Mihawk",
+      "category": "leader",
+      "colors": ["green"],
+      "life": 5,
+      "power": 5000,
+      "attributes": ["Slash"],
+      "types": ["The Seven Warlords of the Sea"],
+      "text": "[Activate: Main] [Once Per Turn] You may rest 1 of your cards: If there is a Character with a cost of 5 or more, give up to 3 rested DON!! cards to this Leader.",
+      "rarity": "P",
+      "spoiler": { "source": "oplaytcg.com", "url": "https://oplaytcg.com/en/cards/P-163" }
+    }
+  ]
 }

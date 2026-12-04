@@ -2,7 +2,7 @@
 // plausíveis para testar a interface e o motor.
 
 import { legalActions } from '../actions';
-import { cardDef, counterValue, getPower, isMultiplayer, locate, opponent, opponentsOf, targetCandidates } from '../engine';
+import { cardDef, conditionHolds, counterValue, getPower, isMultiplayer, locate, opponent, opponentsOf, targetCandidates } from '../engine';
 import type { Action, EffectStep, GameState, PlayerId } from '../types';
 import { SIMPLE_STYLES, type SimpleStyle } from './personality';
 
@@ -68,6 +68,29 @@ function ownRemoval(state: GameState, player: PlayerId): boolean {
   return step?.do === 'replaceRemoval' && step.action !== 'ko' && step.byPlayer === player;
 }
 
+/**
+ * A pergunta é o custo de um "change the target of the attack to this Character" que não vale pagar? Não vale
+ * quando a troca não acontece (a condição falha, a carta já é o alvo ou saiu do campo), quando o alvo atual não
+ * corre perigo (o mesmo critério do [Blocker]) ou quando a carta só morreria no lugar dele. Com o Líder sem
+ * Vida, levar o golpe salva a partida mesmo perdendo a carta.
+ */
+function wastedSelfRedirect(state: GameState, player: PlayerId, style: SimpleStyle): boolean {
+  const frame = state.stack[state.stack.length - 1];
+  const b = state.battle;
+  if (frame?.kind !== 'effect' || !b) return false;
+  const step = frame.steps.slice(frame.i + 1).find((s) => s.do === 'redirectAttack' && s.toSelf);
+  if (!step) return false;
+  if (b.target === frame.source || locate(state, frame.source)?.zone !== 'character' || !conditionHolds(state, player, frame.source, step.if)) return true;
+  const me = state.players[player];
+  // Ataque à carta de outro jogador (mesa com mais de dois): o bot não se mete.
+  if (locate(state, b.target)?.player !== player) return true;
+  const ap = getPower(state, b.attacker);
+  const targetIsLeader = b.target === me.leader.uid;
+  if (targetIsLeader && !me.life.length) return false;
+  const dangerous = targetIsLeader ? me.life.length <= style.blockLife && ap >= getPower(state, b.target) : ap >= getPower(state, b.target) && value(state, b.target) >= style.blockCharValue;
+  return !dangerous || ap >= getPower(state, frame.source);
+}
+
 function choosePending(state: GameState, player: PlayerId, actions: Action[], style: SimpleStyle): Action {
   const pending = state.pending!;
   const me = state.players[player];
@@ -89,7 +112,7 @@ function choosePending(state: GameState, player: PlayerId, actions: Action[], st
     // enquanto o deck tiver folga (o deck vazio perde a partida).
     case 'confirm':
       if (pending.drawUpTo) return { type: 'answer', player, yes: me.deck.length > 5 };
-      return { type: 'answer', player, yes: !pending.cannot && !ownRemoval(state, player) };
+      return { type: 'answer', player, yes: !pending.cannot && !ownRemoval(state, player) && !wastedSelfRedirect(state, player, style) };
 
     // Carta da Vida: ativa o [Trigger] quando há um; senão só coloca na mão.
     case 'lifeCard':

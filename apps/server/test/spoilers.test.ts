@@ -1,3 +1,4 @@
+import { automationStatus, translateCardPt } from '@gumgum/engine';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { HttpError } from '../src/card-import';
 import { type DB, openDb, pendingSpoilers, upsertCards } from '../src/db';
-import { seedSpoilers, type SpoilerFile } from '../src/seed';
+import { ROOT } from '../src/paths';
+import { readSpoilerFiles, seedSpoilers, type SpoilerFile } from '../src/seed';
 import { mapOptcgLeaksCard, mapOptcgLeaksSet, normalizeLeaksText, optcgLeaksDataUrl } from '../src/spoiler-feed';
 import { FEED_SOURCE, refreshSpoilerFeeds, setCodes, syncSpoilers } from '../src/spoiler-sync';
 
@@ -460,5 +462,44 @@ describe('spoilers novos (/api/spoilers/recent)', () => {
     const db = openDb(file);
     expect(db.prepare('SELECT COUNT(*) AS n FROM cards WHERE added_at IS NOT NULL').get()).toEqual({ n: 0 });
     expect(pendingSpoilers(db).length).toBe(3);
+  });
+});
+
+describe('cartas escritas à mão em data/spoilers', () => {
+  const files = readSpoilerFiles(join(ROOT, 'data/spoilers'));
+  const written = files.flatMap((f) => f.cards);
+
+  it('todas têm o essencial, o número da coleção do arquivo e entram no banco como spoiler', () => {
+    expect(files.flatMap((f) => f.invalid)).toEqual([]);
+    for (const f of files) for (const c of f.cards) expect(`${f.name}: ${c.set}`).toBe(`${f.name}: ${f.file.set}`);
+    expect(new Set(written.map((c) => c.id)).size).toBe(written.length);
+    const db = openDb(':memory:');
+    expect(seedSpoilers(db, join(ROOT, 'data/spoilers'))).toMatchObject({ written: written.length, official: 0, invalid: [] });
+    expect(pendingSpoilers(db)).toEqual(written.map((c) => c.id).sort());
+  });
+
+  it('nenhuma fica com efeito manual nem com a tradução pela metade', () => {
+    for (const c of written) {
+      expect(`${c.id}: ${automationStatus(c)}`).toMatch(/: (auto|vanilla|scripted)$/);
+      expect(`${c.id}: ${translateCardPt(c).complete}`).toBe(`${c.id}: true`);
+    }
+  });
+
+  it('Líder tem Vida, Personagem tem custo e poder, Evento e Stage têm custo, e toda carta tem cor', () => {
+    for (const c of written) {
+      const missing = (c.category === 'leader' ? ['life', 'power'] : c.category === 'character' ? ['cost', 'power'] : ['cost']).filter(
+        (f) => typeof c[f as 'life' | 'power' | 'cost'] !== 'number',
+      );
+      expect(`${c.id}: ${[...missing, ...(c.colors.length ? [] : ['colors'])].join(', ')}`).toBe(`${c.id}: `);
+    }
+    // O Cardkaizoku traz o Líder P-163 sem a Vida.
+    expect(written.find((c) => c.id === 'P-163')).toMatchObject({ category: 'leader', life: 5, power: 5000 });
+  });
+
+  it('as promocionais que as fontes automáticas não trazem: P-108 (texto vazio no Cardkaizoku) e P-158 (só no Japão)', () => {
+    const p108 = written.find((c) => c.id === 'P-108')!;
+    expect(p108).toMatchObject({ name: 'Monkey.D.Luffy', category: 'character', colors: ['green'], cost: 3, power: 2000, counter: 1000, types: ['Supernovas', 'Straw Hat Crew'] });
+    expect(translateCardPt(p108).text).toContain('[Ao ser Nocauteado] Deixe até 2 dos seus DON!! ativos.');
+    expect(written.find((c) => c.id === 'P-158')).toMatchObject({ name: 'Minotaur', colors: ['purple'], cost: 5, power: 6000, counter: 2000, types: ['Impel Down', 'Jailer Beast'], text: '' });
   });
 });

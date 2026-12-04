@@ -1074,6 +1074,7 @@ const CLAUSES: ClauseRule[] = [
     },
   ],
   [/^Change the attack target to the selected Character$/i, () => [{ do: 'redirectAttack', spec: { side: 'own', kinds: ['character'], upTo: 1 }, toChosen: true }]],
+  [/^Change the target of the attack to this Character$/i, () => [{ do: 'redirectAttack', spec: { side: 'own', kinds: ['character'], upTo: 1 }, toSelf: true }]],
   [
     /^Change the target of the attack to (your .+)$/i,
     (m) => {

@@ -1164,6 +1164,7 @@ function step(s: EffectStep, ctx: Ctx): string {
     }
     case 'redirectAttack':
       if (s.toChosen) return 'Mude o alvo do ataque para o Personagem escolhido.';
+      if (s.toSelf) return `Mude o alvo do ataque para ${ctx.self}.`;
       return s.noLeader
         ? `Mude o alvo do ataque para ${target({ ...s.spec, upTo: 1 }, ctx)}.`
         : `Mude o alvo do ataque para o seu Líder ou para ${target({ ...s.spec, upTo: 1 }, ctx)}.`;

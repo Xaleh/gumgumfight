@@ -2066,6 +2066,10 @@ promos) nunca é a próxima coleção; os Starter Decks em spoiler valem junto c
   para corrigir um erro do site ou incluir uma carta de outra fonte. `source`/`url` do arquivo valem para essas cartas;
   cada uma pode ter o seu `"spoiler": { "source": "...", "url": "..." }`. Cartas sem número, nome ou categoria são ignoradas
   e aparecem no log. Uma carta apagada do arquivo sai do banco.
+  Hoje o `p.json` tem três: P-108 (à venda em inglês, mas o Cardkaizoku a traz sem o texto e nenhuma fonte oficial a tem),
+  P-158 (Promotion Pack Vol.10 do Japão, ainda em nenhuma das fontes) e o Líder P-163 (o Cardkaizoku o traz sem a Vida).
+  Quando a fonte passar a trazer a carta completa, apague-a do arquivo. Um teste (`apps/server/test/spoilers.test.ts`)
+  confere que toda carta escrita à mão tem os campos essenciais, é lida inteira pelo motor e tem a tradução completa.
 - **Troca automática:** ao iniciar e a cada `SPOILER_SYNC` horas, o servidor primeiro baixa os spoilers e depois procura as
   coleções na API (`/allSets/`, `/allDecks/` e, se a coleção ainda não estiver listada, `/sets/card/<id>/`; promocionais em
   `/allPromos/`). Quando a coleção sai, ela é importada inteira, passando pela cadeia de `CARD_SOURCES`: os dados e a
