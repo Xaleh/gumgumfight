@@ -18,7 +18,7 @@ Três atores, cada um com a sua parte:
 | Quem | Quando | O que faz |
 |---|---|---|
 | **Servidor** | Toda semana (padrão: segunda, 01h de Brasília) | Monta o **pacote do meta**: escolhe os Líderes, refaz os replays e entrega, por Líder, o dossiê das decisões, a lista média, os confrontos e a composição de Counter. Fica no banco. |
-| **Sessão agendada do Claude Code** | Toda noite, 02h de Brasília | Baixa o pacote novo e escreve os **rascunhos dos guias** num PR. Nas outras noites, olha os guias que o dono revisou e faz a lista, o perfil e a medição, em outro PR. Usa a assinatura do Claude: não há conta de API. |
+| **Sessões agendadas do Claude Code** | Toda noite, 02h de Brasília | Uma baixa o pacote novo e escreve os **rascunhos dos guias** num PR. Outra olha os guias que o dono revisou e faz a lista, o perfil e a medição, em outro PR. Quem as cria é o [despachante](rotina-do-meta-despachante.md), só quando há o que fazer. Usam a assinatura do Claude: não há conta de API. |
 | **Dono do projeto (Dev)** | Quando quiser | Aprova os PRs e **revisa cada guia no app**: responde os pontos a conferir e marca como revisado. |
 
 O ciclo de um guia:
@@ -150,16 +150,18 @@ rascunho, os pontos, as respostas e as observações.
 O guia do Xebec, que esperava a revisão, é o primeiro rascunho: foi de `op17-xebec.md` para `drafts/`, com os seis
 pontos a conferir que estavam no fim do texto.
 
-## 5. Fase 3: a sessão agendada (ligada; falta conferir a primeira execução)
+## 5. Fase 3: a sessão agendada (ligada; primeira rodada em 04/12/2026)
 
 O que já está no repositório:
 
 - [`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md): o **procedimento** que a sessão lê ao começar (ela começa
   do zero toda noite). Parte A: o pacote novo vira rascunhos de guia (com os pontos a conferir) num PR. Parte B: os
-  guias revisados viram guia final, lista e perfil do bot, com a medição, em outro PR. Sem nada a fazer, a sessão
-  encerra sem abrir PR.
-- [`rotina-do-meta-registro.md`](rotina-do-meta-registro.md): o **registro** do que a sessão já fez. É por ele (e
-  pelos PRs abertos) que a sessão da noite seguinte sabe quais pacotes já foram tratados.
+  guias revisados viram guia final, lista e perfil do bot, com a medição, em outro PR. Cada parte roda na sua
+  sessão. Sem nada a fazer, nenhuma sessão é criada.
+- [`rotina-do-meta-despachante.md`](rotina-do-meta-despachante.md): o **despachante**, que decide a cada noite quais
+  sessões criar, e a cópia do pedido que a tarefa agendada manda para ele.
+- [`rotina-do-meta-registro.md`](rotina-do-meta-registro.md): o **registro** dos pacotes que já viraram rascunho. É
+  por ele (e pelos PRs abertos) que a rotina da noite seguinte sabe quais pacotes já foram tratados.
 - A **medição no auto-jogo** (`apps/server/src/meta/bench.ts`): o script do piloto virou comando.
 
   ```bash
@@ -175,11 +177,31 @@ Ligada em 03/12/2026:
 
 - A senha do pacote está no servidor (`META_PACK_TOKEN` no `deploy.env`) e no ambiente da sessão (o proxy a coloca
   no header `X-Meta-Pack-Token` dos pedidos ao site). As duas têm que ser iguais; ao trocar uma, troque a outra.
-- A **tarefa agendada** "Rotina do meta (GumGum Fight)": todo dia, 02h de Brasília, uma sessão nova com este
-  repositório e o pedido de seguir `docs/rotina-do-meta-sessao.md`. Ela roda sem conectores (usa só o `gh` e o
-  site). Para pausar ou mudar o horário: a lista de tarefas agendadas do Claude Code.
+- A **tarefa agendada** "Rotina do meta (GumGum Fight)": todo dia, 02h de Brasília, uma sessão nova com o pedido de
+  seguir `docs/rotina-do-meta-sessao.md`.
 
-O que falta: conferir a primeira execução de ponta a ponta (com um pacote de verdade) e medir quanto ela consome.
+Trocada em 04/12/2026. Na primeira noite a sessão terminou em 45 segundos, sem PR: uma sessão criada direto pela
+tarefa agendada nasce **sem repositório** (o envio da branch e o `gh` são recusados) e sem as ferramentas para
+pedir um. Pedir no texto da tarefa que ela anexasse o repositório não resolveu. O desenho que ficou:
+
+- A tarefa agendada **"Rotina do meta (GumGum Fight): despachante"** (todo dia, 02h de Brasília) acorda uma sessão
+  fixa, a **"Rotina do meta: despachante"**, que tem o repositório. Ela não faz o trabalho: confere o pacote mais
+  novo, os guias revisados, os PRs abertos e o registro, e cria uma sessão nova para cada parte que tem o que
+  fazer ("Rotina do meta: rascunhos `<data>`" e "Rotina do meta: publica `<data>`"), cada uma com o repositório e a
+  sua branch. Sessão criada por outra sessão recebe o repositório. O detalhe, os cuidados (a sessão do despachante
+  não pode ser arquivada) e a cópia do pedido estão em
+  [`rotina-do-meta-despachante.md`](rotina-do-meta-despachante.md).
+- A tarefa antiga ficou desligada, com "[desligada: trocada pelo despachante]" no nome. Não foi apagada porque
+  apagar uma tarefa agendada apaga as sessões que ela criou.
+- As sessões rodam sem conectores (usam só o `gh` e o site). Para pausar ou mudar o horário: a lista de tarefas
+  agendadas do Claude Code.
+- As duas partes rodam ao mesmo tempo, em PRs separados. Por isso só a parte A escreve no registro: duas sessões
+  acrescentando linha no mesmo arquivo dariam conflito entre os PRs.
+
+A primeira rodada do desenho novo foi disparada à mão em 04/12/2026 (manhã), com o pacote `2026-12-04` e o guia
+revisado do Xebec: o despachante criou as duas sessões em menos de um minuto, sem pedir confirmação.
+
+O que falta: conferir a primeira noite sem ninguém disparar (05/12/2026) e medir quanto a rotina consome.
 
 O merge continua com o dono do projeto: a sessão só abre o PR.
 
@@ -207,4 +229,7 @@ O menu "Bot do Time" vira **"Sala do Tempo"**, a casa do treino do Time:
 - Amostra de um torneio é pequena. O guia tem que dizer isso, como os do piloto dizem.
 - O extrator ainda não grava as cartas da mão no mulligan (só a faixa de custo), o efeito que originou cada escolha
   de alvo, nem a carta que saiu da Vida ([roadmap](roadmap.md), D6).
-- Quanto a sessão agendada consome da assinatura por noite só se sabe medindo nas primeiras execuções.
+- Quanto a rotina consome da assinatura por noite só se sabe medindo nas primeiras execuções. Numa noite com
+  trabalho são três sessões (o despachante e uma por parte); numa noite sem nada, só o despachante acorda.
+- A rotina depende de uma sessão fixa (o despachante). Se ela for arquivada ou perdida, a tarefa agendada dispara
+  no vazio: [como refazer](rotina-do-meta-despachante.md).
