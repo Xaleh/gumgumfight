@@ -1759,7 +1759,9 @@ tem, e `lastAction`.
   está), `auto_hold_round` (rodada completa cuja próxima o início automático deixou à espera e cujo aviso já saiu), `max_warnings` (warnings por
   jogador até o organizador ter de decidir a eliminação; null = sem regra), `checkin_notice` (`starts_at` cujo aviso de check-in já saiu por
   notificação), `late_entry` (inscrição atrasada liberada: `*` = qualquer um, ou o id da conta; null = fechada),
-  `organizer_id`, `private` (torneio privado) e `invite_code` (o código do link de convite; ver "Torneio privado").
+  `organizer_id`, `private` (torneio privado), `invite_code` (o código do link de convite; ver "Torneio privado") e
+  `bracket` (a chave da primeira rodada montada pelo organizador no torneio privado em eliminação simples: JSON com
+  as vagas em ordem, duas por mesa, null = bye; null na coluna = a chave sai do sorteio).
 - **`tournament_players`**: `deck` é o `DeckList` **congelado** na inscrição (validado com `playableDeck` no formato),
   `seed` = ordem sorteada no início, `dropped`, `checked_in_at`, `warnings_reviewed_at` (o organizador decidiu manter o
   jogador depois do limite de warnings).
@@ -1807,6 +1809,21 @@ Qualquer um que cria torneios (Organizador, Admin ou apoiador pela cota) pode ma
   não fica privado (`tourPrivateInLeague`) e o torneio da semana é sempre público.
 - Editar um torneio público com inscritos para privado põe os inscritos em `tournament_invites`. Voltar a público
   guarda o código e a lista para a próxima vez.
+- **Chave montada pelo organizador** (só privado + eliminação simples, com as inscrições abertas:
+  `allowsManualBracket`, em `tournaments/store.ts`): no lugar do sorteio, o organizador grava a primeira rodada com
+  `PUT /api/tournaments/:id/bracket { slots }`. `slots` são as vagas em ordem, duas por mesa (`slots[0]` x `slots[1]`
+  é a mesa 1…), com o id do inscrito ou null (bye); como `singleNextRound` cruza os vencedores de mesas vizinhas, a
+  ordem das mesas desenha a chave inteira. A chave tem de valer para os inscritos de agora (`bracketFits`, em
+  `tournaments/pairing.ts`: tamanho 2^⌈log₂ n⌉, todos uma vez cada, nenhuma mesa vazia); senão, `409
+  bracketOutOfDate` e o editor recomeça da chave ajustada. `DELETE …/bracket` volta ao sorteio; editar o torneio
+  para público ou suíço também apaga a chave. Quem entra ou sai depois não invalida a chave: `fitBracket` a ajusta
+  **sem sorteio** (quem saiu deixa a vaga; quem chegou entra no fim; com mesas demais, as últimas mesas de um jogador
+  só se juntam; com mesas de menos, as últimas mesas cheias se desfazem), sempre com o mesmo resultado, de modo que o
+  que o organizador vê no painel (`bracket: { manual, slots, changed }` no `GET` do torneio, só para quem gerencia) é
+  o que `beginTournament` usa no início, à mão ou automático (`manualFirstRound`; a chave que valeu fica gravada e a
+  ordem dos jogadores, `seed`, é a das mesas). `manualBracket` no `GET` diz a todos, depois do início, que a chave
+  não foi sorteada. Na tela: `components/TournamentBracket.tsx` (o painel e o editor de dois toques) e
+  `tourBracket.ts` (as trocas).
 
 ### Judge, chamados e warnings
 
@@ -2084,7 +2101,8 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
   pontos → OMW (média da taxa de vitória dos oponentes, mínimo 1/3 cada) → OOMW → seed sorteado. Pareamento pela
   classificação com backtracking (orçamento 50.000) para não repetir confrontos; se impossível, aceita repetição.
 - **Eliminação simples / top cut**: chave de tamanho 2^⌈log₂ n⌉, ordem `1, n, n/2+1, n/2, …` (1º e 2º só na final);
-  vagas vazias = bye para os cabeças. Top cut re-semeia pela classificação do suíço (desistentes fora).
+  vagas vazias = bye para os cabeças. Top cut re-semeia pela classificação do suíço (desistentes fora). No torneio
+  privado em eliminação simples a primeira rodada pode vir da chave montada pelo organizador (ver "Torneio privado").
 - **Série**: `winsNeeded = ⌊bestOf/2⌋ + 1`. `elimBestOf(tamanhoDaFase)` escolhe 5, 3 ou 1.
 
 ### Integração com as salas online
@@ -2758,6 +2776,7 @@ Quem chama, na coluna da direita:
 | POST | `/api/tournaments` | Cria (`{ name, format, structure, rounds, swissBestOf, topCut, bo3From, bo5From, maxPlayers, startsAt, checkIn, private, … }`; `prize` e `sponsorId` só valem vindos do admin) | Organizador ou Admin |
 | POST | `/api/tournaments/:id/invite/accept` | Torneio privado: aceita o convite (`{ code }`, o do link); devolve o torneio | Sessão |
 | POST · DELETE | `/api/tournaments/:id/invite/regenerate` · `/invites/:userId` | Torneio privado: gera um link de convite novo; tira uma pessoa (o acesso e, antes do início, a inscrição) | Organizador |
+| PUT · DELETE | `/api/tournaments/:id/bracket` | Torneio privado em eliminação simples, antes do início: grava a chave da primeira rodada montada pelo organizador (`{ slots }`: as vagas em ordem, duas por mesa; null = bye) / volta ao sorteio | Organizador |
 | PUT · DELETE | `/api/tournaments/:id` | Edita (só com inscrições abertas) / apaga | Organizador |
 | POST · DELETE | `/api/tournaments/:id/register` · POST `/checkin` | Inscreve ou troca o deck (`{ deckId }`); cancela ou desiste; check-in | Sessão |
 | PUT | `/api/tournaments/:id/matches/:m/ready` · POST `/play` | "Estou pronto"; abre ou entra na sala do jogo atual | Sessão (jogador da mesa) |

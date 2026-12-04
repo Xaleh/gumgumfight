@@ -85,7 +85,9 @@ import {
   tournamentTick,
 } from './clock';
 import {
+  bracketFits,
   elimLabel,
+  fitBracket,
   losersOf,
   singleNextRound,
   singleRounds,
@@ -99,6 +101,8 @@ import {
   accountsByName,
   actsAsJudge,
   addIntervention,
+  allowsManualBracket,
+  setBracket,
   addJudge,
   addPrize,
   addWarning,
@@ -1176,6 +1180,17 @@ export function registerTournamentRoutes(
     };
   };
 
+  /**
+   * A chave da primeira rodada como vai valer com os inscritos de agora: a montada pelo organizador, ajustada
+   * a quem entrou ou saiu depois (`changed`: o ajuste mexeu nela), ou, sem chave montada (`manual: false`, o
+   * início sorteia), só o ponto de partida do editor. `slots`: as vagas em ordem, duas por mesa (null = bye).
+   */
+  const bracketOut = (t: Tournament, players: TournamentPlayer[]) => {
+    const ids = players.map((p) => p.userId);
+    const slots = fitBracket(t.bracket ?? [], ids);
+    return { manual: t.bracket !== null, slots, changed: t.bracket !== null && JSON.stringify(slots) !== JSON.stringify(t.bracket) };
+  };
+
   /** O resto do torneio: igual para todos os que não gerenciam nem são Judge. */
   const commonFields = (d: DetailData, v: DetailViewer) => {
     const { t, players, matches, judges, calls, name, all } = d;
@@ -1261,6 +1276,13 @@ export function registerTournamentRoutes(
               guests: listInvites(db, t.id).map((g) => ({ ...g, registered: players.some((p) => p.userId === g.userId) })),
             }
           : null,
+      /**
+       * A chave da primeira rodada foi (ou, para quem gerencia, vai ser) montada pelo organizador, e não sorteada.
+       * Antes do início só quem gerencia sabe: o organizador ainda pode mudar de ideia.
+       */
+      manualBracket: allowsManualBracket(t) && t.bracket !== null && (manage || t.status !== 'registration'),
+      /** Para quem gerencia o torneio privado em eliminação simples, antes do início: a chave da primeira rodada. */
+      bracket: manage && t.status === 'registration' && allowsManualBracket(t) ? bracketOut(t, players) : null,
       /** Torneio com ingresso: o produto na loja do organizador (null = torneio sem ingresso). */
       ticket: publicTicket(db, t),
       /** Para quem gerencia: a loja e o produto do ingresso, como estão no formulário. */
@@ -2942,6 +2964,56 @@ export function registerTournamentRoutes(
     } else return { code: 409, ...fail('tourFinished', 'O torneio já terminou.') };
     return null;
   };
+
+  // ---------------------------------------------------------------- torneio privado: chave montada pelo organizador
+
+  /** O torneio aceita a chave montada à mão agora (privado, eliminação simples, inscrições abertas)? Senão, o erro. */
+  const bracketBlock = (t: Tournament): ({ code: number } & PlayerError) | null => {
+    if (!allowsManualBracket(t)) {
+      return { code: 409, ...fail('bracketUnavailable', 'A chave montada pelo organizador só existe no torneio privado em eliminação simples.') };
+    }
+    if (t.status !== 'registration') return { code: 409, ...fail('tourStarted', 'O torneio já começou.') };
+    return null;
+  };
+
+  /**
+   * O organizador monta a chave da primeira rodada (`{ slots }`: as vagas em ordem, duas por mesa; null = bye),
+   * no lugar do sorteio: quem enfrenta quem, a ordem das mesas (os vencedores de mesas vizinhas se cruzam) e
+   * quem fica de bye. A chave tem de valer para os inscritos de agora (todos, uma vez cada, e nenhuma mesa
+   * vazia); se alguém entrar ou sair depois, ela é ajustada sem sorteio (ver `fitBracket`).
+   */
+  app.put<{ Params: { id: string }; Body: { slots?: unknown } }>('/api/tournaments/:id/bracket', async (req, reply) => {
+    const found = managed(req, reply);
+    if (!found) return reply;
+    const { t, me } = found;
+    const block = bracketBlock(t);
+    if (block) return reply.code(block.code).send(fail(block.errorCode, block.error));
+    const ids = listPlayers(db, t.id).map((p) => p.userId);
+    if (ids.length < 2) return reply.code(400).send(fail('tourNeedsTwoPlayers', 'São precisos pelo menos 2 inscritos.'));
+    const raw = req.body?.slots;
+    if (!Array.isArray(raw) || !raw.every((x): x is string | null => x === null || typeof x === 'string')) {
+      return reply.code(400).send(fail('invalidBody', 'Corpo inválido.'));
+    }
+    // A lista de inscritos mudou enquanto o organizador montava (alguém entrou ou saiu): ele confere de novo.
+    if (!bracketFits(raw, ids)) {
+      return reply.code(409).send(fail('bracketOutOfDate', 'A chave não confere com os inscritos de agora (alguém entrou ou saiu?). Confira a chave e salve de novo.'));
+    }
+    setBracket(db, t.id, fitBracket(raw, ids));
+    app.log.info(`torneio ${t.id}: chave da primeira rodada montada por ${me.id}`);
+    return detail(getTournament(db, t.id)!, me);
+  });
+
+  /** Desfaz a chave montada: a primeira rodada volta a sair do sorteio. */
+  app.delete<{ Params: { id: string } }>('/api/tournaments/:id/bracket', async (req, reply) => {
+    const found = managed(req, reply);
+    if (!found) return reply;
+    const { t, me } = found;
+    const block = bracketBlock(t);
+    if (block) return reply.code(block.code).send(fail(block.errorCode, block.error));
+    setBracket(db, t.id, null);
+    app.log.info(`torneio ${t.id}: chave da primeira rodada de volta ao sorteio por ${me.id}`);
+    return detail(getTournament(db, t.id)!, me);
+  });
 
   // ---------------------------------------------------------------- torneio privado: convite
 

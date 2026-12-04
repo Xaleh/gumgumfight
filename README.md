@@ -1125,7 +1125,8 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
     fica de fora) vão para uma eliminação simples semeada pela classificação (1º x último do corte, e o 1º e o 2º só
     se cruzam na final).
   - **Eliminação simples:** chave sorteada no início, do tamanho da próxima potência de 2; as vagas que sobram viram
-    byes para os primeiros cabeças de chave.
+    byes para os primeiros cabeças de chave. No [torneio privado](#torneio-privado), o organizador pode montar a
+    chave da primeira rodada à mão no lugar do sorteio.
 - **Melhor de 3 / melhor de 5 na eliminatória:** o organizador escolhe a partir de qual fase (toda a eliminatória,
   rodada de 32, oitavas, quartas, semifinal ou final) as partidas passam a ser melhor de 3 e melhor de 5. Ex.: melhor
   de 3 a partir das quartas e melhor de 5 na final.
@@ -1254,6 +1255,16 @@ Ele substitui o antigo "torneio do time" (Torneio da Tripulação), que só o ad
   abertas, a inscrição é cancelada. Com o torneio em andamento, quem está jogando sai pela lista de inscritos ("Tirar").
 - **Partidas:** as mesas não entram na lista Assistir (quem tem o convite assiste pela página do torneio) e as
   partidas **não contam nas estatísticas**, como as do Livre.
+- **Chave montada pelo organizador:** na **eliminação simples**, o organizador pode ditar a primeira rodada no lugar
+  do sorteio. Com as inscrições abertas e pelo menos 2 inscritos, o painel **Chave da primeira rodada** (em
+  "Organização") tem o botão "Montar a chave": as mesas aparecem na ordem da chave e dois toques trocam duas vagas de
+  lugar, jogador com jogador ou jogador com bye. Assim ele decide quem enfrenta quem, quem fica de bye e a ordem das
+  mesas (os vencedores das mesas 1 e 2 se enfrentam na fase seguinte, os das mesas 3 e 4 também, e assim por diante).
+  "Embaralhar" sorteia os jogadores entre as vagas; "Voltar ao sorteio" desfaz a chave montada. Se alguém se
+  inscrever ou sair depois de a chave ser salva, ela é ajustada sem sorteio (quem chega ocupa um bye ou a última mesa;
+  a vaga de quem saiu vira bye) e o painel avisa para o organizador conferir antes de começar. Antes do início só o
+  organizador vê a chave; depois, a primeira rodada mostra a todos que ela foi montada por ele. Nos torneios
+  públicos e no suíço a chave é sempre sorteada.
 - **Ligas:** são públicas, então um torneio privado não entra em liga, e um torneio que já está numa liga não pode
   ficar privado.
 - **Torneios antigos:** continuam públicos e abrem como antes. Os que eram "Torneio da Tripulação" guardam o selo ⚓.
@@ -2257,7 +2268,9 @@ com o jogador em outra tela, e os spoilers novos alternando com as dicas e abrin
 um **torneio** do começo ao fim (o organizador cria, os jogadores se inscrevem pelo link de convite, a rodada abre, a
 partida é jogada na sala do torneio, o resultado entra sozinho e o torneio termina com a classificação), um **torneio
 privado** (`e2e/tournament-private.spec.ts`: fora da lista e do endereço para quem não foi convidado, a entrada pelo link
-de convite, o link novo que invalida o antigo e a remoção de uma pessoa) e um **torneio
+de convite, o link novo que invalida o antigo e a remoção de uma pessoa), a **chave montada pelo organizador**
+(`e2e/tournament-bracket.spec.ts`: no torneio privado em eliminação simples, ele troca jogadores e o bye de lugar,
+salva, e a primeira rodada sai com as mesas como ele deixou) e um **torneio
 com ingresso** (`e2e/tickets.spec.ts`: a loja cadastrada pelo organizador, o aviso de pedido pago mandado pelo teste
 com a assinatura do Shopify, o ingresso que cai na conta e o segundo ingresso repassado por código). A mesa também
 é testada com o mouse e o teclado (`e2e/table.spec.ts`): arrastar um DON!! até o Líder e de volta, segurar o clique numa

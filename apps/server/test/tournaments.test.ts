@@ -13,9 +13,13 @@ import { seed } from '../src/seed';
 import { renamePlayer } from '../src/stats/store';
 import { AUTO_START_GRACE_MS, CHECK_IN_MS, DEFAULT_TOLERANCE_MIN, type TickResult } from '../src/tournaments/clock';
 import {
+  bracketFits,
   bracketOrder,
+  bracketSize,
   elimBestOf,
   elimLabel,
+  fitBracket,
+  manualFirstRound,
   singleFirstRound,
   singleNextRound,
   standings,
@@ -141,6 +145,68 @@ describe('torneios: pareamentos e classificação', () => {
     const s = standings(ps, r1);
     expect(s[0]).toMatchObject({ userId: 'p1', alive: true });
     expect(s.find((r) => r.userId === 'p4')!.alive).toBe(false);
+  });
+
+  it('chave montada pelo organizador: vale só com todos os inscritos e sem mesa vazia; vira as mesas da primeira rodada', () => {
+    expect([2, 3, 4, 5, 8, 9].map(bracketSize)).toEqual([2, 4, 4, 8, 8, 16]);
+    const ids = ['a', 'b', 'c'];
+    expect(bracketFits(['a', null, 'b', 'c'], ids)).toBe(true);
+    expect(bracketFits([null, 'a', 'c', 'b'], ids)).toBe(true);
+    // Tamanho errado, alguém de fora, alguém faltando, alguém repetido, mesa vazia.
+    for (const bad of [['a', 'b'], ['a', 'b', 'c', null, null, null, null, null], ['a', 'b', 'c', 'x'], ['a', 'b', null, null], ['a', 'a', 'b', 'c'], ['a', 'b', 'c', 'c']]) {
+      expect([bad, bracketFits(bad, ids)]).toEqual([bad, false]);
+    }
+    expect(bracketFits([], [])).toBe(false);
+    // Mesas na ordem da chave; quem está sozinho na mesa passa de bye (em qualquer das duas vagas).
+    expect(manualFirstRound(['a', null, 'b', 'c'])).toEqual([
+      { p1: 'a', p2: null },
+      { p1: 'b', p2: 'c' },
+    ]);
+    expect(manualFirstRound([null, 'c', 'b', 'a'])).toEqual([
+      { p1: 'c', p2: null },
+      { p1: 'b', p2: 'a' },
+    ]);
+    // Os vencedores das mesas vizinhas se cruzam: a ordem das mesas desenha a chave.
+    const r1: TMatch[] = manualFirstRound(['d', 'a', 'c', 'b', 'e', null, 'f', null]).map((p, i) => ({ round: 1, stage: 'elim', table: i + 1, ...p, result: p.p2 ? 'p2' : 'bye' }));
+    const six = ['a', 'b', 'c', 'd', 'e', 'f'].map((userId, i) => ({ userId, seed: i + 1, dropped: false }));
+    expect(singleNextRound(six, r1)).toEqual([
+      { p1: 'a', p2: 'b' },
+      { p1: 'e', p2: 'f' },
+    ]);
+  });
+
+  it('chave montada: ajuste sem sorteio a quem entrou ou saiu depois, mantendo os confrontos que ainda cabem', () => {
+    const fits = (slots: Array<string | null>, ids: string[]) => {
+      expect([slots, bracketFits(slots, ids)]).toEqual([slots, true]);
+      return slots;
+    };
+    // A chave que vale sai igual (o bye sempre na segunda vaga da mesa).
+    expect(fitBracket(['c', 'a', 'b', 'd'], ['a', 'b', 'c', 'd'])).toEqual(['c', 'a', 'b', 'd']);
+    expect(fitBracket([null, 'a', 'c', 'b'], ['a', 'b', 'c'])).toEqual(['a', null, 'c', 'b']);
+    // Sem chave montada: o ponto de partida do editor, na ordem de inscrição, com os byes para os primeiros.
+    expect(fitBracket([], ['a', 'b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd']);
+    expect(fitBracket([], ['a', 'b', 'c', 'd', 'e'])).toEqual(['a', null, 'b', null, 'c', null, 'd', 'e']);
+    expect(fitBracket([], [])).toEqual([]);
+    expect(fitBracket([], ['a'])).toEqual(['a', null]);
+    // Entrou mais um: ocupa a vaga de um bye (o último), sem mexer nos confrontos montados.
+    expect(fitBracket(['a', 'b', 'c', 'd', 'e', null, 'f', null], ['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toEqual(['a', 'b', 'c', 'd', 'e', null, 'f', 'g']);
+    // Saiu um: o oponente fica de bye; saíram os dois de uma mesa: a mesa some e outra se desfaz para a chave fechar.
+    expect(fitBracket(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], ['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', null]);
+    expect(fitBracket(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], ['a', 'b', 'c', 'd', 'e', 'f'])).toEqual(['a', 'b', 'c', 'd', 'e', null, 'f', null]);
+    // A chave cresce (9º inscrito: de 8 para 16 vagas) ou encolhe (de 5 para 4 jogadores: de 8 para 4 vagas).
+    expect(fitBracket(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'])).toEqual(
+      ['a', 'b', 'c', null, 'd', null, 'e', null, 'f', null, 'g', null, 'h', null, 'i', null],
+    );
+    expect(fitBracket(['a', 'b', 'c', null, 'd', null, 'e', null], ['a', 'b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd']);
+    // Qualquer que seja a chave antiga e a lista nova, o resultado vale para a lista nova.
+    const all = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'];
+    for (let from = 1; from <= all.length; from++) {
+      const saved = fitBracket([], all.slice(0, from)).reverse();
+      for (let to = 1; to <= all.length; to++) {
+        fits(fitBracket(saved, all.slice(0, to)), all.slice(0, to));
+        fits(fitBracket(saved, all.slice(all.length - to)), all.slice(all.length - to));
+      }
+    }
   });
 });
 

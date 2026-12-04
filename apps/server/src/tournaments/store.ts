@@ -7,7 +7,7 @@ import { dataVersion } from '../cache';
 import { type DB, transaction } from '../db';
 import { createJudgeReport } from '../reports/store';
 import type { FormatId, PlayFormat } from '../stats/catalog';
-import { type MatchResult, type Pairing, type Stage, type Structure, type TMatch, type TPlayer, winsNeeded } from './pairing';
+import { type BracketSlots, type MatchResult, type Pairing, type Stage, type Structure, type TMatch, type TPlayer, winsNeeded } from './pairing';
 
 export type TournamentStatus = 'registration' | 'running' | 'finished';
 
@@ -92,6 +92,12 @@ export interface Tournament {
   private: boolean;
   /** O código do link de convite do torneio privado (null = nunca foi privado). */
   inviteCode: string | null;
+  /**
+   * Chave da primeira rodada montada pelo organizador (só no torneio privado em eliminação simples: ver
+   * `allowsManualBracket`); null = a chave sai do sorteio. Antes do início é o que o organizador salvou (os
+   * inscritos podem mudar depois: `fitBracket` ajusta); do início em diante, a chave que valeu.
+   */
+  bracket: BracketSlots | null;
   /** Criado pela cota de apoiador. */
   quota: boolean;
   /**
@@ -207,6 +213,7 @@ type TournamentRow = {
   sponsor_id: string | null;
   private: number;
   invite_code: string | null;
+  bracket: string | null;
   quota: number;
   late_entry: string | null;
   chamber: string | null;
@@ -258,6 +265,7 @@ const toTournament = (r: TournamentRow): Tournament => ({
   sponsorId: r.sponsor_id,
   private: Boolean(r.private),
   inviteCode: r.invite_code ?? null,
+  bracket: r.bracket ? (JSON.parse(r.bracket) as BracketSlots) : null,
   quota: Boolean(r.quota),
   lateEntry: r.late_entry ?? null,
   chamber: r.chamber ?? null,
@@ -323,6 +331,21 @@ export function updateTournament(db: DB, id: string, input: TournamentInput) {
   ).run(...inputValues(input), id);
   // Virou privado agora: ganha o código do convite (o que já tinha um, de outra vez, fica com ele).
   if (input.private) db.prepare('UPDATE tournaments SET invite_code = ? WHERE id = ? AND invite_code IS NULL').run(newInviteCode(), id);
+  // Deixou de ser privado ou de ser eliminação simples: a chave montada à mão não vale mais (volta o sorteio).
+  if (!allowsManualBracket({ ...input, chamber: null })) db.prepare('UPDATE tournaments SET bracket = NULL WHERE id = ?').run(id);
+}
+
+/**
+ * O organizador pode montar a chave da primeira rodada à mão? Só no torneio privado em eliminação simples:
+ * no público, a chave é sempre sorteada (a Sala do Tempo, que é suíça, também fica de fora).
+ */
+export const allowsManualBracket = (t: Pick<Tournament, 'private' | 'structure' | 'chamber'>): boolean =>
+  t.private && t.structure === 'single' && t.chamber === null;
+
+/** Grava a chave montada pelo organizador (null = volta ao sorteio). */
+export function setBracket(db: DB, id: string, slots: BracketSlots | null) {
+  dataVersion.bump();
+  db.prepare('UPDATE tournaments SET bracket = ? WHERE id = ?').run(slots ? JSON.stringify(slots) : null, id);
 }
 
 const inputValues = (i: TournamentInput) =>

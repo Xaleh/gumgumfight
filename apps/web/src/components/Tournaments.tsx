@@ -49,6 +49,7 @@ import { Icon } from './Icons';
 import { PlaysSheet } from './JudgePlays';
 import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
+import { BracketPanel } from './TournamentBracket';
 import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
 import { ChoiceCards, clock, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
@@ -621,6 +622,7 @@ function TournamentForm({
               ]}
               onChange={(s) => set('structure', s)}
             />
+            {!swiss && form.private && <Note>{tr('bracket.formHint')}</Note>}
             {swiss && (
               <div className="tf-grid">
                 <Field id="tour-rounds" label={tr('tour.rounds')} hint={tr('tour.roundsAutoHint')}>
@@ -1262,7 +1264,7 @@ function TournamentPage({
                             () => api.tournaments.start(t.id),
                             t.chamber
                               ? tr('chamber.confirmStart', { humans: t.players.length, virtuals: Math.max(0, (t.chamber.size ?? 0) - t.players.length) })
-                              : tr('tour.confirmStart', { n: t.players.length }),
+                              : tr(t.manualBracket ? 'bracket.confirmStart' : 'tour.confirmStart', { n: t.players.length }),
                           ).then(() => {
                             setTab('rounds');
                             setViewRound(null);
@@ -1330,6 +1332,7 @@ function TournamentPage({
                 )}
                 {t.lateWindow && <LateEntry t={t} busy={busy} run={run} />}
                 {t.invite && <InvitePanel t={t} invite={t.invite} busy={busy} run={run} />}
+                {t.bracket && <BracketPanel t={t} bracket={t.bracket} busy={busy} onChanged={setT} />}
                 {t.status !== 'finished' && <Judges t={t} busy={busy} run={run} />}
                 {t.ticket && <TicketAdminPanel t={t} />}
                 {t.status === 'registration' && t.checkIn && (
@@ -1398,6 +1401,7 @@ function TournamentPage({
                     <span className="muted small"> · {bestOfLabel(tr, t.rounds[shownRound - 1].bestOf)}</span>
                   </h3>
                 )}
+                {t.manualBracket && shownRound === 1 && <p className="muted small tour-bracket-note">{tr('bracket.manualNote')}</p>}
                 {t.chamber && (t.rounds[shownRound - 1]?.virtualTables ?? 0) > 0 && (
                   <p className="muted small chamber-sim-line">⏳ {tr('chamber.virtualTables', { n: t.rounds[shownRound - 1]!.virtualTables! })}</p>
                 )}
