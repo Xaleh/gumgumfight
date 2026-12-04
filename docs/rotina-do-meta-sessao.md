@@ -1,8 +1,11 @@
 # Rotina do meta: procedimento da sessão agendada
 
-Este é o roteiro da sessão do Claude Code que roda toda noite (02h de Brasília) para manter os guias, as listas e os
-perfis do Bot do Time em dia. A sessão começa do zero a cada noite: tudo o que ela precisa saber está aqui, no
-[plano da rotina](plano-rotina-do-meta.md) e no [registro](rotina-do-meta-registro.md).
+Este é o roteiro das sessões do Claude Code que rodam toda noite (02h de Brasília) para manter os guias, as listas e
+os perfis do Bot do Time em dia. Cada parte roda numa sessão própria, nova a cada noite, criada pelo
+[despachante](rotina-do-meta-despachante.md): uma faz a parte A (rascunhos) e outra a parte B (publicação), cada uma
+na sua branch (`claude/rotina-meta-rascunhos-<data>` e `claude/rotina-meta-publica-<data>`). A sessão começa do zero:
+tudo o que ela precisa saber está aqui, no [plano da rotina](plano-rotina-do-meta.md) e no
+[registro](rotina-do-meta-registro.md). O pedido que a sessão recebe diz qual é a parte dela: faça só essa.
 
 Ninguém está acordado para responder. Não faça perguntas: decida pelo que este roteiro diz, e o que ele não cobrir,
 deixe anotado no PR.
@@ -10,8 +13,8 @@ deixe anotado no PR.
 ## Regras
 
 1. **O merge é do dono do projeto.** A sessão abre PR e para aí. O merge na `main` publica em produção.
-2. **No máximo dois PRs por noite**: um de rascunhos (parte A) e um de publicação (parte B). Sem nada a fazer, a
-   sessão termina sem abrir PR.
+2. **No máximo dois PRs por noite**: um de rascunhos (parte A) e um de publicação (parte B), um por sessão. Sem
+   nada a fazer, a sessão termina sem abrir PR.
 3. **A lista e o perfil do bot só mudam depois da revisão.** Rascunho de guia nunca mexe em `<id>.json` nem em
    `<id>.profile.json`.
 4. **Sem nome nem conta de jogador** nos guias: só a colocação ("o 3º colocado", "a lista do campeão").
@@ -135,11 +138,12 @@ Para cada guia:
 
 **O PR.** Um só, com todos os guias da noite. Título: `Rotina do meta: publica <ids>`. No corpo, por guia: o que a
 revisão mudou, a lista (o que entrou e saiu em relação à lista anterior, se havia), a medição e o que ficou fora do
-perfil. Acrescente uma linha no [registro](rotina-do-meta-registro.md).
+perfil. **Não mexa no [registro](rotina-do-meta-registro.md)**: ele é da parte A, que roda em outra sessão na mesma
+noite, e os dois PRs entrariam em conflito. A publicação fica anotada no roadmap (passo 6) e no PR.
 
 ## Para terminar
 
-- Com PR aberto: a última mensagem da sessão é o resumo (o que foi feito, os links dos PRs, o que ficou pendente).
+- Com PR aberto: a última mensagem da sessão é o resumo (o que foi feito, o link do PR, o que ficou pendente).
 - Sem nada a fazer: uma linha dizendo isso.
-- Se algo impediu o trabalho (site fora do ar, senha recusada, teste que não passa por motivo fora do que a sessão
-  mexeu): pare, não force, e diga o que aconteceu.
+- Se algo impediu o trabalho (site fora do ar, senha recusada, envio da branch recusado, teste que não passa por
+  motivo fora do que a sessão mexeu): pare, não force, e diga o que aconteceu.

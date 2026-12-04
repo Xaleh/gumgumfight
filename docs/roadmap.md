@@ -305,8 +305,12 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Fase 3, a parte do repositório: o procedimento da sessão agendada
   ([`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md)), o registro do que ela já fez e a medição no auto-jogo como
   comando (`npm run meta:bench -w @gumgum/server`). No mesmo dia, depois do merge: a senha do pacote no servidor e no
-  ambiente da sessão e a tarefa agendada (todo dia, 02h de Brasília). Falta conferir a primeira execução com um
-  pacote de verdade.
+  ambiente da sessão e a tarefa agendada (todo dia, 02h de Brasília).
+  04/12/2026 · a primeira noite não abriu PR: a sessão criada pela tarefa agendada nasce sem o repositório. A tarefa
+  foi trocada por um **despachante** ([`rotina-do-meta-despachante.md`](rotina-do-meta-despachante.md)): uma sessão
+  fixa, acordada às 02h, que cria uma sessão com o repositório para cada parte (rascunhos e publicação). A primeira
+  rodada, disparada à mão, criou as duas sessões (pacote `2026-12-04` e o guia revisado do Xebec). Falta conferir a
+  primeira noite sem ninguém disparar.
   *Feito em:* —
 
 - [ ] **D14. Seção "Sala do Tempo" do Time** 🧱
