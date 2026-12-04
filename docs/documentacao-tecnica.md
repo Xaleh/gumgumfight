@@ -2590,7 +2590,7 @@ salas contam dentro das 400 do teto geral. As medições não foram feitas na KV
 | `GOOGLE_CLIENT_ID` | vazio (login desligado) | OAuth Web client |
 | `ADMIN_EMAILS` | vazio | contas que viram Admin ao entrar |
 | `META_PACK` | `on` | `off` desliga a agenda do pacote do meta; nunca roda em testes (a agenda é do `index.ts`) |
-| `META_PACK_WEEKDAY` / `META_PACK_HOUR` / `META_PACK_TZ` | `2` / `1` / `America/Sao_Paulo` | dia da semana (0 = domingo), hora e fuso do pacote do meta; valor inválido volta ao padrão |
+| `META_PACK_WEEKDAY` / `META_PACK_HOUR` / `META_PACK_TZ` | `1` / `1` / `America/Sao_Paulo` | dia da semana (0 = domingo), hora e fuso do pacote do meta; valor inválido volta ao padrão |
 | `META_GUIDE_DRAFTS_DIR` | vazio (`data/decks/meta/drafts`) | outra pasta para os rascunhos de guia; os testes de ponta a ponta usam uma pasta própria (`e2e/serve.ts`) |
 | `META_PACK_TOKEN` | vazio | senha do pacote (24 caracteres ou mais; menor é ignorada), lida no header `X-Meta-Pack-Token`; só em `shared/deploy.env` |
 | `ONLINE_BOT_ROOMS` | `on` | transmitir o treino contra o bot (servidor joga pelo bot; exige login) |
@@ -2655,7 +2655,7 @@ Quem chama, na coluna da direita:
 | GET | `/api/bot/hand-guess?leader=` | O deck provável do Líder (`{ guess: DeckGuess \| null }`: as cópias esperadas e o Counter, o Evento [Counter] e o [Rush] de cada carta), sem as partidas de quem pede; o bot do navegador deduz a mão do oponente por ele | Público |
 | POST | `/api/bot/profiles/:id/generate` · `/api/bot/matches/:id/review` | Agente: guia → rascunho do perfil; partida do bot x guia → discrepâncias | Dev |
 | POST | `/api/bot/feedback` | Marcações de jogadas (`marks[]`: posição, passo, esperado, comentário; a visão do bot é refeita do replay), a nota (1–5) e o relatório (`report`, markdown) de uma partida contra o bot; devolve `reportId` | Time |
-| GET | `/api/bot/reports?used=0\|1` | Relatórios das partidas | Time |
+| GET | `/api/bot/reports?used=0\|1` | Relatórios das partidas (o relatório tratado pela rotina do meta conta como usado, com o dia do PR) | Time |
 | PUT | `/api/bot/reports/:id` | Marca como usado (`{ used }`) | Dev |
 | GET | `/api/bot/reports/package?ids=` | Pacote para o Claude (`{ filename, content }`): os relatórios, o guia e o perfil de cada deck do bot e os replays (até 20) | Time |
 | GET | `/api/meta-pack` | Pacotes do meta guardados (`packs[]`: id, data, origem, Líderes), `running` (há uma geração em andamento), `enabled` e `schedule` (a agenda) e `token` (há senha configurada) | Dev ou senha do pacote |
@@ -2663,6 +2663,7 @@ Quem chama, na coluna da direita:
 | POST | `/api/meta-pack/run` | Gera agora o pacote do dia (no fuso da agenda), num processo à parte: 202 `{ id }`; 409 `packRunning` com outro em andamento | Dev |
 | GET | `/api/meta-guides?status=draft\|reviewed` | Rascunhos de guia (`guides[]`: id, Líder, rodada, estado, os pontos a conferir, as respostas e observações do Dev e o texto do rascunho) | Dev ou senha do pacote |
 | PUT | `/api/meta-guides/:id` | Grava as respostas (`answers`: por id do ponto; vazia apaga), as observações (`notes`) e/ou a marca de revisado (`reviewed`); 404 `guideNotFound`, 400 `invalidReview` | Dev |
+| GET | `/api/meta-reports` | Parte C da rotina: os relatórios do Bot do Time que a rotina não tratou (`data/rotina-do-meta/relatorios-tratados.json`) e o Dev não marcou como usados, até 10, do mais antigo (`reports[]`: id, partida, deck e Líder do bot, Líder do oponente, nota, marcações, o relatório sem o nome de quem jogou e o traço do lado do bot) | Dev ou senha do pacote |
 | GET | `/api/bot/feedback?status=` · `/summary` · `/:id` | Caixa de correções; resumo por deck do bot; uma correção com a posição | Time |
 | PUT | `/api/bot/feedback/:id` | Estado e resposta (`{ status, note }`) | Dev |
 | GET | `/api/admin/tutorial?days=` | Funil anônimo das lições do tutorial | Admin |

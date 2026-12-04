@@ -30,6 +30,7 @@ import { matchTrace } from './trace';
 import { buildPackage, packageName } from './package';
 import { matchReplay } from '../reports/store';
 import { createFeedback, feedbackByDeck, type FeedbackInput, getFeedback, getReports, isFeedbackStatus, listFeedback, listReports, saveReport, setFeedbackStatus, setReportUsed } from './store';
+import { type HandledReport, withHandled } from '../meta/botReports';
 
 interface Deps {
   db: DB;
@@ -39,6 +40,8 @@ interface Deps {
   complete?: Complete | null;
   /** CARD_IMAGES=off: as imagens das cartas não saem do servidor. */
   cardImages?: boolean;
+  /** Os relatórios que a rotina do meta já tratou: contam como usados. */
+  handledReports?: () => Map<number, HandledReport>;
 }
 
 const MAX_TEXT = 2000;
@@ -58,7 +61,7 @@ const safeJson = (s: string): unknown => {
 
 type MatchRow = { id: number; mode: string; queue: string | null; deck0: string | null; deck1: string | null };
 
-export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, complete = null, cardImages = true }: Deps) {
+export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, complete = null, cardImages = true, handledReports = () => new Map() }: Deps) {
   /** Conta do Time (ou o Dev), ou responde 401/403. */
   const member = (req: FastifyRequest, reply: FastifyReply): User | null => {
     const u = user(req);
@@ -150,7 +153,9 @@ export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, c
   app.get<{ Querystring: { used?: string } }>('/api/bot/reports', async (req, reply) => {
     if (!member(req, reply)) return reply;
     const used = req.query.used === '0' ? false : req.query.used === '1' ? true : undefined;
-    return { reports: listReports(db, { used }) };
+    // O que a rotina do meta tratou (o PR dela entrou na main) conta como usado, com o dia do PR.
+    const all = withHandled(listReports(db), handledReports());
+    return { reports: used === undefined ? all : all.filter((r) => Boolean(r.usedAt) === used) };
   });
 
   /** Marca (ou desmarca) um relatório como já usado para melhorar o bot. Só o Dev. */

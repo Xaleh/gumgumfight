@@ -1023,7 +1023,9 @@ tarefa agendada acorda a sessão do **despachante**
 ([`docs/rotina-do-meta-despachante.md`](docs/rotina-do-meta-despachante.md)), que confere o que há para fazer e cria
 uma sessão do Claude Code para cada parte de
 [`docs/rotina-do-meta-sessao.md`](docs/rotina-do-meta-sessao.md): uma transforma o pacote novo em rascunhos de guia,
-outra transforma os guias revisados em guia final, lista e perfil do bot, sempre por PR. Os pacotes que já viraram
+outra transforma os guias revisados em guia final, lista e perfil do bot, e a terceira transforma os relatórios das
+partidas contra o Bot do Time (jogadas marcadas, nota, comentário) em mudanças medidas no perfil do deck, sempre por
+PR. Os pacotes que já viraram
 rascunho ficam em [`docs/rotina-do-meta-registro.md`](docs/rotina-do-meta-registro.md).
 
 O desenho inteiro está em [`docs/plano-rotina-do-meta.md`](docs/plano-rotina-do-meta.md).

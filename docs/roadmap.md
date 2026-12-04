@@ -355,6 +355,26 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   desempenho do Time por Líder adversário).
   *Feito em:* —
 
+- [ ] **D15. Revisão do rascunho dentro do guia visual**
+  O Dev revisa o rascunho de um guia do meta no próprio guia visual da Sala do Tempo, e não numa caixa de texto
+  separada na Oficina: cada ponto a conferir aparece no capítulo de que fala, com o campo de resposta ali, e as
+  observações e o "marcar como revisado" ficam no fim do guia.
+  *Pronto quando:* o Dev abre o rascunho pela Oficina, responde os pontos nos capítulos, marca como revisado, e a
+  rotina da noite lê as respostas como antes.
+  *Feito em:* —
+
+- [ ] **D16. Rotina do meta, parte C: os relatórios do Time melhoram o bot**
+  Os relatórios das partidas contra o Bot do Time (treino e torneio expresso: jogadas marcadas, nota e comentário)
+  entram na rotina da noite: a sessão da parte C refaz cada partida pelo replay (com a mão do bot), cruza com as
+  marcações e o guia, muda o perfil do deck quando o erro é dele (medido com o perfil novo e o da `main`) e anota no
+  D10 o que o bot não sabe avaliar ([`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md), parte C).
+  *Pronto quando:* com um relatório novo, a rotina da noite abre um PR "Rotina do meta: relatórios <ids>" com as
+  mudanças medidas, ou diz que não há o que mudar e por quê, e o merge marca os relatórios como usados.
+  *Progresso:* 04/12/2026: a rota `GET /api/meta-reports` (relatórios não tratados, com o traço do bot e sem o nome
+  de quem jogou), a lista dos tratados (`data/rotina-do-meta/relatorios-tratados.json`), o procedimento e o
+  despachante com a parte C. Falta a primeira noite com relatório.
+  *Feito em:* —
+
 ## Fase E — Social e comunidade
 
 - [x] **E1. Perfil público do jogador**

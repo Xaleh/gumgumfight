@@ -157,8 +157,13 @@ O que já está no repositório:
 
 - [`rotina-do-meta-sessao.md`](rotina-do-meta-sessao.md): o **procedimento** que a sessão lê ao começar (ela começa
   do zero toda noite). Parte A: o pacote novo vira rascunhos de guia (com os pontos a conferir) num PR. Parte B: os
-  guias revisados viram guia final, lista e perfil do bot, com a medição, em outro PR. Cada parte roda na sua
-  sessão. Sem nada a fazer, nenhuma sessão é criada.
+  guias revisados viram guia final, lista e perfil do bot, com a medição, em outro PR. Parte C (desde 04/12/2026,
+  item D16): os relatórios das partidas contra o Bot do Time (jogadas marcadas, nota, comentário, e a partida refeita
+  com a mão do bot) viram mudanças medidas no perfil do deck ou anotações no D10, num terceiro PR. Cada parte roda
+  na sua sessão. Sem nada a fazer, nenhuma sessão é criada.
+- [`data/rotina-do-meta/relatorios-tratados.json`](../data/rotina-do-meta/relatorios-tratados.json): os relatórios
+  que a parte C já tratou. Entra pelo PR dela; com o merge, o relatório conta como usado na tela Relatórios e sai da
+  fila (`GET /api/meta-reports`).
 - [`rotina-do-meta-despachante.md`](rotina-do-meta-despachante.md): o **despachante**, que decide a cada noite quais
   sessões criar, e a cópia do pedido que a tarefa agendada manda para ele.
 - [`rotina-do-meta-registro.md`](rotina-do-meta-registro.md): o **registro** dos pacotes que já viraram rascunho. É
@@ -196,9 +201,10 @@ pedir um. Pedir no texto da tarefa que ela anexasse o repositório não resolveu
   apagar uma tarefa agendada apaga as sessões que ela criou.
 - As sessões rodam sem conectores (usam só o `gh` e o site). Para pausar ou mudar o horário: a lista de tarefas
   agendadas do Claude Code.
-- As duas partes rodam ao mesmo tempo, em PRs separados. Por isso só a parte A escreve no registro: duas sessões
-  acrescentando linha no mesmo arquivo dariam conflito entre os PRs.
-- **Modelos**: o despachante roda no Sonnet 5.5 e as duas sessões de trabalho no Opus 5.5. Na primeira rodada as
+- As partes rodam ao mesmo tempo, em PRs separados. Por isso só a parte A escreve no registro: duas sessões
+  acrescentando linha no mesmo arquivo dariam conflito entre os PRs. A parte C tem a sua própria lista (a dos
+  relatórios tratados).
+- **Modelos**: o despachante roda no Sonnet 5.5 e as sessões de trabalho no Opus 5.5. Na primeira rodada as
   três rodaram no Fable 5.2 (herdado de quem as criou), o equivalente a uns US$ 19 a preço de tabela numa noite
   com as duas partes; a troca, no mesmo dia, é para a rotina pesar menos no limite da assinatura.
 
