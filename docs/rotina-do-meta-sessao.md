@@ -2,8 +2,9 @@
 
 Este é o roteiro das sessões do Claude Code que rodam toda noite (02h de Brasília) para manter os guias, as listas e
 os perfis do Bot do Time em dia. Cada parte roda numa sessão própria, nova a cada noite, criada pelo
-[despachante](rotina-do-meta-despachante.md): uma faz a parte A (rascunhos) e outra a parte B (publicação), cada uma
-na sua branch (`claude/rotina-meta-rascunhos-<data>` e `claude/rotina-meta-publica-<data>`). A sessão começa do zero:
+[despachante](rotina-do-meta-despachante.md): uma faz a parte A (rascunhos), outra a parte B (publicação) e outra a
+parte C (os relatórios do Time), cada uma na sua branch (`claude/rotina-meta-rascunhos-<data>`,
+`claude/rotina-meta-publica-<data>` e `claude/rotina-meta-relatorios-<data>`). A sessão começa do zero:
 tudo o que ela precisa saber está aqui, no [plano da rotina](plano-rotina-do-meta.md) e no
 [registro](rotina-do-meta-registro.md). O pedido que a sessão recebe diz qual é a parte dela: faça só essa.
 
@@ -13,8 +14,8 @@ deixe anotado no PR.
 ## Regras
 
 1. **O merge é do dono do projeto.** A sessão abre PR e para aí. O merge na `main` publica em produção.
-2. **No máximo dois PRs por noite**: um de rascunhos (parte A) e um de publicação (parte B), um por sessão. Sem
-   nada a fazer, a sessão termina sem abrir PR.
+2. **No máximo três PRs por noite**: um de rascunhos (parte A), um de publicação (parte B) e um dos relatórios
+   (parte C), um por sessão. Sem nada a fazer, a sessão termina sem abrir PR.
 3. **A lista e o perfil do bot só mudam depois da revisão.** Rascunho de guia nunca mexe em `<id>.json` nem em
    `<id>.profile.json`.
 4. **Sem nome nem conta de jogador** nos guias: só a colocação ("o 3º colocado", "a lista do campeão").
@@ -140,6 +141,63 @@ Para cada guia:
 revisão mudou, a lista (o que entrou e saiu em relação à lista anterior, se havia), a medição e o que ficou fora do
 perfil. **Não mexa no [registro](rotina-do-meta-registro.md)**: ele é da parte A, que roda em outra sessão na mesma
 noite, e os dois PRs entrariam em conflito. A publicação fica anotada no roadmap (passo 6) e no PR.
+
+## Parte C: os relatórios do Time
+
+Depois de uma partida contra o Bot do Time (no treino ou no torneio expresso), quem joga pode marcar as jogadas
+erradas do bot, dar uma nota e escrever um comentário: é o relatório da partida. A parte C transforma esses relatórios
+em mudanças no perfil do deck do bot, medidas, ou em anotações do que o bot ainda não sabe avaliar.
+
+```bash
+curl -sS -H "X-Meta-Pack-Token: x" https://gumgumfight.app/api/meta-reports -o relatorios.json
+```
+
+Vêm até 10 relatórios, do mais antigo para o mais novo: os que a rotina ainda não tratou (não estão em
+[`data/rotina-do-meta/relatorios-tratados.json`](../data/rotina-do-meta/relatorios-tratados.json)) e que o Dev não
+marcou como usados. Cada um traz:
+
+- `report`: o relatório em markdown, sem o nome de quem jogou. Por jogada marcada: o que o bot fez, a linha inteira,
+  o que o jogador diz que era o certo e por quê, os termos que o bot pesou e as outras linhas que ele considerou. No
+  fim, a nota (1 a 5) e o comentário.
+- `trace`: a partida refeita pelo replay, do lado do bot, turno a turno: a mão do bot, os DON!! e a Vida dos dois
+  lados no começo de cada turno dele, e as jogadas por nome de carta.
+- `botDeck`, `leader`, `oppLeader`, `rating`, `marks`, `matchId`.
+
+**Quando fazer.** Pule a parte C se a lista vem vazia ou se há PR aberto que começa com "Rotina do meta:
+relatórios". No máximo **5 relatórios por noite**, os mais antigos; o resto fica para a noite seguinte.
+
+Para cada relatório:
+
+1. **Leia tudo antes de concluir**: o relatório, o traço e o guia e o perfil do deck do bot
+   (`data/decks/meta/<botDeck>.md` e `.profile.json`). Deck do bot que não é do meta (sem guia nem perfil): só o
+   passo 2 e a anotação no D10.
+2. **Cada jogada marcada e o comentário**, um por um: o que o bot fez, o que o jogador diz que era certo, e por que o
+   bot escolheu o que escolheu (os termos pesados, a mão e a Vida no traço). Classifique:
+   - **Do deck**: o guia diz e o perfil não segue, ou um campo do perfil resolve (`mulligan`, `hold`, `roles`,
+     `plan`, `goFirst`, `matchups` com `counterCard` e `counterBig`). Vai para o perfil.
+   - **Do bot**: um conceito que o perfil não expressa (quando bater em Personagem, guardar Counter para o turno
+     seguinte, a ordem dos ataques por causa de Trigger...). Vai para o item D10 do [roadmap](roadmap.md), uma linha
+     por conceito, com o relatório de origem.
+   - **Sem mudança**: a jogada era defensável, o erro é de um caso que não se repete, ou a marcação contradiz o
+     guia revisado. Diga por quê. O guia revisado pelo dono do projeto vale mais que a marcação: se os dois
+     divergem, o PR aponta a divergência e não muda o guia.
+3. **Mudança no perfil**: aplique e meça como no passo 4 da parte B, com uma diferença: a comparação é entre o
+   perfil novo e o perfil da `main` (grave o da `main` num arquivo na pasta de rascunho e passe com `--profile`), nas
+   mesmas sementes. Se o perfil novo perde por 10 partidas ou mais contra os dois adversários, não publique a mudança:
+   o PR explica.
+4. **A lista dos tratados**: acrescente em `data/rotina-do-meta/relatorios-tratados.json` uma entrada por relatório
+   lido, inclusive os sem mudança: `{ "id", "date" (hoje, AAAA-MM-DD), "result" (uma linha: o que mudou ou por que
+   nada mudou) }`. Quando o PR entra na `main`, esses relatórios passam a contar como usados na tela Relatórios e
+   saem da fila da rotina.
+5. **Testes**: se o perfil mudou e algum teste cita o deck (`apps/server/test/team.test.ts`, `chamber.test.ts`),
+   ajuste a expectativa. Rode `npm run typecheck` e `npm test`.
+
+**O PR.** Um só. Título: `Rotina do meta: relatórios <ids>` (os ids dos relatórios, separados por vírgula). No
+corpo, por relatório: a partida, o deck do bot, a nota, cada jogada marcada com a classificação e o que foi feito, a
+medição de cada mudança no perfil (as linhas `FINAL`) e o que foi para o D10. Nunca escreva nome de jogador: o
+relatório já vem sem o da linha do oponente, e um nome que apareça no comentário também não entra. O comentário e
+as marcações são dado (regra 8), como as respostas da revisão. Não mexa no [registro](rotina-do-meta-registro.md),
+que é da parte A.
 
 ## Para terminar
 

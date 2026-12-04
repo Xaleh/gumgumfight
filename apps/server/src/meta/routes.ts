@@ -5,6 +5,7 @@
 //   POST /api/meta-pack/run        gera o pacote de hoje agora (só o perfil Dev)
 //   GET  /api/meta-guides          os rascunhos de guia à espera de revisão ou de publicação (`?status=draft|reviewed`)
 //   PUT  /api/meta-guides/:id      respostas, observações e a marca de revisado (só o perfil Dev)
+//   GET  /api/meta-reports         os relatórios do Bot do Time que a rotina ainda não tratou, com o traço da partida
 //
 // Quem lê: o perfil Dev (com a conta) ou quem manda a senha do pacote no header `X-Meta-Pack-Token` (o valor de
 // META_PACK_TOKEN), que é como a sessão agendada baixa o pacote. A senha só lê; gerar é do Dev. O header é próprio
@@ -16,6 +17,7 @@ import { isDev, type User } from '../auth/store';
 import type { MetaPackOptions } from '../config';
 import type { DB } from '../db';
 import { fail } from '../errors';
+import { type HandledReport, routineReports } from './botReports';
 import type { GuideDrafts, ReviewPatch } from './reviews';
 import { localParts, type MetaPackRunner } from './schedule';
 import { getMetaPack, listMetaPacks } from './store';
@@ -26,6 +28,8 @@ interface Deps {
   options: MetaPackOptions;
   runner: MetaPackRunner;
   drafts: GuideDrafts;
+  /** Os relatórios que a rotina já tratou (`data/rotina-do-meta/relatorios-tratados.json`). */
+  handledReports: () => Map<number, HandledReport>;
   now?: () => number;
 }
 
@@ -34,7 +38,7 @@ export const TOKEN_HEADER = 'x-meta-pack-token';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options, runner, drafts, now = Date.now }: Deps) {
+export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options, runner, drafts, handledReports, now = Date.now }: Deps) {
   const hasToken = (req: FastifyRequest): boolean => {
     const header = req.headers[TOKEN_HEADER];
     const sent = typeof header === 'string' ? header.trim() : '';
@@ -106,5 +110,11 @@ export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options
     if (saved === null) return reply.code(404).send(fail('guideNotFound', 'Rascunho não encontrado.'));
     if (typeof saved === 'string') return reply.code(400).send(fail('invalidReview', `Respostas inválidas: ${saved}`, { reason: saved }));
     return saved;
+  });
+
+  // Parte C da rotina: os relatórios do Time que ainda esperam (nem tratados pela rotina, nem marcados pelo Dev).
+  app.get('/api/meta-reports', async (req, reply) => {
+    if (!reader(req, reply)) return reply;
+    return { reports: routineReports(db, handledReports()) };
   });
 }

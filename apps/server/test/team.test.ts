@@ -1,7 +1,8 @@
 // Bot do Time: as correções do Time sobre as jogadas do bot (marcações com a posição exata e a nota da partida).
 
 import { type Action, actingPlayer, applyAction, type CardData, chooseSimpleBotAction as chooseBotAction, createGame, type DeckList } from '@gumgum/engine';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
@@ -366,3 +367,65 @@ describe('Bot do Time: relatório da partida e pacote para o Claude', () => {
     expect(content).toContain('### Partida #11');
   });
 });
+
+describe('Rotina do meta, parte C: os relatórios do Time para a sessão agendada', () => {
+  const TOKEN = 'senha-do-pacote-de-teste-0123456789';
+  it('a senha do pacote lê os relatórios não tratados, com o traço do bot e sem o nome; o tratado pela rotina conta como usado', async () => {
+    const db = openDb(':memory:');
+    seed(db);
+    const handledFile = join(mkdtempSync(join(tmpdir(), 'gg-handled-')), 'relatorios-tratados.json');
+    const { metaPackOptions } = await import('../src/config');
+    const app = buildApp(db, { server: { cardImages: true, metaPack: metaPackOptions({ META_PACK_TOKEN: TOKEN }) }, reportsHandledFile: handledFile });
+    const member = login(db, 'player', true);
+    const dev = login(db, 'dev');
+    const send = async (s: number, name: string) => {
+      const { matchId } = await recordBotMatch(app, member, s);
+      const report = `# Bot do Time: relatório da partida\n\n- Oponente: ${name} com Monkey.D.Luffy (ST01-001)\n\n## Comentário geral\n\nO ${name} achou o bot lento.`;
+      const res = await app.inject({ method: 'POST', url: '/api/bot/feedback', headers: member.headers, payload: { matchId, rating: 2, report } });
+      expect(res.statusCode, res.body).toBe(201);
+      return { matchId, id: res.json().reportId as number };
+    };
+    const a = await send(11, 'Zé Treinador');
+    const b = await send(12, 'Zé Treinador');
+    const token = { 'x-meta-pack-token': TOKEN };
+
+    expect((await app.inject({ url: '/api/meta-reports' })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/meta-reports', headers: member.headers })).statusCode).toBe(403);
+    const first = (await app.inject({ url: '/api/meta-reports', headers: token })).json().reports;
+    // Do mais antigo para o mais novo, com o traço do lado do bot e sem o nome de quem jogou (nem o da conta).
+    expect(first.map((r: { id: number }) => r.id)).toEqual([a.id, b.id]);
+    expect(first[0]).toMatchObject({ matchId: a.matchId, botDeck: 'st02-kid', leader: 'ST02-001', oppLeader: 'ST01-001', rating: 2 });
+    expect(first[0].trace).toMatch(/TURNO \d+ \(bot\)/);
+    expect(first[0].report).toContain('- Oponente: o jogador com Monkey.D.Luffy (ST01-001)');
+    expect(first[0].report).not.toMatch(/Zé Treinador|T\d+ /);
+    expect((await app.inject({ url: '/api/meta-reports', headers: dev.headers })).statusCode).toBe(200);
+
+    // O PR da rotina põe o relatório A na lista dos tratados: ele sai da fila e aparece como usado em Relatórios.
+    writeFileSync(handledFile, JSON.stringify({ reports: [{ id: a.id, date: '2026-12-05', result: 'perfil ajustado' }] }));
+    expect((await app.inject({ url: '/api/meta-reports', headers: token })).json().reports.map((r: { id: number }) => r.id)).toEqual([b.id]);
+    const list = (await app.inject({ url: '/api/bot/reports', headers: member.headers })).json().reports;
+    expect(list.find((r: { id: number }) => r.id === a.id).usedAt).toBe('2026-12-05');
+    expect((await app.inject({ url: '/api/bot/reports?used=0', headers: member.headers })).json().reports.map((r: { id: number }) => r.id)).toEqual([b.id]);
+    // O Dev marcando na tela também tira da fila; arquivo quebrado não esconde nada.
+    expect((await app.inject({ method: 'PUT', url: `/api/bot/reports/${b.id}`, headers: dev.headers, payload: { used: true } })).statusCode).toBe(200);
+    expect((await app.inject({ url: '/api/meta-reports', headers: token })).json().reports).toEqual([]);
+    writeFileSync(handledFile, '{ quebrado');
+    expect((await app.inject({ url: '/api/meta-reports', headers: token })).json().reports.map((r: { id: number }) => r.id)).toEqual([a.id]);
+  });
+
+  it('a lista dos tratados do repositório é válida', async () => {
+    const { readHandled } = await import('../src/meta/botReports');
+    const raw = JSON.parse(readFileSync(join(DATA_DIR, 'rotina-do-meta', 'relatorios-tratados.json'), 'utf8'));
+    expect(Array.isArray(raw.reports)).toBe(true);
+    expect(readHandled(join(DATA_DIR, 'rotina-do-meta', 'relatorios-tratados.json')).size).toBe(raw.reports.length);
+  });
+
+  it('tira o nome da linha do oponente nos seis idiomas', async () => {
+    const { scrubName } = await import('../src/meta/botReports');
+    expect(scrubName('- Opponent: Ana Maria with Luffy (ST01-001)\nAna Maria said hi', null)).toBe('- Opponent: o jogador with Luffy (ST01-001)\no jogador said hi');
+    expect(scrubName('- 対戦相手：ケン（ルフィ、ST01-001）', null)).toBe('- 対戦相手：o jogador（ルフィ、ST01-001）');
+    expect(scrubName('- Adversaire : Léa avec Luffy (ST01-001)', 'Léa B')).toBe('- Adversaire : o jogador avec Luffy (ST01-001)');
+    expect(scrubName('sem linha do oponente', 'Bo')).toBe('sem linha do oponente');
+  });
+});
+

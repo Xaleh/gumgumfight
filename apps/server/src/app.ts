@@ -69,6 +69,7 @@ import { HandGuesses } from './stats/handguess';
 import { ChamberPresets } from './tournaments/chamber';
 
 import { registerTeamRoutes } from './team/routes';
+import { HANDLED_FILE, readHandled } from './meta/botReports';
 import { registerMetaPackRoutes } from './meta/routes';
 import { GuideDrafts } from './meta/reviews';
 import { type MetaPackRunner, metaPackRunner } from './meta/schedule';
@@ -124,6 +125,8 @@ export function buildApp(
     metaPackRunner?: MetaPackRunner;
     /** Pasta dos rascunhos de guia (padrão: `data/decks/meta/drafts`); os testes apontam para uma pasta própria. */
     guideDraftsDir?: string;
+    /** Lista dos relatórios do Bot do Time tratados pela rotina (padrão: `data/rotina-do-meta/relatorios-tratados.json`). */
+    reportsHandledFile?: string;
     /** Testes: a pasta dos presets da Sala do Tempo (sem ela, `data/chamber`). */
     chamberDir?: string;
     /** Testes: versão mostrada no monitoramento (sem ela, `currentRelease()`). */
@@ -611,13 +614,15 @@ export function buildApp(
   registerDeckCleanupRoutes(app, { db, user: auth.viewer, now: opts.now });
 
   registerReportRoutes(app, { db, user: auth.viewer, notifier });
-  registerTeamRoutes(app, { db, user: auth.viewer, profiles: metaProfiles, complete: agentComplete, cardImages: server.cardImages });
+  const handledReports = () => readHandled(opts.reportsHandledFile ?? HANDLED_FILE);
+  registerTeamRoutes(app, { db, user: auth.viewer, profiles: metaProfiles, complete: agentComplete, cardImages: server.cardImages, handledReports });
   registerMetaPackRoutes(app, {
     db,
     user: auth.viewer,
     options: server.metaPack ?? metaPackOptions({}),
     runner: opts.metaPackRunner ?? metaPackRunner((msg) => app.log.info(msg)),
     drafts: new GuideDrafts(db, opts.guideDraftsDir),
+    handledReports,
     now: opts.now,
   });
   registerSupportRoutes(app, {
