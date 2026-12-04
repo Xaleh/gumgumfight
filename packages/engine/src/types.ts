@@ -776,7 +776,7 @@ type EffectStepBody =
       target?: TargetRef;
     }
   /** "Change the attack target to your Leader or 1 of your … Characters" */
-  | { do: 'redirectAttack'; spec: TargetSpec; toChosen?: boolean; noLeader?: boolean }
+  | { do: 'redirectAttack'; spec: TargetSpec; toChosen?: boolean; noLeader?: boolean; /** O novo alvo é a própria carta do efeito ("to this Character"). */ toSelf?: boolean }
   | { do: 'handToDeck'; count: number; where: 'top' | 'bottom' | 'choose' }
   /** Descartar cartas da mão (custo "You may trash N card from your hand"). */
   | { do: 'trashFromHand'; count: number; filter?: CardFilter; upTo?: boolean }

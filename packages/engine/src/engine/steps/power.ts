@@ -363,6 +363,15 @@ export function execPowerStep(state: GameState, frame: EffectFrame, step: PowerS
     }
     case 'redirectAttack': {
       if (!state.battle) return true;
+      if (step.toSelf) {
+        // "to this Character": só vale com a carta em campo como Personagem (e sem já ser o alvo).
+        const self = locate(state, frame.source);
+        if (self?.player === frame.controller && self.zone === 'character' && frame.source !== state.battle.target) {
+          state.battle.target = frame.source;
+          log(state, frame.controller, lg('retarget', `${srcName}: o ataque passa a mirar ${srcName} (troca de alvo por efeito, não é [Blocker]: a carta não vira).`, { source: srcName, card: srcName }), { cards: [frame.source] });
+        }
+        return true;
+      }
       if (step.toChosen) {
         const to = (frame.last ?? []).find((u) => locate(state, u)?.player === frame.controller);
         if (to && to !== state.battle.target) {
