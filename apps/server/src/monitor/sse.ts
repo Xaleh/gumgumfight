@@ -1,15 +1,37 @@
 // Métricas dos canais SSE (partidas online, espectadores e mesas do Yonko): quantos estão abertos agora, quantos
-// abriram, quantos caíram (o navegador ou a rede fechou), quantos o servidor encerrou, quantas reconexões e quanto
+// abriram, quantos o navegador fechou, quantos o servidor encerrou, quantas reconexões, quantas voltas e quanto
 // tempo cada canal ficou aberto. Os números desde que o processo subiu ficam em memória; as contagens por hora vão
 // para `monitor_sse_hours` a cada minuto (e ao fechar o app), somando, para sobreviver aos deploys.
 //
-// Reconexão: o mesmo lugar (sala + token, ou sala + IP no espectador) abre um canal de novo em até 2 min depois de
-// o anterior fechar. As chaves ficam só em memória e saem depois desse prazo.
+// O servidor vê um canal fechar, mas não o motivo: sair da mesa no fim da partida, fechar a aba e a rede cair
+// chegam iguais. Por isso "fechado pelo navegador" não é sinal de problema (toda partida normal termina assim). O
+// que separa a queda da saída é o que vem depois, e é o navegador que conta ao abrir o canal seguinte:
+//
+// - Reconexão: o canal anterior caiu e este o repõe. O navegador reabriu sozinho (manda `Last-Event-ID`) ou o app
+//   reabriu depois de um erro ou de o canal ficar mudo (`?r=` na URL). Vale mesmo depois de o servidor reiniciar.
+// - Volta: o mesmo lugar (sala + token, ou sala + IP no espectador) abre um canal novo por conta própria em até
+//   2 min depois de o anterior fechar: recarregou a página, ou saiu da mesa e voltou. As chaves ficam só em
+//   memória e saem depois desse prazo.
 
 import { type DB, transaction } from '../db';
 import { addSseHour, pruneSseHours, type SseChannel, type SseHour, sseHours } from './store';
 
 export const RECONNECT_WINDOW_MS = 2 * 60_000;
+
+/**
+ * O pedido do canal repõe um que caiu? O navegador manda `Last-Event-ID` quando reabre sozinho (o canal começa com
+ * um evento com `id`, ver `SSE_HELLO`), e o app manda `?r=` quando ele mesmo reabre (useOnlineGame, useYonkoOnline).
+ */
+export function isReconnect(req: { headers: Record<string, unknown>; query?: unknown }): boolean {
+  const r = (req.query as { r?: unknown } | undefined)?.r;
+  return typeof req.headers['last-event-id'] === 'string' || (typeof r === 'string' && r !== '');
+}
+
+/**
+ * Começo de todo canal: o prazo para o navegador tentar de novo e um evento com `id` (sem ouvinte no app). O `id`
+ * faz o navegador mandar `Last-Event-ID` quando reabre o canal sozinho, e é assim que a reconexão é reconhecida.
+ */
+export const SSE_HELLO = 'retry: 2000\nid: 1\nevent: hello\ndata: {}\n\n';
 const CHANNELS: SseChannel[] = ['online', 'yonko'];
 
 export interface SseHandle {
@@ -24,10 +46,11 @@ interface Totals {
   clientClosed: number;
   serverClosed: number;
   reconnects: number;
+  returns: number;
   seconds: number;
 }
 
-const zero = (): Totals => ({ opened: 0, clientClosed: 0, serverClosed: 0, reconnects: 0, seconds: 0 });
+const zero = (): Totals => ({ opened: 0, clientClosed: 0, serverClosed: 0, reconnects: 0, returns: 0, seconds: 0 });
 
 export interface SseSnapshot {
   open: Record<SseChannel, number> & { total: number };
@@ -58,21 +81,27 @@ export class SseMetrics {
     const k = `${hour}|${channel}`;
     let b = this.pending.get(k);
     if (!b) {
-      b = { hour, channel, opened: 0, clientClosed: 0, serverClosed: 0, reconnects: 0, peak: this.open[channel], seconds: 0 };
+      b = { hour, channel, opened: 0, clientClosed: 0, serverClosed: 0, reconnects: 0, returns: 0, peak: this.open[channel], seconds: 0 };
       this.pending.set(k, b);
     }
     return b;
   }
 
-  /** Um canal abriu. `key` identifica o lugar (para contar reconexões). */
-  track(channel: SseChannel, key: string): SseHandle {
+  /**
+   * Um canal abriu. `key` identifica o lugar (para contar as voltas); `reconnect`: o canal repõe um que caiu
+   * (ver `isReconnect`).
+   */
+  track(channel: SseChannel, key: string, reconnect = false): SseHandle {
     const start = this.now();
     this.pruneRecent(start);
     const b = this.bucket(channel);
     const last = this.recent.get(key);
-    if (last !== undefined && start - last <= this.reconnectMs) {
+    if (reconnect) {
       this.totals[channel].reconnects++;
       b.reconnects++;
+    } else if (last !== undefined && start - last <= this.reconnectMs) {
+      this.totals[channel].returns++;
+      b.returns++;
     }
     this.recent.delete(key);
     this.open[channel]++;
@@ -139,6 +168,7 @@ export class SseMetrics {
     b.clientClosed += r.clientClosed;
     b.serverClosed += r.serverClosed;
     b.reconnects += r.reconnects;
+    b.returns += r.returns;
     b.seconds += r.seconds;
     b.peak = Math.max(b.peak, r.peak);
   }
@@ -171,11 +201,12 @@ export class SseMetrics {
     const rows = this.opts.db ? sseHours(this.opts.db, since) : [...this.pending.values()].filter((h) => h.hour >= since);
     const byHour = new Map<string, Omit<SseHour, 'channel'>>();
     for (const r of rows) {
-      const h = byHour.get(r.hour) ?? { hour: r.hour, opened: 0, clientClosed: 0, serverClosed: 0, reconnects: 0, peak: 0, seconds: 0 };
+      const h = byHour.get(r.hour) ?? { hour: r.hour, opened: 0, clientClosed: 0, serverClosed: 0, reconnects: 0, returns: 0, peak: 0, seconds: 0 };
       h.opened += r.opened;
       h.clientClosed += r.clientClosed;
       h.serverClosed += r.serverClosed;
       h.reconnects += r.reconnects;
+      h.returns += r.returns;
       h.peak += r.peak;
       h.seconds += r.seconds;
       byHour.set(r.hour, h);

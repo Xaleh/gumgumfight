@@ -539,11 +539,21 @@ export interface MonitorError {
   resolvedAt: string | null;
 }
 
+/**
+ * Por que o app reabre um canal SSE que caiu: o servidor respondeu com erro (reiniciando, por exemplo) e o
+ * navegador desistiu (`retry`), ou o canal ficou mudo (`watchdog`). Vai em `?r=` para o monitoramento.
+ */
+export type SseReopen = 'retry' | 'watchdog';
+
 export interface MonitorSseTotals {
   opened: number;
+  /** O navegador fechou o canal: a pessoa saiu da mesa, fechou a aba ou a rede caiu. */
   clientClosed: number;
   serverClosed: number;
+  /** O canal caiu e foi reaberto (pelo navegador ou pelo app). */
   reconnects: number;
+  /** O mesmo lugar abriu um canal novo por conta própria em até 2 min (recarregou a página, saiu e voltou). */
+  returns: number;
   seconds: number;
   avgSeconds: number;
 }
@@ -555,6 +565,7 @@ export interface MonitorSseHour {
   clientClosed: number;
   serverClosed: number;
   reconnects: number;
+  returns: number;
   peak: number;
   seconds: number;
 }
@@ -1668,7 +1679,9 @@ export const api = {
       send<{ ok: true; actionCount: number }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/action`, { t, seq, action }),
     reopen: (id: string, t: string) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/reopen`, { t }),
     leave: (id: string, t: string) => send<{ ok: true }>('POST', `/api/yonko/tables/${encodeURIComponent(id)}/leave`, { t }),
-    eventsUrl: (id: string, t: string) => `/api/yonko/tables/${encodeURIComponent(id)}/events?t=${encodeURIComponent(t)}`,
+    /** `reopen`: o app reabre o canal que caiu (o monitoramento conta como reconexão, e não como volta à mesa). */
+    eventsUrl: (id: string, t: string, reopen?: SseReopen) =>
+      `/api/yonko/tables/${encodeURIComponent(id)}/events?t=${encodeURIComponent(t)}${reopen ? `&r=${reopen}` : ''}`,
   },
   online: {
     config: () => get<{ timeBankMs: number; botRooms: boolean }>('/api/online/config'),
@@ -1693,7 +1706,10 @@ export const api = {
     /** O deck de quem joga (só o do próprio assento, pelo token): painel de decklist da mesa. */
     myDeck: (roomId: string, token: string) =>
       get<RoomDecks>(`/api/online/rooms/${encodeURIComponent(roomId)}/my-deck?t=${encodeURIComponent(token)}`),
-    watchUrl: (roomId: string, hands: boolean, judge = false) => `/api/online/rooms/${roomId}/watch${judge ? '?judge=1' : hands ? '?hands=1' : ''}`,
+    watchUrl: (roomId: string, hands: boolean, judge = false, reopen?: SseReopen) => {
+      const query = [judge ? 'judge=1' : hands ? 'hands=1' : '', reopen ? `r=${reopen}` : ''].filter(Boolean).join('&');
+      return `/api/online/rooms/${roomId}/watch${query ? `?${query}` : ''}`;
+    },
     /** Atraso com que a conta assiste vendo as mãos (perfil Streamer, Organizador ou Admin). */
     handsDelay: () => get<HandsDelay>('/api/online/hands-delay'),
     setHandsDelay: (delayS: number) => send<HandsDelay>('PUT', '/api/online/hands-delay', { delayS }),
@@ -1743,7 +1759,7 @@ export const api = {
     rematch: (roomId: string, t: string, deckId?: string) => send<void>('POST', `/api/online/rooms/${roomId}/rematch`, { t, ...(deckId ? { deckId } : {}) }),
     leave: (roomId: string, t: string) => send<void>('POST', `/api/online/rooms/${roomId}/leave`, { t }),
     replay: (roomId: string) => get<Record<string, unknown>>(`/api/online/rooms/${roomId}/replay`),
-    eventsUrl: (roomId: string, t: string) => `/api/online/rooms/${roomId}/events?t=${encodeURIComponent(t)}`,
+    eventsUrl: (roomId: string, t: string, reopen?: SseReopen) => `/api/online/rooms/${roomId}/events?t=${encodeURIComponent(t)}${reopen ? `&r=${reopen}` : ''}`,
   },
 };
 

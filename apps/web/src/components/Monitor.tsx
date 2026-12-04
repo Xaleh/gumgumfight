@@ -63,7 +63,8 @@ export function MonitorPanel() {
 
   const sse = data?.sse;
   const last24 = sse?.hours.slice(-24) ?? [];
-  const sum = (k: 'opened' | 'clientClosed' | 'reconnects') => last24.reduce((a, h) => a + h[k], 0);
+  const sum = (k: 'opened' | 'reconnects' | 'returns') => last24.reduce((a, h) => a + h[k], 0);
+  const sinceStart = (k: 'opened' | 'clientClosed' | 'serverClosed' | 'reconnects' | 'returns') => (sse ? sse.sinceStart.online[k] + sse.sinceStart.yonko[k] : 0);
   const maxOpened = Math.max(1, ...last24.map((h) => h.opened));
 
   return (
@@ -101,7 +102,7 @@ export function MonitorPanel() {
             <div className="monitor-card">
               <span className="muted small">{t('monitor.sse24h')}</span>
               <b>{t('monitor.sseOpened', { n: sum('opened') })}</b>
-              <span className="muted small">{t('monitor.sseDropsReconnects', { drops: sum('clientClosed'), reconnects: sum('reconnects') })}</span>
+              <span className="muted small">{t('monitor.sseReconnectsReturns', { reconnects: sum('reconnects'), returns: sum('returns') })}</span>
             </div>
             <div className="monitor-card">
               <span className="muted small">{t('monitor.errorsOpen')}</span>
@@ -113,13 +114,15 @@ export function MonitorPanel() {
           <h3>{t('monitor.sseTitle')}</h3>
           <p className="muted small">
             {t('monitor.sseSinceStart', {
-              opened: sse.sinceStart.online.opened + sse.sinceStart.yonko.opened,
-              drops: sse.sinceStart.online.clientClosed + sse.sinceStart.yonko.clientClosed,
-              ended: sse.sinceStart.online.serverClosed + sse.sinceStart.yonko.serverClosed,
-              reconnects: sse.sinceStart.online.reconnects + sse.sinceStart.yonko.reconnects,
+              opened: sinceStart('opened'),
+              closed: sinceStart('clientClosed'),
+              ended: sinceStart('serverClosed'),
+              reconnects: sinceStart('reconnects'),
+              returns: sinceStart('returns'),
               avg: duration(sse.sinceStart.online.avgSeconds),
             })}
           </p>
+          <p className="muted small">{t('monitor.sseLegend')}</p>
           {last24.length === 0 ? (
             <p className="muted small">{t('monitor.sseEmpty')}</p>
           ) : (
@@ -127,8 +130,9 @@ export function MonitorPanel() {
               <div className="monitor-hour head" role="row">
                 <span role="columnheader">{t('monitor.hour')}</span>
                 <span role="columnheader">{t('monitor.opened')}</span>
-                <span role="columnheader">{t('monitor.drops')}</span>
+                <span role="columnheader">{t('monitor.closed')}</span>
                 <span role="columnheader">{t('monitor.reconnects')}</span>
+                <span role="columnheader">{t('monitor.returns')}</span>
                 <span role="columnheader">{t('monitor.peak')}</span>
               </div>
               {[...last24].reverse().map((h) => (
@@ -138,11 +142,14 @@ export function MonitorPanel() {
                     <i className="monitor-bar" style={{ width: `${Math.round((h.opened / maxOpened) * 100)}%` }} aria-hidden="true" />
                     {h.opened}
                   </span>
-                  <span role="cell" data-label={t('monitor.drops')}>
+                  <span role="cell" data-label={t('monitor.closed')}>
                     {h.clientClosed}
                   </span>
                   <span role="cell" data-label={t('monitor.reconnects')}>
                     {h.reconnects}
+                  </span>
+                  <span role="cell" data-label={t('monitor.returns')}>
+                    {h.returns}
                   </span>
                   <span role="cell" data-label={t('monitor.peak')}>
                     {h.peak}

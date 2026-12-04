@@ -44,14 +44,18 @@ export function migrateMonitor(db: DB) {
       hour           TEXT NOT NULL,               -- AAAA-MM-DDTHH (UTC)
       channel        TEXT NOT NULL,               -- online | yonko
       opened         INTEGER NOT NULL DEFAULT 0,
-      client_closed  INTEGER NOT NULL DEFAULT 0,  -- quedas: o navegador (ou a rede) fechou o canal
+      client_closed  INTEGER NOT NULL DEFAULT 0,  -- o navegador fechou o canal (saiu da mesa, fechou a aba ou a rede caiu)
       server_closed  INTEGER NOT NULL DEFAULT 0,  -- o servidor encerrou (fim da sala, reinício)
-      reconnects     INTEGER NOT NULL DEFAULT 0,  -- o mesmo lugar abriu de novo em até 2 min
+      reconnects     INTEGER NOT NULL DEFAULT 0,  -- o canal caiu e foi reaberto (pelo navegador ou pelo app)
       peak           INTEGER NOT NULL DEFAULT 0,  -- maior número de canais abertos ao mesmo tempo
       seconds        INTEGER NOT NULL DEFAULT 0,  -- soma da duração dos canais fechados
+      returns        INTEGER NOT NULL DEFAULT 0,  -- o mesmo lugar abriu de novo, por conta própria, em até 2 min
       PRIMARY KEY (hour, channel)
     ) WITHOUT ROWID;
   `);
+  // Bancos de antes de 04/12/2026: `reconnects` somava as reconexões e as voltas (as horas antigas ficam assim).
+  const cols = (db.prepare('PRAGMA table_info(monitor_sse_hours)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!cols.includes('returns')) db.exec('ALTER TABLE monitor_sse_hours ADD COLUMN returns INTEGER NOT NULL DEFAULT 0');
 }
 
 export interface ErrorReport {
@@ -244,6 +248,7 @@ export interface SseHour {
   clientClosed: number;
   serverClosed: number;
   reconnects: number;
+  returns: number;
   peak: number;
   seconds: number;
 }
@@ -251,13 +256,13 @@ export interface SseHour {
 /** Soma as contagens de uma hora (o pico fica com o maior). */
 export function addSseHour(db: DB, h: SseHour) {
   db.prepare(
-    `INSERT INTO monitor_sse_hours (hour, channel, opened, client_closed, server_closed, reconnects, peak, seconds)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO monitor_sse_hours (hour, channel, opened, client_closed, server_closed, reconnects, returns, peak, seconds)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(hour, channel) DO UPDATE SET
        opened = opened + excluded.opened, client_closed = client_closed + excluded.client_closed,
        server_closed = server_closed + excluded.server_closed, reconnects = reconnects + excluded.reconnects,
-       peak = MAX(peak, excluded.peak), seconds = seconds + excluded.seconds`,
-  ).run(h.hour, h.channel, h.opened, h.clientClosed, h.serverClosed, h.reconnects, h.peak, h.seconds);
+       returns = returns + excluded.returns, peak = MAX(peak, excluded.peak), seconds = seconds + excluded.seconds`,
+  ).run(h.hour, h.channel, h.opened, h.clientClosed, h.serverClosed, h.reconnects, h.returns, h.peak, h.seconds);
 }
 
 export function pruneSseHours(db: DB, now: number) {
@@ -269,7 +274,7 @@ export function pruneSseHours(db: DB, now: number) {
 export function sseHours(db: DB, since: string): SseHour[] {
   const rows = db
     .prepare(
-      `SELECT hour, channel, opened, client_closed, server_closed, reconnects, peak, seconds
+      `SELECT hour, channel, opened, client_closed, server_closed, reconnects, returns, peak, seconds
          FROM monitor_sse_hours WHERE hour >= ? ORDER BY hour, channel`,
     )
     .all(since) as Array<{
@@ -279,6 +284,7 @@ export function sseHours(db: DB, since: string): SseHour[] {
     client_closed: number;
     server_closed: number;
     reconnects: number;
+    returns: number;
     peak: number;
     seconds: number;
   }>;
@@ -289,6 +295,7 @@ export function sseHours(db: DB, since: string): SseHour[] {
     clientClosed: r.client_closed,
     serverClosed: r.server_closed,
     reconnects: r.reconnects,
+    returns: r.returns,
     peak: r.peak,
     seconds: r.seconds,
   }));

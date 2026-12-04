@@ -11,6 +11,8 @@ APP_DIR="${GUMGUM_APP_DIR:-$HOME/apps/gumgumfight}"
 SHARED="$APP_DIR/shared"
 ENV_FILE="$SHARED/deploy.env"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
+# Por quantos dias os arquivos de /assets das versões anteriores continuam no ar (0 desliga; ver carry_assets).
+KEEP_ASSETS_DAYS="${KEEP_ASSETS_DAYS:-7}"
 
 log() { printf '[deploy] %s\n' "$*"; }
 die() { printf '[deploy] ERRO: %s\n' "$*" >&2; exit 1; }
@@ -64,6 +66,28 @@ healthy() {
   done
   return 1
 }
+
+# Quem está com o app aberto desde antes do deploy ainda pede os arquivos de /assets daquela versão (o nome leva o
+# hash do conteúdo) ao abrir uma tela carregada sob demanda: a decklist do fim da partida, o lobby do torneio, os
+# outros idiomas. Sem eles a tela quebra ("Failed to fetch dynamically imported module") e a página recarrega
+# sozinha, no meio do que a pessoa fazia. Por isso os arquivos do release anterior com menos de KEEP_ASSETS_DAYS
+# dias vêm junto para o novo (os que ele trouxe do release de antes também): por hard link, sem ocupar o disco de
+# novo. A idade é a da compilação que gerou o arquivo, então o que é mais velho que o prazo fica para trás.
+carry_assets() {
+  local from="$1/web/assets" to="$2/web/assets" f name n=0
+  [[ "$KEEP_ASSETS_DAYS" =~ ^[0-9]+$ ]] || { log "AVISO: KEEP_ASSETS_DAYS inválido ($KEEP_ASSETS_DAYS): os arquivos das versões anteriores não foram mantidos."; return 0; }
+  [ "$KEEP_ASSETS_DAYS" -gt 0 ] && [ -d "$from" ] && [ -d "$to" ] && [ "$from" != "$to" ] || return 0
+  while IFS= read -r -d '' f; do
+    name="$(basename "$f")"
+    [ -e "$to/$name" ] && continue
+    ln "$f" "$to/$name" 2>/dev/null || cp -p "$f" "$to/$name"
+    n=$((n + 1))
+  done < <(find "$from" -maxdepth 1 -type f -mtime "-$KEEP_ASSETS_DAYS" -print0)
+  log "Arquivos de versões anteriores mantidos em /assets (até $KEEP_ASSETS_DAYS dias): $n"
+}
+if [ -n "$PREVIOUS" ]; then
+  carry_assets "$PREVIOUS" "$RELEASE_DIR" || log "AVISO: não deu para manter os arquivos das versões anteriores (o deploy segue)."
+fi
 
 activate "$RELEASE_DIR"
 if ! healthy; then

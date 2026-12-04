@@ -36,7 +36,7 @@ import {
   validateDeck,
 } from '@gumgum/engine';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { SseMetrics } from '../monitor/sse';
+import { isReconnect, SSE_HELLO, type SseMetrics } from '../monitor/sse';
 import { accountOwnerKey, isTeam, seesHands, type User } from '../auth/store';
 import { type DB, deleteLiveMatch, getCards, getDeck, listDecks, listLeaders, listLiveMatches, saveLiveMatch } from '../db';
 import { ResponseCache } from '../cache';
@@ -593,9 +593,9 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
     });
-    res.write('retry: 2000\n\n');
-    // Métricas: o lugar (sala + token) ou o espectador (sala + IP) conta como reconexão se voltar logo.
-    const metric = deps.sse?.track('online', `${room.id}:${init.seat === null ? `w:${req.ip}` : (req.query as { t?: string }).t}`);
+    res.write(SSE_HELLO);
+    // Métricas: o canal repõe um que caiu (reconexão) ou é o mesmo lugar (sala + token; no espectador, sala + IP) de volta.
+    const metric = deps.sse?.track('online', `${room.id}:${init.seat === null ? `w:${req.ip}` : (req.query as { t?: string }).t}`, isReconnect(req));
     const conn: Connection = {
       ...init,
       sentDefs: new Set(),

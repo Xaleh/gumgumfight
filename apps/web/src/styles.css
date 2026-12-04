@@ -26325,7 +26325,7 @@ div.dk-tile-main {
 }
 .monitor-hour {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(4, minmax(56px, 96px));
+  grid-template-columns: minmax(0, 1fr) repeat(5, minmax(56px, 96px));
   gap: 8px;
   align-items: center;
   padding: 6px 12px;
@@ -26430,7 +26430,7 @@ div.dk-tile-main {
 }
 @media (max-width: 640px) {
   .monitor-hour {
-    grid-template-columns: minmax(0, 1fr) repeat(4, 48px);
+    grid-template-columns: minmax(0, 1fr) repeat(5, 44px);
     gap: 4px;
     padding: 6px 8px;
     font-size: 12px;
