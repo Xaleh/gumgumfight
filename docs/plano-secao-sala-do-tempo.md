@@ -48,7 +48,15 @@ Em vez do markdown num bloco de texto corrido:
 - **Em resumo** (do perfil): as cartas que seguram a mão inicial e o plano por DON!! do turno.
 - **Lista de referência**: as cartas com a imagem e a quantidade, a curva de custo e a composição de Counter
   (+2000, +1000, sem Counter, Eventos).
-- **Confrontos**: um cartão por Líder adversário do perfil, com a arte dele e a nota de como jogar.
+- **Confrontos**: o capítulo de matchups do guia, desenhado (`components/GuideMatchups.tsx`). A tabela "Confronto |
+  Vitórias | Leitura" vira um cartão por Líder adversário: a arte, a porcentagem de vitórias com a barra e a marca dos
+  50%, os jogos da amostra e a cor do lado (verde favorável, verde-amarelado levemente favorável, dourado equilibrado,
+  laranja levemente desfavorável, vermelho desfavorável), com a contagem de cada lado no alto. A lista "Como jogar
+  cada um" ganha a foto do Líder na frente de cada item (dois Líderes num item, as duas fotos), a cor e a etiqueta do
+  lado, e a marca **(leitura)** vira a etiqueta "leitura". O item acha o Líder pelo número da carta, pelo "espelho" ou
+  pela palavra do nome que só um Líder da tabela tem ("Xebec", "Law vermelho", "Teach"). O texto do guia não muda: o
+  resto do capítulo segue como markdown. Guia sem a tabela (ou sem o capítulo) mostra o bloco antigo: um cartão por
+  Líder do perfil com a nota dele, na cor do lado que a nota diz.
 - **Capítulos**: cada seção do guia (`##`) vira um cartão com ícone (plano, mulligan, curva, Counter, Trigger,
   matchups...), com o markdown renderizado (títulos, listas, tabelas, negrito), e um índice para pular entre eles.
 
@@ -61,7 +69,7 @@ Em vez do markdown num bloco de texto corrido:
    do momento (os de `data/decks/meta`, na proporção do último pacote do meta), inscreve, começa e gera cada rodada
    sozinho quando a mesa do jogador termina. Usa o motor do torneio simulado (`tournaments.chamber`), sem top cut e em
    melhor de 1.
-3. **Guias mais ricos.** Os números do pacote do meta dentro do guia (curva por DON!!, confrontos com a taxa de
+3. **Guias mais ricos** (os confrontos em cartões prontos em 04/12/2026; o resto falta). Os números do pacote do meta dentro do guia (curva por DON!!, confrontos com a taxa de
    vitória), as cartas citadas no texto com a imagem, e o desempenho de cada jogador do Time por Líder adversário.
 
 ## 4. Fase 1 em detalhe
@@ -92,7 +100,9 @@ Em vez do markdown num bloco de texto corrido:
 
 - Servidor: quem entra (marca Time, Dev) e quem não (admin sem a marca); só o Dev dá a marca e edita; a lista de
   torneios sem as salas e a lista só delas.
-- Web: o renderizador de markdown e os números do guia visual (curva, Counter).
+- Web: o renderizador de markdown e os números do guia visual (curva, Counter); os confrontos lidos dos guias do Law,
+  do Xebec e do rascunho do Gunko (`test/timeRoom.test.ts`).
+- Servidor: o guia de um deck traz os Líderes do perfil, os da tabela do guia e o do próprio deck (`team.test.ts`).
 - Ponta a ponta (`e2e/time-room.spec.ts`, desktop e celular): o Time abre a seção, vê as portas, abre um guia, chega
   ao treino e abre o formulário do torneio simulado; quem não é do Time (nem o admin sem a marca) não vê o menu nem
   entra pelo endereço; o Dev vê a Oficina (`e2e/meta-routine.spec.ts` revisa um rascunho por ela).
@@ -163,8 +173,9 @@ encerra o evento.
 ## 6. Limites conhecidos
 
 - A arte é CSS e SVG: sem ilustração pintada. Uma ilustração original pode entrar depois como fundo do saguão.
-- O guia visual tira a lista do deck (`data/decks/meta/<id>.json`) e os confrontos do perfil; deck sem perfil mostra
-  só a lista e os capítulos.
+- O guia visual tira a lista do deck (`data/decks/meta/<id>.json`) e os confrontos do capítulo de matchups do guia
+  (ou, sem a tabela, do perfil); deck sem perfil nem tabela mostra só a lista e os capítulos. Os cartões dependem do
+  formato da tabela e da lista "como jogar" (o do guia do Law, que os rascunhos da rotina seguem).
 - Quem era admin e treinava contra o Bot do Time sem a marca Time perde o acesso até o Dev dar a marca.
 - O banco dos testes de ponta a ponta só tem as cartas do repositório (starters, OP01 e OP02): os decks do meta não são
   válidos lá, então o começo da partida de treino fica coberto pelos testes do servidor (sala do bot no nível `team`),

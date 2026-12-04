@@ -349,7 +349,10 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   marca Time e as ações de atualizar passaram a ser só do Dev. 04/12/2026: **fase 2 (torneio expresso) pronta**: a
   porta Torneio expresso, em que o jogador escolhe o deck e as rodadas (2 a 7; o evento tem 2^rodadas jogadores) e o
   servidor monta o evento com os decks do meta na proporção do último pacote do meta, começa e gera cada rodada
-  quando a mesa do jogador termina. Falta a fase 3 (guias mais ricos, com os números do pacote do meta).
+  quando a mesa do jogador termina. 04/12/2026: começo da **fase 3**: os confrontos do guia em cartões (a arte do
+  Líder, a porcentagem e a cor do lado, do verde ao vermelho) e a lista "Como jogar cada um" com a foto do Líder na
+  frente de cada item. Falta o resto da fase 3 (os outros números do pacote do meta, as cartas citadas com imagem, o
+  desempenho do Time por Líder adversário).
   *Feito em:* —
 
 ## Fase E — Social e comunidade

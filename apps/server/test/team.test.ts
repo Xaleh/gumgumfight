@@ -151,10 +151,14 @@ describe('Bot do Time: decks do meta, guia e perfil', () => {
     const law = (await app.inject({ url: '/api/bot/profiles/op14-law', headers: member.headers })).json();
     expect(law.profile).toMatchObject({ goFirst: true, mulligan: { keep: ['EB05-001', 'OP14-013', 'OP14-019'], needKeep: true }, hold: { 'EB05-001': { untilDon: 5 } } });
     expect(law.guide).toMatch(/^# Trafalgar Law/);
-    // Os Líderes dos confrontos do perfil vêm junto (nome e cores), para o guia visual; os que o banco não conhece ficam de fora.
+    // Os Líderes dos confrontos vêm junto (nome e cores), para o guia visual: os do perfil, os da tabela do guia e o do
+    // próprio deck (o espelho). Cartas do guia que não são Líder e Líderes que o banco não conhece ficam de fora.
     expect(Object.keys(law.profile.matchups)).toContain('ST10-002');
     expect(law.leaders['ST10-002']).toMatchObject({ name: 'Monkey.D.Luffy', colors: expect.arrayContaining(['red']) });
-    expect(Object.keys(law.leaders).every((id) => id in law.profile.matchups)).toBe(true);
+    expect(law.profile.matchups['ST30-001']).toBeUndefined();
+    expect(law.leaders['ST30-001']).toMatchObject({ colors: expect.any(Array) });
+    expect(law.leaders['OP14-015']).toBeUndefined();
+    expect(Object.keys(law.leaders).every((id) => id in law.profile.matchups || law.guide.includes(id))).toBe(true);
     // Um deck de jogador com o mesmo Líder recebe o perfil do deck do meta (`?leader=`); sem Líder conhecido, 404.
     const borrowed = (await app.inject({ url: '/api/bot/profiles/u-2f2fa9ed?leader=OP17-020', headers: member.headers })).json();
     expect(borrowed).toMatchObject({ id: 'op17-green-shanks', profile: { id: 'op17-green-shanks', hold: { 'OP17-022': { untilDon: 10 } } } });
