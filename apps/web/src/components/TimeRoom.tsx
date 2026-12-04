@@ -1,9 +1,9 @@
 // A seção "Sala do Tempo" (docs/plano-secao-sala-do-tempo.md): a casa do treino do Time. Um saguão com as portas
-// (treino contra o Bot do Time, torneio simulado, guias dos decks do meta, relatórios e, para o Dev, a oficina), cada
-// uma abrindo uma área. Só entra quem tem a marca Time (ou o Dev); só o Dev atualiza o que está aqui.
+// (treino contra o Bot do Time, torneio simulado, torneio expresso, guias dos decks do meta, relatórios e, para o Dev,
+// a oficina), cada uma abrindo uma área. Só entra quem tem a marca Time (ou o Dev); só o Dev atualiza o que está aqui.
 
 import { type PlayerId, playMode, type PlayMode, spoilerRule } from '@gumgum/engine';
-import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   api,
   ApiError,
@@ -29,7 +29,9 @@ import { Icon, type IconName } from './Icons';
 import { LeaderArt } from './LeaderArt';
 import { MetaRoutine } from './MetaRoutine';
 import { BotReports, MetaDecksPanel } from './TeamBot';
-import { BackButton, TimeRoomGuide } from './TimeRoomGuide';
+import { Express } from './TimeRoomExpress';
+import { BackButton, PanelHead, TimeRoomGuide } from './TimeRoomGuide';
+import { firstLine, LAST_DECK, readLocal, rememberedDecks, writeLocal } from './timeRoomShared';
 
 const ChamberForm = lazy(() => import('./Chamber').then((m) => ({ default: m.ChamberForm })));
 
@@ -40,15 +42,13 @@ export type TimeRoomArea =
   | { name: 'train'; opp?: string }
   | { name: 'events' }
   | { name: 'new-event' }
+  | { name: 'express' }
   | { name: 'guides' }
   | { name: 'guide'; id: string }
   | { name: 'reports' }
   | { name: 'workshop' };
 
-const LAST_DECK = 'gumgum.timeroom.deck';
 const LAST_RULES = 'gumgum.timeroom.rules';
-/** O deck equipado na tela inicial: a sugestão de quem ainda não treinou por aqui. */
-const HOME_DECKS = 'gumgum.lastDecks';
 
 type Rules = 'released' | 'spoilers' | 'free';
 const RULES: ReadonlyArray<[Rules, MessageKey]> = [
@@ -62,27 +62,7 @@ const FIRST: ReadonlyArray<['random' | '0' | '1', MessageKey]> = [
   ['1', 'menu.botName'],
 ];
 
-const read = (key: string): string | null => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-const write = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* sem armazenamento local */
-  }
-};
-
-/** A primeira linha de um aviso longo (um deck fora das regras lista carta por carta), com a conta das demais. */
-export function firstLine(text: string | null): string | null {
-  if (!text) return null;
-  const lines = text.split('\n').filter((l) => l.trim());
-  return lines.length > 1 ? `${lines[0]} (+${lines.length - 1})` : (lines[0] ?? null);
-}
+export { firstLine };
 
 /** As regras do treino: Standard só com as cartas lançadas, com a próxima coleção, ou Livre. */
 export function trainMode(rules: Rules, spoilerSet = currentSpoilerSet()): PlayMode {
@@ -97,20 +77,23 @@ export function TimeRoom({
   onStart,
   onOnline,
   onTournament,
+  onExpressPlay,
   onReplay,
   onBuildDecks,
 }: {
   /** O Dev vê a Oficina e os botões que atualizam a seção. */
   dev: boolean;
   /** A área em que a seção abre (a volta de um jogo ou de uma sala); sem ela, o saguão. */
-  initialArea?: 'train' | 'events' | 'reports';
+  initialArea?: 'train' | 'events' | 'express' | 'reports';
   onExit: () => void;
   /** Treino no navegador (sem o bot do servidor). */
   onStart: (setup: GameSetup) => void;
   /** Treino na sala do servidor. */
   onOnline: (seat: OnlineSeat) => void;
-  /** Abre a página de uma sala do torneio simulado. */
+  /** Abre a página de uma sala do torneio simulado (ou de um torneio expresso). */
   onTournament: (id: string) => void;
+  /** A mesa de um torneio expresso: ao sair do jogo, a seção reabre na área dele. */
+  onExpressPlay: (seat: OnlineSeat, tournamentId: string) => void;
   onReplay: (setup: GameSetup) => void;
   onBuildDecks: (id?: string) => void;
 }) {
@@ -199,6 +182,7 @@ export function TimeRoom({
                 meta={rooms ? (openRooms.length ? t('timeroom.door.eventsCount', { n: openRooms.length }) : t('timeroom.door.eventsNone')) : undefined}
                 onOpen={() => setArea({ name: 'events' })}
               />
+              <Door id="express" icon="bolt" title={t('timeroom.door.express')} desc={t('timeroom.door.expressDesc')} onOpen={() => setArea({ name: 'express' })} />
               <Door
                 id="guides"
                 icon="book"
@@ -272,6 +256,9 @@ export function TimeRoom({
               </div>
             </section>
           )}
+          {area.name === 'express' && (
+            <Express decks={decks} setDecks={setDecks} reload={loadDecks} onBack={hall} onPlay={onExpressPlay} onTournament={onTournament} onBuildDecks={onBuildDecks} />
+          )}
           {area.name === 'guides' && (
             <section className="tr-panel">
               <BackButton onBack={hall} />
@@ -340,20 +327,6 @@ function Door({ id, icon, title, desc, meta, dev, onOpen }: { id: string; icon: 
   );
 }
 
-function PanelHead({ icon, title, help, children }: { icon: IconName; title: string; help?: string; children?: ReactNode }) {
-  return (
-    <div className="tr-panel-head">
-      <div>
-        <h2>
-          <Icon name={icon} size={20} /> {title}
-        </h2>
-        {help && <p className="muted small">{help}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 /** A ampulheta do saguão (arte original). A areia só corre com as animações completas. */
 function Hourglass() {
   return (
@@ -402,7 +375,7 @@ function Train({
   const t = useT();
   const { user } = useAuth();
   const [rules, setRulesNow] = useState<Rules>(() => {
-    const v = read(LAST_RULES);
+    const v = readLocal(LAST_RULES);
     return v === 'spoilers' || v === 'free' ? v : 'released';
   });
   const [mine, setMine] = useState<string>('');
@@ -433,19 +406,13 @@ function Train({
   // A sugestão do seu deck: o último usado aqui, senão o equipado na tela inicial, senão o primeiro que vale.
   useEffect(() => {
     if (mine || !decks.length) return;
-    let home: string | undefined;
-    try {
-      home = (JSON.parse(read(HOME_DECKS) ?? '[]') as string[])[0];
-    } catch {
-      home = undefined;
-    }
-    const pick = [read(LAST_DECK), home].find((id) => id && plays(decks.find((d) => d.id === id)));
+    const pick = rememberedDecks().find((id) => plays(decks.find((d) => d.id === id)));
     setMine(pick ?? decks.find((d) => plays(d) && !d.meta)?.id ?? decks.find(plays)?.id ?? decks.find((d) => d.valid)?.id ?? '');
   }, [decks, mine, plays]);
 
   const setRules = (r: Rules) => {
     setRulesNow(r);
-    write(LAST_RULES, r);
+    writeLocal(LAST_RULES, r);
   };
   const myDeck = decks.find((d) => d.id === mine);
   const oppDeck = decks.find((d) => d.id === opp);
@@ -460,7 +427,7 @@ function Train({
     try {
       const botDeck = opp === RANDOM_DECK ? pool[Math.floor(Math.random() * pool.length)].id : opp;
       const firstPlayer = first === 'random' ? undefined : (Number(first) as PlayerId);
-      write(LAST_DECK, myDeck.id);
+      writeLocal(LAST_DECK, myDeck.id);
       let notice: string | undefined;
       // O Bot do Time joga no servidor sempre que dá (o perfil do deck e o relógio maior ficam lá).
       if (server) {

@@ -1023,6 +1023,7 @@ vista, com as portas da seção:
 - **Treino**: jogar contra o [Bot do Time](#bot-do-time). Você escolhe o seu deck, o deck do meta do adversário (ou o
   sorteio entre eles), as regras (cartas lançadas, com a próxima coleção ou Livre) e quem começa.
 - **Torneio simulado**: as salas abertas e "Novo torneio simulado" (abaixo).
+- **Torneio expresso**: um torneio de treino só seu, pronto em um clique (abaixo).
 - **Guias**: um cartão por deck do meta. O cartão abre o **guia visual**: a carta do Líder com o arquétipo e o resumo
   do plano, as cartas que seguram a mão inicial, o plano por DON!! do turno, a lista com a imagem de cada carta, a
   curva de custo e a composição de Counter, os confrontos com a arte de cada Líder adversário e os capítulos do guia
@@ -1032,7 +1033,7 @@ vista, com as portas da seção:
   guia e perfil de cada deck.
 
 Só o Dev atualiza a seção; o Time lê, joga e marca as jogadas do bot. A seção segue o tema claro ou escuro do app e a
-opção "Animações". O desenho e as fases que faltam (o torneio expresso e os guias mais ricos) estão em
+opção "Animações". O desenho e a fase que falta (os guias mais ricos) estão em
 [`docs/plano-secao-sala-do-tempo.md`](docs/plano-secao-sala-do-tempo.md).
 
 ### Torneio simulado
@@ -1056,6 +1057,25 @@ se inscreve; quem abriu gerencia e **gera e inicia cada rodada** no ritmo do gru
   treino contra o bot do servidor ligado (`ONLINE_BOT_ROOMS`).
 
 O desenho e os limites estão em [`docs/plano-sala-do-tempo.md`](docs/plano-sala-do-tempo.md).
+
+### Torneio expresso
+
+Um torneio simulado de uma pessoa só, que o servidor monta e toca sozinho. Na porta **Torneio expresso** você escolhe o
+**seu deck** e o **número de rodadas** (de 2 a 7) e clica em "Começar o torneio".
+
+- **O campo é o meta do momento**: os adversários são jogadores virtuais com os decks do meta (`data/decks/meta`), na
+  proporção do último pacote do [meta](#rotina-do-meta) (a presença de cada Líder no meta global; sem ela, no meta
+  semanal; sem ela, no top 8 dos torneios da semana; sem pacote, partes iguais). A tela mostra a fração de cada deck
+  antes de começar.
+- **O tamanho segue as rodadas**: 2 rodadas são 4 jogadores, 3 são 8, até 7 rodadas com 128. Standard com as cartas
+  lançadas (a próxima coleção só entra se algum deck do meta depender dela), suíço em melhor de 1, sem top cut.
+- **Uma mesa atrás da outra**: você joga contra o Bot do Time com o deck do virtual da vez; ao terminar, a rodada
+  seguinte já está pronta, pareada pela campanha de cada um (quem vai bem cai contra quem vai bem). As mesas só de
+  virtuais são decididas no sorteio, com a taxa de vitória entre os Líderes do pacote.
+- **No fim**, o placar e a sua colocação ficam em destaque, e o torneio entra no histórico (os 20 últimos). "Ver o
+  evento" abre a classificação e as mesas.
+- Um torneio expresso por vez em cada conta. "Abandonar" encerra o evento. Precisa do treino contra o bot do servidor
+  ligado (`ONLINE_BOT_ROOMS`), e fica fora do painel do meta e das listas de torneios.
 
 ## Torneios
 

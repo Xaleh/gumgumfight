@@ -4,6 +4,7 @@ import type { CardData } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
 import { parseBlocks, splitGuide } from '../src/components/Markdown';
 import { firstLine, trainMode } from '../src/components/TimeRoom';
+import { expressSteps, sharePercents } from '../src/components/TimeRoomExpress';
 import { guideNumbers, sectionIcon } from '../src/components/TimeRoomGuide';
 
 describe('markdown dos guias', () => {
@@ -102,5 +103,31 @@ describe('treino da Sala do Tempo', () => {
     expect(firstLine(null)).toBeNull();
     expect(firstLine('uma só')).toBe('uma só');
     expect(firstLine('ST03-001 rotacionou\nST03-002 rotacionou\nST03-004 rotacionou')).toBe('ST03-001 rotacionou (+2)');
+  });
+});
+
+describe('Torneio expresso', () => {
+  const ref = (userId: string) => ({ userId, name: userId });
+  const match = (id: number, p1: string, p2: string | null, result: string | null, winner: string | null) => ({ id, p1: ref(p1), p2: p2 ? ref(p2) : null, result, winner });
+  const detail = (round: number, status: string, rounds: Array<ReturnType<typeof match>[]>) =>
+    ({ round, status, totalRounds: 4, rounds: rounds.map((matches) => ({ matches })) }) as unknown as Parameters<typeof expressSteps>[0];
+
+  it('as rodadas vistas pelo jogador: vencidas, perdidas, a da vez e as que faltam', () => {
+    const t = detail(3, 'running', [[match(1, 'me', 'v:1', 'p1', 'me')], [match(2, 'v:2', 'me', 'p1', 'v:2')], [match(3, 'me', 'v:3', null, null)]]);
+    expect(expressSteps(t, 'me')).toEqual({ steps: ['win', 'loss', 'now', 'todo'], wins: 1, losses: 1 });
+    // Bye conta como vitória; derrota dupla, como derrota; encerrado, nada fica "da vez".
+    const done = detail(4, 'finished', [[match(1, 'me', null, 'bye', 'me')], [match(2, 'me', 'v:2', 'none', null)], [match(3, 'me', 'v:3', 'p2', 'v:3')], [match(4, 'v:4', 'me', 'p2', 'me')]]);
+    expect(expressSteps(done, 'me')).toEqual({ steps: ['win', 'loss', 'loss', 'win'], wins: 2, losses: 2 });
+    // Quem abandonou não tem mesa nas rodadas seguintes.
+    const left = detail(4, 'finished', [[match(1, 'me', 'v:1', 'p2', 'v:1')], [], [], []]);
+    expect(expressSteps(left, 'me').steps).toEqual(['loss', 'todo', 'todo', 'todo']);
+  });
+
+  it('as frações do campo viram porcentagens inteiras que somam 100', () => {
+    expect(sharePercents([0.5714, 0.2857, 0.1429])).toEqual([57, 29, 14]);
+    expect(sharePercents([1, 1, 1])).toEqual([34, 33, 33]);
+    expect(sharePercents([2, 1])).toEqual([67, 33]);
+    expect(sharePercents([])).toEqual([]);
+    expect(sharePercents([0, 0])).toEqual([0, 0]);
   });
 });

@@ -880,6 +880,9 @@ function migrateTournaments(db: DB) {
   // (data/chamber/<id>.json; null = torneio comum); chamber_size = jogadores do evento simulado, humanos + virtuais.
   if (!tCols.includes('chamber')) db.exec('ALTER TABLE tournaments ADD COLUMN chamber TEXT');
   if (!tCols.includes('chamber_size')) db.exec('ALTER TABLE tournaments ADD COLUMN chamber_size INTEGER');
+  // Torneio expresso (docs/plano-secao-sala-do-tempo.md, fase 2): chamber_preset = o evento congelado na abertura
+  // (JSON do preset montado com os decks do meta e o pacote do meta daquele dia); null = o preset vem do arquivo.
+  if (!tCols.includes('chamber_preset')) db.exec('ALTER TABLE tournaments ADD COLUMN chamber_preset TEXT');
   db.exec(`
     -- Jogadores virtuais da Sala do Tempo: preenchem as vagas do evento simulado. O id (v:17) entra em
     -- tournament_matches.p1/p2 como o de um inscrito; deck_id é o deck pronto que o bot joga por ele

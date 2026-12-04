@@ -49,7 +49,7 @@ function savedScreen(): Screen {
     const tournament = s && 'tournament' in s && typeof s.tournament === 'string' ? s.tournament : undefined;
     const lobby = s && tournament && 'lobby' in s && s.lobby === true ? { lobby: true } : {};
     if (s?.name === 'online' && typeof s.seat?.roomId === 'string' && typeof s.seat.token === 'string') {
-      return { name: 'online', seat: { roomId: s.seat.roomId, token: s.seat.token }, tournament, ...lobby };
+      return { name: 'online', seat: { roomId: s.seat.roomId, token: s.seat.token }, tournament, ...lobby, ...('team' in s && s.team === true ? { team: true } : {}) };
     }
     if (s?.name === 'yonko-online' && typeof s.seat?.id === 'string' && typeof s.seat.token === 'string') {
       return { name: 'yonko-online', seat: { id: s.seat.id, code: String(s.seat.code ?? ''), token: s.seat.token } };
@@ -483,6 +483,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
           onStart={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team', area: 'train' } })}
           onOnline={(seat) => setScreen({ name: 'online', seat, team: true })}
           onTournament={(id) => setScreen({ name: 'tournaments', id })}
+          onExpressPlay={(seat, tournament) => setScreen({ name: 'online', seat, tournament, team: true })}
           onReplay={(setup) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'team', area: 'reports' } })}
           onBuildDecks={(id) => setScreen({ name: 'builder', ...(id ? { open: id } : {}), back: { name: 'team', area: 'train' } })}
         />
@@ -502,7 +503,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
           onReplay={(setup, tournament) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'tournaments', id: tournament } })}
           onLeague={(id) => setScreen({ name: 'league', id })}
           onBuildDeck={(tour, open) => setScreen({ name: 'builder', tour, ...(open ? { open } : {}), back: { name: 'tournaments', id: tour.id } })}
-          onChamberBack={isTeam(user) ? () => setScreen({ name: 'team', area: 'events' }) : undefined}
+          onChamberBack={isTeam(user) ? (express) => setScreen({ name: 'team', area: express ? 'express' : 'events' }) : undefined}
         />
       );
     }
@@ -532,13 +533,16 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
           seat={screen.seat}
           onExit={() =>
             setScreen(
-              screen.tournament
-                ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby }
-                : screen.sealed
-                  ? { name: 'sealed', pool: screen.sealed }
-                  : screen.team
-                    ? { name: 'team', area: 'train' }
-                    : { name: 'menu' },
+              // A mesa de um torneio expresso aberta pela seção volta para a área dele (a rodada seguinte já saiu).
+              screen.tournament && screen.team
+                ? { name: 'team', area: 'express' }
+                : screen.tournament
+                  ? { name: 'tournaments', id: screen.tournament, lobby: screen.lobby }
+                  : screen.sealed
+                    ? { name: 'sealed', pool: screen.sealed }
+                    : screen.team
+                      ? { name: 'team', area: 'train' }
+                      : { name: 'menu' },
             )
           }
           onSwitch={(seat) => setScreen({ ...screen, seat })}

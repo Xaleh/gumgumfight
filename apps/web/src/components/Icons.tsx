@@ -255,6 +255,7 @@ const PATHS = {
     </>
   ),
   flag: <path d="M5 22V4m0 0h13l-2.5 4.5L18 13H5" />,
+  bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />,
   grid: (
     <>
       <rect x="3" y="3" width="7" height="9" rx="1.5" />

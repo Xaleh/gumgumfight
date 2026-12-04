@@ -46,6 +46,7 @@ import { leaguesOfTournament, tournamentInLeague } from '../leagues/store';
 import { fail, isPlayerError, type PlayerError } from '../errors';
 import type { Lobby } from '../online/lobby';
 import { playableDeck } from '../online/routes';
+import { getMetaPack } from '../meta/store';
 import { tournamentSpoilerSet } from '../spoiler-set';
 import type { ApiCard } from '../present';
 import { isFormat, isPlayFormat, tierFor } from '../stats/catalog';
@@ -133,6 +134,7 @@ import {
   listInterventions,
   listJudges,
   listMatches,
+  listChamberBy,
   listPlayers,
   listPrizes,
   listTournaments,
@@ -160,6 +162,7 @@ import {
   setDoubleLoss,
   setLateEntry,
   setTournamentTicket,
+  setChamberPreset,
   setMatchRoom,
   setMatchScore,
   setPrizeImage,
@@ -195,6 +198,7 @@ import {
   MIN_CHAMBER_PLAYERS,
   SIM_REPORTER,
 } from './chamber';
+import { EXPRESS_CHAMBER, expressField, expressPreset, expressSize, frozenPreset, isExpress, KEEP_EXPRESS, MAX_EXPRESS_ROUNDS, MIN_EXPRESS_ROUNDS, runAllExpress, runExpress } from './express';
 import { buildMeta } from './meta';
 import { buildRecap } from './recap';
 import { isApprentice } from '../tutorial/store';
@@ -505,7 +509,8 @@ export function registerTournamentRoutes(
   /** Sala do Tempo: inscritos e virtuais juntos (nos torneios comuns, só os inscritos). */
   const entrantsOf = (t: Tournament, players: TournamentPlayer[]): ChamberEntrant[] => entrants(db, t, players);
   /** O preset da Sala do Tempo, ou null (torneio comum ou preset apagado da pasta). */
-  const presetOf = (t: Tournament): ChamberPreset | null => (t.chamber ? chamberPresets.get(t.chamber) : null);
+  // O evento do torneio simulado: o guardado no próprio torneio (o expresso), senão o arquivo de `data/chamber`.
+  const presetOf = (t: Tournament): ChamberPreset | null => (t.chamber ? (frozenPreset(db, t) ?? chamberPresets.get(t.chamber)) : null);
 
   /**
    * Data em que os decks do torneio precisam valer: o início marcado, se ainda não chegou.
@@ -641,6 +646,8 @@ export function registerTournamentRoutes(
   const tick = () => {
     try {
       const r = tournamentTick(db, now(), (roomId, winner) => lobby.closeIfWaiting(roomId, { winner, reason: 'noshow' }));
+      // Torneio expresso: a rodada seguinte costuma sair no fim do jogo (app.ts); aqui entra o resultado lançado à mão.
+      for (const id of runAllExpress(db, nowIso())) app.log.info(`torneio expresso ${id}: avançou sozinho`);
       for (const id of r.checkIns) notifyCheckIn(id);
       for (const { tournamentId, userIds } of r.removed) {
         app.log.info(`torneio ${tournamentId}: inscrição cancelada no início (deck não vale mais no formato): ${userIds.join(', ')}`);
@@ -839,7 +846,8 @@ export function registerTournamentRoutes(
     const invited = u ? invitedTournaments(db, u.id) : new Set<string>();
     const visible = (t: Tournament) => !t.private || mine.has(t.id) || invited.has(t.id) || seesTournament(db, t, u);
     return {
-      tournaments: listTournaments(db)
+      // O torneio expresso é de uma pessoa só: fica fora das duas listas (a seção o mostra a quem o abriu).
+      tournaments: listTournaments(db, 100, EXPRESS_CHAMBER)
         .filter((t) => (chambers ? team && t.chamber !== null : t.chamber === null) && visible(t))
         .map((t) => summary(t, mine)),
       canCreate: Boolean(limits),
@@ -1135,6 +1143,8 @@ export function registerTournamentRoutes(
     const listed = new Set(decks?.leaders.map((l) => l.leader) ?? []);
     return {
       preset: t.chamber,
+      /** Torneio expresso: o servidor toca as rodadas sozinho (não há o que quem abriu precise iniciar). */
+      express: isExpress(t),
       presetName: preset?.name ?? t.chamber,
       description: preset?.description ?? '',
       /** O preset sumiu da pasta: a sala ainda não iniciada não pode começar. */
@@ -1817,6 +1827,117 @@ export function registerTournamentRoutes(
     const t = createTournament(db, { ...parsed, maxPlayers: size }, me.id, null, { preset: preset.id, size });
     app.log.info(`sala do tempo ${t.id}: aberta por ${me.id} (${preset.id}, ${size} jogadores)`);
     return reply.code(201).send(detail(t, me));
+  });
+
+  // ---------------------------------------------------------------- Torneio expresso
+
+  /** Os torneios expressos de uma conta (o em andamento primeiro), com a campanha dela em cada um. */
+  const expressRuns = (me: User) =>
+    listChamberBy(db, EXPRESS_CHAMBER, me.id, KEEP_EXPRESS).map((t) => {
+      const players = listPlayers(db, t.id);
+      const mine = players.find((p) => p.userId === me.id);
+      const row = standings(entrantsOf(t, players), listMatches(db, t.id)).find((s) => s.userId === me.id);
+      return {
+        id: t.id,
+        name: t.name,
+        status: t.status,
+        round: t.round,
+        rounds: t.rounds,
+        players: t.chamberSize,
+        createdAt: t.createdAt,
+        finishedAt: t.finishedAt,
+        deckName: mine?.deck.name ?? null,
+        leader: mine?.deck.leader ?? null,
+        wins: row?.wins ?? 0,
+        losses: row?.losses ?? 0,
+        rank: row?.rank ?? null,
+        dropped: Boolean(mine?.dropped),
+      };
+    });
+
+  /**
+   * O torneio expresso de quem pede: o campo de agora (os decks do meta com a fração de cada um e de onde ela saiu),
+   * os limites de rodadas e os torneios que a conta já abriu. Só para quem é do Time.
+   */
+  app.get('/api/tournaments/express', async (req, reply) => {
+    const me = account(req, reply);
+    if (!me) return reply;
+    if (!isTeam(me)) return reply.code(403).send(fail('chamberTeamOnly', 'A Sala do Tempo é só para quem faz parte do Time.'));
+    const field = expressField(db, getMetaPack(db, 'latest'), new Date(now()));
+    return {
+      botRooms,
+      minRounds: MIN_EXPRESS_ROUNDS,
+      maxRounds: MAX_EXPRESS_ROUNDS,
+      field: {
+        format: field.format,
+        spoilers: field.spoilers,
+        spoilerSet: tournamentSpoilerSet(db, field),
+        basis: field.basis,
+        pack: field.pack?.id ?? null,
+        decks: field.decks,
+      },
+      runs: expressRuns(me),
+    };
+  });
+
+  /**
+   * Abre e começa um torneio expresso (`{ deckId, rounds, name? }`): um torneio simulado só de quem pede, com
+   * 2^rodadas jogadores, os virtuais com os decks do meta na proporção do último pacote do meta, suíço em melhor
+   * de 1 e sem top cut. A rodada 1 já sai iniciada; as seguintes saem quando a mesa do jogador termina. Um por vez.
+   */
+  app.post<{ Body: { deckId?: unknown; rounds?: unknown; name?: unknown } }>('/api/tournaments/express', async (req, reply) => {
+    const me = account(req, reply);
+    if (!me) return reply;
+    if (!isTeam(me)) return reply.code(403).send(fail('chamberTeamOnly', 'A Sala do Tempo é só para quem faz parte do Time.'));
+    if (!botRooms) return reply.code(409).send(fail('chamberNeedsBotRooms', 'A Sala do Tempo precisa do treino contra o bot do servidor, que está desligado.'));
+    const b = req.body ?? {};
+    const rounds = Number(b.rounds);
+    if (!Number.isInteger(rounds) || rounds < MIN_EXPRESS_ROUNDS || rounds > MAX_EXPRESS_ROUNDS) {
+      return reply
+        .code(400)
+        .send(fail('invalidExpressRounds', `Rodadas do torneio expresso: de ${MIN_EXPRESS_ROUNDS} a ${MAX_EXPRESS_ROUNDS}.`, { min: MIN_EXPRESS_ROUNDS, max: MAX_EXPRESS_ROUNDS }));
+    }
+    const mine = listChamberBy(db, EXPRESS_CHAMBER, me.id, 200);
+    const open = mine.find((t) => t.status !== 'finished');
+    if (open) return reply.code(409).send(fail('expressRunning', 'Você já tem um torneio expresso em andamento: termine ou abandone antes de abrir outro.', { id: open.id }));
+    const at = new Date(now());
+    const field = expressField(db, getMetaPack(db, 'latest'), at);
+    if (!field.decks.length) return reply.code(409).send(fail('expressNoDecks', 'Nenhum deck do meta vale no Standard agora: não há como montar o torneio expresso.'));
+    const deck = playableDeck(db, b.deckId, field.format, { spoilers: spoilerRule(field), spoilerSet: tournamentSpoilerSet(db, field), at });
+    if ('error' in deck) return reply.code(deck.code).send(fail(deck.errorCode, deck.error, deck.errorParams));
+    const size = expressSize(rounds);
+    const parsed = parseInput({
+      name: typeof b.name === 'string' && b.name.trim() ? b.name : 'Torneio expresso',
+      description: '',
+      format: field.format,
+      spoilers: field.spoilers,
+      structure: 'swiss',
+      rounds,
+      swissBestOf: 1,
+      topCut: null,
+      bo3From: null,
+      bo5From: null,
+      maxPlayers: null,
+      startsAt: null,
+      checkIn: false,
+      toleranceMin: DEFAULT_TOLERANCE_MIN,
+    });
+    if (isPlayerError(parsed)) return reply.code(400).send(parsed);
+    const profile = ensurePlayer(db, accountOwnerKey(me.id));
+    const preset = expressPreset(field, rounds, parsed.name);
+    const created = createTournament(db, { ...parsed, maxPlayers: size }, me.id, null, { preset: EXPRESS_CHAMBER, size });
+    setChamberPreset(db, created.id, preset);
+    registerPlayer(db, created.id, me.id, profile.name, deck.id ?? null, deck);
+    const virtuals = beginChamber(db, created, preset, listPlayers(db, created.id), nowIso());
+    if (!virtuals.length) {
+      deleteTournament(db, created.id);
+      return reply.code(409).send(fail('expressNoDecks', 'Nenhum deck do meta vale no Standard agora: não há como montar o torneio expresso.'));
+    }
+    runExpress(db, created.id, nowIso());
+    // Os mais antigos saem: cada torneio guarda os virtuais e as mesas do evento inteiro.
+    for (const old of mine.slice(KEEP_EXPRESS - 1)) deleteTournament(db, old.id);
+    app.log.info(`torneio expresso ${created.id}: aberto por ${me.id} (${rounds} rodadas, ${size} jogadores, ${field.decks.length} decks do meta, proporção: ${field.basis})`);
+    return reply.code(201).send(detail(getTournament(db, created.id)!, me));
   });
 
   app.put<{ Params: { id: string }; Body: TournamentBody }>('/api/tournaments/:id', async (req, reply) => {
@@ -2816,6 +2937,8 @@ export function registerTournamentRoutes(
         if (pending.roomId) lobby.closeIfWaiting(pending.roomId, { winner: pending.p1 === userId ? pending.p2 : pending.p1, reason: 'drop' });
         releaseRoom(t, pending, userId);
       }
+      // Torneio expresso: sem o jogador, o resto do evento sai na hora (só mesas estatísticas).
+      if (isExpress(t)) runExpress(db, t.id, nowIso());
     } else return { code: 409, ...fail('tourFinished', 'O torneio já terminou.') };
     return null;
   };

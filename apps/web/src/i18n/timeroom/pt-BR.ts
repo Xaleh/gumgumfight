@@ -1,5 +1,6 @@
 // Textos da seção "Sala do Tempo" (português do Brasil, referência das chaves): o saguão e as portas, o treino
-// contra o Bot do Time, os guias visuais dos decks do meta e a Oficina do Dev (docs/plano-secao-sala-do-tempo.md).
+// contra o Bot do Time, o torneio expresso, os guias visuais dos decks do meta e a Oficina do Dev
+// (docs/plano-secao-sala-do-tempo.md).
 
 const timeroomPtBR = {
   'timeroom.title': 'Sala do Tempo',
@@ -59,6 +60,39 @@ const timeroomPtBR = {
   'timeroom.guide.matchups': 'Confrontos',
   'timeroom.guide.chapters': 'O guia completo',
   'timeroom.guide.index': 'Capítulos do guia',
+  'timeroom.door.express': 'Torneio expresso',
+  'timeroom.door.expressDesc': 'Escolha o deck e as rodadas: o servidor monta o evento com os decks do meta e toca tudo sozinho.',
+  'timeroom.express.help': 'Um torneio de treino só seu, pronto em um clique: os adversários são virtuais com os decks do meta do momento, na proporção em que aparecem no meta. Suíço em melhor de 1, sem top cut; a rodada seguinte sai assim que a sua mesa termina.',
+  'timeroom.express.eventName': 'Torneio expresso',
+  'timeroom.express.rounds': 'Rodadas',
+  'timeroom.express.size': '{players} jogadores · {rules}',
+  'timeroom.express.field': 'O campo',
+  'timeroom.express.noDecks': 'Nenhum deck do meta vale no Standard agora: não há como montar o torneio.',
+  'timeroom.express.basisGlobal': 'Proporção: a presença de cada Líder no meta global (pacote do meta de {date}).',
+  'timeroom.express.basisMeta': 'Proporção: as partidas de cada Líder no meta da semana (pacote do meta de {date}).',
+  'timeroom.express.basisTournaments': 'Proporção: o top 8 dos torneios da semana (pacote do meta de {date}).',
+  'timeroom.express.basisEven': 'O pacote do meta de {date} não cita estes Líderes: partes iguais.',
+  'timeroom.express.basisNoPack': 'Ainda não há pacote do meta: partes iguais.',
+  'timeroom.express.start': 'Começar o torneio',
+  'timeroom.express.startHint': 'A rodada 1 começa na hora.',
+  'timeroom.express.next': 'Próximo adversário',
+  'timeroom.express.play': 'Jogar a rodada {n}',
+  'timeroom.express.between': 'Você não tem mesa para jogar nesta rodada.',
+  'timeroom.express.standings': 'Ver o evento',
+  'timeroom.express.leave': 'Abandonar',
+  'timeroom.express.confirmLeave': 'Abandonar o torneio expresso? As rodadas que faltam saem sem você e o evento encerra.',
+  'timeroom.express.ended': 'Torneio encerrado',
+  'timeroom.express.endedDropped': 'Torneio abandonado',
+  'timeroom.express.place': '{rank} de {total}',
+  'timeroom.express.history': 'Torneios anteriores',
+  'timeroom.express.dropped': 'abandonado',
+  'timeroom.express.stepWin': 'vitória',
+  'timeroom.express.stepLoss': 'derrota',
+  'timeroom.express.stepNow': 'agora',
+  'timeroom.express.stepTodo': 'por vir',
+  'errors.invalidExpressRounds': 'Rodadas do torneio expresso: de {min} a {max}.',
+  'errors.expressRunning': 'Você já tem um torneio expresso em andamento: termine ou abandone antes de abrir outro.',
+  'errors.expressNoDecks': 'Nenhum deck do meta vale no Standard agora: não há como montar o torneio expresso.',
 };
 
 export default timeroomPtBR;

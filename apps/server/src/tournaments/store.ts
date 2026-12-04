@@ -383,17 +383,19 @@ export function getTournament(db: DB, id: string): Tournament | null {
 /**
  * Torneios para a lista: inscrições abertas e em andamento primeiro; depois os encerrados mais recentes.
  * Vêm também os privados: quem lista filtra pelo que a conta pode ver (`seesTournament`).
+ * `skipChamber`: deixa de fora os torneios desse evento (o torneio expresso, que só a seção de quem o abriu mostra).
  */
-export function listTournaments(db: DB, limit = 100): Array<Tournament & { players: number }> {
+export function listTournaments(db: DB, limit = 100, skipChamber: string | null = null): Array<Tournament & { players: number }> {
   const rows = db
     .prepare(
       `SELECT ${TOURNAMENT_COLS}, (SELECT COUNT(*) FROM tournament_players tp WHERE tp.tournament_id = t.id) AS players
        ${TOURNAMENT_FROM}
+       WHERE ? IS NULL OR t.chamber IS NULL OR t.chamber <> ?
        ORDER BY CASE t.status WHEN 'running' THEN 0 WHEN 'registration' THEN 1 ELSE 2 END,
          COALESCE(t.finished_at, t.starts_at, t.created_at) DESC
        LIMIT ?`,
     )
-    .all(limit) as Array<TournamentRow & { players: number }>;
+    .all(skipChamber, skipChamber, limit) as Array<TournamentRow & { players: number }>;
   return rows.map((r) => ({ ...toTournament(r), players: Number(r.players) }));
 }
 
@@ -624,6 +626,37 @@ export function listVirtuals(db: DB, tournamentId: string): TournamentVirtual[] 
     .prepare('SELECT id, name, leader, deck_id, skill, seed FROM tournament_virtuals WHERE tournament_id = ? ORDER BY COALESCE(seed, 1e9), id')
     .all(tournamentId) as VirtualRow[];
   return rows.map((r, i) => ({ id: r.id, name: r.name, leader: r.leader, deckId: r.deck_id, skill: r.skill, seed: r.seed ?? i + 1 }));
+}
+
+/** Torneio expresso: guarda o evento montado na abertura (o preset congelado, em JSON). */
+export function setChamberPreset(db: DB, tournamentId: string, preset: object) {
+  dataVersion.bump();
+  db.prepare('UPDATE tournaments SET chamber_preset = ? WHERE id = ?').run(JSON.stringify(preset), tournamentId);
+}
+
+/** O preset congelado de um torneio (null: o preset vem do arquivo de `data/chamber`). */
+export function getChamberPreset(db: DB, tournamentId: string): unknown | null {
+  const row = db.prepare('SELECT chamber_preset FROM tournaments WHERE id = ?').get(tournamentId) as { chamber_preset: string | null } | undefined;
+  if (!row?.chamber_preset) return null;
+  try {
+    return JSON.parse(row.chamber_preset);
+  } catch {
+    return null;
+  }
+}
+
+/** Torneios em andamento de um evento (`chamber`), para o avanço automático do torneio expresso. */
+export function listRunningChamber(db: DB, chamber: string): Tournament[] {
+  return (db.prepare(`SELECT ${TOURNAMENT_COLS} ${TOURNAMENT_FROM} WHERE t.chamber = ? AND t.status = 'running'`).all(chamber) as TournamentRow[]).map(toTournament);
+}
+
+/** Os torneios de um evento (`chamber`) abertos por uma conta: o em andamento primeiro, depois do mais novo para o mais antigo. */
+export function listChamberBy(db: DB, chamber: string, organizerId: string, limit = 20): Tournament[] {
+  return (
+    db
+      .prepare(`SELECT ${TOURNAMENT_COLS} ${TOURNAMENT_FROM} WHERE t.chamber = ? AND t.organizer_id = ? ORDER BY t.status = 'finished', t.rowid DESC LIMIT ?`)
+      .all(chamber, organizerId, limit) as TournamentRow[]
+  ).map(toTournament);
 }
 
 /** Grava os virtuais sorteados no início da Sala do Tempo (a ordem sorteada vem depois, em `startTournament`). */

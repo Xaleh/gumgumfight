@@ -1448,6 +1448,10 @@ export const api = {
     /** Sala do Tempo: os eventos simuláveis (só para quem é do Time). */
     chamberPresets: () => get<{ presets: ChamberPreset[]; botRooms: boolean; minPlayers: number; maxPlayers: number }>('/api/tournaments/chamber/presets'),
     createChamber: (input: ChamberInput) => send<TournamentDetail>('POST', '/api/tournaments/chamber', input),
+    /** Torneio expresso: o campo de agora (decks do meta e a fração de cada um) e os torneios de quem pede. Só para o Time. */
+    express: () => get<ExpressInfo>('/api/tournaments/express'),
+    /** Abre e começa um torneio expresso (um por vez): devolve a página dele, já na rodada 1. */
+    createExpress: (input: { deckId: string; rounds: number; name?: string }) => send<TournamentDetail>('POST', '/api/tournaments/express', input),
     /** Painel do meta: torneios encerrados no formato e nos últimos `days` dias (sem: todos). */
     meta: (q: { format?: FormatId; days?: number } = {}) =>
       get<TournamentMeta>(`/api/tournaments/meta?${new URLSearchParams({ ...(q.format ? { format: q.format } : {}), ...(q.days ? { days: String(q.days) } : {}) })}`),
@@ -2143,6 +2147,8 @@ export interface ChamberLeaderInfo {
 /** Sala do Tempo na página do torneio. */
 export interface ChamberInfo {
   preset: string;
+  /** Torneio expresso: o servidor inicia e gera as rodadas sozinho (servidores antigos não mandam). */
+  express?: boolean;
   presetName: string;
   description: string;
   presetMissing: boolean;
@@ -2154,6 +2160,53 @@ export interface ChamberInfo {
   leaders: ChamberLeaderInfo[];
 
   others: Array<{ leader: string; leaderName: string | null; colors: string[]; count: number }>;
+}
+
+/** Torneio expresso: um deck do meta no campo e a fração dos virtuais que o jogam. */
+export interface ExpressDeck {
+  deckId: string;
+  deckName: string;
+  leader: string;
+  share: number;
+}
+
+/** Torneio expresso: um torneio de quem pede, com a campanha dele. */
+export interface ExpressRun {
+  id: string;
+  name: string;
+  status: TournamentStatus;
+  round: number;
+  rounds: number | null;
+  /** Jogadores do evento (o jogador e os virtuais). */
+  players: number | null;
+  createdAt: string;
+  finishedAt: string | null;
+  deckName: string | null;
+  leader: string | null;
+  wins: number;
+  losses: number;
+  rank: number | null;
+  /** O jogador abandonou antes do fim. */
+  dropped: boolean;
+}
+
+export interface ExpressInfo {
+  /** O treino contra o bot do servidor está ligado (sem ele, o torneio não abre). */
+  botRooms: boolean;
+  minRounds: number;
+  maxRounds: number;
+  field: {
+    format: PlayFormat;
+    spoilers: boolean;
+    spoilerSet: string | null;
+    /** De onde saiu a proporção: o meta global, o meta semanal, o top 8 dos torneios da semana ou partes iguais. */
+    basis: 'global' | 'meta' | 'tournaments' | 'even';
+    /** O pacote do meta de origem (o dia, AAAA-MM-DD); null = nenhum pacote ainda. */
+    pack: string | null;
+    decks: ExpressDeck[];
+  };
+  /** O em andamento primeiro; depois os encerrados, do mais novo para o mais antigo. */
+  runs: ExpressRun[];
 }
 
 export interface ChamberInput {
