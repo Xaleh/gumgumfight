@@ -1,0 +1,28 @@
+{
+  "leader": "OP09-022",
+  "name": "Lim Verde/Roxo (OP09)",
+  "round": "2026-12-04",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "lista",
+      "text": "São duas construções: a do 5-1 (Kikunojo, Nola, Newgate de 5, Yasopp, quatro Eventos) e a outra (Nico Robin, Enel, Zoro & Sogeking, Borsalino, Soul Franky). A lista de referência é a do 5-1 inteira, ou mistura?"
+    },
+    {
+      "id": "quem-comeca",
+      "text": "Começando o deck fez 4-0 e em segundo 1-4, em só 9 jogos. O guia recomenda começar?"
+    },
+    {
+      "id": "mulligan",
+      "text": "As mãos trocadas não tinham carta de custo 3 ou menos. Quais cartas seguram a mão deste deck?"
+    },
+    {
+      "id": "lider",
+      "text": "A habilidade do Líder baixa um ODYSSEY de custo 5 ou menos em quase todo turno. Qual é a ordem de preferência (Doflamingo, Mihawk, Sabo, Lim de 3) em cada turno?"
+    },
+    {
+      "id": "matchups",
+      "text": "O global tem só 16 jogos deste Líder. Quais confrontos são bons e ruins, e como se joga cada um?"
+    }
+  ]
+}

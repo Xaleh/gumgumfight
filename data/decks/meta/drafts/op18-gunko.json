@@ -1,0 +1,32 @@
+{
+  "leader": "OP18-060",
+  "name": "Saint Gunko Roxo/Preto (OP18)",
+  "round": "2026-12-04",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "lista-sleeptids",
+      "text": "A lista média corta o Sleeptids em 4 cópias, mas as listas da amostra usam de 5 a 7. Quantos Sleeptids a lista de referência leva, e eles entram no lugar de Yamato (1) e St. Topman Warcury (2)?"
+    },
+    {
+      "id": "quem-comeca",
+      "text": "Quem ganhou a escolha foi em segundo 6 de 9 vezes; o resultado foi 7-6 começando e 7-5 em segundo. O guia recomenda ir em segundo?"
+    },
+    {
+      "id": "mulligan",
+      "text": "A amostra mostra que trocam mão pesada sem jogada barata. Quais cartas seguram a mão (Abyss Pentagram, I'm Late, Gunko de 1?) e existe mão que se mantém só pelo Shamrock?"
+    },
+    {
+      "id": "descarte",
+      "text": "O que descartar para o Líder (compra 2 e descarta 1; e a ativação que descarta 1): os Killingham primeiro, como na amostra? O que nunca sai?"
+    },
+    {
+      "id": "counter-cedo",
+      "text": "Com 4 de Vida estes jogadores usaram Counter em 51 de 82 ataques. O bot deve defender desde a primeira Vida com este deck, ou é hábito dos jogadores?"
+    },
+    {
+      "id": "matchups",
+      "text": "Luffy ST10-002, Luffy OP13-001 e Buggy são os confrontos ruins (35% a 40%). Como se joga contra eles? E as outras notas estão certas?"
+    }
+  ]
+}

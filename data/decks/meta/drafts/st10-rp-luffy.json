@@ -1,0 +1,32 @@
+{
+  "leader": "ST10-002",
+  "name": "Monkey.D.Luffy Vermelho/Roxo (ST10)",
+  "round": "2026-12-04",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "quem-comeca",
+      "text": "Começando o deck fez 6-1 e em segundo 6-5, mas os jogadores escolheram começar só 5 de 9 vezes. O guia recomenda começar?"
+    },
+    {
+      "id": "mulligan",
+      "text": "O arquivo só guarda a mão por faixa de custo e não mostra o critério. Quais cartas seguram a mão (Yamato, Mr.2.Bon.Kurei, Nami, Thousand Sunny?) e quais mãos você troca?"
+    },
+    {
+      "id": "luffy-10",
+      "text": "O Luffy de 10 (turno extra) saiu em 19 dos 34 turnos de 10 DON!!. Baixa sempre que chegar a 10 DON!!, ou espera ter a Nico Robin na mão ou o oponente sem defesa?"
+    },
+    {
+      "id": "descarte",
+      "text": "Nico Robin (descarta 2) e Gum-Gum Giant (descarta 1): o que sai primeiro e o que nunca sai?"
+    },
+    {
+      "id": "lista",
+      "text": "A média ficou com 2 Zoro-Juurou, 2 Gol.D.Roger, 2 Sanji e 4 Uso-Hachi, sem Garp. Está certo, ou alguma dessas contagens muda?"
+    },
+    {
+      "id": "matchups",
+      "text": "Law e Enel ganham 78% das vezes no global. Existe um plano contra eles, ou o guia só registra que são ruins? E as outras notas de confronto estão certas?"
+    }
+  ]
+}
