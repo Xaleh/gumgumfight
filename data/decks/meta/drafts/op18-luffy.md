@@ -1,0 +1,200 @@
+# Monkey.D.Luffy Verde (OP18): guia do deck
+
+> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#6); top 8 do
+> Semanal Stop 27/11/2026 (#5). Amostra: 10 jogos (5 vitórias) de 2 jogadores, em 10 partidas gravadas nos
+> torneios do pacote, com 826 decisões; 1 replay do pacote não pôde ser refeito. Torneios do pacote: Semanal
+> NovaEraTCG #01 (30/11/2026, 73 jogadores), Torneiozinho de teste (30/11/2026, 11 jogadores), TORNEIO GUMGUM
+> FIGHT: CAÇADA À RECOMPENSA (29/11/2026, 12 jogadores), Semanal Stop 27/11/2026 (27/11/2026, 9 jogadores). Os
+> matchups vêm do TCG Matchmaking, fila `LWS1BillionBounty`. **A amostra é muito pequena** (10 jogos de 2
+> jogadores): quase tudo aqui é "o que estes jogadores fizeram", não um padrão do deck. Onde está marcado
+> **(leitura)** é interpretação da rotina, não dado. Ainda não existe deck do meta deste Líder: a lista e o
+> perfil do bot só são escritos depois da revisão.
+
+## Lista de referência (média das listas, pesada pelos resultados)
+
+Média das 3 listas deste Líder dos torneios Standard encerrados no site nos últimos 60 dias (peso total 8:
+cada lista pesa pelas vitórias que fez; entram as 50 cópias de mais peso). A coluna "Melhor lista" é a de
+melhor colocação (Semanal NovaEraTCG #01 · #6 5-1).
+
+| Qtd | Carta | Número | Custo | Counter | Média | Melhor lista |
+|---|---|---|---|---|---|---|
+| 4 | Nami | EB02-017 | 1 | +1000 | 4 | 4 |
+| 4 | Gonbe | OP18-025 | 1 | +1000 | 3,5 | 4 |
+| 4 | Sanji | OP18-026 | 2 | +2000 | 4 | 4 |
+| 4 | Chimney | OP18-028 | 2 | +1000 | 3,5 | 4 |
+| 4 | Monkey.D.Luffy | OP18-036 | 2 | +2000 | 4 | 4 |
+| 2 | Roronoa Zoro | OP13-037 | 4 | +1000 | 1,25 | 2 |
+| 4 | Nico Robin | OP18-031 | 4 | +1000 | 4 | 4 |
+| 4 | Zoro & Sogeking | OP18-027 | 5 | não tem | 4 | 4 |
+| 2 | Dracule Mihawk | OP12-030 | 8 | não tem | 1,25 | 2 |
+| 4 | Monkey.D.Luffy | OP18-118 | 9 | não tem | 3,75 | 4 |
+| 2 | Because the Side of Justice Will Be Whichever Side Wins!! | OP05-037 | 0 (Evento) | [Counter] +3000 | 1,25 | 2 |
+| 3 | Demon Aura Nine Sword Style Asura Blades Drawn Dead Man's Game | OP12-037 | 1 (Evento) | [Counter] +3000 | 3,38 | 3 |
+| 2 | Gum-Gum Twin Jet Pistol | OP16-039 | 1 (Evento) | não tem | 2,63 | 2 |
+| 4 | Shoot Down That Flag. | OP18-038 | 1 (Evento) | não tem | 4 | 4 |
+| 3 | Gum-Gum Giant Axe | OP18-039 | 1 (Evento) | [Counter] +2000 | 2,25 | 3 |
+
+- **Núcleo** (média pesada de 3,5 cópias ou mais): Nami de 1 (4), Sanji (4), Zoro & Sogeking (4), Nico Robin
+  de 4 (4), Luffy de 2 (4), Shoot Down That Flag (4), Luffy de 9 (3,75), Gonbe (3,5), Chimney (3,5).
+- **Ficaram de fora** (média pesada de cópias): Kokoro OP18-024 (1), Roronoa Zoro OP16-035 (0,75), Franky
+  OP18-034 (0,5), Megalo EB04-018 (0,38), Nami OP17-023 (0,25), Tony Tony.Chopper OP18-029 (0,25), Brook
+  OP15-032 (0,13).
+- **São só 3 listas, e duas construções diferentes na amostra.** A de melhor colocação (5-1) usa Gonbe, Chimney,
+  Zoro de 4 e Mihawk de 8. A outra lista da amostra usa, no lugar, Nami OP17-023, Megalo, Franky OP18-034,
+  Tony Tony.Chopper de 9 e Brook.
+- A média seguiu a lista de melhor colocação: as 50 cartas acima são exatamente as dela.
+- **Comum às duas**: Nami de 1, Sanji de 2, Luffy de 2, Nico Robin de 4, Zoro & Sogeking, Luffy de 9 e os
+  Eventos Shoot Down That Flag, Demon Aura, Twin Jet Pistol e Giant Axe.
+
+## Plano de jogo
+
+Deck de **um atacante só**: o Líder (5000 de poder, 5 de Vida), com 3 DON!! anexados, desvira ao atacar e ataca
+de novo. Quase todo o DON!! vai para ele, e os Personagens existem para desvirá-lo e protegê-lo.
+
+- **71 dos 98 ataques do deck foram do Líder**, e 155 dos 173 DON!! anexados foram nele. Com 8 DON!!, 4,6 DON!!
+  anexados por turno; com 10, 5,4.
+- **O preço da habilidade**: quando o Líder desvira ao atacar, ele não desvira na próxima fase de Refresh. As
+  cartas que consertam isso desviram o Líder no fim do turno: **Luffy de 2** (descarta a si mesmo: compra 1 e
+  desvira o Líder), **Gonbe** (se estiver virado no fim do turno, desvira o Líder), **Chimney** (vira o Gonbe e
+  a si mesma: desvira o Líder) e **Nico Robin de 4** (desvira uma carta Water Seven e 1 DON!!).
+- **Twin Jet Pistol** (Evento de 1: um Luffy ganha [Double Attack]) foi jogado 11 vezes, sempre no Líder.
+- **Zoro & Sogeking** (desvira 2 DON!! ao entrar; no turno do oponente, o Líder ativo com 3 ou mais DON!! fica
+  com 7000 de base) saiu em 4 dos 8 turnos de 6 DON!!. **Luffy de 9** (desvira 3 DON!!) é o topo.
+
+## Quem começa
+
+**A amostra não decide, e os jogadores preferiram ir em segundo.** Começando, 1-1; em segundo, 4-4. Quem ganhou
+a escolha foi em segundo nas 3 vezes. São 10 jogos, e o pacote não traz o global separado por quem começa:
+ponto a conferir.
+
+## Mulligan
+
+Trocaram a mão em 3 dos 10 jogos e perderam os 3; quem manteve venceu 5 de 7.
+
+- Por faixa de custo, as mãos mantidas e as trocadas são quase iguais (1,7 carta de custo 2 ou menos nas duas).
+  **A amostra não mostra o critério.**
+- **(leitura)** A Nico Robin de 4 foi a jogada de 5 dos 8 turnos de 4 DON!!; uma mão com ela, ou com um
+  buscador (Nami de 1, Shoot Down That Flag), parece ser o que se quer. Ponto a conferir.
+
+## Curva (por DON!! do turno)
+
+| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
+|---|---|---|---|---|
+| 3 | 2 | Nami de 1 (1), Luffy de 2 (1), Shoot Down That Flag (1) | 1,0 | 0 de 2 |
+| 4 | 8 | Nico Robin de 4 (5), Zoro de 4 (1), Nami de 1 (1), Gonbe (1) | 1,0 | 0 de 8 |
+| 5 | 2 | Nico Robin de 4 (2) | 1,0 | 0 de 2 |
+| 6 | 8 | Zoro & Sogeking (4), Nami de 1 (2), Twin Jet Pistol (2), Chimney (1) | 2,4 | 0 de 8 |
+| 7 | 2 | Shoot Down That Flag (1), Zoro & Sogeking (1), Franky (1) | 2,5 | 0 de 2 |
+| 8 | 8 | Twin Jet Pistol (3), Franky (2), Nami de 1 (1), Zoro & Sogeking (1) | 2,8 | 0 de 8 |
+| 9 | 2 | Mihawk de 8 (1), Luffy de 9 (1) | 2,5 | 0 de 2 |
+| 10 | 15 | Twin Jet Pistol (5), Demon Aura (4), Luffy de 9 (4), Zoro & Sogeking (1) | 2,3 | 3 de 15 |
+
+- Sobra de DON!!: zero em quase todas as faixas. Nenhum turno sem baixar carta até 9 DON!!.
+- O que os buscadores pegaram: **Shoot Down That Flag** pegou Luffy de 9 (9), Zoro & Sogeking (5), Nico Robin de
+  4 (5), Sanji (5) e Twin Jet Pistol (5); a **Nami de 1** pegou Sanji (6), Gonbe (5), Luffy de 2 (4).
+- **Demon Aura** como [Main] (vira 3 DON!!: vira até 2 Personagens ou DON!! do oponente) saiu 4 vezes com 10
+  DON!!; alvos: Borsalino (2), Crocodile, Kaku.
+
+## Habilidade do Líder
+
+"[DON!! x3] [When Attacking] [Once Per Turn] Você pode desvirar este Líder. Se fizer isso, ele não desvira na
+sua próxima fase de Refresh."
+
+- A habilidade dispara no ataque, então o registro de "ativações por turno" está zerado. O que há é a escolha
+  depois do ataque do Líder: em 15 das 18 vezes registradas, a escolha foi o próprio Líder **(leitura: é o
+  "sim" para desvirar)**.
+- Os ataques por turno confirmam o segundo ataque: 1,0 até 5 DON!!; 2,4 com 6 DON!!; 2,8 com 8.
+- **Chimney** foi ativada só 2 vezes na amostra.
+- **(leitura)** Desvirar o Líder sem ter como desvirá-lo no fim do turno custa o ataque do turno seguinte. A
+  regra de quando vale a pena não sai dos números: ponto a conferir.
+
+## Ataque: Vida ou Personagens
+
+| Vida do oponente | No Líder | Em Personagem |
+|---|---|---|
+| 5 | 6 | 0 |
+| 4 | 17 | 3 |
+| 3 | 19 | 10 |
+| 2 | 21 | 1 |
+| 1 | 6 | 0 |
+| 0 | 14 | 1 |
+
+- No total: 83 ataques no Líder e 15 em Personagens (15% em Personagens).
+- Bate em Personagem com o oponente em 3 de Vida (10 de 29 ataques); fora disso, 5 em 69.
+- Alvos: Nami EB05-055 (3), Prisoner of Impel Down (2) e cópias únicas.
+- **Zoro & Sogeking**, ao entrar, impede um Personagem de custo 6 ou menos de ser virado; **Megalo** (na outra
+  lista) dá K.O. em um Personagem virado de 8000 ou menos.
+
+## Counter e bloqueio
+
+Ataques ao Líder, por Vida de quem defende:
+
+| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
+|---|---|---|---|---|
+| 5 | 20 | 10 | 0 | 10 |
+| 4 | 18 | 9 | 0 | 9 |
+| 3 | 21 | 12 | 0 | 9 |
+| 2 | 16 | 7 | 1 | 8 |
+| 1 | 11 | 6 | 0 | 5 |
+| 0 | 4 | 1 | 0 | 3 |
+
+- **Usa Counter desde a Vida cheia**: 10 de 20 ataques com 5 de Vida, 9 de 18 com 4, 12 de 21 com 3, 7 de 16
+  com 2, 6 de 11 com 1.
+- **Por margem pedida**: 1000 em 65% (26 de 40), 2000 em 47% (8 de 17), 3000 em 27% (6 de 22), 5000 em 4 de 6.
+- **Com qual carta**: Luffy de 2 8, Demon Aura 7 (+3000 no Líder), Sanji 7, Nico Robin de 4 5, Giant Axe 5
+  (+2000 em um Luffy e, com o Líder ativo, compra 1), Nami OP17-023 4, Megalo 4.
+- **Bloqueio quase não existe**: 1 bloqueio (Mihawk de 8) em 90 ataques ao Líder.
+- **Proteger Personagem**: 3 de 16. Protegidos: Zoro & Sogeking (2 de 4) e Nico Robin de 4 (1 de 4).
+- **Sanji de 2** e **Nico Robin de 4** substituem a remoção de um Personagem por efeito (o Sanji indo para o
+  lixo, a Robin virando); **Nami OP17-023** vira no lugar de um K.O.
+
+## Trigger
+
+Cartas da lista média com [Trigger]: Because the Side of Justice (2), Twin Jet Pistol (2), Shoot Down That
+Flag (4). Na amostra, a pergunta da carta da Vida apareceu 41 vezes e a resposta foi "sim" em 3. O arquivo
+não registra qual carta saiu da Vida.
+
+## Matchups
+
+Global, fila `LWS1BillionBounty` (vitórias deste Líder; entre parênteses, os jogos):
+
+| Confronto | Vitórias | Leitura |
+|---|---|---|
+| Luffy ST10-002 | 66% (116) | favorável |
+| Luffy & Ace ST30-001 | 64% (33) | favorável |
+| Saint Gunko OP18-060 | 58% (166) | favorável |
+| Nico Robin EB05-010 | 50% (66) | equilibrado |
+| Espelho | 50% (24) | espelho |
+| Sabo OP13-004 | 49% (39) | equilibrado |
+| Ms. All Sunday OP18-041 | 48% (33) | equilibrado |
+| Rocks.D.Xebec OP17-039 | 45% (194) | levemente desfavorável |
+| Franky OP18-021 | 42% (72) | desfavorável |
+| Enel OP15-058 | 40% (88) | desfavorável |
+| Luffy OP13-001 | 38% (105) | desfavorável |
+| Buggy OP09-042 | 35% (127) | desfavorável |
+| Law OP14-001 | 26% (65) | desfavorável |
+| Spandam OP18-079 | 25% (63) | desfavorável |
+
+Nos torneios do pacote (vitórias-derrotas): 1-1 contra Nico Robin, 1-0 contra Nami, 1-0 contra Luffy
+OP16-022, 1-0 contra Marshall.D.Teach, 0-1 contra Franky, 0-1 contra Spandam, 1-0 contra Perona, 0-1 contra
+Luffy & Ace, 0-1 contra Law.
+
+Como jogar **(leitura, sem conferência)**:
+
+- **Spandam (25%, 63 jogos) e Law (26%, 65 jogos)**: os dois piores confrontos; 0-1 contra cada um na amostra.
+- **Buggy (35%), Luffy OP13-001 (38%), Enel (40%), Franky (42%)**: desfavoráveis.
+- **Luffy ST10-002 (66%), Luffy & Ace (64%), Gunko (58%)**: favoráveis.
+- **Xebec (45%, 194 jogos)**: o confronto mais jogado, levemente desfavorável.
+- Na amostra, os 10 jogos foram contra 9 Líderes diferentes: não há dado de como jogar nenhum confronto.
+
+## Pontos a conferir
+
+As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+
+- **lider**: O Líder que desvira ao atacar não desvira no turno seguinte, a menos que Luffy de 2, Gonbe, Chimney ou Nico Robin de 4 o desvirem no fim do turno. O bot desvira sempre que tem 3 DON!! no Líder, ou só quando tem como desvirar no fim do turno (ou quando fecha o jogo)?
+- **lista**: São duas construções: a do 5-1 (Gonbe, Chimney, Zoro de 4, Mihawk de 8) e a outra (Nami OP17-023, Megalo, Franky de 6, Chopper de 9, Brook). A lista de referência é a do 5-1 inteira?
+- **quem-comeca**: Quem ganhou a escolha foi em segundo nas 3 vezes; o resultado foi 1-1 começando e 4-4 em segundo. O guia recomenda ir em segundo?
+- **mulligan**: Quais cartas seguram a mão (Nico Robin de 4, Luffy de 2, Gonbe, buscadores) e quais mãos você troca?
+- **counter-cedo**: Com 5 de Vida usaram Counter em metade dos ataques (10 de 20). O bot deve defender desde a Vida cheia com este deck?
+- **matchups**: Spandam (25%) e Law (26%) são os piores confrontos, e a amostra não tem jogos suficientes contra ninguém. Como se joga cada confronto?

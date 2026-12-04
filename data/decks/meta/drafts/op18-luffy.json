@@ -1,0 +1,32 @@
+{
+  "leader": "OP18-022",
+  "name": "Monkey.D.Luffy Verde (OP18)",
+  "round": "2026-12-04",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "lider",
+      "text": "O Líder que desvira ao atacar não desvira no turno seguinte, a menos que Luffy de 2, Gonbe, Chimney ou Nico Robin de 4 o desvirem no fim do turno. O bot desvira sempre que tem 3 DON!! no Líder, ou só quando tem como desvirar no fim do turno (ou quando fecha o jogo)?"
+    },
+    {
+      "id": "lista",
+      "text": "São duas construções: a do 5-1 (Gonbe, Chimney, Zoro de 4, Mihawk de 8) e a outra (Nami OP17-023, Megalo, Franky de 6, Chopper de 9, Brook). A lista de referência é a do 5-1 inteira?"
+    },
+    {
+      "id": "quem-comeca",
+      "text": "Quem ganhou a escolha foi em segundo nas 3 vezes; o resultado foi 1-1 começando e 4-4 em segundo. O guia recomenda ir em segundo?"
+    },
+    {
+      "id": "mulligan",
+      "text": "Quais cartas seguram a mão (Nico Robin de 4, Luffy de 2, Gonbe, buscadores) e quais mãos você troca?"
+    },
+    {
+      "id": "counter-cedo",
+      "text": "Com 5 de Vida usaram Counter em metade dos ataques (10 de 20). O bot deve defender desde a Vida cheia com este deck?"
+    },
+    {
+      "id": "matchups",
+      "text": "Spandam (25%) e Law (26%) são os piores confrontos, e a amostra não tem jogos suficientes contra ninguém. Como se joga cada confronto?"
+    }
+  ]
+}

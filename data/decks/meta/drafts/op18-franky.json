@@ -1,0 +1,32 @@
+{
+  "leader": "OP18-021",
+  "name": "Franky Verde/Roxo (OP18)",
+  "round": "2026-12-04",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "estagio-ou-counter",
+      "text": "Todo Estágio na mão vale Counter +3000, e o Líder joga um por turno. Na amostra o Líder ativou em metade dos turnos e os Estágios foram Counter 52 vezes. Qual é a regra: quantos Estágios o bot guarda na mão e quando para de jogá-los?"
+    },
+    {
+      "id": "estagio-ordem",
+      "text": "Qual Estágio entra primeiro (Thousand Sunny 21, Shark Submerge 3 17, Mini-Merry 13 na amostra), e vale ter dois do mesmo em campo?"
+    },
+    {
+      "id": "lista",
+      "text": "A média ficou igual à lista do 13º (4-2): 4 Luffy de 4 (PRB02-005) e 4 Mamaragan, sem White Hobby Horse 1, sem Luffy de 9 e sem [Blocker]. A lista de referência é essa?"
+    },
+    {
+      "id": "quem-comeca",
+      "text": "Quem ganhou a escolha foi em segundo 7 de 9 vezes; o resultado foi 3-4 começando e 7-6 em segundo. O guia recomenda ir em segundo?"
+    },
+    {
+      "id": "mulligan",
+      "text": "Quais cartas seguram a mão (Iceburg, Nami de 1, um Estágio?) e quais mãos você troca?"
+    },
+    {
+      "id": "matchups",
+      "text": "O global é desfavorável contra quase todos (Ms. All Sunday 22%, Spandam 31%). Como se joga cada confronto, e as notas acima estão certas?"
+    }
+  ]
+}
