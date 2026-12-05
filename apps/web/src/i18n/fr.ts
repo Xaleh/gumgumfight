@@ -2598,6 +2598,7 @@ export default {
   'engine.cost.selfPowerMinus': 'donner −{n} de puissance à cette carte',
   'engine.cost.giveDon': 'donner {n} DON!! redressée(s)',
   'engine.cost.giveOppDon': 'donner {n} DON!! inclinée(s) adverse(s) à 1 de ses Personnages',
+  'engine.cost.giveOppDonUpTo': 'donner jusqu’à {n} DON!! inclinée(s) adverse(s) à 1 de ses Personnages',
   'engine.cost.anyToBottom': 'placer {n|# carte|# cartes} sous le deck de son propriétaire',
   'engine.cost.ownToBottom': 'placer {n|# de vos cartes|# de vos cartes} sous le deck de leur propriétaire',
   'engine.cost.koOwn': 'mettre K.O. {n|# de vos Personnages|# de vos Personnages}',

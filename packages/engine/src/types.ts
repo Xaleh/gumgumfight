@@ -1025,6 +1025,8 @@ export interface AbilityCost {
   playFromHand?: CardFilter;
   /** "give 1 of your opponent's rested DON!! cards to 1 of your opponent's Characters" */
   giveOppDon?: number;
+  /** "give up to 1 of your opponent's rested DON!! cards …": dar nenhum também paga o custo. */
+  giveOppDonUpTo?: true;
   /** "place 1 card from your hand at the top of your deck" */
   handToTop?: number;
   /** "trash this Character with a cost of 20 or more": exige este custo mínimo da carta. */

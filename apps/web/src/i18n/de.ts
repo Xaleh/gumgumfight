@@ -2598,6 +2598,7 @@ export default {
   'engine.cost.selfPowerMinus': 'dieser Karte −{n} Stärke geben',
   'engine.cost.giveDon': '{n} aktive DON!! geben',
   'engine.cost.giveOppDon': '{n} erschöpfte DON!! deines Gegners an 1 seiner Charaktere geben',
+  'engine.cost.giveOppDonUpTo': 'bis zu {n} erschöpfte DON!! deines Gegners an 1 seiner Charaktere geben',
   'engine.cost.anyToBottom': '{n|# Karte|# Karten} unter das Deck des Besitzers legen',
   'engine.cost.ownToBottom': '{n|# deiner Karten|# deiner Karten} unter das Deck des Besitzers legen',
   'engine.cost.koOwn': '{n|# deiner Charaktere|# deiner Charaktere} K.O. setzen',

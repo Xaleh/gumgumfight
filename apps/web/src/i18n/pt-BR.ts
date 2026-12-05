@@ -2601,6 +2601,7 @@ const ptBR = {
   'engine.cost.selfPowerMinus': 'dar −{n} de poder a esta carta',
   'engine.cost.giveDon': 'dar {n|# DON!! ativo|# DON!! ativos}',
   'engine.cost.giveOppDon': 'dar {n|# DON!! virado|# DON!! virados} do oponente a um Personagem dele',
+  'engine.cost.giveOppDonUpTo': 'dar até {n|# DON!! virado|# DON!! virados} do oponente a um Personagem dele',
   'engine.cost.anyToBottom': 'colocar {n|# carta|# cartas} no fundo do deck do dono',
   'engine.cost.ownToBottom': 'colocar {n|# carta sua|# cartas suas} no fundo do deck do dono',
   'engine.cost.koOwn': 'nocautear {n|# Personagem seu|# Personagens seus}',

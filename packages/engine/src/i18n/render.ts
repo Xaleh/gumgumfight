@@ -199,7 +199,9 @@ function limits(f: CardFilter & Partial<TargetSpec>, many: boolean): string[] {
         p.rested ? 'virado' : '',
         p.name ? `[${p.name}]` : '',
         p.hasAnyType?.length ? `do tipo ${types(p.hasAnyType)}` : '',
-        ...limits({ ...p, either: undefined, typeIncludes: p.typeIncludes, hasTrigger: p.hasTrigger } as CardFilter & Partial<TargetSpec>, false),
+        // O atributo antes do custo: "do atributo Slash com custo 7 ou menos" (EB06-055).
+        p.attribute ? `do atributo ${p.attribute}` : '',
+        ...limits({ ...p, either: undefined, attribute: undefined, typeIncludes: p.typeIncludes, hasTrigger: p.hasTrigger } as CardFilter & Partial<TargetSpec>, false),
       ]
         .filter(Boolean)
         .join(' ');
@@ -890,7 +892,7 @@ function cost(c: AbilityCost, ctx: Ctx, verbal = false): string {
   if (c.selfPowerMinus) parts.push(`dar −${c.selfPowerMinus} de poder a ${ctx.self} durante este turno`);
   if (c.trashToDeck) parts.push(`devolver ${cards(c.trashToDeck)} do seu descarte ao deck e embaralhá-lo`);
   if (c.playFromHand) parts.push(`jogar ${filter(c.playFromHand, 1, false)} da sua mão`);
-  if (c.giveOppDon) parts.push(`dar ${c.giveOppDon} DON!! ${plural(c.giveOppDon, 'virado', 'virados')} do oponente a 1 Personagem dele`);
+  if (c.giveOppDon) parts.push(`dar ${c.giveOppDonUpTo ? 'até ' : ''}${c.giveOppDon} DON!! ${plural(c.giveOppDon, 'virado', 'virados')} do oponente a 1 Personagem dele`);
   if (c.handToTop) parts.push(`colocar ${cards(c.handToTop)} da sua mão no topo do deck`);
   if (c.victimToLife) parts.push('colocar essa carta no topo da sua Vida, com a face para baixo');
   if (c.lifeAll) parts.push(c.lifeAll === 'hand' ? 'colocar todas as suas cartas de Vida na mão' : 'descartar todas as suas cartas de Vida');

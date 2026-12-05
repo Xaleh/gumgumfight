@@ -67,7 +67,7 @@ export function payImmediateCost(state: GameState, player: PlayerId, source: str
   // Custo "You may play 1 [Kotori] from your hand" (OP05-111): jogar é obrigatório depois de aceitar.
   if (cost.playFromHand) steps.push({ do: 'playFrom', from: 'hand', upTo: 1, filter: cost.playFromHand, required: true });
   if (cost.giveOppDon) {
-    steps.push({ do: 'giveRestedDon', target: { side: 'opponent', kinds: ['character'], upTo: 1, required: true }, count: cost.giveOppDon, fromOpponent: true });
+    steps.push({ do: 'giveRestedDon', target: { side: 'opponent', kinds: ['character'], upTo: 1, ...(cost.giveOppDonUpTo ? {} : { required: true }) }, count: cost.giveOppDon, fromOpponent: true });
   }
   if (cost.handToTop) steps.push({ do: 'handToDeck', count: cost.handToTop, where: 'top' });
   return steps;
@@ -161,7 +161,7 @@ export function canPayCost(state: GameState, player: PlayerId, source: string, c
   }
   if ((cost.trashToDeck ?? 0) > ps.trash.length) return false;
   if (cost.playFromHand && !ps.hand.some((u) => matchesFilter(handDef(state, u, cost.playFromHand), cost.playFromHand!) && !playBlocked(state, player, cardDef(state, u)))) return false;
-  if (cost.giveOppDon && !opponentSides(state, player).some((o) => state.players[o].donRested >= cost.giveOppDon! && state.players[o].characters.length > 0)) return false;
+  if (cost.giveOppDon && !cost.giveOppDonUpTo && !opponentSides(state, player).some((o) => state.players[o].donRested >= cost.giveOppDon! && state.players[o].characters.length > 0)) return false;
   if ((cost.handToTop ?? 0) > ps.hand.length) return false;
   if (cost.koSelf && (locate(state, source)?.zone !== 'character' || koProtected(state, source, false, source, player))) return false;
   if (cost.koOwn && others(koCostOptions(state, player, source, cost.koOwn.spec)).length < cost.koOwn.count) return false;
@@ -266,7 +266,10 @@ function costPieces(cost: AbilityCost): Prompt[] {
   if (cost.selfPowerMinus) c('selfPowerMinus', `dar −${cost.selfPowerMinus} de poder a esta carta`, { n: cost.selfPowerMinus });
   if (cost.trashToDeck) c('trashToDeck', `devolver ${cost.trashToDeck} carta(s) do descarte ao deck e embaralhar`, { n: cost.trashToDeck });
   if (cost.playFromHand) c('playFromHand', 'jogar 1 carta da mão');
-  if (cost.giveOppDon) c('giveOppDon', `dar ${cost.giveOppDon} DON!! virado(s) do oponente a um Personagem dele`, { n: cost.giveOppDon });
+  if (cost.giveOppDon) {
+    if (cost.giveOppDonUpTo) c('giveOppDonUpTo', `dar até ${cost.giveOppDon} DON!! virado(s) do oponente a um Personagem dele`, { n: cost.giveOppDon });
+    else c('giveOppDon', `dar ${cost.giveOppDon} DON!! virado(s) do oponente a um Personagem dele`, { n: cost.giveOppDon });
+  }
   if (cost.handToTop) c('handToTop', `colocar ${cost.handToTop} carta(s) da mão no topo do deck`, { n: cost.handToTop });
   return parts;
 }

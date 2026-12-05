@@ -2598,6 +2598,7 @@ export default {
   'engine.cost.selfPowerMinus': 'give this card −{n} power',
   'engine.cost.giveDon': 'give {n} active DON!!',
   'engine.cost.giveOppDon': "give {n} of your opponent's rested DON!! to 1 of their Characters",
+  'engine.cost.giveOppDonUpTo': "give up to {n} of your opponent's rested DON!! to 1 of their Characters",
   'engine.cost.anyToBottom': "place {n|# card|# cards} at the bottom of the owner's deck",
   'engine.cost.ownToBottom': "place {n|# of your cards|# of your cards} at the bottom of the owner's deck",
   'engine.cost.koOwn': 'K.O. {n|# of your Characters|# of your Characters}',

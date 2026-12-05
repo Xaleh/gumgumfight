@@ -462,7 +462,8 @@ function applyTrailing(p: string, spec: TargetSpec | CardFilter, onField: boolea
       (spec as CardFilter).distinctNames = true;
     } else if ((m = rest.match(/^\s*and (?=with )/i))) {
       // "without an [On Play] effect and with a cost of 8 or less"
-    } else if ((m = rest.match(/^\s*(?:and |with )?an? \[Trigger\]/i))) {
+    } else if ((m = rest.match(/^\s*(?:(?:and |with )?an? |(?:and |with ))\[Trigger\]/i))) {
+      // "with a [Trigger]"; "with [Trigger]" (EB06-055, redação do site de spoilers).
       spec.hasTrigger = true;
     } else if ((m = rest.match(/^\s*with both the ((?:\{[^}]+\})(?:,?\s*and\s*\{[^}]+\})+) types?/i))) {
       // "with both the {Animal} and {Alabasta} types" / "… type"
@@ -1318,6 +1319,21 @@ const CLAUSES: ClauseRule[] = [
     (m) => [{ do: 'attackTax', target: 'chosen', count: Number(m[1]), duration: 'nextOpponentTurn' }],
   ],
   [
+    // "K.O. up to 1 of your opponent's Characters with the "Slash" attribute and a cost of 7 or less, or 1 of your
+    // opponent's Characters with a cost of 5 or less" (EB06-055): um Personagem só, que atenda a um dos dois filtros.
+    /^K\.O\. up to (\d+) of your opponent's Characters (with .+?),? or (?:up to )?\1 of your opponent's Characters (with .+)$/i,
+    (m) => {
+      const a = parseTarget(`up to ${m[1]} of your opponent's Characters ${m[2]}`);
+      const b = parseTarget(`up to ${m[1]} of your opponent's Characters ${m[3]}`);
+      if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || a.either || b.either) return null;
+      const part = (t: TargetSpec): Partial<TargetSpec> => {
+        const { side: _s, kinds: _k, upTo: _u, ...rest } = t;
+        return rest;
+      };
+      return [{ do: 'ko', target: { side: 'opponent', kinds: ['character'], upTo: Number(m[1]), either: [part(a), part(b)] } }];
+    },
+  ],
+  [
     /^K\.O\. up to (\d+) of your opponent's Characters (with .+?) or your opponent's Stages (with .+)$/i,
     (m) => {
       const a = parseTarget(`up to ${m[1]} of your opponent's Characters ${m[2]}`);
@@ -1475,6 +1491,12 @@ const CLAUSES: ClauseRule[] = [
     // the same as your opponent's Leader's power".
     new RegExp(`^set the base power of (all (?:of )?your .+?) to the same as (?:the power of )?your opponent's Leader(?:'s power)? ${DUR}$`, 'i'),
     (m) => withTarget(m[1].replace(/^all your /i, 'all of your '), (target) => ({ do: 'basePower', target, copy: 'opponentLeader', duration: durationOf(m[2]) })),
+  ],
+  [
+    // "Set the base power of your Leader to 7000 during this turn" (EB06-003, redação do site de spoilers); na das
+    // cartas impressas, "X becomes 7000 base power".
+    new RegExp(`^set the base power of (.+?) to (\\d+) ${DUR}$`, 'i'),
+    (m) => withTarget(m[1].replace(/^all your /i, 'all of your '), (target) => ({ do: 'basePower', target, amount: Number(m[2]), duration: durationOf(m[3]) })),
   ],
   [
     new RegExp(`^(all of your .+?)(?:'s|') base power becomes the same as (?:the power of )?your opponent's Leader(?:'s power)? ${DUR}$`, 'i'),
@@ -2584,8 +2606,10 @@ function parseCostPart(part: string, cost: AbilityCost): boolean {
     cost.playFromHand = f.filter;
     return true;
   }
-  if ((m = part.match(/^give (\d+) of your opponent's rested DON!! cards? to 1 of your opponent's Characters$/i))) {
-    cost.giveOppDon = Number(m[1]);
+  if ((m = part.match(/^give (up to )?(\d+) of your opponent's rested DON!! cards? to 1 of (?:your opponent's|their) Characters$/i))) {
+    cost.giveOppDon = Number(m[2]);
+    // "up to 1" (EB06-016): dar nenhum também paga o custo.
+    if (m[1]) cost.giveOppDonUpTo = true;
     return true;
   }
   if ((m = part.match(/^place (\d+) cards? from your hand at the top of your deck$/i))) {
