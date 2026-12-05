@@ -1,6 +1,6 @@
 # Spandam Preto/Amarelo (OP18): guia do deck
 
-> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#4); top 8 do
 > Torneiozinho de teste (#3); top 8 do TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA (#1); top 8 do TORNEIO GUMGUM
 > FIGHT: CAÇADA À RECOMPENSA (#5); top 8 do TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA (#8); top 8 do Semanal
@@ -9,9 +9,10 @@
 > NovaEraTCG #01 (30/11/2026, 73 jogadores), Torneiozinho de teste (30/11/2026, 11 jogadores), TORNEIO GUMGUM
 > FIGHT: CAÇADA À RECOMPENSA (29/11/2026, 12 jogadores), Semanal Stop 27/11/2026 (27/11/2026, 9 jogadores). Os
 > matchups vêm do TCG Matchmaking, fila `LWS1BillionBounty`. A amostra é pequena: leia os números como "o que
-> estes jogadores fizeram", não como estatística. Onde está marcado **(leitura)** é interpretação da rotina,
-> não dado. Ainda não existe deck do meta deste Líder: a lista e o perfil do bot só são escritos depois da
-> revisão.
+> estes jogadores fizeram", não como estatística. Os oito pontos do rascunho (quem começa, o Líder, o descarte,
+> o [Trigger], o Buster Call, a lista, o mulligan e os confrontos ruins) foram conferidos na revisão (seção
+> "Revisão", no fim). Onde ainda está marcado **(leitura)**, é interpretação do rascunho que a revisão não
+> comentou. A lista (`op18-spandam.json`) e o perfil do bot (`op18-spandam.profile.json`) saíram deste guia.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -54,7 +55,9 @@ melhor colocação (Semanal NovaEraTCG #01 · #4 5-1).
   cada): o Buster Call descarta toda a sua Vida, descarta todos os Personagens e joga do deck ou do lixo até
   5 Vice-Almirantes de nomes diferentes. Metade das listas da amostra usa o pacote (média 1,15 de Buster Call).
 - **Funkfreed** entrou com 2 cópias com média 0,97; Ahiru EB05-051 ficou de fora com média 1,03. A conta de
-  quem entra é do pacote (peso por vitórias); fica como ponto a conferir.
+  quem entra é do pacote (peso por vitórias).
+- **A revisão confirmou a média**: a lista acima é a do deck do meta. O que pode mudar é tech: a Stussy de custo 9
+  preta e o Rob Lucci de custo 4 que aumenta o poder (revisão; a resposta não dá o número das cartas).
 - No dossiê, duas das 12 listas atribuídas a este Líder são de outros arquétipos (cartas de Rocks Pirates e de
   Supernovas). Elas não pesaram na média, mas o registro delas parece errado.
 
@@ -64,7 +67,8 @@ Deck de **controle pela Vida**: o Líder (5000 de poder, 4 de Vida) troca o pró
 toda carta do deck tem [Trigger] ou mexe na Vida. Os jogos são longos: 189 dos 366 turnos gravados foram com 10 DON!!.
 
 - **A habilidade do Líder** (virar 2 DON!! e o Líder, descartar 1 carta de tipo "CP": põe a carta do topo do
-  deck no topo da Vida) foi ativada 177 vezes; o Líder atacou 182 vezes. A defesa chegou a ser registrada com 8
+  deck no topo da Vida) foi ativada 177 vezes; o Líder atacou 182 vezes. **O Líder geralmente só ataca quando
+  é para fechar o jogo** (revisão); no resto do tempo, vira para ganhar Vida. A defesa chegou a ser registrada com 8
   de Vida.
 - **Tomar dano faz parte do plano**: com 5 de Vida tomaram 64 de 82 ataques; com 4, 115 de 145; com 3, 128 de
   176. A pergunta da carta da Vida apareceu 444 vezes, e aceitaram o [Trigger] em 279 (63%).
@@ -74,13 +78,16 @@ toda carta do deck tem [Trigger] ou mexe na Vida. Os jogos são longos: 189 dos 
   do topo na sua Vida e descarta 1 da Vida do oponente; **Rob Lucci de 8** descarta 1 da Vida do oponente ao
   entrar e ao sofrer K.O.
 - **O fim de jogo** é o Teach de 8 (10000; olha 3 e põe 1 na Vida), o Lucci, e o **Buster Call** (11 vezes na
-  amostra).
+  amostra). O Buster Call é **só para quando não há mais volta contra o que o oponente tem em campo** (revisão).
 
 ## Quem começa
 
-**Ir em segundo.** Em segundo o deck fez 17-10; começando, 12-12. Quem ganhou a escolha foi em segundo em 16 de
-25 vezes. O pacote não traz o global separado por quem começa. Fica como ponto a conferir, mas aqui a amostra
-(51 jogos) e a escolha dos jogadores apontam para o mesmo lado.
+**Ir em segundo** (revisão). Não só porque as melhores jogadas do deck são de custo par, o que deixa fazer a
+jogada e a habilidade do Líder no mesmo turno, mas porque em segundo o deck já sai fazendo uma Vida no primeiro
+turno. A revisão não citou exceção por confronto.
+
+Na amostra, em segundo o deck fez 17-10; começando, 12-12. Quem ganhou a escolha foi em segundo em 16 de 25
+vezes.
 
 ## Mulligan
 
@@ -88,9 +95,9 @@ Trocaram a mão em 27 dos 51 jogos; quem trocou venceu 17 de 27, quem manteve ve
 
 - As mãos mantidas tinham, em média, 0,8 carta de custo 3 e 2,4 de custo 5 ou mais; as trocadas, 0,3 e 3,3.
   **Trocaram mão pesada sem carta de custo 3.**
-- **(leitura)** A carta de custo 3 que segura a mão é a Charlotte Pudding (é a única de custo 3 no núcleo), de
-  preferência com uma carta de [Trigger] para descartar. O arquivo não diz quais cartas estavam na mão: ponto a
-  conferir.
+- **A Charlotte Pudding segura a mão** (revisão: "de um modo geral, tem Pudding, pode ficar").
+- **Sem a Pudding, depende do que é bom naquele confronto**, e a revisão diz que ainda não sabe o suficiente
+  para opinar. O guia fica sem regra para esse caso.
 
 ## Curva (por DON!! do turno)
 
@@ -122,8 +129,11 @@ deck no topo da Vida."
   14 de 25 no T12). Ou seja: no começo o Líder mais ataca do que ativa; no fim, mais ativa do que ataca.
 - **O que descartaram** (173 escolhas depois de ativar): Kaku (37), Jabra (31), Rob Lucci de 8 (27), Kalifa
   (13), Buster Call (11), Iron Body Empty Tree (11), Spandam de 1 (10), Blueno (9).
-- **(leitura)** Descartam as cópias caras que não vão baixar no turno. A regra de quando ativar em vez de atacar
-  não sai dos números: ponto a conferir.
+- **Quando ativar em vez de atacar** (revisão): o contrário do que o rascunho leu nos números. O Líder
+  geralmente só ataca quando está mais para fechar o jogo; no resto, ativa.
+- **O que descartar depende do confronto** (revisão): contra o Luffy verde, a Kalifa é a peça mais importante (o
+  [Trigger] dela pode virar o Líder) e não sai; contra os amarelos, o Rob Lucci de 8 não sai (o [On Play] manda
+  uma carta da Vida do oponente para o lixo). A revisão não deu uma ordem geral.
 
 ## Ataque: Vida ou Personagens
 
@@ -181,7 +191,11 @@ Cartas da lista média com [Trigger]: Teach de 8 (3), Pudding (4), Kaku (4), Kal
 de 1 (4), Fukurou (4), Blueno (4), Rob Lucci de 8 (4), Iron Body Empty Tree (2). Na amostra, a pergunta da
 carta da Vida apareceu 444 vezes e a resposta foi "sim" em 279. O arquivo não registra qual carta saiu da
 Vida. É a seção mais importante deste deck e a que o arquivo menos mostra: recusaram o [Trigger] em 165 das
-444 vezes, e não dá para saber quais. Ponto a conferir.
+444 vezes, e não dá para saber quais.
+
+**Quais recusar** (revisão): fora o [Trigger] das cartas de Counter +2000 e dos buscadores, geralmente se aceita
+todo o resto. Outro caso, raro: no turno de 10 DON!! sem um Rob Lucci na mão, o [Trigger] de um Lucci sem alvo
+bom se recusa, para ficar com ele e ter o que jogar.
 
 ## Descarte
 
@@ -189,7 +203,8 @@ Vida. É a seção mais importante deste deck e a que o arquivo menos mostra: re
 - **Charlotte Pudding** (1 carta com [Trigger] para comprar 3), **Funkfreed** (1 "CP" para comprar 2) e **Iron
   Body Empty Tree** (1 carta para +3000): o arquivo não separa esses descartes.
 - **Buster Call** descarta a Vida inteira. Saiu 11 vezes, sempre com 10 DON!!; os Vice-Almirantes escolhidos
-  foram os cinco, quase sempre todos (de 8 a 10 escolhas de cada um). Não medi com quanta Vida foi jogado.
+  foram os cinco, quase sempre todos (de 8 a 10 escolhas de cada um). Não medi com quanta Vida foi jogado. A
+  revisão: só quando não há mais volta contra o campo do oponente.
 
 ## Matchups
 
@@ -218,26 +233,43 @@ Luffy ST10-002, 2-0 contra Franky, 1-1 contra Lim, 2-0 contra Nami, 1-1 contra M
 Kaido, 1-0 contra Enel, 1-0 contra Edward.Newgate, 1-0 contra Karoo, 1-0 contra Luffy EB02-010, 1-0 contra
 Luffy OP18-022, 0-1 contra Perona.
 
-Como jogar **(leitura, sem conferência)**:
+Como jogar:
 
-- **Sabo OP13-004 (16%, 69 jogos) e Buggy (21%, 237 jogos)**: os dois piores confrontos. Contra o Buggy a
-  amostra confirma: 1-5.
-- **Xebec (39%, 385 jogos)**: desfavorável no global, mas 3-0 na amostra.
+- **Sabo OP13-004 (16%, 69 jogos)**: o pior confronto. Ficar de olho nos [Trigger] que viram, para virar a carta
+  que protege de remoção e poder bater nela (revisão).
+- **Buggy (21%, 237 jogos) e Xebec (39%, 385 jogos)**: aceitar o [Trigger] sem medo de ele negar: diferente do
+  Zoro do Sabo, a proteção destes custa carta da mão para usar (revisão). Contra o Buggy a amostra confirma o
+  global: 1-5. Contra o Xebec, 3-0 na amostra.
+- **Luffy OP18-022 (75%)**: a Kalifa não sai no descarte (revisão, na resposta sobre o descarte).
+
+As notas abaixo são **(leitura)**: a revisão não as comentou.
+
 - **Gunko (44%)**: levemente desfavorável; 2-4 na amostra.
 - **Law (57%)**: favorável no global; 3-3 na amostra. O guia do Law registra que os jogadores de Law correm na
   Vida contra este deck.
-- **Luffy & Ace (82%), Luffy OP13-001 (76%), Luffy OP18-022 (75%), Franky (69%), Ms. All Sunday (66%)**: favoráveis.
+- **Luffy & Ace (82%), Luffy OP13-001 (76%), Franky (69%), Ms. All Sunday (66%)**: favoráveis.
 - **Espelho**: 4-4 na amostra, o confronto mais jogado dela.
 
-## Pontos a conferir
+## Revisão
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+Respostas do dono do projeto em 04/12/2026 aos pontos deixados em aberto no rascunho:
 
-- **quem-comeca**: Em segundo o deck fez 17-10 e começando 12-12, e os jogadores escolheram ir em segundo 16 de 25 vezes. O guia recomenda ir em segundo, em todo confronto?
-- **lider-vida**: O Líder vira para ganhar 1 de Vida, então perde o ataque. Na amostra, até o T10 ele mais ataca; do T11 em diante mais ativa. Qual é a regra para o bot: quando ativar em vez de atacar?
-- **descarte**: Para a habilidade do Líder descartaram principalmente Kaku, Jabra e Rob Lucci de 8. Qual é a ordem certa, e qual carta "CP" nunca se descarta?
-- **trigger**: Aceitaram o [Trigger] em 279 de 444 vezes e o arquivo não diz quais foram recusados. Quais [Trigger] deste deck se recusam, e em que situação?
-- **buster-call**: O Buster Call descarta a Vida inteira e saiu 11 vezes na amostra. Com que condição ele deve ser jogado (Vida, campo do oponente, turno)?
-- **lista**: A média levou Borsalino e Teach de 8 e deixou de fora o pacote de Daifuku, Oven, Sweet 3 Generals e Linlin de 10; e ficou com 2 Funkfreed e sem Ahiru. A lista de referência é essa mesma?
-- **mulligan**: A amostra mostra que trocam mão pesada sem carta de custo 3. A Charlotte Pudding segura a mão? O que mais segura?
-- **matchups**: Sabo (16%), Buggy (21%) e Xebec (39%) são os confrontos ruins. Como se joga contra eles? E as outras notas estão certas?
+1. **Quem começa**: em segundo, porque as melhores jogadas são de custo par (cabem com a habilidade do Líder) e
+   porque já se faz uma Vida no primeiro turno.
+2. **Líder: atacar ou ativar**: o Líder geralmente só ataca quando está mais para fechar o jogo; no resto, ativa
+   para ganhar Vida. É o contrário da leitura do rascunho, que via o Líder atacar mais até o T10.
+3. **Descarte**: depende do confronto. Contra o Luffy verde a Kalifa é a peça mais importante (o [Trigger] dela
+   pode virar o Líder); contra amarelo, o Rob Lucci de 8 (o [On Play] que manda Vida do oponente para o lixo).
+   A resposta não dá uma ordem geral nem diz qual carta "CP" nunca se descarta.
+4. **[Trigger]**: recusar o das cartas de Counter +2000 e dos buscadores; aceitar o resto. Raro: no turno de 10
+   DON!! sem Rob Lucci na mão, recusar o [Trigger] de um Lucci sem alvo bom.
+5. **Buster Call**: só quando não há mais volta contra o que o oponente tem em campo.
+6. **Lista**: a média está certa. O que pode mudar é tech: a Stussy de custo 9 preta e o Rob Lucci de custo 4
+   que aumenta poder.
+7. **Mulligan**: com a Pudding, a mão fica; sem ela, depende do confronto, e a revisão ainda não sabe dizer.
+8. **Matchups**: contra o Sabo, virar com o [Trigger] a carta que protege de remoção; contra Buggy e Xebec,
+   aceitar o [Trigger] sem medo de ele negar. As outras notas não foram comentadas e seguem como leitura do
+   rascunho.
+
+O que os dados ainda não medem: quais cartas estavam na mão no mulligan, qual carta saiu da Vida (e qual
+[Trigger] foi recusado), e com quanta Vida o Buster Call foi jogado.

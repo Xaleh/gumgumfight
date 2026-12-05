@@ -1,0 +1,21 @@
+{
+  "id": "op18-gunko",
+  "name": "Saint Gunko Roxo/Preto (OP18)",
+  "leader": "OP18-060",
+  "cards": [
+    { "id": "OP18-084", "count": 4 },
+    { "id": "OP18-085", "count": 4 },
+    { "id": "OP17-074", "count": 1 },
+    { "id": "OP18-064", "count": 4 },
+    { "id": "OP18-083", "count": 4 },
+    { "id": "OP18-088", "count": 4 },
+    { "id": "OP18-119", "count": 4 },
+    { "id": "OP18-093", "count": 6 },
+    { "id": "OP18-065", "count": 2 },
+    { "id": "OP15-078", "count": 4 },
+    { "id": "OP18-095", "count": 4 },
+    { "id": "OP18-096", "count": 4 },
+    { "id": "OP05-077", "count": 1 },
+    { "id": "OP18-097", "count": 4 }
+  ]
+}

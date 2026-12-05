@@ -1,0 +1,48 @@
+{
+  "id": "st10-rp-luffy",
+  "leader": "ST10-002",
+  "archetype": "midrange",
+  "summary": "Rampa de DON!!: Yamato, Mr.2.Bon.Kurei e o Líder aceleram até 10 DON!!; o Zoro de 7 segura o meio do jogo e o Luffy de 10, com a Nico Robin de 1 para refazer o DON!!, dá o turno extra.",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["OP17-074", "ST31-005", "OP05-067"], "note": "Yamato (+1 DON!! virado), Thousand Sunny ou Zoro-Juurou" },
+    { "don": 4, "play": ["EB01-061", "OP17-074", "ST31-005"], "note": "Mr.2.Bon.Kurei (+1 DON!! ativo) ou Yamato" },
+    { "don": 5, "play": ["OP01-016", "EB01-061"], "note": "Nami (busca) ou Mr.2.Bon.Kurei" },
+    { "don": 7, "play": ["EB04-007"], "note": "Zoro de 7 (9000; +2000 no Líder até o fim do próximo turno do oponente)" },
+    { "don": 8, "play": ["EB04-007", "P-107"], "note": "Zoro de 7 ou Roger; o Líder ativa com 8 ou mais DON!! para chegar a 10 um turno antes" },
+    { "don": 10, "play": ["OP05-119", "EB05-033"], "note": "Luffy de 10 (turno extra), de preferência com a Nico Robin na mão para refazer o DON!!" }
+  ],
+  "mulligan": { "keep": ["OP17-074", "EB01-061"], "needKeep": true },
+  "roles": {
+    "EB01-061": "engine",
+    "OP17-074": "engine",
+    "ST31-005": "engine",
+    "OP05-119": "finisher",
+    "EB04-007": "finisher",
+    "EB05-033": "defense",
+    "OP09-078": "defense",
+    "ST18-001": "defense",
+    "ST21-003": "defense",
+    "OP01-016": "tech",
+    "EB04-002": "tech",
+    "P-107": "tech"
+  },
+  "hold": { "OP05-119": { "untilDon": 10 }, "EB05-033": { "untilDon": 10 } },
+  "matchups": {
+    "OP15-058": { "note": "Enel, desfavorável (22%): sem plano; a revisão diz para começar neste confronto" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, desfavorável (22%): sem plano; a revisão diz para começar neste confronto" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, desfavorável (34%)" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, desfavorável (42%)" },
+    "OP13-004": { "note": "Sabo, levemente desfavorável (44%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, equilibrado (50%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "espelho (50%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, equilibrado (52%)" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, favorável (59%)" },
+    "OP13-001": { "note": "Luffy OP13, favorável (59%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, favorável (61%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, favorável (65%)" },
+    "ST30-001": { "note": "Luffy & Ace, favorável (66%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, favorável (69%)" }
+  },
+  "notes": "Escrito a partir do guia st10-rp-luffy.md, revisado pelo dono do projeto em 04/12/2026. goFirst: em segundo ('melhor consistência'). Mulligan: Yamato e Mr.2.Bon.Kurei seguram a mão (8 cópias em 50); a revisão também troca a mão sem nenhum Counter, o que o perfil não expressa (needKeep olha só as cartas de keep). Papéis: Gum-Gum Giant e os Counter de +2000 (Nico Robin, Uso-Hachi, Sanji) com o papel defense, porque a revisão diz que eles nunca saem no descarte; a Nico Robin também fica guardada até 10 DON!! (hold), para sair junto com o Luffy de 10. archetype midrange: o deck é rampa e a revisão não pediu outro peso. matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026 (parcela de cartas com Counter nas listas de cada Líder nos torneios, pesadas pelas vitórias); só Líderes com 3 listas ou mais. O perfil não diz: começar contra Law e Enel (goFirst é um só); esperar a Nico Robin na mão antes do Luffy de 10, e não baixar o Luffy de 10 quando a habilidade do Líder já foi usada no turno (a resposta da revisão, como foi escrita); a ordem do descarte da Nico Robin e do Gum-Gum Giant (primeiro as cartas altas repetidas, o Thousand Sunny quando já há um em campo e as cartas de rampa)."
+}

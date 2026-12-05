@@ -1,0 +1,49 @@
+{
+  "id": "op18-gunko",
+  "leader": "OP18-060",
+  "archetype": "midrange",
+  "summary": "Lixo: Abyss Pentagram, I'm Late e o Gunko de 1 montam o lixo e a mão; os Holy Knights voltam do lixo (cada volta é compra 2, descarta 1 pelo Líder); o Shamrock de 8 entra com 7 DON!! e o Cerberus volta para a mão para dar Rush, Banish ou Unblockable a ele.",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["OP18-097", "OP18-095", "OP18-084"], "note": "Abyss Pentagram (compra 1, 2 do topo para o lixo, Holy Knights custam 1 a menos), I'm Late ou Gunko de 1" },
+    { "don": 4, "play": ["OP18-084", "OP18-095", "OP18-097"], "note": "Gunko de 1 ou I'm Late; o turno de 4 e 5 DON!! muitas vezes não baixa nada" },
+    { "don": 6, "play": ["OP18-084", "OP18-095", "OP18-088"], "note": "Gunko de 1 (virando 4 DON!!, joga do lixo um Holy Knight de custo 6 ou menos) ou I'm Late" },
+    { "don": 7, "play": ["OP18-119", "OP18-085"], "note": "Shamrock com o Abyss Pentagram em campo; o Cerberus dá Rush a ele" },
+    { "don": 8, "play": ["OP18-119", "OP18-085"], "note": "Shamrock e Cerberus" },
+    { "don": 9, "play": ["OP18-065", "OP18-119", "OP18-085"], "note": "Gunko de 10 (Blocker; traz do lixo um Celestial Dragon de 6000 ou menos) ou Shamrock" },
+    { "don": 10, "play": ["OP18-085", "OP18-119", "OP18-065"], "note": "Cerberus de novo, Shamrock ou Gunko de 10" }
+  ],
+  "mulligan": { "keep": ["OP18-084", "OP18-097"], "needKeep": true },
+  "roles": {
+    "OP18-097": "engine",
+    "OP18-084": "engine",
+    "OP18-119": "finisher",
+    "OP18-065": "defense",
+    "OP18-096": "defense",
+    "OP18-064": "fuel",
+    "OP18-083": "fuel",
+    "OP18-093": "blocker",
+    "OP18-088": "removal",
+    "OP05-077": "removal",
+    "OP18-085": "tech",
+    "OP18-095": "tech"
+  },
+  "hold": { "OP18-119": { "untilDon": 7 } },
+  "matchups": {
+    "OP13-001": { "note": "Luffy OP13, desfavorável (35%): começar; atacar muito o Líder" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, desfavorável (35%): começar; atacar muito o Líder" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, desfavorável (40%): começar; atacar muito o Líder; se o Buggy virar um Personagem de 7000, reduzir com o Gamma Knife e limpar" },
+    "ST30-001": { "note": "Luffy & Ace, desfavorável (41%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, desfavorável (42%): começar; atacar muito o Líder (a revisão diz \"Luffy\" sem dizer qual)" },
+    "OP15-058": { "note": "Enel, desfavorável (43%)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, equilibrado (49%): começar (a revisão tira o Law da regra de ir em segundo)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "espelho (50%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, equilibrado (51%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, levemente favorável (55%)" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, levemente favorável (56%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, favorável (57%)" },
+    "OP13-004": { "note": "Sabo, favorável (59%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, favorável (60%)" }
+  },
+  "notes": "Escrito a partir do guia op18-gunko.md, revisado pelo dono do projeto em 04/12/2026. goFirst: em segundo na grande maioria dos confrontos. Mulligan: o Gunko de 1 ou o Abyss Pentagram seguram a mão (8 cópias em 50). Papéis: os dois Killingham com o papel fuel (o descarte preferido); Shamrock guardado até 7 DON!! (hold) e Gunko de 10 com o papel defense, porque a revisão diz que eles nunca saem no descarte, a não ser com muitas cópias na mão. Lista: 6 Sleeptids e 2 Gunko de 10, sem St. Topman Warcury, como a revisão pediu; a 50ª carta é 1 Gamma Knife (a carta de fora com mais peso na média, e a que a revisão cita contra o Buggy). matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026 (parcela de cartas com Counter nas listas de cada Líder nos torneios, pesadas pelas vitórias); só Líderes com 3 listas ou mais. O perfil não diz: começar contra Buggy, Law e os Luffy (goFirst é um só); o Shamrock segura a mão quando vem com 2 ou mais buscadores; defender com Counter sempre que o ataque pede uma carta só, desde a primeira Vida (o perfil não tem um peso para isso); não descartar o Shamrock nem o Gunko de 10 só quando há poucas cópias deles na mão."
+}

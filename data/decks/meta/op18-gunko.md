@@ -1,6 +1,6 @@
 # Saint Gunko Roxo/Preto (OP18): guia do deck
 
-> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#3); top 8 do
 > Torneiozinho de teste (#7); top 8 do TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA (#3). Amostra: 25 jogos (14
 > vitórias) de 7 jogadores, em 24 partidas gravadas nos torneios do pacote, com 2739 decisões; 1 replay do
@@ -8,42 +8,49 @@
 > Torneiozinho de teste (30/11/2026, 11 jogadores), TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA (29/11/2026, 12
 > jogadores), Semanal Stop 27/11/2026 (27/11/2026, 9 jogadores). Os matchups vêm do TCG Matchmaking, fila
 > `LWS1BillionBounty`. A amostra é pequena: leia os números como "o que estes jogadores fizeram", não como
-> estatística. Onde está marcado **(leitura)** é interpretação da rotina, não dado. Ainda não existe deck do
-> meta deste Líder: a lista e o perfil do bot só são escritos depois da revisão.
+> estatística. A lista, quem começa, o mulligan, o descarte, o Counter com a Vida cheia e os confrontos com os
+> Luffy e o Buggy foram conferidos na revisão (seção "Revisão", no fim). Onde ainda está marcado **(leitura)**,
+> é interpretação do rascunho que a revisão não comentou. A lista (`op18-gunko.json`) e o perfil do bot
+> (`op18-gunko.profile.json`) saíram deste guia.
 
-## Lista de referência (média das listas, pesada pelos resultados)
+## Lista de referência (média das listas, com as trocas da revisão)
 
-Média das 7 listas deste Líder dos torneios Standard encerrados no site nos últimos 60 dias (peso total 18:
+Parte da média das 7 listas deste Líder dos torneios Standard encerrados no site nos últimos 60 dias (peso total 18:
 cada lista pesa pelas vitórias que fez; entram as 50 cópias de mais peso). A coluna "Melhor lista" é a de
-melhor colocação (Semanal NovaEraTCG #01 · #3 5-1).
+melhor colocação (Semanal NovaEraTCG #01 · #3 5-1). A revisão mudou três contagens: **6 Sleeptids** (a média
+tinha 4), **2 Saint Gunko de 10** (tinha 3) e **nenhum St. Topman Warcury** (tinha 2). A vaga que sobrou ficou com
+**1 Gamma Knife**, a carta de fora com mais peso na média e a que a revisão cita contra o Buggy.
 
 | Qtd | Carta | Número | Custo | Counter | Média | Melhor lista |
 |---|---|---|---|---|---|---|
 | 4 | Saint Gunko | OP18-084 | 1 | não tem | 4 | 4 |
 | 4 | Cerberus | OP18-085 | 1 | +2000 | 4 | 4 |
 | 1 | Yamato | OP17-074 | 3 | +1000 | 1,33 | não usa |
-| 2 | St. Topman Warcury | OP13-089 | 4 | +1000 | 0,78 | não usa |
 | 4 | Saint Killingham | OP18-064 | 5 | +1000 | 4 | 4 |
 | 4 | Saint Killingham | OP18-083 | 5 | +1000 | 4 | 4 |
 | 4 | Saint Sommers | OP18-088 | 6 | +2000 | 3,61 | 4 |
 | 4 | Saint Shamrock | OP18-119 | 8 | não tem | 3,67 | 4 |
-| 4 | Sleeptids | OP18-093 | 9 | +2000 | 4 | 4 |
-| 3 | Saint Gunko | OP18-065 | 10 | não tem | 2,39 | 3 |
+| 6 | Sleeptids | OP18-093 | 9 | +2000 | 4 | 4 |
+| 2 | Saint Gunko | OP18-065 | 10 | não tem | 2,39 | 3 |
 | 4 | Mamaragan | OP15-078 | 0 (Evento) | [Counter] +1000 | 2,61 | 4 |
 | 4 | I'm Late, I'm Very Late!! | OP18-095 | 1 (Evento) | não tem | 3,67 | 4 |
 | 4 | I'll Make the Call | OP18-096 | 1 (Evento) | [Counter] +4000 | 4 | 4 |
+| 1 | Gamma Knife | OP05-077 | 2 (Evento) | não tem | 0,61 | — |
 | 4 | Abyss Pentagram | OP18-097 | 1 (Estágio) | não tem | 3,67 | 4 |
 
 - **Núcleo** (média pesada de 3,5 cópias ou mais): Killingham OP18-064 (4), Killingham OP18-083 (4), Gunko
   de 1 (4), Cerberus (4), Sleeptids (4), I'll Make the Call (4), I'm Late (3,67), Abyss Pentagram (3,67),
   Shamrock (3,67), Sommers (3,61).
-- **Ficaram de fora** (média pesada de cópias): Gamma Knife OP05-077 (0,61), Sugar EB05-034 (0,44),
+- **Ficaram de fora da média** (média pesada de cópias): Gamma Knife OP05-077 (0,61; voltou com 1 cópia pela
+  troca da revisão), Sugar EB05-034 (0,44),
   Lightning Dragon OP15-077 (0,33), Monkey.D.Luffy OP05-119 (0,28), Ripley EB05-047 (0,22), St. Marcus Mars
   OP13-091 (0,22), The Five Elders Are at Your Service!!! OP13-096 (0,22), Slow-Slow Beam Sword OP07-076
   (0,17).
 - **Sleeptids**: a carta diz que o deck pode ter qualquer número de cópias, e as 7 listas da amostra usam de 5 a
-  7. **A lista média do pacote corta em 4**, então as 50 cartas acima têm 1 Yamato e 2 St. Topman Warcury
-  (médias 1,33 e 0,78) que provavelmente estão no lugar de Sleeptids **(leitura)**. É o primeiro ponto a conferir.
+  7. A lista média do pacote cortava em 4; **a revisão pôs 6**, tirou os 2 St. Topman Warcury ("pode cortar") e
+  baixou o Gunko de 10 (Blocker) para 2. O Yamato (1) ficou.
+- **Gamma Knife** (Evento de 2: DON!! −1, −5000 em um Personagem do oponente): entrou com 1 cópia na vaga que
+  sobrou das trocas. A escolha é da rotina, não da revisão **(leitura)**; ela vem da resposta sobre o Buggy.
 - **Flex nas listas da amostra**: Saint Gunko de 10 (1 a 3 cópias), Saint Sommers (2 a 4), Mamaragan (2 a 4),
   Sugar EB05-034 (0 a 2), Gamma Knife (0 a 3).
 - Uma lista usa 1 Monkey.D.Luffy de 10 (OP05-119); ficou fora da média.
@@ -68,8 +75,11 @@ descarta 1). O Líder tem 5000 de poder e 4 de Vida.
 
 ## Quem começa
 
-**A amostra não decide.** Começando, 7-6; em segundo, 7-5. Quem ganhou a escolha **preferiu ir em segundo em 6
-de 9 vezes**. O pacote não traz o global separado por quem começa. Fica como ponto a conferir.
+**Em segundo na grande maioria dos confrontos** (revisão). **Começar contra o Buggy, o Law e os Luffy**
+(revisão: "Luffy e Buggy escolher ir primeiro"; a resposta não diz quais Luffy, e os dois piores confrontos são o
+ST10-002 e o OP13-001).
+
+Na amostra, começando 7-6 e em segundo 7-5; quem ganhou a escolha preferiu ir em segundo em 6 de 9 vezes.
 
 ## Mulligan
 
@@ -77,8 +87,8 @@ Trocaram a mão em 11 dos 25 jogos; quem manteve venceu 10 de 14, quem trocou ve
 
 - As mãos mantidas tinham, em média, 1,1 carta de custo 2 ou menos e 1,8 de custo 5 ou mais; as trocadas, 0,5
   e 2,4. Ou seja: **trocaram mão pesada sem jogada de custo baixo**.
-- **(leitura)** As jogadas de custo baixo que seguram a mão são Abyss Pentagram, I'm Late e Gunko de 1 (o que
-  mais saiu nos turnos de 3 e 4 DON!!). O arquivo não diz quais cartas estavam na mão: ponto a conferir.
+- **O Gunko de 1 ou o Abyss Pentagram seguram a mão** (revisão).
+- **O Shamrock só segura a mão com muito buscador**: 2 ou mais (revisão).
 
 ## Curva (por DON!! do turno)
 
@@ -113,7 +123,9 @@ Duas habilidades:
 - A segunda quase não aparece antes de haver um corpo de 8000 (6 ativações em 50 turnos do T3 ao T6). Do T7
   ao T11, 39 de 61 turnos (64%).
 - **O que descartaram ao ativar** (51 escolhas): Killingham OP18-064 (8), Killingham OP18-083 (7), Gunko de 1
-  (5), Abyss Pentagram, Shamrock e Gunko de 10 (4 cada). **(leitura)** Descartam o que volta do lixo depois.
+  (5), Abyss Pentagram, Shamrock e Gunko de 10 (4 cada).
+- **O descarte certo** (revisão): os Killingham de preferência; **nunca o Shamrock nem o Gunko de 10 (Blocker)**, a
+  não ser que haja muitas cópias deles na mão.
 
 ## Ataque: Vida ou Personagens
 
@@ -150,7 +162,8 @@ Ataques ao Líder, por Vida de quem defende:
 | 0 | 15 | 7 | 4 | 4 |
 
 - **Defende desde a primeira Vida**: com 4 de Vida usou Counter em 51 de 82 ataques e bloqueou 9. É o oposto do
-  Law, que não usa Counter com a Vida cheia.
+  Law, que não usa Counter com a Vida cheia. A revisão confirma que é do deck, não hábito dos jogadores: **o deck
+  deve usar Counter "ferozmente" sempre que o ataque pede uma carta só**.
 - **Por margem pedida**: 1000 em 81% (56 de 69), 2000 em 80% (44 de 55), 3000 em 46% (26 de 56), 4000 em 52%
   (17 de 33), 5000 em 33% (7 de 21), 6000 em 32% (8 de 25).
 - **Com qual carta**: Sleeptids 43 (31 delas com 4 ou 3 de Vida), Cerberus 36, Sommers 27, I'll Make the Call
@@ -171,8 +184,8 @@ e a resposta foi "sim" em 2. O arquivo não registra qual carta saiu da Vida.
   a seção do Líder. O arquivo mistura os dois descartes.
 - **Shamrock, Sommers e Killingham OP18-083**, ao sofrer K.O., voltam do lixo descartando 1 ou 2 cartas (o
   Killingham OP18-064 volta pagando DON!! −1). Não medi quantas vezes voltaram.
-- **(leitura)** O descarte natural são os Holy Knights de custo 6 ou menos, que o Shamrock, o Gunko de 1 e o
-  I'll Make the Call trazem de volta. Ponto a conferir.
+- **A ordem** (revisão): os Killingham de preferência; o Shamrock e o Gunko de 10 nunca, a não ser com muitas
+  cópias na mão.
 
 ## Matchups
 
@@ -199,23 +212,36 @@ Nos torneios do pacote (vitórias-derrotas): 4-2 contra Spandam, 2-2 contra Fran
 0-2 contra Law, 1-1 contra Buggy, 1-1 contra o espelho, 1-0 contra Nico Robin, 0-1 contra Edward.Newgate,
 1-0 contra Karoo, 0-1 contra Lim, 0-1 contra Sugar, 1-0 contra Jewelry Bonney.
 
-Como jogar **(leitura, sem conferência)**:
+Como jogar:
 
 - **Luffy ST10-002 e Luffy OP13-001 (35% cada, 647 e 594 jogos)**: os dois piores confrontos. Não há jogo
-  contra eles na amostra.
-- **Buggy (40%, 743 jogos)**: desfavorável; 1-1 na amostra.
+  contra eles na amostra. **Começar e atacar muito o Líder** (revisão).
+- **Buggy (40%, 743 jogos)**: desfavorável; 1-1 na amostra. **Começar e atacar muito o Líder; se o Buggy virar um
+  Personagem de 7000, reduzir com o Gamma Knife e tentar limpar** (revisão).
+- **Law (49%)**: começar (revisão, na resposta sobre quem começa).
+
+As notas abaixo são **(leitura)**: a revisão não as comentou.
+
 - **Xebec (60%, 1166 jogos)**: o confronto mais jogado e favorável; 3-0 na amostra.
 - **Law (49%)**: equilibrado no global, mas 0-2 na amostra.
 - **Spandam (56%)**: levemente favorável; 4-2 na amostra.
 - **Espelho**: 1030 jogos no global, o segundo confronto mais comum.
 
-## Pontos a conferir
+## Revisão
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+Respostas do dono do projeto em 04/12/2026 aos pontos deixados em aberto no rascunho:
 
-- **lista-sleeptids**: A lista média corta o Sleeptids em 4 cópias, mas as listas da amostra usam de 5 a 7. Quantos Sleeptids a lista de referência leva, e eles entram no lugar de Yamato (1) e St. Topman Warcury (2)?
-- **quem-comeca**: Quem ganhou a escolha foi em segundo 6 de 9 vezes; o resultado foi 7-6 começando e 7-5 em segundo. O guia recomenda ir em segundo?
-- **mulligan**: A amostra mostra que trocam mão pesada sem jogada barata. Quais cartas seguram a mão (Abyss Pentagram, I'm Late, Gunko de 1?) e existe mão que se mantém só pelo Shamrock?
-- **descarte**: O que descartar para o Líder (compra 2 e descarta 1; e a ativação que descarta 1): os Killingham primeiro, como na amostra? O que nunca sai?
-- **counter-cedo**: Com 4 de Vida estes jogadores usaram Counter em 51 de 82 ataques. O bot deve defender desde a primeira Vida com este deck, ou é hábito dos jogadores?
-- **matchups**: Luffy ST10-002, Luffy OP13-001 e Buggy são os confrontos ruins (35% a 40%). Como se joga contra eles? E as outras notas estão certas?
+1. **Lista (Sleeptids)**: 6 Sleeptids, 2 Gunko de 10 (Blocker), e o St. Topman Warcury pode sair. A lista do
+   deck do meta tira os 2 Topman; a vaga que sobra (a revisão não disse com o quê) ficou com 1 Gamma Knife.
+2. **Quem começa**: em segundo na grande maioria dos confrontos; começar contra Buggy e Law (e contra os Luffy,
+   pela resposta dos matchups).
+3. **Mulligan**: o Gunko de 1 ou o Abyss Pentagram seguram a mão; o Shamrock só com 2 ou mais buscadores.
+4. **Descarte**: os Killingham de preferência; nunca o Shamrock nem o Gunko de 10, a não ser com muitas cópias
+   na mão.
+5. **Counter cedo**: é do deck: usar Counter sempre que o ataque pede uma carta só.
+6. **Matchups**: contra os Luffy e o Buggy, começar e atacar muito o Líder; contra o Buggy, o Personagem de 7000
+   leva o Gamma Knife. A resposta diz "Luffy" sem dizer quais; as outras notas não foram comentadas e seguem como
+   leitura do rascunho.
+
+O que os dados ainda não medem: quais cartas estavam na mão no mulligan, o descarte do Líder separado do da
+ativação, e quantas vezes os Holy Knights voltaram do lixo depois do K.O.

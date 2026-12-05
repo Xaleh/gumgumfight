@@ -1,0 +1,21 @@
+{
+  "id": "st10-rp-luffy",
+  "name": "Monkey.D.Luffy Vermelho/Roxo (ST10)",
+  "leader": "ST10-002",
+  "cards": [
+    { "id": "EB04-002", "count": 4 },
+    { "id": "EB05-033", "count": 4 },
+    { "id": "OP01-016", "count": 4 },
+    { "id": "ST21-003", "count": 2 },
+    { "id": "OP05-067", "count": 2 },
+    { "id": "OP17-074", "count": 4 },
+    { "id": "ST18-001", "count": 4 },
+    { "id": "EB01-061", "count": 4 },
+    { "id": "EB04-007", "count": 4 },
+    { "id": "P-107", "count": 2 },
+    { "id": "OP05-119", "count": 4 },
+    { "id": "OP15-078", "count": 4 },
+    { "id": "OP09-078", "count": 4 },
+    { "id": "ST31-005", "count": 4 }
+  ]
+}

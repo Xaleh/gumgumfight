@@ -242,6 +242,12 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Depois do piloto aprovado (D7), o mesmo guia para os outros 6 decks do top 8 do semanal, com a lista média de cada
   Líder e a revisão do dono do projeto.
   *Pronto quando:* cada um dos 6 decks tem o guia revisado em `data/decks/meta/`.
+  *Progresso:* 05/12/2026 (rotina do meta, parte B): publicados os guias de quatro Líderes do pacote de 04/12/2026,
+  revisados pelo dono do projeto em 04/12/2026: Luffy ST10 (`st10-rp-luffy`), Saint Gunko (`op18-gunko`), Spandam
+  (`op18-spandam`) e Lim (`op09-lim`). As respostas entraram no texto e cada guia fecha com a seção "Revisão". Ficaram
+  como leitura do rascunho as notas de confronto que a revisão não comentou; na Lim, a resposta sobre a lista não
+  pediu troca (a Nico Robin OP18-031 fica para a próxima revisão). Os outros três revisados (Luffy OP18, Franky e Ms.
+  All Sunday) ficam para a noite seguinte (no máximo 4 por noite).
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -278,6 +284,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   vai para a mesa (Buckin, só Counter); no espelho, não atacar com o Shiki primeiro e controlar o tamanho da mão;
   contra o Law, bater no campo e não baixar o Xebec de 10 quando isso habilita o Newgate de 10 dele; contra o Buggy,
   bater com os Personagens antes do Líder; contra o Teach, guardar o Unblockable para o fim.
+  Dos guias publicados em 05/12/2026: quem começa por confronto (Luffy ST10 começa contra Law e Enel; Gunko começa
+  contra Buggy, Law e os Luffy); o mulligan que troca a mão sem nenhum Counter (Luffy ST10) e o que fica com uma
+  carta só quando vem com 2 ou mais buscadores (Shamrock, no Gunko); esperar uma carta de apoio na mão antes do
+  finalizador (Luffy de 10 com a Nico Robin) e não jogá-lo depois de usar a habilidade do Líder no turno; usar
+  Counter sempre que o ataque pede uma carta só, desde a primeira Vida (Gunko); não descartar uma carta só enquanto
+  há poucas cópias dela na mão (Shamrock e Gunko de 10); o Líder que só ataca para fechar e no resto vira pela
+  habilidade (Spandam); o descarte que muda com o confronto (Kalifa contra o Luffy verde, Rob Lucci contra os
+  amarelos); quais [Trigger] recusar (os de Counter +2000 e de buscador; o do Lucci sem alvo quando falta o que
+  jogar com 10 DON!!); a carta de "última saída" (Buster Call, só sem volta contra o campo do oponente); a ordem do
+  que o Líder baixa a cada turno (Lim: Sabo ou Doflamingo com 4 DON!!, Mihawk cedo); a carta que só se joga no
+  turno 1 (Nola); e a proteção contra remoção por cor do oponente (Lim contra amarelo e azul).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 
