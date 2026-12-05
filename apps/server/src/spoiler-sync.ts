@@ -108,18 +108,25 @@ export async function refreshSpoilerFeeds(db: DB, dir: string, opts: FetchJson |
   const o: FeedOptions = typeof opts === 'function' ? { fetchJson: opts } : opts;
   const chain = o.chain ?? chainFromEnv('spoiler', { fetchJson: o.fetchJson });
   const result: SpoilerFeedResult = { sets: [], errors: [] };
-  for (const { file, cards: manual } of readSpoilerFiles(dir)) {
+  for (const { name, file, cards: manual } of readSpoilerFiles(dir)) {
     if (!file.feed || !file.set) continue;
     const set = file.set.toUpperCase();
     // Promocionais saem uma a uma: a coleção "P" nunca fica toda oficial (as oficiais não são sobrescritas).
     if (set !== PROMO_SET && hasOfficialCards(db, set)) continue;
     const errors: string[] = [];
     const handWritten = new Set(manual.map((c) => c.id));
-    const layers = (await fetchLayers(chain, [set], errors)).map((l) => ({
+    const fetched = await fetchLayers(chain, [set], errors);
+    const layers = fetched.map((l) => ({
       ...l,
       cards: l.cards.filter((c) => c.set === set && !handWritten.has(c.id)),
     }));
     result.errors.push(...errors);
+    // A carta escrita à mão fica fora da cadeia (os dados são os do arquivo), mas a imagem que ela não tem
+    // vem da primeira fonte que a traz.
+    const images = new Map<string, string>();
+    for (const l of fetched) for (const c of l.cards) if (c.imageUrl && handWritten.has(c.id) && !images.has(c.id)) images.set(c.id, c.imageUrl);
+    const illustrated = manual.filter((c) => !c.imageUrl && images.has(c.id)).map((c) => ({ ...c, imageUrl: images.get(c.id)! }));
+    if (illustrated.length) upsertCards(db, illustrated, { provisional: true, source: `${SPOILER_SOURCE}${name}` });
     const { cards, report } = resolveChain(layers, { kind: 'spoiler' });
     if (!cards.length) continue;
     // Cartas de outras coleções reimpressas nesta com arte nova: as artes vão para a carta já gravada.
@@ -132,7 +139,8 @@ export async function refreshSpoilerFeeds(db: DB, dir: string, opts: FetchJson |
       const list = cards
         .filter((r) => r.source === source)
         .map((r) => ({ ...r.card, spoiler: { source: source.host, ...(source.pageUrl ? { url: source.pageUrl(set) } : {}) } }));
-      written += upsertCards(db, list, { provisional: true, source: feedSource(source.host), feedArts: !errors.length }).written;
+      // Com uma fonte fora do ar, a carta que chega sem imagem fica com a que já tinha (pode ser a dessa fonte).
+      written += upsertCards(db, list, { provisional: true, source: feedSource(source.host), feedArts: !errors.length, keepImage: errors.length > 0 }).written;
     }
     // Só apaga as cartas que sumiram quando todas as fontes responderam.
     const removed = errors.length ? 0 : pruneSpoilers(db, cards.map((r) => r.card.id), { source: feedSource('%'), set });

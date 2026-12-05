@@ -92,6 +92,7 @@ export function parseArts(v: unknown): Record<string, string> | undefined {
 export const CARD_IMAGE_ORIGINS: Record<string, string> = {
   optcgapi: 'https://optcgapi.com/media/',
   optcgleaks: 'https://images.optcgleaks.com/',
+  optcggg: 'https://image.optcg.gg/images/spoilers/',
 };
 
 /**

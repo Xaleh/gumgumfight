@@ -1,16 +1,19 @@
 // Fontes das cartas e a ordem de prioridade de cada cadeia (deploy.env):
 //   CARD_SOURCES=punkrecords,optcgapi       cartas lançadas (padrão: optcgapi)
 //   SPOILER_SOURCES=cardkaizoku,optcgleaks  coleções anunciadas (padrão: optcgleaks)
+//   SPOILER_SOURCES=cardkaizoku,optcgleaks,optcggg  o mesmo, com as imagens que faltarem vindo do optcg.gg
 // Como a cadeia junta as fontes: chain.ts.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { FetchText } from '../card-cdn/official';
 import type { FetchJson } from '../card-import';
 import { type DB, upsertCards } from '../db';
 import { DB_PATH } from '../paths';
 import { cardkaizokuSource } from './cardkaizoku';
 import type { CardSource, ChainReport, ResolvedCard, SourceKind } from './chain';
 import { optcgapiSource } from './optcgapi';
+import { optcgggSource } from './optcggg';
 import { optcgleaksSource } from './optcgleaks';
 import { punkrecordsSource } from './punkrecords';
 
@@ -23,6 +26,8 @@ export interface ChainContext {
   /** Endereço da optcgapi (CARD_API_BASE). */
   base: string;
   fetchJson: FetchJson;
+  /** Páginas HTML (optcggg); padrão: a rede. */
+  fetchText?: FetchText;
   /** Respostas da optcgapi salvas em arquivo (cards:import --file). */
   files?: string[];
   onBody?: (label: string, entries: number) => void;
@@ -34,6 +39,7 @@ const FACTORIES: Record<string, { kinds: SourceKind[]; make: (ctx: ChainContext)
   optcgapi: { kinds: ['official'], make: (ctx) => optcgapiSource(ctx) },
   cardkaizoku: { kinds: ['official', 'spoiler'], make: (ctx) => cardkaizokuSource(ctx.fetchJson) },
   optcgleaks: { kinds: ['spoiler'], make: (ctx) => optcgleaksSource(ctx.fetchJson) },
+  optcggg: { kinds: ['spoiler'], make: (ctx) => optcgggSource(ctx.fetchText) },
   punkrecords: {
     kinds: ['official'],
     make: (ctx) =>

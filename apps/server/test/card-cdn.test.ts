@@ -48,6 +48,21 @@ function setup() {
 afterEach(() => registerCardCdn(null));
 
 describe('CDN própria das imagens', () => {
+  it('copia a foto de spoiler do optcg.gg (o arquivo tem um código no lugar do número da carta)', async () => {
+    const { db, dir, store } = setup();
+    const url = 'https://image.optcg.gg/images/spoilers/EB06/9c070ebf-4d9c.png';
+    upsertCards(db, [card('EB06-003', { imageUrl: url, spoiler: { source: 'cardkaizoku.com' } })], { provisional: true, source: 'spoiler:feed:cardkaizoku.com' });
+    const net = images();
+    expect(await mirrorCardImages(db, store, { fetchImpl: net.fetchImpl })).toMatchObject({ uploaded: 1, cards: 1, skipped: 0, failed: [] });
+    expect(net.calls).toEqual([url]);
+    expect(getCards(db, ['EB06-003'])[0].imageUrl).toMatch(/^https:\/\/cards\.ggf\.test\/EB06\/en\/9c070ebf-4d9c\.png\?v=[0-9a-f]{12}$/);
+    expect(readFileSync(join(dir, 'EB06/en/9c070ebf-4d9c.png'))).toEqual(PNG);
+    // A busca seguinte traz o endereço do site de novo: a cópia já feita é reaproveitada, sem baixar.
+    upsertCards(db, [card('EB06-003', { imageUrl: url, spoiler: { source: 'cardkaizoku.com' } })], { provisional: true, source: 'spoiler:feed:cardkaizoku.com' });
+    expect(await mirrorCardImages(db, store, { fetchImpl: net.fetchImpl })).toMatchObject({ uploaded: 0, reused: 1, cards: 1 });
+    expect(net.calls).toEqual([url]);
+  });
+
   it('copia as imagens (principal e artes), troca os endereços e não baixa de novo', async () => {
     const { db, dir, store } = setup();
     upsertCards(

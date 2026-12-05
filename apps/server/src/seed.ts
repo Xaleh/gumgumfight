@@ -120,7 +120,8 @@ export function seedSpoilers(db: DB, dir: string) {
   const out = { written: 0, official: 0, invalid: [] as string[], removed: 0 };
   const seen: string[] = [];
   for (const { name, cards, invalid } of readSpoilerFiles(dir)) {
-    const r = upsertCards(db, cards, { provisional: true, source: `${SPOILER_SOURCE}${name}` });
+    // A imagem que a carta ganhou de uma fonte de spoilers (o arquivo não a tem) continua com ela.
+    const r = upsertCards(db, cards, { provisional: true, source: `${SPOILER_SOURCE}${name}`, keepImage: true });
     out.written += r.written;
     out.official += r.skipped;
     out.invalid.push(...invalid);
