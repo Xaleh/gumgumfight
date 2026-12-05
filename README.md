@@ -2068,6 +2068,8 @@ promos) nunca é a próxima coleção; os Starter Decks em spoiler valem junto c
   e aparecem no log. Uma carta apagada do arquivo sai do banco.
   Hoje o `p.json` tem três: P-108 (à venda em inglês, mas o Cardkaizoku a traz sem o texto e nenhuma fonte oficial a tem),
   P-158 (Promotion Pack Vol.10 do Japão, ainda em nenhuma das fontes) e o Líder P-163 (o Cardkaizoku o traz sem a Vida).
+  O `eb06.json` tem uma: EB06-016 Kuro (o Cardkaizoku traz o custo como "give up to 1 … DON!!", mas na carta japonesa
+  é preciso dar 1 DON!!; com "up to 1" o efeito sairia de graça).
   Quando a fonte passar a trazer a carta completa, apague-a do arquivo. Um teste (`apps/server/test/spoilers.test.ts`)
   confere que toda carta escrita à mão tem os campos essenciais, é lida inteira pelo motor e tem a tradução completa.
 - **Troca automática:** ao iniciar e a cada `SPOILER_SYNC` horas, o servidor primeiro baixa os spoilers e depois procura as
