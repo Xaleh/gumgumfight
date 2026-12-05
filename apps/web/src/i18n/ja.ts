@@ -2596,6 +2596,7 @@ export default {
   'engine.cost.selfPowerMinus': 'このカードをパワー−{n}',
   'engine.cost.giveDon': 'アクティブのドン!!を{n}枚付与する',
   'engine.cost.giveOppDon': '相手のレストのドン!!{n}枚を相手のキャラ1枚に付与する',
+  'engine.cost.giveOppDonUpTo': '相手のレストのドン!!を{n}枚まで相手のキャラ1枚に付与する',
   'engine.cost.anyToBottom': 'カードを{n|#枚}持ち主のデッキの下に置く',
   'engine.cost.ownToBottom': '自分のカードを{n|#枚}持ち主のデッキの下に置く',
   'engine.cost.koOwn': '自分のキャラを{n|#枚}KOする',

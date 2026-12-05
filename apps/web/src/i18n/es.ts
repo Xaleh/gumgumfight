@@ -2598,6 +2598,7 @@ export default {
   'engine.cost.selfPowerMinus': 'dar −{n} de poder a esta carta',
   'engine.cost.giveDon': 'dar {n} DON!! activos',
   'engine.cost.giveOppDon': 'dar {n} DON!! girados de tu rival a 1 de sus Personajes',
+  'engine.cost.giveOppDonUpTo': 'dar hasta {n} DON!! girados de tu rival a 1 de sus Personajes',
   'engine.cost.anyToBottom': 'poner {n|# carta|# cartas} en el fondo del mazo de su dueño',
   'engine.cost.ownToBottom': 'poner {n|# de tus cartas|# de tus cartas} en el fondo del mazo de su dueño',
   'engine.cost.koOwn': 'dejar K.O. {n|# de tus Personajes|# de tus Personajes}',

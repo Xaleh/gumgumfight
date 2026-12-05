@@ -2,7 +2,7 @@
 // plausíveis para testar a interface e o motor.
 
 import { legalActions } from '../actions';
-import { cardDef, conditionHolds, counterValue, getPower, isMultiplayer, locate, opponent, opponentsOf, targetCandidates } from '../engine';
+import { basePowerOf, cardDef, conditionHolds, counterValue, getPower, isMultiplayer, locate, opponent, opponentsOf, targetCandidates } from '../engine';
 import type { Action, EffectStep, GameState, PlayerId } from '../types';
 import { SIMPLE_STYLES, type SimpleStyle } from './personality';
 
@@ -91,6 +91,26 @@ function wastedSelfRedirect(state: GameState, player: PlayerId, style: SimpleSty
   return !dangerous || ap >= getPower(state, frame.source);
 }
 
+/**
+ * A pergunta, durante um ataque, é o custo de um "set the base power of your Leader to N" (EB06-003 Shanks, sem
+ * [Once Per Turn]) que não muda a batalha? Não muda quando o poder base já é esse ou maior, quando o alvo não é
+ * o Líder, quando o ataque já falha ou continua acertando mesmo assim. E, como no Counter, o bot só gasta cartas
+ * para defender o Líder com a Vida baixa.
+ */
+function wastedLeaderBasePower(state: GameState, player: PlayerId, style: SimpleStyle): boolean {
+  const frame = state.stack[state.stack.length - 1];
+  const b = state.battle;
+  if (frame?.kind !== 'effect' || !b) return false;
+  const step = frame.steps.slice(frame.i + 1).find((s) => s.do === 'basePower' && s.target === 'ownLeader' && s.amount !== undefined);
+  if (step?.do !== 'basePower') return false;
+  const me = state.players[player];
+  const gain = (step.amount ?? 0) - basePowerOf(state, me.leader.uid);
+  if (gain <= 0 || b.target !== me.leader.uid) return true;
+  const ap = getPower(state, b.attacker);
+  const tp = getPower(state, me.leader.uid);
+  return ap < tp || ap >= tp + gain || me.life.length > style.counterLife;
+}
+
 function choosePending(state: GameState, player: PlayerId, actions: Action[], style: SimpleStyle): Action {
   const pending = state.pending!;
   const me = state.players[player];
@@ -112,7 +132,7 @@ function choosePending(state: GameState, player: PlayerId, actions: Action[], st
     // enquanto o deck tiver folga (o deck vazio perde a partida).
     case 'confirm':
       if (pending.drawUpTo) return { type: 'answer', player, yes: me.deck.length > 5 };
-      return { type: 'answer', player, yes: !pending.cannot && !ownRemoval(state, player) && !wastedSelfRedirect(state, player, style) };
+      return { type: 'answer', player, yes: !pending.cannot && !ownRemoval(state, player) && !wastedSelfRedirect(state, player, style) && !wastedLeaderBasePower(state, player, style) };
 
     // Carta da Vida: ativa o [Trigger] quando há um; senão só coloca na mão.
     case 'lifeCard':
