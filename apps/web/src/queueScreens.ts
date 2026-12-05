@@ -9,8 +9,8 @@
  */
 export type QueuePolicy = 'keep' | 'ask' | 'leave';
 
-/** Telas de navegar e ler: a home, estatísticas, perfis, as lições (a lista), torneios, a liga, os bandos e partidas para assistir. */
-const KEEP = new Set(['menu', 'stats', 'profile', 'learn', 'tournaments', 'watch-list', 'watch', 'league', 'crews']);
+/** Telas de navegar e ler: a home, estatísticas, perfis, as lições (a lista), torneios, a liga, os bandos, as cartas e partidas para assistir. */
+const KEEP = new Set(['menu', 'stats', 'profile', 'learn', 'tournaments', 'watch-list', 'watch', 'league', 'crews', 'cards']);
 
 /** Telas de uma partida ou sala do servidor. */
 const LEAVE = new Set(['online', 'yonko-online']);

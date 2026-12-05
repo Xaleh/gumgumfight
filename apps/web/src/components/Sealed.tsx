@@ -27,12 +27,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseCardQuery } from '../cardSearch';
 import { api, type CubeInfo, type OnlineSeat, type SealedPool, type SealedPoolSummary, type SealedSetInfo } from '../api';
 import { buildSetup } from '../game/setup';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { GameSetup } from '../game/useGame';
 import { type MessageKey, type Translate, useT, useTryT } from '../i18n';
 import { useSettings } from '../settings';
 import { Booster, BoosterOpening } from './BoosterPack';
 import { activeFilterCount, CardFilterBar, type CardFilters, cardRarities, cardSetOf, matchesCardFilters, NO_FILTERS, useSearchAliases } from './CardFilterBar';
-import { CardHoverPreview, StaticCardZoom } from './CardInfo';
+import { useCardPeek } from './CardInfo';
 import { CubeList } from './Cube';
 import { StaticCard } from './CardView';
 import { Icon } from './Icons';
@@ -83,17 +84,6 @@ function writeOpened(id: string, list: number[] | null) {
   } catch {
     /* sem armazenamento: a abertura recomeça ao recarregar */
   }
-}
-
-function useMediaQuery(query: string) {
-  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const on = () => setMatch(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [query]);
-  return match;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -490,29 +480,6 @@ export function Sealed({
   );
 }
 
-/** Popover e zoom de carta, como no construtor de decks. */
-function useCardPeek() {
-  const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
-  const [hovered, setHoveredState] = useState<{ card: CardData; anchor: HTMLElement } | null>(null);
-  const [zoom, setZoom] = useState<CardData | null>(null);
-  const setHovered = useCallback((card: CardData | null, anchor?: HTMLElement) => setHoveredState(card && anchor ? { card, anchor } : null), []);
-  useEffect(() => {
-    if (!hovered) return;
-    const off = () => setHoveredState(null);
-    window.addEventListener('scroll', off, { capture: true, passive: true });
-    return () => window.removeEventListener('scroll', off, { capture: true });
-  }, [hovered]);
-  useEffect(() => {
-    if (hovered && !hovered.anchor.isConnected) setHoveredState(null);
-  });
-  const layer = (
-    <>
-      {canHover && hovered && !zoom && <CardHoverPreview card={hovered.card} anchor={hovered.anchor} />}
-      {zoom && <StaticCardZoom card={zoom} onClose={() => setZoom(null)} />}
-    </>
-  );
-  return { canHover, setHovered, setZoom, layer };
-}
 
 // ---------------------------------------------------------------------------
 // Abertura dos boosters

@@ -21,6 +21,7 @@ import dailyPtBR from './daily/pt-BR';
 import analysisPtBR from './analysis/pt-BR';
 import waitPtBR from './wait/pt-BR';
 import leaguePtBR from './league/pt-BR';
+import cardsPtBR from './cards/pt-BR';
 
 const ptBR = {
   // ---- geral ----
@@ -3254,6 +3255,8 @@ const ptBR = {
   ...waitPtBR,
   // ==== Bandos (times de jogadores) e liga por pontos (i18n/league) ====
   ...leaguePtBR,
+  // ==== Cartas: o catálogo para consultar (i18n/cards) ====
+  ...cardsPtBR,
 } as const;
 
 

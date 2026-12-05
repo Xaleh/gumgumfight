@@ -21,6 +21,7 @@ import daily from './daily/fr';
 import analysis from './analysis/fr';
 import wait from './wait/fr';
 import league from './league/fr';
+import cards from './cards/fr';
 
 export default {
   // ---- general ----
@@ -3237,5 +3238,6 @@ export default {
   ...wait,
   // ==== Bandos (times de jogadores) e liga por pontos (i18n/league) ====
   ...league,
+  ...cards,
 } satisfies Messages;
 

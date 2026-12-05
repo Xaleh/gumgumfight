@@ -265,6 +265,13 @@ const PATHS = {
     </>
   ),
   list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
+  /** Cartas em leque: a seção "Cartas" (o catálogo). */
+  cards: (
+    <>
+      <rect x="9" y="3" width="11" height="16" rx="2" transform="rotate(12 14.5 11)" />
+      <path d="M7.2 5.6 5.5 6A2 2 0 0 0 4 8.4l2.7 11.7A2 2 0 0 0 9.1 21.6l4-.9" />
+    </>
+  ),
   bars: <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />,
   bell: (
     <>
