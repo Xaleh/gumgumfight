@@ -272,6 +272,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   sementes a partir de 100): contra o Law, 60 a 20 com o perfil e 62 a 18 sem; contra o Shanks Verde, 68 a 12 com o
   perfil e 62 a 18 sem. As duas diferenças estão dentro do ruído de 80 partidas. O mulligan caiu de 34 para 14 trocas
   em 80. Falta medir a concordância com as decisões dos torneios.
+  05/12/2026 (rotina do meta, parte B): listas e perfis de Luffy ST10 (`st10-rp-luffy`), Saint Gunko (`op18-gunko`),
+  Spandam (`op18-spandam`) e Lim (`op09-lim`). As listas são a média do pacote do meta de 04/12/2026; no Gunko, com
+  as trocas da revisão (6 Sleeptids, 2 Gunko de 10, sem St. Topman Warcury, e 1 Gamma Knife na vaga que sobrou).
+  Medição no auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série, sementes a partir de 100, adversários
+  sem perfil), com o perfil e sem: Luffy ST10 contra o Law 11 a 69 e 19 a 61, contra o Xebec 18 a 62 e 28 a 52;
+  Gunko contra o Law 30 a 50 e 25 a 55, contra o Xebec 9 a 71 e 20 a 60; Spandam contra o Law 43 a 37 e 54 a 26,
+  contra o Xebec 57 a 23 e 57 a 23; Lim contra o Law 33 a 47 e 25 a 55, contra o Xebec 12 a 68 e 15 a 65. Nenhum
+  perfil perdeu por 10 partidas ou mais contra os dois adversários, e os quatro foram publicados; o do Luffy ST10
+  perdeu nos dois (8 e 10 partidas), com o mulligan que só fica com Yamato ou Mr.2.Bon.Kurei (32 trocas em 80,
+  contra 22 sem o perfil): é o primeiro a rever. As outras diferenças vão de 0 a 11 partidas, perto do ruído de 80.
+  Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱

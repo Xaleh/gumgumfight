@@ -180,7 +180,8 @@ describe('confrontos do guia em cartões', () => {
     expect(xebec.howTo.find((h) => h.name === 'Teach')!.rows.map((r) => r.id)).toEqual(['OP09-081']);
     expect(xebec.howTo.find((h) => h.name === 'Gunko')).toMatchObject({ reading: true, verdict: 'bad' });
     expect(xebec.howTo.find((h) => h.name === 'Gunko')!.text).toMatch(/^0-3 no torneio/);
-    const gunko = parseMatchups(chapter('drafts/op18-gunko.md'), 'OP18-060')!;
+    // O guia do Gunko foi publicado (05/12/2026): o primeiro item de "como jogar" junta os dois Luffy.
+    const gunko = parseMatchups(chapter('op18-gunko.md'), 'OP18-060')!;
     expect(gunko.howTo[0].rows.map((r) => r.id)).toEqual(['ST10-002', 'OP13-001']);
   });
 
@@ -205,7 +206,8 @@ describe('revisão do rascunho no guia: cada ponto no seu capítulo', () => {
   });
 
   it('nos rascunhos da rotina, os pontos caem nos capítulos certos e "Pontos a conferir" não recebe nenhum', () => {
-    for (const id of ['op09-buggy', 'op18-spandam', 'op18-gunko', 'st10-rp-luffy']) {
+    // Os rascunhos que ainda esperam a publicação (Spandam, Gunko, Luffy ST10 e Lim foram publicados em 05/12/2026).
+    for (const id of ['op09-buggy', 'op18-luffy', 'op18-franky', 'op18-all-sunday']) {
       const { sections } = splitGuide(read(`drafts/${id}.md`));
       const { questions } = JSON.parse(read(`drafts/${id}.json`)) as { questions: Array<{ id: string; text: string }> };
       const { bySection, rest } = placeQuestions(sections, questions);
@@ -218,8 +220,13 @@ describe('revisão do rascunho no guia: cada ponto no seu capítulo', () => {
       if (where.has('lista')) expect(where.get('lista')).toMatch(/^Lista de referência/);
       if (where.has('descarte')) expect(where.get('descarte')).toBe('Descarte');
     }
-    const spandam = placeQuestions(splitGuide(read('drafts/op18-spandam.md')).sections, JSON.parse(read('drafts/op18-spandam.json')).questions);
-    const titles = splitGuide(read('drafts/op18-spandam.md')).sections.map((s) => s.title);
+    // Os dois pontos do rascunho do Spandam sem a palavra do capítulo no começo do texto, no guia publicado dele.
+    const questions = [
+      { id: 'lider-vida', text: 'O Líder vira para ganhar 1 de Vida, então perde o ataque. Qual é a regra para o bot: quando ativar em vez de atacar?' },
+      { id: 'trigger', text: 'Aceitaram o [Trigger] em 279 de 444 vezes. Quais [Trigger] deste deck se recusam, e em que situação?' },
+    ];
+    const spandam = placeQuestions(splitGuide(read('op18-spandam.md')).sections, questions);
+    const titles = splitGuide(read('op18-spandam.md')).sections.map((s) => s.title);
     const of = (qid: string) => [...spandam.bySection].find(([, qs]) => qs.some((q) => q.id === qid))?.[0];
     expect(titles[of('lider-vida')!]).toBe('Habilidade do Líder');
     expect(titles[of('trigger')!]).toBe('Trigger');
