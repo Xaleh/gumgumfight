@@ -502,4 +502,11 @@ describe('cartas escritas à mão em data/spoilers', () => {
     expect(translateCardPt(p108).text).toContain('[Ao ser Nocauteado] Deixe até 2 dos seus DON!! ativos.');
     expect(written.find((c) => c.id === 'P-158')).toMatchObject({ name: 'Minotaur', colors: ['purple'], cost: 5, power: 6000, counter: 2000, types: ['Impel Down', 'Jailer Beast'], text: '' });
   });
+
+  it('EB06-016 Kuro: o Cardkaizoku traz o custo com "up to 1", mas a carta japonesa exige dar 1 DON!!', () => {
+    const kuro = written.find((c) => c.id === 'EB06-016')!;
+    expect(kuro).toMatchObject({ name: 'Kuro', category: 'character', colors: ['green'], cost: 5, power: 6000, counter: 1000 });
+    expect(kuro.text).not.toMatch(/give up to/i);
+    expect(translateCardPt(kuro).text).toContain('Você pode dar 1 DON!! virado do oponente a 1 Personagem dele: Deixe até 1 dos seus DON!! ativo.');
+  });
 });

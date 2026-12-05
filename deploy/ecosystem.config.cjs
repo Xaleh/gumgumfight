@@ -62,6 +62,7 @@ module.exports = {
         R2_ENDPOINT: env.R2_ENDPOINT || '',
         // Listas oficiais da Bandai para as cartas sem imagem (vazio = inglês, inglês da Ásia e japonês; off desliga).
         CARD_IMAGE_SOURCES: env.CARD_IMAGE_SOURCES || '',
+        // Fontes dos spoilers em ordem de prioridade (vazio = optcgleaks). Ex.: cardkaizoku,optcgleaks,optcggg (optcggg: só imagens)
         SPOILER_SOURCES: env.SPOILER_SOURCES || '',
         // No dia do lançamento, a coleção que a optcgapi ainda não publicou vira oficial pela lista da Bandai (off desliga).
         CARD_RELEASE_SOURCE: env.CARD_RELEASE_SOURCE || '',

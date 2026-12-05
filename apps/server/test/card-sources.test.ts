@@ -1,11 +1,12 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CardData } from '@gumgum/engine';
+import { type CardData, proxiedImageUrl } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
 import { HttpError } from '../src/card-import';
 import { type CardSource, chainNames, type Layer, resolveChain, saveDiffReport } from '../src/card-sources';
 import { cardkaizokuManifestUrl, cardkaizokuSource, type KaizokuCard, mapKaizokuCard } from '../src/card-sources/cardkaizoku';
+import { mapOptcgGgSpoiler, type OptcgGgSpoiler, optcgGgSpoilersUrl, optcgggSource, parseOptcgGgSpoilers } from '../src/card-sources/optcggg';
 import { optcgleaksSource } from '../src/card-sources/optcgleaks';
 import { apiEndpoints } from '../src/card-sources/optcgapi';
 import {
@@ -21,6 +22,7 @@ import {
   selectPacks,
 } from '../src/card-sources/punkrecords';
 import { getCards, openDb, pendingSpoilers, upsertCards } from '../src/db';
+import { seedSpoilers } from '../src/seed';
 import { optcgLeaksDataUrl } from '../src/spoiler-feed';
 import { refreshSpoilerFeeds, syncSpoilers } from '../src/spoiler-sync';
 
@@ -449,6 +451,9 @@ describe('CARD_SOURCES e SPOILER_SOURCES', () => {
     ]);
     // Nenhuma válida: vale o padrão.
     expect(chainNames('spoiler', { SPOILER_SOURCES: 'optcgapi' }).names).toEqual(['optcgleaks']);
+    // O optcg.gg (só imagens) entra só quando é pedido, e só nos spoilers.
+    expect(chainNames('spoiler', { SPOILER_SOURCES: 'cardkaizoku,optcgleaks,optcggg' })).toEqual({ names: ['cardkaizoku', 'optcgleaks', 'optcggg'], warnings: [] });
+    expect(chainNames('official', { CARD_SOURCES: 'optcgapi,optcggg' }).warnings).toContain('optcggg: não serve para CARD_SOURCES');
   });
 
   it('promocionais da optcgapi ficam em /allPromos/', () => {
@@ -599,5 +604,160 @@ describe('spoilers pela cadeia Cardkaizoku > optcgleaks', () => {
       imageUrl: 'https://optcgapi.test/P-130.jpg',
     });
     expect(garp.spoiler).toBeUndefined();
+  });
+});
+
+describe('optcg.gg: fonte só de imagens dos spoilers', () => {
+  const GG = 'https://image.optcg.gg/images/spoilers';
+  const gg = (card_code: string, extra: Partial<OptcgGgSpoiler> & Record<string, unknown> = {}) => ({
+    id: `uuid-${card_code}`,
+    card_code,
+    name: 'Karoo',
+    rarity: 'C',
+    set_code: card_code.split('-')[0],
+    image_url: `${GG}/${card_code.split('-')[0]}/uuid-${card_code}.png`,
+    source_image_url: null,
+    is_published: true,
+    details: { color: 'Red', card_type: 'Character', cost: 9, power: 9000, traits: [], effect: null },
+    ...extra,
+  });
+  /** A página como o site a manda: os dados do Next.js em trechos, cortados em qualquer ponto. */
+  const page = (sets: Array<{ setCode: string; spoilers: object[] }>) => {
+    const data = `5:["$","$La",null,{"children":[["$","$L14",null,${JSON.stringify({ sets })}]]}]\n`;
+    const cut = Math.floor(data.length / 2);
+    const chunk = (part: string) => `<script>self.__next_f.push([1,${JSON.stringify(part)}])</script>`;
+    return `<html><body><h1>Spoilers</h1>${chunk('0:{"P":null}\n')}${chunk(data.slice(0, cut))}${chunk(data.slice(cut))}</body></html>`;
+  };
+  const fakeText = (routes: Record<string, string | Error>) => {
+    const calls: string[] = [];
+    const fetchText = async (url: string) => {
+      calls.push(url);
+      const body = routes[url];
+      if (body instanceof Error) throw body;
+      if (body === undefined) throw new Error(`${url} respondeu 404`);
+      return body;
+    };
+    return { fetchText, calls };
+  };
+
+  it('lê as listas da página: nomes com aspas e colchetes, trechos cortados no meio', () => {
+    const html = page([
+      { setCode: 'EB06', spoilers: [gg('EB06-003', { name: 'Shanks' }), gg('EB06-016', { name: 'Kuro "of a Hundred Plans" [x]}' })] },
+      { setCode: 'P', spoilers: [gg('P-160', { name: 'Mr.Prince' })] },
+    ]);
+    expect(parseOptcgGgSpoilers(html).map((r) => [r.card_code, r.name])).toEqual([['EB06-003', 'Shanks'], ['EB06-016', 'Kuro "of a Hundred Plans" [x]}'], ['P-160', 'Mr.Prince']]);
+    expect(parseOptcgGgSpoilers('<html><body>Fora do ar</body></html>')).toEqual([]);
+  });
+
+  it('só vale carta com número, publicada e com imagem do próprio site', () => {
+    expect(mapOptcgGgSpoiler(gg('eb06-003', { name: 'Shanks' }))).toMatchObject({ id: 'EB06-003', name: 'Shanks', set: 'EB06', imageUrl: `${GG}/eb06/uuid-eb06-003.png` });
+    expect(mapOptcgGgSpoiler(gg('P-160'))).toMatchObject({ id: 'P-160', set: 'P' });
+    // Carta ainda sem número (o site a lista como "WT100"), rascunho, sem imagem e imagem de outro endereço.
+    expect(mapOptcgGgSpoiler(gg('WT100'))).toBeNull();
+    expect(mapOptcgGgSpoiler(gg('EB06-003', { is_published: false }))).toBeNull();
+    expect(mapOptcgGgSpoiler(gg('EB06-003', { image_url: null }))).toBeNull();
+    expect(mapOptcgGgSpoiler(gg('EB06-003', { image_url: 'https://outro.test/EB06-003.png' }))).toBeNull();
+    expect(mapOptcgGgSpoiler(gg('EB06-003', { image_url: `${GG}/EB06/../segredo.png` }))).toBeNull();
+    // Os dados da carta (custo, cor, efeito) não são usados.
+    expect(mapOptcgGgSpoiler(gg('EB06-003'))).not.toHaveProperty('cost');
+    expect(proxiedImageUrl(`${GG}/EB06/uuid-EB06-003.png`)).toBe('/card-img/optcggg/EB06/uuid-EB06-003.png');
+  });
+
+  it('baixa a página uma vez por rodada e separa por coleção; página sem a lista é erro', async () => {
+    const net = fakeText({ [optcgGgSpoilersUrl]: page([{ setCode: 'EB06', spoilers: [gg('EB06-003'), gg('EB06-003', { image_url: `${GG}/EB06/repetida.png` })] }, { setCode: 'P', spoilers: [gg('P-160')] }]) });
+    const src = optcgggSource(net.fetchText);
+    expect(src).toMatchObject({ id: 'optcggg', host: 'optcg.gg', imagesOnly: true });
+    expect((await src.fetch({ sets: ['EB06'] })).cards.map((c) => [c.id, c.imageUrl])).toEqual([['EB06-003', `${GG}/EB06/uuid-EB06-003.png`]]);
+    expect((await src.fetch({ sets: ['P'] })).cards.map((c) => c.id)).toEqual(['P-160']);
+    expect((await src.fetch({ sets: ['ST37'] })).cards).toEqual([]);
+    expect(net.calls).toEqual([optcgGgSpoilersUrl]);
+    await expect(optcgggSource(fakeText({ [optcgGgSpoilersUrl]: '<html>Em manutenção</html>' }).fetchText).fetch({ sets: ['EB06'] })).rejects.toThrow('página sem a lista de spoilers');
+  });
+
+  it('na cadeia: dá a imagem a quem não tem, não mexe nos dados e não traz carta sozinha', () => {
+    const layers: Layer[] = [
+      { source: kaizokuLike(), cards: [card('EB06-003', { name: 'Shanks', cost: 7 }), card('EB06-001', { name: 'Luffy' })] },
+      { source: source('optcgleaks'), cards: [card('EB06-001', { name: 'Luffy', imageUrl: 'https://images.optcgleaks.com/eb06/images/eb06-001.webp' })] },
+      {
+        source: source('optcggg', { imagesOnly: true }),
+        cards: [
+          card('EB06-003', { name: 'SHANKS (JP)', cost: 9, colors: ['blue'], text: 'Outro texto.', imageUrl: `${GG}/EB06/a.png` }),
+          card('EB06-001', { imageUrl: `${GG}/EB06/b.png` }),
+          card('EB06-099', { imageUrl: `${GG}/EB06/c.png` }),
+        ],
+      },
+    ];
+    const { cards, report } = resolveChain(layers, { kind: 'spoiler' });
+    expect(cards.map((r) => [r.card.id, r.source.id, r.card.imageUrl])).toEqual([
+      // A primeira fonte com imagem vence: o optcgleaks na frente do optcg.gg.
+      ['EB06-001', 'cardkaizoku', 'https://images.optcgleaks.com/eb06/images/eb06-001.webp'],
+      ['EB06-003', 'cardkaizoku', `${GG}/EB06/a.png`],
+    ]);
+    // Custo e cor são campos fracos do Cardkaizoku, mas o optcg.gg não os completa nem diverge.
+    expect(cards[1].card).toMatchObject({ name: 'Shanks', cost: 7, colors: ['red'], text: '[On Play] Draw 1 card.' });
+    expect(report.diffs).toEqual([]);
+    expect(report.skipped).toEqual([{ id: 'EB06-099', source: 'optcggg', reason: 'só a imagem (nenhuma fonte de dados tem a carta)' }]);
+    expect(report.bySet).toEqual({ EB06: { cardkaizoku: 2 } });
+  });
+
+  describe('na busca dos spoilers (Cardkaizoku > optcgleaks > optcg.gg)', () => {
+    const rows = [kz('EB05-010', { cardName: 'Nico Robin' }), kz('EB05-099', { cardName: 'Só no Cardkaizoku' }), kz('EB05-098', { cardName: 'Texto errado no site', text: '[On Play] Draw 2 cards.' })];
+    const ggPage = page([{ setCode: 'EB05', spoilers: [gg('EB05-010'), gg('EB05-099'), gg('EB05-098'), gg('EB05-077')] }]);
+    const written = { id: 'EB05-098', name: 'Escrita à mão', category: 'character', colors: ['red'], cost: 1, power: 2000, text: '[On Play] Draw 1 card.' };
+    const files = { 'eb05.json': { set: 'EB05', feed: true, cards: [written] } };
+    const chain = (ggBody: string | Error) => {
+      const net = fakeNet({ ...kaizokuRoutes(rows), [optcgLeaksDataUrl('EB05')]: leaks.eb05 });
+      return [cardkaizokuSource(net.fetchJson), optcgleaksSource(net.fetchJson), optcgggSource(fakeText({ [optcgGgSpoilersUrl]: ggBody }).fetchText)];
+    };
+    const imageOf = (db: ReturnType<typeof openDb>, id: string) => getCards(db, [id])[0]?.imageUrl;
+
+    it('a carta sem imagem ganha a do optcg.gg; a que já tem a do optcgleaks fica com ela', async () => {
+      const db = openDb(':memory:');
+      const dir = feedDir(files);
+      seedSpoilers(db, dir);
+      const r = await refreshSpoilerFeeds(db, dir, { chain: chain(ggPage) });
+      expect(r.errors).toEqual([]);
+      expect(imageOf(db, 'EB05-099')).toBe(`${GG}/EB05/uuid-EB05-099.png`);
+      expect(imageOf(db, 'EB05-010')).toBe('https://images.optcgleaks.com/eb05/images/eb05-010_v2.webp');
+      // A carta continua sendo a do Cardkaizoku (dados e crédito); a que só o optcg.gg tem não entra.
+      expect(getCards(db, ['EB05-099'])[0]).toMatchObject({ name: 'Só no Cardkaizoku', cost: 1, colors: ['red'], spoiler: { source: 'cardkaizoku.com' } });
+      expect(pendingSpoilers(db)).not.toContain('EB05-077');
+    });
+
+    it('a carta escrita à mão continua com os dados do arquivo e ganha a imagem, que não se perde ao reiniciar', async () => {
+      const db = openDb(':memory:');
+      const dir = feedDir(files);
+      seedSpoilers(db, dir);
+      expect(imageOf(db, 'EB05-098')).toBeUndefined();
+      await refreshSpoilerFeeds(db, dir, { chain: chain(ggPage) });
+      expect(getCards(db, ['EB05-098'])[0]).toMatchObject({ name: 'Escrita à mão', text: '[On Play] Draw 1 card.', imageUrl: `${GG}/EB05/uuid-EB05-098.png` });
+      // Ao subir de novo, o arquivo (sem imagem) é gravado antes da busca: a imagem fica.
+      expect(seedSpoilers(db, dir)).toMatchObject({ written: 1, removed: 0 });
+      expect(getCards(db, ['EB05-098'])[0]).toMatchObject({ name: 'Escrita à mão', imageUrl: `${GG}/EB05/uuid-EB05-098.png` });
+    });
+
+    it('com o optcg.gg fora do ar (ou a página mudada), as imagens que ele deu ficam e o erro aparece', async () => {
+      const db = openDb(':memory:');
+      const dir = feedDir(files);
+      seedSpoilers(db, dir);
+      await refreshSpoilerFeeds(db, dir, { chain: chain(ggPage) });
+      for (const down of [new Error('ECONNRESET'), '<html>Em manutenção</html>']) {
+        const r = await refreshSpoilerFeeds(db, dir, { chain: chain(down) });
+        expect(r.errors).toHaveLength(1);
+        expect(r.errors[0]).toMatch(/^optcggg: /);
+        expect(imageOf(db, 'EB05-099')).toBe(`${GG}/EB05/uuid-EB05-099.png`);
+        expect(imageOf(db, 'EB05-098')).toBe(`${GG}/EB05/uuid-EB05-098.png`);
+        expect(pendingSpoilers(db)).toEqual(expect.arrayContaining(['EB05-010', 'EB05-098', 'EB05-099']));
+      }
+    });
+
+    it('sem o optcg.gg na cadeia, tudo fica como antes (carta sem imagem)', async () => {
+      const db = openDb(':memory:');
+      const dir = feedDir(files);
+      seedSpoilers(db, dir);
+      await refreshSpoilerFeeds(db, dir, { chain: chain(ggPage).slice(0, 2) });
+      expect(imageOf(db, 'EB05-099')).toBeUndefined();
+      expect(imageOf(db, 'EB05-098')).toBeUndefined();
+    });
   });
 });

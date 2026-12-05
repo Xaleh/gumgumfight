@@ -5,5 +5,20 @@
   "feed": true,
   "source": "optcgleaks.com",
   "url": "https://optcgleaks.com/eb06",
-  "cards": []
+  "cards": [
+    {
+      "id": "EB06-016",
+      "name": "Kuro",
+      "category": "character",
+      "colors": ["green"],
+      "cost": 5,
+      "power": 6000,
+      "counter": 1000,
+      "attributes": ["Slash"],
+      "types": ["East Blue", "Black Cat Pirates"],
+      "text": "[End of Your Turn] Set up to 1 of your {East Blue} type Characters as active.\n[Activate: Main] [Once Per Turn] You may give 1 of your opponent's rested DON!! cards to 1 of your opponent's Characters: Set up to 1 of your DON!! cards as active.",
+      "rarity": "SR",
+      "spoiler": { "source": "river-tcg.com", "url": "https://river-tcg.com/en-GB/one-piece/cards/sets/eb06" }
+    }
+  ]
 }

@@ -1,8 +1,10 @@
 // Spoilers de 05/12/2026 (Cardkaizoku), com o texto como veio do site:
 // - EB06-003 Shanks: "[On Your Opponent's Attack] You may trash 2 cards from your hand: Set the base power of your
 //   Leader to 7000 during this turn." (sem [Once Per Turn]).
-// - EB06-016 Kuro: "[Activate: Main] [Once Per Turn] You may give up to 1 of your opponent's rested DON!! cards to 1 of
-//   their Characters: Set up to 1 of your DON!! cards as active." ("up to 1": dar nenhum também paga o custo).
+// - EB06-016 Kuro: o site trouxe "You may give up to 1 of your opponent's rested DON!! cards to 1 of their Characters:
+//   Set up to 1 of your DON!! cards as active.", mas a carta japonesa não tem "até" no custo ("相手のキャラ1枚に相手の
+//   レストのドン!!1枚を付与できる：自分のドン!!1枚まで、アクティブにする。"): é preciso dar 1 DON!!. A carta está
+//   escrita à mão em data/spoilers/eb06.json com o texto certo; a redação com "up to" continua lida (SKY-016 aqui).
 // - EB06-055 Dracule Mihawk: "[On Play] You may reveal 3 cards with [Trigger] from your hand: Draw 3 cards." e
 //   "[Trigger] K.O. up to 1 of your opponent's Characters with the "Slash" attribute and a cost of 7 or less, or 1 of
 //   your opponent's Characters with a cost of 5 or less." (um Personagem só, que atenda a um dos dois filtros).
@@ -36,7 +38,13 @@ const kuro: CardData = {
   counter: 1000,
   attributes: ['Slash'],
   types: ['East Blue', 'Black Cat Pirates'],
-  text: "[End of Your Turn] Set up to 1 of your {East Blue} type Characters as active.\n[Activate: Main] [Once Per Turn] You may give up to 1 of your opponent's rested DON!! cards to 1 of their Characters: Set up to 1 of your DON!! cards as active.",
+  text: "[End of Your Turn] Set up to 1 of your {East Blue} type Characters as active.\n[Activate: Main] [Once Per Turn] You may give 1 of your opponent's rested DON!! cards to 1 of your opponent's Characters: Set up to 1 of your DON!! cards as active.",
+};
+/** A mesma carta com o custo "up to 1", como o Cardkaizoku a trouxe: dar nenhum DON!! também paga. */
+const kuroUpTo: CardData = {
+  ...kuro,
+  id: 'SKY-016',
+  text: kuro.text!.replace("give 1 of your opponent's rested DON!! cards to 1 of your opponent's Characters", "give up to 1 of your opponent's rested DON!! cards to 1 of their Characters"),
 };
 const mihawk: CardData = {
   id: 'EB06-055',
@@ -62,7 +70,7 @@ const extra: CardData[] = [
   { id: 'SKY-008', name: 'Lutador 5', category: 'character', colors: ['red'], cost: 5, power: 6000, attributes: ['Strike'], types: [], text: '' },
   { id: 'SKY-009', name: 'Aldeão', category: 'character', colors: ['green'], cost: 2, power: 3000, types: ['East Blue'], text: '' },
 ];
-const cards = [...baseCards, shanks, kuro, mihawk, ...extra];
+const cards = [...baseCards, shanks, kuro, kuroUpTo, mihawk, ...extra];
 const deck: DeckList = { id: 'd', name: 'd', leader: 'SKY-100', cards: [{ id: 'SKY-001', count: 50 }] };
 
 /** Turno 3, vez do jogador 0. */
@@ -183,26 +191,27 @@ describe('EB06-016 Kuro', () => {
     expect(parseCard(kuro).abilities[1]).toEqual({
       timing: 'activateMain',
       oncePerTurn: true,
-      cost: { giveOppDon: 1, giveOppDonUpTo: true },
+      cost: { giveOppDon: 1 },
       steps: [{ do: 'setDonActive', count: 1, upTo: true }],
     });
     expect(translateCardPt(kuro)).toMatchObject({
       complete: true,
       text:
         '[Fim do Seu Turno] Deixe até 1 dos seus Personagens do tipo {East Blue} ativo.\n' +
-        '[Ativar: Principal] [Uma Vez por Turno] Você pode dar até 1 DON!! virado do oponente a 1 Personagem dele: Deixe até 1 dos seus DON!! ativo.',
+        '[Ativar: Principal] [Uma Vez por Turno] Você pode dar 1 DON!! virado do oponente a 1 Personagem dele: Deixe até 1 dos seus DON!! ativo.',
     });
   });
 
-  it('a redação das cartas impressas (sem "up to") continua exigindo o DON!! e o Personagem do oponente', () => {
-    const printed = { ...kuro, text: kuro.text!.replace("give up to 1 of your opponent's rested DON!! cards to 1 of their Characters", "give 1 of your opponent's rested DON!! cards to 1 of your opponent's Characters") };
-    expect(parseCard(printed).abilities[1].cost).toEqual({ giveOppDon: 1 });
+  it('a redação com "up to 1" no custo também é lida, e a tradução diz "até 1"', () => {
+    expect(parseCard(kuroUpTo).unparsed).toEqual([]);
+    expect(parseCard(kuroUpTo).abilities[1].cost).toEqual({ giveOppDon: 1, giveOppDonUpTo: true });
+    expect(translateCardPt(kuroUpTo).text).toContain('Você pode dar até 1 DON!! virado do oponente a 1 Personagem dele:');
   });
 
   /** Kuro do jogador 0 em campo, com 2 DON!! virados e 1 ativo. */
-  const withKuro = () => {
+  const withKuro = (cardId = kuro.id) => {
     const s = game();
-    const uid = field(s, 0, kuro.id);
+    const uid = field(s, 0, cardId);
     const total = s.players[0].donActive + s.players[0].donRested;
     s.players[0].donRested = 2;
     s.players[0].donActive = total - 2;
@@ -221,7 +230,7 @@ describe('EB06-016 Kuro', () => {
     s.players[1].donRested = 2;
     s = activate(s, uid);
     if (s.pending?.kind === 'confirm') s = applyAction(s, { type: 'answer', player: 0, yes: true });
-    expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0, options: [theirs], min: 0, max: 1 });
+    expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0, options: [theirs], min: 1, max: 1 });
     s = applyAction(s, { type: 'choose', player: 0, uids: [theirs] });
     expect(s.players[1].donRested).toBe(1);
     expect(s.players[1].characters.find((c) => c.uid === theirs)?.don).toBe(1);
@@ -232,8 +241,30 @@ describe('EB06-016 Kuro', () => {
     expect(() => activate(s, uid)).toThrow();
   });
 
-  it('"up to 1": sem dar DON!! nenhum (escolha vazia, ou oponente sem DON!! virado), o efeito acontece do mesmo jeito', () => {
-    let { s, uid, active } = withKuro();
+  it('sem DON!! virado do oponente, ou sem Personagem dele, o custo não pode ser pago e nenhum DON!! fica ativo', () => {
+    for (const lacks of ['don', 'character'] as const) {
+      let { s, uid, active } = withKuro();
+      if (lacks === 'don') {
+        field(s, 1, 'SKY-002');
+        s.players[1].donActive += s.players[1].donRested;
+        s.players[1].donRested = 0;
+      } else {
+        s.players[1].characters = [];
+        s.players[1].donRested = 2;
+      }
+      try {
+        s = activate(s, uid);
+        if (s.pending?.kind === 'confirm') s = applyAction(s, { type: 'answer', player: 0, yes: true });
+      } catch {
+        // recusar a ativação também serve
+      }
+      expect(`${lacks}: ${s.pending?.kind ?? 'nada'}`).toBe(`${lacks}: nada`);
+      expect(s.players[0].donActive).toBe(active);
+    }
+  });
+
+  it('redação "up to 1": sem dar DON!! nenhum (escolha vazia, ou oponente sem DON!! virado), o efeito acontece do mesmo jeito', () => {
+    let { s, uid, active } = withKuro(kuroUpTo.id);
     const theirs = field(s, 1, 'SKY-002');
     s.players[1].donRested = 2;
     s = activate(s, uid);
@@ -243,7 +274,7 @@ describe('EB06-016 Kuro', () => {
     expect(s.players[1].characters.find((c) => c.uid === theirs)?.don).toBe(0);
     expect(s.players[0].donActive).toBe(active + 1);
 
-    ({ s, uid, active } = withKuro());
+    ({ s, uid, active } = withKuro(kuroUpTo.id));
     s.players[1].donActive += s.players[1].donRested;
     s.players[1].donRested = 0;
     s = activate(s, uid);

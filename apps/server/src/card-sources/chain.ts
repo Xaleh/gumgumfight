@@ -8,6 +8,8 @@
 //   - o texto da vencedora só vale se o leitor de efeitos entender pelo menos tanto quanto o da
 //     seguinte (texto fora do padrão não pode derrubar a automação).
 // - Imagem e artes vêm da primeira fonte que tem imagem (as do Cardkaizoku só abrem no site dele).
+// - Fonte só de imagens (`imagesOnly`: optcggg) não conta como dado da carta: não vence, não completa campos
+//   e não entra nas divergências; a carta que só ela tem fica de fora.
 // - As divergências entre fontes vão para o relatório (log e var/card-source-diff.json).
 
 import { type CardArt, type CardCategory, type CardData, parseCard } from '@gumgum/engine';
@@ -50,6 +52,8 @@ export interface CardSource {
    * oficial tem e as que a própria fonte marca como lançadas (`released`).
    */
   mixesSpoilers?: boolean;
+  /** A fonte só vale pelas imagens: os dados da carta vêm sempre das outras, e a carta que só ela tem fica de fora. */
+  imagesOnly?: boolean;
   /** Cartas das coleções pedidas ("OP18", "P"); sem `sets`, tudo o que a fonte tem. */
   fetch(query: { sets?: string[] }): Promise<SourceCards>;
 }
@@ -162,7 +166,12 @@ export function resolveChain(
   }
 
   const cards: ResolvedCard[] = [];
-  for (const [id, entries] of byId) {
+  for (const [id, all] of byId) {
+    const entries = all.filter((e) => !e.layer.source.imagesOnly);
+    if (!entries.length) {
+      report.skipped.push({ id, source: all[0].layer.source.id, reason: 'só a imagem (nenhuma fonte de dados tem a carta)' });
+      continue;
+    }
     const winner = entries[0];
     const out: CardData = { ...winner.card };
     const category = winner.card.category;
@@ -211,7 +220,7 @@ export function resolveChain(
     }
 
     // Imagem e artes andam juntas.
-    const image = entries.find((e) => e.card.imageUrl);
+    const image = all.find((e) => e.card.imageUrl);
     delete out.arts;
     if (image) {
       out.imageUrl = image.card.imageUrl;

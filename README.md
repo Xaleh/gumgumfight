@@ -54,7 +54,7 @@ DB_PATH=/caminho/gumgum.db WEB_DIST=$PWD/release/web DATA_DIR=$PWD/release/data 
 | `CARD_API_BASE` | `https://optcgapi.com/api`    | API usada pelo importador                   |
 | `CARD_SOURCES`  | `optcgapi`                    | Fontes das cartas lançadas, em ordem de prioridade (ex.: `punkrecords,optcgapi`; veja [Cadeia de fontes](#cadeia-de-fontes)) |
 | `PUNK_RECORDS_BASE`, `PUNK_RECORDS_LANG` | repositório no GitHub, `english` | Espelho e idioma do Punk Records (`english-asia`, `japanese`, `chinese-taiwan`…; veja [Cadeia de fontes](#cadeia-de-fontes)) |
-| `SPOILER_SOURCES` | `optcgleaks`                | Fontes dos spoilers, em ordem de prioridade (ex.: `cardkaizoku,optcgleaks`) |
+| `SPOILER_SOURCES` | `optcgleaks`                | Fontes dos spoilers, em ordem de prioridade (ex.: `cardkaizoku,optcgleaks`; com `optcggg` no fim, as imagens que faltarem vêm do optcg.gg) |
 | `CARD_CDN_URL`  | (vazio)                       | Endereço público da CDN própria das imagens (ex.: `https://cards.gumgumfight.cloud`); vazio = imagens direto das fontes (veja [CDN própria](#cdn-própria-das-imagens-cloudflare-r2)) |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | (vazio) | Conta (o Account ID ou o endpoint S3 inteiro), bucket e token do Cloudflare R2 da CDN (segredos: só no `deploy.env`) |
 | `R2_ENDPOINT`   | (vazio)                       | Só para bucket com jurisdição (ex.: `https://<id>.eu.r2.cloudflarestorage.com`) |
@@ -1983,7 +1983,8 @@ CARD_SOURCES=punkrecords,optcgapi        # cartas lançadas (padrão: optcgapi)
 SPOILER_SOURCES=cardkaizoku,optcgleaks   # spoilers (padrão: optcgleaks)
 ```
 
-Fontes disponíveis: `optcgapi` e `punkrecords` (oficiais), `optcgleaks` (spoilers) e `cardkaizoku` (as duas). O `sweetapp`
+Fontes disponíveis: `optcgapi` e `punkrecords` (oficiais), `optcgleaks` (spoilers), `cardkaizoku` (as duas) e `optcggg`
+(spoilers, só as imagens). O `sweetapp`
 entra na frente quando o adaptador existir. Os adaptadores ficam em `apps/server/src/card-sources/`.
 
 - **Por carta:** vale a primeira fonte da cadeia que tem a carta (gravada em `cards.source`, ex.: `api:cardkaizoku.com`).
@@ -1995,6 +1996,13 @@ entra na frente quando o adaptador existir. Os adaptadores ficam em `apps/server
   "DON!! -1".
 - **Imagens:** o CDN do Cardkaizoku recusa links de fora, então a imagem (e as artes alternativas) vem da primeira fonte
   que tem imagem. Carta que só o Cardkaizoku tem aparece desenhada em HTML.
+- **Só imagens (`optcggg`, provisória):** a página [optcg.gg/spoilers](https://www.optcg.gg/spoilers) traz o número e a
+  foto da revelação de cada carta anunciada. Com `SPOILER_SOURCES=cardkaizoku,optcgleaks,optcggg`, a carta que as outras
+  fontes trazem sem imagem fica com a dela (a do optcgleaks continua na frente). Os dados da carta nunca vêm desta fonte:
+  ela não vence, não completa campos, não entra nas divergências, e a carta que só ela tem fica de fora. As fotos do EB06
+  estão em japonês; a imagem oficial da Bandai entra no lugar quando a lista oficial publicar a carta. O site não publica
+  termos de uso nem API: a fonte só entra quando é pedida e sai tirando o nome da variável (as imagens já copiadas para a
+  CDN continuam nas cartas até a oficial chegar).
 - **Lançada ou anunciada:** o Cardkaizoku mistura as duas. Como fonte oficial ele só traz coleções que outra fonte oficial
   (ou o banco) já tem, e promocionais que outra fonte tem ou que já estão à venda (com produto no TCGplayer). O resto
   (OP18, EB05, ST37, ST38, promos japonesas sem versão em inglês) entra pela cadeia de spoilers.
@@ -2058,16 +2066,20 @@ promos) nunca é a próxima coleção; os Starter Decks em spoiler valem junto c
     [artes alternativas](#artes-alternativas).
   - [cardkaizoku.com](https://www.cardkaizoku.com/spoilers) (`https://cdn.cardkaizoku.com/manifest.json` aponta o arquivo
     com todas as cartas do site), sem imagens. Carta com o texto ainda não revelado fica de fora.
+  - [optcg.gg](https://www.optcg.gg/spoilers) (`optcggg`, opcional), só as imagens.
 
   Uma carta que sai de todas as fontes sai do banco; uma resposta vazia, ou uma rodada em que alguma fonte falhou, não
-  apaga nada. Uma fonte que não tem a coleção (404) não conta como erro. Para acompanhar uma coleção nova, basta criar o
+  apaga nada, e a carta que chega sem imagem fica com a que já tinha. Uma fonte que não tem a coleção (404) não conta como erro. Para acompanhar uma coleção nova, basta criar o
   arquivo dela. O arquivo `p.json` acompanha as promocionais: as que já são oficiais no banco não viram spoiler.
 - **Cartas escritas à mão** (`cards`): mesmos campos de `data/cards` (`CardData`) e têm prioridade sobre as baixadas,
   para corrigir um erro do site ou incluir uma carta de outra fonte. `source`/`url` do arquivo valem para essas cartas;
-  cada uma pode ter o seu `"spoiler": { "source": "...", "url": "..." }`. Cartas sem número, nome ou categoria são ignoradas
+  cada uma pode ter o seu `"spoiler": { "source": "...", "url": "..." }`. A carta sem `imageUrl` no arquivo ganha a
+  imagem da primeira fonte de `SPOILER_SOURCES` que a tem. Cartas sem número, nome ou categoria são ignoradas
   e aparecem no log. Uma carta apagada do arquivo sai do banco.
   Hoje o `p.json` tem três: P-108 (à venda em inglês, mas o Cardkaizoku a traz sem o texto e nenhuma fonte oficial a tem),
   P-158 (Promotion Pack Vol.10 do Japão, ainda em nenhuma das fontes) e o Líder P-163 (o Cardkaizoku o traz sem a Vida).
+  O `eb06.json` tem uma: EB06-016 Kuro (o Cardkaizoku traz o custo como "give up to 1 … DON!!", mas na carta japonesa
+  é preciso dar 1 DON!!; com "up to 1" o efeito sairia de graça).
   Quando a fonte passar a trazer a carta completa, apague-a do arquivo. Um teste (`apps/server/test/spoilers.test.ts`)
   confere que toda carta escrita à mão tem os campos essenciais, é lida inteira pelo motor e tem a tradução completa.
 - **Troca automática:** ao iniciar e a cada `SPOILER_SYNC` horas, o servidor primeiro baixa os spoilers e depois procura as
