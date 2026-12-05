@@ -1,15 +1,16 @@
 # Lim Verde/Roxo (OP09): guia do deck
 
-> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#5); top 8 do
 > Torneiozinho de teste (#5). Amostra: 9 jogos (5 vitórias) de 2 jogadores, em 9 partidas gravadas nos
 > torneios do pacote, com 832 decisões; 1 replay do pacote não pôde ser refeito. Torneios do pacote: Semanal
 > NovaEraTCG #01 (30/11/2026, 73 jogadores), Torneiozinho de teste (30/11/2026, 11 jogadores), TORNEIO GUMGUM
 > FIGHT: CAÇADA À RECOMPENSA (29/11/2026, 12 jogadores), Semanal Stop 27/11/2026 (27/11/2026, 9 jogadores). Os
 > matchups vêm do TCG Matchmaking, fila `LWS1BillionBounty`. **A amostra é muito pequena** (9 jogos de 2
-> jogadores): quase tudo aqui é "o que estes jogadores fizeram", não um padrão do deck. Onde está marcado
-> **(leitura)** é interpretação da rotina, não dado. Ainda não existe deck do meta deste Líder: a lista e o
-> perfil do bot só são escritos depois da revisão.
+> jogadores): quase tudo aqui é "o que estes jogadores fizeram", não um padrão do deck. A lista, quem começa, o
+> mulligan, a ordem do Líder e os confrontos foram conferidos na revisão (seção "Revisão", no fim). Onde ainda
+> está marcado **(leitura)**, é interpretação do rascunho que a revisão não comentou. A lista (`op09-lim.json`) e
+> o perfil do bot (`op09-lim.profile.json`) saíram deste guia.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -46,6 +47,11 @@ melhor colocação (Semanal NovaEraTCG #01 · #5 5-1).
   com 4 cópias menos o Borsalino.
 - A média seguiu a lista de melhor colocação: as 50 cartas acima são exatamente as dela.
 - **Comum às duas**: Lim de 1, Nami de 2, Lim de 3, Lim de 4, Sabo, Doflamingo de 5, Mihawk de 5 e Luffy de 9.
+- **O que a revisão disse da lista** (a resposta, como foi escrita): não testou as cartas novas de OP18, só o
+  Luffy de 9, e gostou bastante; gostou muito da Nico Robin OP18-031, porque ela se desvira no fim do turno; não
+  sabe do Zoro & Sogeking; sabe que o Enel cicla a mão, mas preferiu o Barba Branca (Edward.Newgate de 5) porque
+  o meta tem muito Blocker pequeno. A resposta não diz se a Robin entra nem no lugar de quê: **a lista do deck do
+  meta ficou a média acima** (a do 5-1), sem troca.
 
 ## Plano de jogo
 
@@ -65,16 +71,19 @@ as cartas do deck pagam por ter 2 ou 3 Personagens virados (comprar, virar o opo
 
 ## Quem começa
 
-**Começar.** Começando o deck fez 4-0; em segundo, 1-4. Quem ganhou a escolha começou nas 3 vezes. São só 9
-jogos, e o pacote não traz o global separado por quem começa: fica como ponto a conferir.
+**Sempre começar** (revisão). Com 4 DON!! no segundo turno, o deck precisa ter pelo menos uma carta de pé para
+usar a habilidade do Líder; as cartas ODYSSEY geralmente precisam de alguma carta em jogo desvirada.
+
+Na amostra (9 jogos), começando o deck fez 4-0 e em segundo 1-4; quem ganhou a escolha começou nas 3 vezes.
 
 ## Mulligan
 
 Trocaram a mão em 4 dos 9 jogos.
 
 - As 4 mãos trocadas **não tinham nenhuma carta de custo 3 ou menos**; as 5 mantidas tinham em média 1,6.
-- **(leitura)** A mão precisa de algo para o Líder baixar e de jogada barata: Lim de 3 (busca), Nami de 2, Lim
-  de 1. Com 9 jogos, isto é uma pista, não um critério: ponto a conferir.
+- **A Lim de 3 (buscadora) segura a mão** (revisão). No turno de 6 DON!!, dá para baixá-la pelo custo e ainda
+  usar a habilidade do Líder.
+- A revisão lembra que a mão costuma ter muito Counter de 2000 para defender o campo.
 
 ## Curva (por DON!! do turno)
 
@@ -100,6 +109,9 @@ jogue da mão um Personagem ODYSSEY de custo 5 ou menos."
 - **Do T3 ao T8 do registro, em quase todo turno** (24 ativações em 27 turnos). Do T9 em diante, 9 em 21.
 - **O que escolheram depois de ativar** (89 escolhas): Doflamingo de 5 (13), Mihawk de 5 (10), Sabo (10), Lim
   de 3 (10), Lim de 1 (9), Enel (9).
+- **A ordem** (revisão): com 4 DON!!, **Sabo ou Doflamingo**. O Sabo porque, no turno seguinte, com 3 cartas
+  viradas ele compra uma ao atacar; o Doflamingo para a defesa. O **Mihawk** sai bastante já no começo, mesmo só
+  para dar 2 ataques de 7000, e deixa um corpo de 6000 no campo (antes a revisão o guardava para o fim do jogo).
 - Como o Personagem entra virado, ele não ataca nem bloqueia no turno em que entra; as cartas que desviram no
   fim do turno é que deixam o Doflamingo pronto para bloquear **(leitura)**.
 
@@ -168,14 +180,32 @@ Nos torneios do pacote (vitórias-derrotas): 1-1 contra Buggy, 1-1 contra Rocks.
 **O global quase não tem jogos deste Líder** (16 jogos no total, nenhum confronto com mais de 4): a tabela
 acima não serve para dizer o que é favorável.
 
-Na amostra, 1-1 contra Buggy, Xebec e Spandam. Não há dado para notas de como jogar: ponto a conferir.
+Na amostra, 1-1 contra Buggy, Xebec e Spandam. Como jogar, pela revisão:
 
-## Pontos a conferir
+- **Amarelo e azul**: tem que ter proteção contra remoção, senão o jogo acaba para a Lim. Por isso a Nola, usada
+  só no turno 1 (baixada depois, morre fácil). A Nico Robin de OP18 seria uma boa opção agora. **(leitura)**: os
+  Líderes amarelos e azuis do pacote são Xebec, Buggy e Ms. All Sunday (azuis), Spandam e Nico Robin EB05-010
+  (com amarelo).
+- **Em geral**: o foco é a Vida do oponente, e os Eventos servem para travar o oponente: o Electrical Luna (a
+  revisão diz que geralmente coloca) ou o "mini Luna" (a resposta não diz qual carta é).
+- **Enel roxo**: um confronto ruim demais.
+- **Quem joga na curva de 2** deixa o jogo difícil, com o campo mais vulnerável: é preciso ter a Lim de 3 com
+  outro ODYSSEY para ter mais campo.
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+## Revisão
 
-- **lista**: São duas construções: a do 5-1 (Kikunojo, Nola, Newgate de 5, Yasopp, quatro Eventos) e a outra (Nico Robin, Enel, Zoro & Sogeking, Borsalino, Soul Franky). A lista de referência é a do 5-1 inteira, ou mistura?
-- **quem-comeca**: Começando o deck fez 4-0 e em segundo 1-4, em só 9 jogos. O guia recomenda começar?
-- **mulligan**: As mãos trocadas não tinham carta de custo 3 ou menos. Quais cartas seguram a mão deste deck?
-- **lider**: A habilidade do Líder baixa um ODYSSEY de custo 5 ou menos em quase todo turno. Qual é a ordem de preferência (Doflamingo, Mihawk, Sabo, Lim de 3) em cada turno?
-- **matchups**: O global tem só 16 jogos deste Líder. Quais confrontos são bons e ruins, e como se joga cada um?
+Respostas do dono do projeto em 04/12/2026 aos pontos deixados em aberto no rascunho:
+
+1. **Lista**: a resposta fala das cartas sem dizer qual lista usar: testou só o Luffy de 9 entre as cartas de
+   OP18; gostou muito da Nico Robin OP18-031 (desvira no fim do turno); não sabe do Zoro & Sogeking; prefere o
+   Edward.Newgate de 5 ao Enel, pelo meta de Blockers pequenos. A lista do deck do meta ficou a média (a do 5-1),
+   sem troca; entrar com a Robin fica para a próxima revisão.
+2. **Quem começa**: sempre começar; o segundo turno, com 4 DON!!, precisa de uma carta de pé para o Líder.
+3. **Mulligan**: a Lim de 3 (buscadora) segura a mão; a mão costuma ter muito Counter de 2000.
+4. **Líder**: com 4 DON!!, Sabo ou Doflamingo; o Mihawk também cedo, pelos dois ataques de 7000.
+5. **Matchups**: contra amarelo e azul, proteção contra remoção (Nola no turno 1; a Robin de OP18 seria uma
+   opção); foco na Vida do oponente e Eventos para travar (Electrical Luna); Enel roxo é muito ruim; contra a
+   curva de 2, Lim de 3 com outro ODYSSEY. A resposta não diz qual carta é o "mini Luna".
+
+O que os dados ainda não medem: o global deste Líder (16 jogos), quais cartas estavam na mão no mulligan e o
+que o Líder baixou em cada turno separado do resto das escolhas.

@@ -1,0 +1,48 @@
+{
+  "id": "op18-spandam",
+  "leader": "OP18-079",
+  "archetype": "control",
+  "summary": "Controle pela Vida: o Líder vira com 2 DON!! e descarta uma carta CP para pôr a carta do topo na Vida; quase todo o deck tem Trigger; Pudding de 3 abre, Kalifa, Kaku, Jabra e Rob Lucci mexem na Vida dos dois lados, e Teach, Lucci e o Buster Call fecham.",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["OP17-109"], "note": "Charlotte Pudding (descarta uma carta com Trigger: compra 3)" },
+    { "don": 4, "play": ["OP17-109", "OP18-110"], "note": "em segundo: Pudding e a habilidade do Líder, ou Blueno (olha 4, pega uma CP)" },
+    { "don": 5, "play": ["OP18-108", "OP18-110"], "note": "Funkfreed ou Blueno; o DON!! vai para o Líder ou para a habilidade dele" },
+    { "don": 6, "play": ["OP18-100", "OP18-103"], "note": "Kalifa ou Jabra" },
+    { "don": 7, "play": ["OP18-100", "OP18-099"], "note": "Kalifa ou Kaku" },
+    { "don": 8, "play": ["OP18-113", "OP16-119", "OP18-100"], "note": "Rob Lucci de 8 (descarta 1 da Vida do oponente), Teach de 8 ou Kalifa" },
+    { "don": 10, "play": ["OP16-119", "EB04-058", "OP18-113"], "note": "Teach de 8, Borsalino (Blocker) ou Rob Lucci; o Buster Call só quando não há mais volta contra o campo do oponente" }
+  ],
+  "mulligan": { "keep": ["OP17-109"] },
+  "roles": {
+    "OP17-109": "engine",
+    "OP18-110": "engine",
+    "OP18-100": "engine",
+    "OP18-113": "finisher",
+    "OP16-119": "finisher",
+    "OP18-105": "defense",
+    "OP18-109": "defense",
+    "OP18-116": "defense",
+    "EB04-058": "blocker",
+    "OP18-117": "tech",
+    "OP18-108": "tech"
+  },
+  "hold": { "OP18-117": { "untilDon": 10 } },
+  "matchups": {
+    "OP13-004": { "note": "Sabo, desfavorável (16%): ficar de olho nos Triggers que viram, para virar a carta que protege de remoção e poder bater nela" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, desfavorável (21%): aceitar os Triggers sem medo de ele negar: a proteção dele custa carta da mão" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, desfavorável (39%): aceitar os Triggers sem medo de ele negar: a proteção dele custa carta da mão" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, levemente desfavorável (44%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, levemente desfavorável (46%)" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "espelho (50%)" },
+    "OP15-058": { "note": "Enel, levemente favorável (55%)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, favorável (57%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, favorável (58%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, favorável (66%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, favorável (69%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, favorável (75%): a Kalifa é a peça mais importante (o Trigger dela pode virar o Líder): não descartar" },
+    "OP13-001": { "note": "Luffy OP13, favorável (76%)" },
+    "ST30-001": { "note": "Luffy & Ace, favorável (82%)" }
+  },
+  "notes": "Escrito a partir do guia op18-spandam.md, revisado pelo dono do projeto em 04/12/2026. goFirst: em segundo (as melhores jogadas são de custo par, com a habilidade do Líder junto, e já se faz uma Vida no primeiro turno). Mulligan: a Pudding segura a mão; sem ela, depende do confronto (a revisão não sabe dizer), então fica o critério padrão dos Personagens baratos. archetype control: a Vida e a mão são o recurso e o deck quase não defende com a Vida alta. Papéis: Spandam de 1, Fukurou e Iron Body Empty Tree com o papel defense (os Counter mais usados); Buster Call guardado até 10 DON!!. matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026 (parcela de cartas com Counter nas listas de cada Líder nos torneios, pesadas pelas vitórias); só Líderes com 3 listas ou mais. O perfil não diz: o Líder só ataca quando está para fechar o jogo, e no resto do tempo vira para ganhar Vida; a ordem do descarte por confronto (contra o Luffy verde a Kalifa não sai; contra os amarelos, o Rob Lucci de 8); quais Triggers recusar (os das cartas de Counter +2000 e dos buscadores; o do Rob Lucci quando falta um para jogar com 10 DON!!); jogar o Buster Call só quando não há mais volta contra o campo do oponente; contra o Sabo, virar com o Trigger a carta que protege de remoção; contra Buggy e Xebec, aceitar os Triggers sem medo de ele negar."
+}

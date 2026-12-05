@@ -242,6 +242,12 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Depois do piloto aprovado (D7), o mesmo guia para os outros 6 decks do top 8 do semanal, com a lista média de cada
   Líder e a revisão do dono do projeto.
   *Pronto quando:* cada um dos 6 decks tem o guia revisado em `data/decks/meta/`.
+  *Progresso:* 05/12/2026 (rotina do meta, parte B): publicados os guias de quatro Líderes do pacote de 04/12/2026,
+  revisados pelo dono do projeto em 04/12/2026: Luffy ST10 (`st10-rp-luffy`), Saint Gunko (`op18-gunko`), Spandam
+  (`op18-spandam`) e Lim (`op09-lim`). As respostas entraram no texto e cada guia fecha com a seção "Revisão". Ficaram
+  como leitura do rascunho as notas de confronto que a revisão não comentou; na Lim, a resposta sobre a lista não
+  pediu troca (a Nico Robin OP18-031 fica para a próxima revisão). Os outros três revisados (Luffy OP18, Franky e Ms.
+  All Sunday) ficam para a noite seguinte (no máximo 4 por noite).
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -266,6 +272,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   sementes a partir de 100): contra o Law, 60 a 20 com o perfil e 62 a 18 sem; contra o Shanks Verde, 68 a 12 com o
   perfil e 62 a 18 sem. As duas diferenças estão dentro do ruído de 80 partidas. O mulligan caiu de 34 para 14 trocas
   em 80. Falta medir a concordância com as decisões dos torneios.
+  05/12/2026 (rotina do meta, parte B): listas e perfis de Luffy ST10 (`st10-rp-luffy`), Saint Gunko (`op18-gunko`),
+  Spandam (`op18-spandam`) e Lim (`op09-lim`). As listas são a média do pacote do meta de 04/12/2026; no Gunko, com
+  as trocas da revisão (6 Sleeptids, 2 Gunko de 10, sem St. Topman Warcury, e 1 Gamma Knife na vaga que sobrou).
+  Medição no auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série, sementes a partir de 100, adversários
+  sem perfil), com o perfil e sem: Luffy ST10 contra o Law 11 a 69 e 19 a 61, contra o Xebec 18 a 62 e 28 a 52;
+  Gunko contra o Law 30 a 50 e 25 a 55, contra o Xebec 9 a 71 e 20 a 60; Spandam contra o Law 43 a 37 e 54 a 26,
+  contra o Xebec 57 a 23 e 57 a 23; Lim contra o Law 33 a 47 e 25 a 55, contra o Xebec 12 a 68 e 15 a 65. Nenhum
+  perfil perdeu por 10 partidas ou mais contra os dois adversários, e os quatro foram publicados; o do Luffy ST10
+  perdeu nos dois (8 e 10 partidas), com o mulligan que só fica com Yamato ou Mr.2.Bon.Kurei (32 trocas em 80,
+  contra 22 sem o perfil): é o primeiro a rever. As outras diferenças vão de 0 a 11 partidas, perto do ruído de 80.
+  Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
@@ -278,6 +295,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   vai para a mesa (Buckin, só Counter); no espelho, não atacar com o Shiki primeiro e controlar o tamanho da mão;
   contra o Law, bater no campo e não baixar o Xebec de 10 quando isso habilita o Newgate de 10 dele; contra o Buggy,
   bater com os Personagens antes do Líder; contra o Teach, guardar o Unblockable para o fim.
+  Dos guias publicados em 05/12/2026: quem começa por confronto (Luffy ST10 começa contra Law e Enel; Gunko começa
+  contra Buggy, Law e os Luffy); o mulligan que troca a mão sem nenhum Counter (Luffy ST10) e o que fica com uma
+  carta só quando vem com 2 ou mais buscadores (Shamrock, no Gunko); esperar uma carta de apoio na mão antes do
+  finalizador (Luffy de 10 com a Nico Robin) e não jogá-lo depois de usar a habilidade do Líder no turno; usar
+  Counter sempre que o ataque pede uma carta só, desde a primeira Vida (Gunko); não descartar uma carta só enquanto
+  há poucas cópias dela na mão (Shamrock e Gunko de 10); o Líder que só ataca para fechar e no resto vira pela
+  habilidade (Spandam); o descarte que muda com o confronto (Kalifa contra o Luffy verde, Rob Lucci contra os
+  amarelos); quais [Trigger] recusar (os de Counter +2000 e de buscador; o do Lucci sem alvo quando falta o que
+  jogar com 10 DON!!); a carta de "última saída" (Buster Call, só sem volta contra o campo do oponente); a ordem do
+  que o Líder baixa a cada turno (Lim: Sabo ou Doflamingo com 4 DON!!, Mihawk cedo); a carta que só se joga no
+  turno 1 (Nola); e a proteção contra remoção por cor do oponente (Lim contra amarelo e azul).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 

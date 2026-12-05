@@ -1,14 +1,16 @@
 # Monkey.D.Luffy Vermelho/Roxo (ST10): guia do deck
 
-> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#2). Amostra: 18
 > jogos (12 vitórias) de 5 jogadores, em 16 partidas gravadas nos torneios do pacote, com 1562 decisões; 1
 > replay do pacote não pôde ser refeito. Torneios do pacote: Semanal NovaEraTCG #01 (30/11/2026, 73
 > jogadores), Torneiozinho de teste (30/11/2026, 11 jogadores), TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA
 > (29/11/2026, 12 jogadores), Semanal Stop 27/11/2026 (27/11/2026, 9 jogadores). Os matchups vêm do TCG
 > Matchmaking, fila `LWS1BillionBounty`. A amostra é pequena: leia os números como "o que estes jogadores
-> fizeram", não como estatística. Onde está marcado **(leitura)** é interpretação da rotina, não dado. Ainda
-> não existe deck do meta deste Líder: a lista e o perfil do bot só são escritos depois da revisão.
+> fizeram", não como estatística. Quem começa, o mulligan, o Luffy de 10, o descarte, a lista e os confrontos
+> com Law e Enel foram conferidos na revisão (seção "Revisão", no fim). Onde ainda está marcado **(leitura)**,
+> é interpretação do rascunho que a revisão não comentou. A lista (`st10-rp-luffy.json`) e o perfil do bot
+> (`st10-rp-luffy.profile.json`) saíram deste guia.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -40,6 +42,8 @@ melhor colocação (Semanal NovaEraTCG #01 · #2 5-1).
 - **Onde as listas divergem**: Zoro-Juurou (média 2,75, mas a melhor lista usa 2), Gol.D.Roger (2,5 contra 2),
   Sanji de 2 (1,75) e Uso-Hachi (3,5). Uma das listas da amostra troca a Jewelry Bonney por Monkey.D.Garp
   OP13-016 e outra usa 2 Lightning Dragon; nenhuma das duas escolhas entrou na média.
+- **A revisão confirmou a média** (2 Zoro-Juurou, 2 Gol.D.Roger, 2 Sanji, 4 Uso-Hachi, sem Garp): a lista acima é
+  a do deck do meta.
 
 ## Plano de jogo
 
@@ -55,15 +59,21 @@ um **turno extra**.
 - **O topo é o Luffy de 10 com a Nico Robin de 1**: nos 34 turnos de 10 DON!!, o Luffy de 10 foi baixado 19
   vezes e a Robin 17. A Robin, com 6 DON!! a menos que o oponente, compra 3, descarta 2 e repõe até 4 DON!!
   virados: é ela que refaz o campo de DON!! depois do Luffy de 10 **(leitura)**.
+- **Quando baixar o Luffy de 10** (revisão): esperar ter a Nico Robin na mão, e "não usar caso já tenha usado a
+  habilidade do Líder" (a resposta como foi escrita; ela não diz se é o Luffy de 10 ou a Robin que fica para
+  depois quando o Líder já ativou no turno).
 - **Thousand Sunny** (Estágio de 1): busca ao entrar e, virado, entrega 1 DON!! virado a um Luffy. Foi ativado
   89 vezes, 88 delas no Líder.
 - O Líder ataca em todo turno: 97 dos 185 ataques do deck; depois Zoro de 7 (30), Luffy de 10 (23) e Roger (12).
 
 ## Quem começa
 
-**Começar, pelo que a amostra mostra, mas com pouca convicção.** Começando o deck fez 6-1; em segundo, 6-5.
-Quem ganhou a escolha começou em 5 de 9 vezes: os próprios jogadores se dividiram. O pacote não traz o global
-separado por quem começa. Fica como ponto a conferir.
+**Em segundo** (revisão: "jogar em segundo, melhor consistência"). A exceção são Law e Enel, em que a revisão
+manda começar (ver Matchups).
+
+Na amostra, começando o deck fez 6-1 e em segundo 6-5, e quem ganhou a escolha começou em 5 de 9 vezes. O
+resultado apontava para começar; a revisão decidiu pelo contrário, e a amostra (18 jogos) é pequena demais para
+contradizer.
 
 ## Mulligan
 
@@ -71,9 +81,10 @@ Trocaram a mão em 7 dos 18 jogos. O arquivo só guarda a mão por faixa de cust
 e as trocadas são quase iguais (mantidas: 1,5 carta de custo 2 ou menos, 1,1 de custo 3, 1,2 de custo 5 ou
 mais; trocadas: 1,6, 1,0 e 1,1). **A amostra não diz qual é o critério.**
 
-- **(leitura)** Manter mão com rampa de turno 2 ou 3 (Yamato, Mr.2.Bon.Kurei) ou buscador (Nami, Jewelry
-  Bonney, Thousand Sunny); trocar mão sem nenhum dos dois.
-- Fica como ponto a conferir.
+- **Yamato e Mr.2.Bon.Kurei seguram a mão** (revisão): são a rampa do turno 3 e do turno 4.
+- **Mão sem nenhuma carta de Counter se troca** (revisão).
+- Os buscadores (Nami, Jewelry Bonney, Thousand Sunny) não foram citados pela revisão como cartas que seguram a
+  mão.
 
 ## Curva (por DON!! do turno)
 
@@ -150,7 +161,11 @@ resposta foi "sim" em 0. O arquivo não registra qual carta saiu da Vida.
 ## Descarte
 
 A Nico Robin (compra 3, descarta 2) e o Gum-Gum Giant (pode descartar 1) pedem descarte, e o arquivo não
-registra o que foi descartado. Fica como ponto a conferir.
+registra o que foi descartado. A ordem é da revisão:
+
+- **Saem primeiro**: as cartas altas repetidas, o Thousand Sunny quando já há um em campo e as cartas de rampa
+  (Yamato, Mr.2.Bon.Kurei).
+- **Nunca saem**: o Gum-Gum Giant e os Counter de +2000 (Nico Robin, Uso-Hachi, Sanji).
 
 ## Matchups
 
@@ -177,22 +192,33 @@ Nos torneios do pacote (vitórias-derrotas): 2-2 contra o espelho, 1-2 contra Bu
 Rocks.D.Xebec, 3-0 contra Nico Robin, 1-1 contra Spandam, 1-0 contra Law, 1-0 contra Luffy OP17-079, 1-0
 contra Franky.
 
-Como jogar **(leitura, sem conferência)**:
+Como jogar:
 
-- **Law e Enel (22% cada, 205 e 358 jogos)**: os dois piores confrontos do pacote inteiro para este Líder. Na
-  amostra há 1 jogo contra o Law (vitória) e nenhum contra o Enel: não há dado de como jogar.
+- **Law e Enel (22% cada, 205 e 358 jogos)**: os dois piores confrontos do pacote inteiro para este Líder. **Não
+  há plano** (revisão): começar, ao contrário da regra geral, "e rezar". Na amostra há 1 jogo contra o Law
+  (vitória) e nenhum contra o Enel.
+
+As notas abaixo são **(leitura)**: a revisão não as comentou.
+
 - **Luffy OP18-022 (34%)** e **Spandam (42%)**: desfavoráveis; na amostra, 1-1 contra o Spandam.
 - **Gunko (65%), Robin (69%), Luffy & Ace (66%), Franky (61%)**: favoráveis.
 - **Xebec (52%, 858 jogos)**: o confronto mais jogado, equilibrado. Na amostra, 2-1.
 - **Buggy**: 59% no global, mas 1-2 na amostra.
 
-## Pontos a conferir
+## Revisão
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+Respostas do dono do projeto em 04/12/2026 aos pontos deixados em aberto no rascunho:
 
-- **quem-comeca**: Começando o deck fez 6-1 e em segundo 6-5, mas os jogadores escolheram começar só 5 de 9 vezes. O guia recomenda começar?
-- **mulligan**: O arquivo só guarda a mão por faixa de custo e não mostra o critério. Quais cartas seguram a mão (Yamato, Mr.2.Bon.Kurei, Nami, Thousand Sunny?) e quais mãos você troca?
-- **luffy-10**: O Luffy de 10 (turno extra) saiu em 19 dos 34 turnos de 10 DON!!. Baixa sempre que chegar a 10 DON!!, ou espera ter a Nico Robin na mão ou o oponente sem defesa?
-- **descarte**: Nico Robin (descarta 2) e Gum-Gum Giant (descarta 1): o que sai primeiro e o que nunca sai?
-- **lista**: A média ficou com 2 Zoro-Juurou, 2 Gol.D.Roger, 2 Sanji e 4 Uso-Hachi, sem Garp. Está certo, ou alguma dessas contagens muda?
-- **matchups**: Law e Enel ganham 78% das vezes no global. Existe um plano contra eles, ou o guia só registra que são ruins? E as outras notas de confronto estão certas?
+1. **Quem começa**: em segundo, pela consistência. Contra Law e Enel, começar.
+2. **Mulligan**: Yamato e Mr.2.Bon.Kurei seguram a mão; mão sem nenhum Counter se troca.
+3. **Luffy de 10**: esperar a Nico Robin na mão, e não usar "caso já tenha usado a habilidade do Líder". A
+   resposta não diz o que fica para depois quando o Líder já ativou no turno (o Luffy de 10 ou a Robin); o
+   guia a registra como foi escrita.
+4. **Descarte**: saem as cartas altas repetidas, o Thousand Sunny repetido e as cartas de rampa; o Gum-Gum Giant
+   e os Counter de +2000 nunca saem.
+5. **Lista**: a média está certa (2 Zoro-Juurou, 2 Gol.D.Roger, 2 Sanji, 4 Uso-Hachi, sem Garp).
+6. **Matchups**: contra Law e Enel não há plano: começar e torcer. As outras notas de confronto não foram
+   comentadas e seguem como leitura do rascunho.
+
+O que os dados ainda não medem: quais cartas estavam na mão no mulligan, o que a Robin e o Gum-Gum Giant
+descartaram e se o Líder ativou com 0 ou com 8 ou mais DON!!.
