@@ -288,6 +288,16 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   perdeu nos dois (8 e 10 partidas), com o mulligan que só fica com Yamato ou Mr.2.Bon.Kurei (32 trocas em 80,
   contra 22 sem o perfil): é o primeiro a rever. As outras diferenças vão de 0 a 11 partidas, perto do ruído de 80.
   Falta medir a concordância com as decisões dos torneios.
+  06/12/2026 (rotina do meta, parte B): listas e perfis de Luffy OP18 (`op18-luffy`), Franky (`op18-franky`) e Ms.
+  All Sunday (`op18-all-sunday`). As listas são a média do pacote do meta de 04/12/2026, confirmada na revisão (no
+  Luffy, igual à lista do 5-1). Medição no auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série, sementes
+  a partir de 100, adversários sem perfil), com o perfil e sem: Luffy OP18 contra o Law 5 a 75 e 12 a 68, contra o
+  Xebec 11 a 69 e 11 a 69; Franky contra o Law 37 a 43 e 31 a 49, contra o Xebec 13 a 67 e 17 a 63; Ms. All Sunday
+  contra o Law 60 a 20 e 53 a 27, contra o Xebec 41 a 39 e 48 a 32. Nenhum perfil perdeu por 10 partidas ou mais
+  contra os dois adversários, e os três foram publicados. As diferenças vão de 0 a 7 partidas, dentro do ruído de 80.
+  O Luffy OP18 perde muito com e sem o perfil (5 a 12 vitórias em 80); o perfil ficou com 6 trocas de mão em 80,
+  contra 32 sem ele.
+  Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
