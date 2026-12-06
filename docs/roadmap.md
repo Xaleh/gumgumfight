@@ -248,6 +248,11 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   como leitura do rascunho as notas de confronto que a revisão não comentou; na Lim, a resposta sobre a lista não
   pediu troca (a Nico Robin OP18-031 fica para a próxima revisão). Os outros três revisados (Luffy OP18, Franky e Ms.
   All Sunday) ficam para a noite seguinte (no máximo 4 por noite).
+  06/12/2026 (rotina do meta, parte B): publicados os outros três guias revisados em 04/12/2026: Luffy OP18
+  (`op18-luffy`), Franky (`op18-franky`) e Ms. All Sunday (`op18-all-sunday`), com a seção "Revisão" no fim. As três
+  listas da média foram confirmadas. Ficaram em aberto: no Ms. All Sunday, quais mãos trocar e se o deck bate em
+  Personagem fora do Xebec (as respostas não dizem); no Franky, quantos Estágios guardar na mão; as notas de confronto
+  que a revisão não comentou seguem como leitura. O Buggy (`op09-buggy`) ainda espera a revisão.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -306,6 +311,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   jogar com 10 DON!!); a carta de "última saída" (Buster Call, só sem volta contra o campo do oponente); a ordem do
   que o Líder baixa a cada turno (Lim: Sabo ou Doflamingo com 4 DON!!, Mihawk cedo); a carta que só se joga no
   turno 1 (Nola); e a proteção contra remoção por cor do oponente (Lim contra amarelo e azul).
+  Dos guias publicados em 06/12/2026: deixar os corpos baratos que disparam o Líder sofrerem K.O. sem Counter e
+  oferecê-los ao ataque (Ms. All Sunday: cada Baroque Works de 3000 que sofre K.O. compra 1 e faz o oponente
+  descartar); trocar de postura ao longo da partida (agressão cedo, controle de mesa do meio para o fim) e, contra os
+  confrontos ruins, deixar o campo do oponente o menor possível (Ms. All Sunday); jogar um Estágio só quando não há
+  nenhum em campo e guardar os outros como Counter, e a ordem dos Estágios (Shark Submerge 3 primeiro, Thousand Sunny
+  para fechar, Mini-Merry por último, no Franky); atacar em tudo antes de o oponente chegar a um DON!! (Franky contra
+  a Nico Robin, antes dos 9); desvirar o Líder sempre que possível, de preferência com quem o desvira sem sair do campo
+  (Luffy OP18: Nico Robin de 4 e Luffy de 9); não usar Counter com a Vida cheia, a não ser contra deck agressivo
+  (Luffy OP18); bater na Vida antes de baixar cartas novas, por causa dos Triggers do oponente, e ficar com poucos
+  Personagens (Luffy OP18 contra o Spandam); e não jogar uma carta enquanto uma carta do oponente está em campo
+  (Zoro & Sogeking com a Bonney do Law).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 

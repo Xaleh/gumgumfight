@@ -1,0 +1,41 @@
+{
+  "id": "op18-luffy",
+  "leader": "OP18-022",
+  "archetype": "midrange",
+  "summary": "Um atacante só: o Líder, com 3 DON!!, desvira ao atacar e ataca de novo; Nico Robin de 4 e Luffy de 9 o desviram no fim do turno sem sair do campo (Luffy de 2, Gonbe e Chimney também), Zoro & Sogeking deixa o Líder com 7000 no turno do oponente e o Twin Jet Pistol dá Double Attack.",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["EB02-017", "OP18-036", "OP18-038", "OP18-025"], "note": "Nami de 1, Luffy de 2, Shoot Down That Flag ou Gonbe" },
+    { "don": 4, "play": ["OP18-031", "OP13-037"], "note": "Nico Robin de 4 (no fim do turno desvira o Líder e 1 DON!!) ou Zoro de 4" },
+    { "don": 6, "play": ["OP18-027", "OP16-039", "OP18-028"], "note": "Zoro & Sogeking (desvira 2 DON!!), Twin Jet Pistol no Líder ou Chimney" },
+    { "don": 8, "play": ["OP16-039", "OP18-027"], "note": "Twin Jet Pistol ou Zoro & Sogeking" },
+    { "don": 9, "play": ["OP18-118"], "note": "Luffy de 9 (desvira 3 DON!!; no fim do turno desvira o Líder)" },
+    { "don": 10, "play": ["OP18-118", "OP16-039", "OP12-037"], "note": "Luffy de 9, Twin Jet Pistol ou Demon Aura" }
+  ],
+  "mulligan": { "keep": ["OP18-031", "OP18-027", "EB02-017", "OP18-038"], "needKeep": true },
+  "roles": {
+    "OP18-031": "engine",
+    "OP18-118": "engine",
+    "OP18-027": "engine",
+    "OP18-025": "tech",
+    "OP18-028": "tech",
+    "OP16-039": "tech"
+  },
+  "matchups": {
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, desfavorável (25%): bater sempre na Vida antes de baixar cartas novas, por causa dos Triggers da Vida; usar o Twin Jet Pistol (Double Attack no Luffy) e ficar com poucos Personagens em campo (revisão)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, desfavorável (26%): não jogar o Zoro & Sogeking com a Bonney do oponente em campo (a redução de poder dela deixa o Líder com 4000, ou 3000 com 2 Bonneys); remover a Bonney e controlar o campo; confronto muito complicado (revisão)" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, desfavorável (35%)" },
+    "OP13-001": { "note": "Luffy OP13, desfavorável (38%)" },
+    "OP15-058": { "note": "Enel, desfavorável (40%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, desfavorável (42%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, levemente desfavorável (45%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, equilibrado (48%)" },
+    "OP13-004": { "note": "Sabo, equilibrado (49%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, equilibrado (50%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "espelho (50%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, favorável (58%)" },
+    "ST30-001": { "note": "Luffy & Ace, favorável (64%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, favorável (66%)" }
+  },
+  "notes": "Escrito a partir do guia op18-luffy.md, revisado pelo dono do projeto em 04/12/2026. A amostra é muito pequena (10 jogos de 2 jogadores). goFirst: em segundo (revisão). Mulligan: troca a mão sem como chegar à Nico Robin de 4 ou ao Zoro & Sogeking (as cartas-chave): seguram a Robin, o Zoro & Sogeking e os buscadores que os acham (Nami de 1 e Shoot Down That Flag), com needKeep. Papéis: Nico Robin de 4, Luffy de 9 e Zoro & Sogeking com engine (a revisão prefere desvirar o Líder com quem não precisa sair do campo); Gonbe, Chimney e Twin Jet Pistol só documentam. matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026, só para os Líderes com 3 listas ou mais. O perfil não diz: desvirar o Líder sempre que possível (3 DON!! nele), para não ficar travado sem atacar no turno seguinte, de preferência com a Robin ou o Luffy de 9; Gonbe e Chimney com um buscador ou a Robin fazem boa mão; não usar Counter com a Vida cheia, a não ser contra deck agressivo (receber o primeiro dano); contra o Spandam, bater na Vida antes de baixar cartas e ficar com poucos Personagens; contra o Law, o Zoro & Sogeking espera a Bonney sair."
+}

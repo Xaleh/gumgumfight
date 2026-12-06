@@ -206,8 +206,9 @@ describe('revisão do rascunho no guia: cada ponto no seu capítulo', () => {
   });
 
   it('nos rascunhos da rotina, os pontos caem nos capítulos certos e "Pontos a conferir" não recebe nenhum', () => {
-    // Os rascunhos que ainda esperam a publicação (Spandam, Gunko, Luffy ST10 e Lim foram publicados em 05/12/2026).
-    for (const id of ['op09-buggy', 'op18-luffy', 'op18-franky', 'op18-all-sunday']) {
+    // O rascunho que ainda espera a publicação (Spandam, Gunko, Luffy ST10 e Lim foram publicados em 05/12/2026;
+    // Luffy OP18, Franky e Ms. All Sunday, em 06/12/2026).
+    for (const id of ['op09-buggy']) {
       const { sections } = splitGuide(read(`drafts/${id}.md`));
       const { questions } = JSON.parse(read(`drafts/${id}.json`)) as { questions: Array<{ id: string; text: string }> };
       const { bySection, rest } = placeQuestions(sections, questions);

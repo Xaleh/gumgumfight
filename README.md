@@ -955,8 +955,9 @@ avaliação como valores (arquétipo, papel de cada carta, carta guardada até o
 modelo de Counter por Líder adversário), nunca como regras. Duas escolhas do início da partida saem direto do perfil:
 quem começa (`goFirst`; sem isso o bot joga em segundo) e o mulligan (`mulligan.needKeep`: só a carta-chave segura a
 mão); e a carta descartada como custo de um efeito é a que vale menos na mão pelo perfil. Sem perfil, o deck joga
-como o `difícil`. Os decks do meta hoje: Shanks verde, Xebec, Law, Luffy ST10, Saint Gunko, Spandam e Lim (todos
-menos o Shanks com o guia escrito a partir das decisões gravadas em torneios e revisado).
+como o `difícil`. Os decks do meta hoje: Shanks verde, Xebec, Law, Luffy ST10, Saint Gunko, Spandam, Lim, Luffy
+OP18, Franky e Ms. All Sunday (todos menos o Shanks com o guia escrito a partir das decisões gravadas em torneios e
+revisado).
 
 - **No servidor sempre que dá**: o treino no nível Time abre uma sala de bot no servidor (aparece em "Assistir");
   lotado, roda no navegador com o mesmo perfil.

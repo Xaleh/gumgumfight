@@ -1,16 +1,18 @@
 # Franky Verde/Roxo (OP18): guia do deck
 
-> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA
 > (#4). Amostra: 20 jogos (10 vitórias) de 5 jogadores, em 20 partidas gravadas nos torneios do pacote, com
 > 1901 decisões; 1 replay do pacote não pôde ser refeito. Torneios do pacote: Semanal NovaEraTCG #01
 > (30/11/2026, 73 jogadores), Torneiozinho de teste (30/11/2026, 11 jogadores), TORNEIO GUMGUM FIGHT: CAÇADA À
 > RECOMPENSA (29/11/2026, 12 jogadores), Semanal Stop 27/11/2026 (27/11/2026, 9 jogadores). Os matchups vêm do
 > TCG Matchmaking, fila `LWS1BillionBounty`. A amostra é pequena: leia os números como "o que estes jogadores
-> fizeram", não como estatística. Onde está marcado **(leitura)** é interpretação da rotina, não dado. Ainda
-> não existe deck do meta deste Líder: a lista e o perfil do bot só são escritos depois da revisão.
+> fizeram", não como estatística. Os Estágios (quando jogar e em que ordem), a lista, quem começa, o mulligan e os
+> confrontos com o Spandam e a Nico Robin foram conferidos na revisão (seção "Revisão", no fim). Onde ainda está
+> marcado **(leitura)**, é interpretação do rascunho que a revisão não comentou. A lista (`op18-franky.json`) e o
+> perfil do bot (`op18-franky.profile.json`) saíram deste guia.
 
-## Lista de referência (média das listas, pesada pelos resultados)
+## Lista de referência (média das listas, pesada pelos resultados; confirmada na revisão)
 
 Média das 4 listas deste Líder dos torneios Standard encerrados no site nos últimos 60 dias (peso total 12:
 cada lista pesa pelas vitórias que fez; entram as 50 cópias de mais peso). A coluna "Melhor lista" é a de
@@ -38,6 +40,7 @@ melhor colocação (Semanal NovaEraTCG #01 · #13 4-2).
   The Franky Family OP18-072 (1), Tony Tony.Chopper OP18-029 (0,75), Charlotte Pudding OP08-067 (0,67),
   Shanks OP17-022 (0,5), Tom OP18-070 (0,5), Monkey.D.Luffy OP18-118 (0,5).
 - A média ficou igual à lista de melhor colocação (13º do Semanal, 4-2): as 50 cartas acima são exatamente as dela.
+  **A revisão confirmou** ("Sim, boa lista").
 - **Onde as listas divergem**: outra lista da amostra troca o Luffy de 4 e o Mamaragan por Charlotte Pudding
   OP08-067, 3 Luffy de 9 (OP18-118) e 3 White Hobby Horse 1, com 3 Mini-Merry. Por isso Luffy de 4 e Mamaragan
   entraram com 4 cópias tendo média 2,33, e o White Hobby Horse 1 ficou de fora com média 1,5.
@@ -58,13 +61,18 @@ compra 1 e devolve 1 DON!! virado.
 - **Franky de 6** (joga da mão um Straw Hat ou Franky Family de custo 5 ou menos e, com um Estágio de custo 5
   ou mais, vira um Personagem de custo 6 ou menos do oponente): saiu em 10 dos 18 turnos de 6 DON!! e em 10 dos
   19 de 8. O que ele trouxe: Zoro & Sogeking (17), Iceburg (9), Sanji & Pudding (8).
+- **Os Estágios em campo** (revisão): só cabe um Estágio em campo, então não vale ter dois. O **Shark Submerge 3**
+  é sempre para a defesa, o **Thousand Sunny** é para fechar o jogo, e a **Mini-Merry** entra por último. O Líder
+  joga um Estágio quando não há nenhum, com prioridade para o Shark Submerge 3; o Thousand Sunny, quando o
+  oponente não tem defesa.
 - **Campo largo e ataques repetidos**: 3,0 ataques por turno com 7 DON!!, 3,7 com 9, 4,1 com 10. O Thousand
   Sunny desvirou Luffy de 6 (11), Sanji & Pudding (9) e Franky de 6 (9).
 
 ## Quem começa
 
-**A amostra não decide, e os jogadores preferiram ir em segundo.** Começando, 3-4; em segundo, 7-6. Quem ganhou
-a escolha foi em segundo em 7 de 9 vezes. O pacote não traz o global separado por quem começa: ponto a conferir.
+**Em segundo** (revisão: "recomendo em segundo, apesar do deck não ter tanta preferência").
+
+Na amostra, começando 3-4; em segundo, 7-6. Quem ganhou a escolha foi em segundo em 7 de 9 vezes.
 
 ## Mulligan
 
@@ -72,8 +80,9 @@ Trocaram a mão em 6 dos 20 jogos; quem manteve venceu 7 de 14, quem trocou venc
 
 - Por faixa de custo, as mãos mantidas tinham 1,2 carta de custo 2 ou menos; as trocadas, 0,7. A diferença é
   pequena.
-- **(leitura)** A mão quer o Iceburg ou a Nami de 1 e ao menos um Estágio para o Líder jogar. O arquivo não diz
-  quais cartas estavam na mão: ponto a conferir.
+- **O Franky de 6 e o Iceburg seguram a mão; troca-se a mão que só tem Estágios** (revisão: "trocar mãos apenas
+  com estágios, franky verde e iceburg seguram"). O "Franky verde" é o Franky de 6 (OP18-034), o único Franky
+  verde da lista **(leitura)**.
 
 ## Curva (por DON!! do turno)
 
@@ -105,7 +114,11 @@ de custo 5 ou menos."
 - **Qual Estágio** (56 escolhas): Thousand Sunny 21, Shark Submerge 3 17, Mini-Merry 13, White Hobby Horse 1 4.
 - **O mesmo Estágio serve de Counter**: os Estágios foram usados como Counter +3000 em 52 ataques ao Líder
   (Mini-Merry 19, Shark Submerge 3 14, Thousand Sunny 14, White Hobby Horse 1 5). Jogar o Estágio ou guardar
-  como Counter é a decisão do deck, e a regra não sai dos números: ponto a conferir.
+  como Counter é a decisão do deck.
+- **A regra** (revisão): jogar um Estágio quando não há nenhum em campo, com prioridade para o Shark Submerge 3;
+  jogar o Thousand Sunny quando o oponente não tem defesa. Os outros Estágios ficam na mão como Counter +3000.
+  A resposta não diz quantos Estágios guardar; "quando não tiver nenhum" foi lido como "nenhum em campo", já que
+  a resposta seguinte diz que não cabem dois **(leitura)**.
 
 ## Ataque: Vida ou Personagens
 
@@ -183,7 +196,12 @@ Nos torneios do pacote (vitórias-derrotas): 2-2 contra Saint Gunko, 2-2 contra 
 Spandam, 2-0 contra Nico Robin, 0-1 contra Lim, 1-0 contra Law, 0-1 contra Luffy ST10-002, 0-1 contra Buggy,
 0-1 contra Sugar, 1-0 contra Jewelry Bonney, 1-0 contra Luffy EB02-010, 1-0 contra Luffy OP18-022.
 
-Como jogar **(leitura, sem conferência)**:
+Como jogar:
+
+- **Spandam (31%)**: "com as listas atuais, o Spandam é só ruim" (revisão).
+- **Nico Robin (47%)**: atacar em tudo antes de ela chegar aos 9 DON!! (revisão).
+
+As notas abaixo são **(leitura)**: a revisão não as comentou.
 
 - **O global é ruim para este Líder**: só Buggy (64%, 285 jogos) e Luffy OP18-022 (58%) são favoráveis.
 - **Ms. All Sunday (22%, 64 jogos) e Spandam (31%, 119 jogos)**: os dois piores confrontos; 0-2 contra o Spandam
@@ -193,13 +211,16 @@ Como jogar **(leitura, sem conferência)**:
 - **Luffy ST10-002 (39%), Sabo (38%), Luffy & Ace (36%)**: desfavoráveis.
 - **Buggy**: 64% no global, mas 0-1 na amostra.
 
-## Pontos a conferir
+## Revisão
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+Respostas do dono do projeto em 04/12/2026 aos pontos deixados em aberto no rascunho:
 
-- **estagio-ou-counter**: Todo Estágio na mão vale Counter +3000, e o Líder joga um por turno. Na amostra o Líder ativou em metade dos turnos e os Estágios foram Counter 52 vezes. Qual é a regra: quantos Estágios o bot guarda na mão e quando para de jogá-los?
-- **estagio-ordem**: Qual Estágio entra primeiro (Thousand Sunny 21, Shark Submerge 3 17, Mini-Merry 13 na amostra), e vale ter dois do mesmo em campo?
-- **lista**: A média ficou igual à lista do 13º (4-2): 4 Luffy de 4 (PRB02-005) e 4 Mamaragan, sem White Hobby Horse 1, sem Luffy de 9 e sem [Blocker]. A lista de referência é essa?
-- **quem-comeca**: Quem ganhou a escolha foi em segundo 7 de 9 vezes; o resultado foi 3-4 começando e 7-6 em segundo. O guia recomenda ir em segundo?
-- **mulligan**: Quais cartas seguram a mão (Iceburg, Nami de 1, um Estágio?) e quais mãos você troca?
-- **matchups**: O global é desfavorável contra quase todos (Ms. All Sunday 22%, Spandam 31%). Como se joga cada confronto, e as notas acima estão certas?
+1. **Estágio ou Counter**: jogar um Estágio quando não há nenhum, com prioridade para o Shark Submerge 3; jogar o
+   Thousand Sunny quando o oponente não tem defesa. A resposta não diz quantos Estágios guardar na mão.
+2. **Ordem dos Estágios**: não dá para ter dois em campo; o Shark Submerge 3 sempre para a defesa, o Thousand
+   Sunny para finalizar, a Mini-Merry por último.
+3. **Lista**: a média (igual à lista do 13º, 4-2) é a lista de referência ("Sim, boa lista").
+4. **Quem começa**: em segundo, apesar de o deck não ter tanta preferência.
+5. **Mulligan**: trocar só as mãos de Estágios; o Franky de 6 ("Franky verde") e o Iceburg seguram.
+6. **Matchups**: com as listas de hoje, o Spandam é só ruim; contra a Nico Robin, atacar em tudo antes dos 9
+   DON!! dela. As outras notas não foram comentadas e seguem como leitura do rascunho.

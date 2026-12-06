@@ -1,0 +1,45 @@
+{
+  "id": "op18-all-sunday",
+  "leader": "OP18-041",
+  "archetype": "midrange",
+  "summary": "Baroque Works: buscadores e corpos baratos com bônus de DON!! pressionam cedo; Mr.1 & Miss Doublefinger e Mr.5 & Miss.Valentine trazem outros corpos; no meio do jogo o Mr.4 & Miss.MerryChristmas limpa ameaças e o Mr.0 & Ms. All Sunday fecha ou estabiliza a mesa. Cada Baroque Works de 3000 que sofre K.O. compra 1 e faz o oponente descartar.",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["OP18-054", "OP09-056"], "note": "Mr.8 & Ms. Monday ou Mr.3 de 1" },
+    { "don": 4, "play": ["OP16-054", "OP18-054", "OP16-045"], "note": "Mr.1 OP16-054 (com 1 DON!! e 5 cartas na mão, +3000), Mr.8 & Ms. Monday ou Crocodile (Blocker)" },
+    { "don": 5, "play": ["OP18-049", "OP18-052", "OP18-050"], "note": "Mr.2 de 5 (busca um Baroque Works e entrega 1 DON!!), Mr.5 & Miss.Valentine ou Mr.3 & Miss.Goldenweek" },
+    { "don": 6, "play": ["OP18-048"], "note": "Mr.1 & Miss Doublefinger (Rush; joga da mão um Baroque Works de custo 5 ou menos)" },
+    { "don": 7, "play": ["OP18-051", "OP18-048"], "note": "Mr.4 & Miss.MerryChristmas virando 5 DON!!: dois Personagens do oponente para o fundo do deck" },
+    { "don": 8, "play": ["OP18-051", "OP18-050", "OP18-052"], "note": "limpar ameaças com o Mr.4 e segurar o campo com o Mr.3 & Miss.Goldenweek" },
+    { "don": 10, "play": ["OP18-046"], "note": "Mr.0 & Ms. All Sunday (compra 2 e entrega até 2 DON!! virados ao Líder e a cada Personagem)" }
+  ],
+  "mulligan": { "keep": ["OP18-046", "OP18-048", "OP18-049", "OP18-051"] },
+  "roles": {
+    "OP18-048": "engine",
+    "OP18-049": "engine",
+    "OP18-046": "finisher",
+    "OP18-051": "removal",
+    "OP18-050": "blocker",
+    "OP16-045": "blocker"
+  },
+  "hold": {
+    "OP18-051": { "untilDon": 7 }
+  },
+  "matchups": {
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, desfavorável (23%): controle de mesa: deixar o campo do oponente o menor possível (revisão)" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, desfavorável (34%): controle de mesa: deixar o campo do oponente o menor possível (revisão)" },
+    "OP13-001": { "note": "Luffy OP13, desfavorável (40%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, desfavorável (40%): controle de mesa: deixar o campo do oponente o menor possível (revisão)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, desfavorável (41%): controle de mesa: deixar o campo do oponente o menor possível (revisão)" },
+    "OP15-058": { "note": "Enel, levemente desfavorável (44%)" },
+    "ST30-001": { "note": "Luffy & Ace, equilibrado (49%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, equilibrado (49%)" },
+    "OP13-004": { "note": "Sabo, equilibrado (50%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "espelho (50%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, equilibrado (50%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, equilibrado (52%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, favorável (78%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, favorável (78%)" }
+  },
+  "notes": "Escrito a partir do guia op18-all-sunday.md, revisado pelo dono do projeto em 04/12/2026. A amostra é muito pequena (9 jogos de 3 jogadores). goFirst: em segundo (revisão: 'vamos tentar indo em segundo' e coletar mais dados). Mulligan: as cartas-chave que a revisão lista (Mr.0 & Ms. All Sunday, Mr.1 & Miss Doublefinger, Mr.2 de 5, Mr.4 & Miss.MerryChristmas) seguram a mão; a revisão não diz quais mãos trocar, então fica sem needKeep (os Personagens baratos também seguram). archetype midrange: a revisão pede alternar entre agressão, controle de mão e de mesa, e defesa conforme a partida. Mr.4 & Miss.MerryChristmas guardado até 7 DON!! (custa 2 e vira 5 DON!! para a remoção; a revisão o põe no meio para o fim do jogo). matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026, só para os Líderes com 3 listas ou mais. O perfil não diz: deixar os Baroque Works de custo 2 e 3000 (Mr.1 OP18-047, Mr.4 & Miss.MerryChristmas, Mr.8 & Ms. Monday) sofrerem K.O. sem Counter e oferecê-los ao ataque, porque cada K.O. compra 1 e faz o oponente descartar (revisão: 'Sim'); quando trocar de postura (agressão no começo, controle da mesa do meio para o fim); contra Buggy, Spandam, Xebec e Law, priorizar deixar o campo do oponente o menor possível."
+}
