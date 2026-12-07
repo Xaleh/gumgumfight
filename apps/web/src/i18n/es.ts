@@ -2441,6 +2441,8 @@ export default {
   'engine.howManyActiveDonToRest': '{source}: ¿cuántos DON!! activos giras (de {n|# carta|# cartas})?',
   'engine.howManyDonToRestForPower': '{source}: ¿cuántos DON!! giras (+{power} de poder cada uno)?',
   'engine.howManyDonToSetActive': '{source}: ¿cuántos DON!! dejas activos?',
+  'engine.howManyDonToAdd': '{source}: ¿cuántos DON!! activos añades de tu mazo de DON!!?',
+  'engine.howManyDonToAddRested': '{source}: ¿cuántos DON!! girados añades de tu mazo de DON!!?',
   'engine.opponentMayAddDon': '{source}: ¿añadir {n|# DON!! activo|# DON!! activos} de tu mazo de DON!!?',
   // ---- mano, mazo y descarte ----
   'engine.drawUpToFirst': '{source}: ¿robar 1 carta? ({drawn} de hasta {max})',

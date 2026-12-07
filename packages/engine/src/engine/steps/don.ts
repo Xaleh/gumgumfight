@@ -200,7 +200,19 @@ export function execDonStep(state: GameState, frame: EffectFrame, step: DonStep,
       return true;
     }
     case 'addDonFromDeck': {
-      const n = Math.min(step.count, ps.donDeck);
+      // "Add up to N DON!! cards" (Thousand Sunny OP18-075): com "up to", quem ativa escolhe quantos, de N a 0.
+      // Ficar com menos DON!! pode ser o que o jogador quer (Sanji & Pudding EB02-035: "if the number of DON!!
+      // cards on your field is equal to or less than the number on your opponent's field, draw 1 card").
+      const n = upToCount(
+        state,
+        frame,
+        step,
+        ps.donDeck,
+        step.rested
+          ? pr('howManyDonToAddRested', `${srcName}: quantos DON!! virados adicionar do deck de DON!!?`, { source: srcName })
+          : pr('howManyDonToAdd', `${srcName}: quantos DON!! ativos adicionar do deck de DON!!?`, { source: srcName }),
+      );
+      if (n === null) return false;
       ps.donDeck -= n;
       if (step.rested) ps.donRested += n;
       else ps.donActive += n;

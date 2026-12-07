@@ -277,7 +277,7 @@ Estáticos de poder/custo (`Ability`): `staticPower`, `staticCost`, `staticBaseP
 | `giveRestedDon` | target, count, fromOpponent?, anyState? | Dá DON!! virados (do seu ou do oponente) | 493 | 2226 |
 | `giveActiveDon` | count, target | Dá DON!! ativos (também custo `giveDon`) | 598 | 2815 |
 | `moveGivenDon` | count, target | Move DON!! já anexados para outra carta | 514 | 2859 |
-| `addDonFromDeck` | count, rested? | Do deck de DON!! para a área de custo | 495 | 2252 |
+| `addDonFromDeck` | count, rested?, upTo? | Do deck de DON!! para a área de custo; com `upTo` ("add up to N"), pergunta quantos (de N a 0) | 495 | 2252 |
 | `opponentAddDon` | count | O oponente pode adicionar DON!! ativos | 548 | 3096 |
 | `setDonActive` | count | Desvira N DON!! (bloqueado por `noSetDonActiveByCharacter`) | 623 | 2343 |
 | `restOpponentDon` | count | Vira DON!! ativos do oponente | 496 | 2259 |

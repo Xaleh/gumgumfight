@@ -114,8 +114,26 @@ describe('ST04 — Animal Kingdom Pirates', () => {
     const deckBefore = s.players[0].donDeck;
     s = applyAction(s, { type: 'choose', player: 0, uids: [out] });
     expect(s.players[0].trash).toContain(out);
+    // "Add up to 1 DON!! card": o jogador escolhe 1 ou 0.
+    expect(s.pending).toMatchObject({ kind: 'option', player: 0, promptKey: 'engine.howManyDonToAdd', options: ['1', '0'] });
+    s = applyAction(s, { type: 'option', player: 0, index: 0 });
+    expect(s.pending).toBeNull();
     expect(s.players[0].donDeck).toBe(deckBefore - 1);
     expect(s.players[0].donActive).toBe(1);
+  });
+
+  it('Jack: "add up to 1 DON!!" aceita 0 (o custo já foi pago)', () => {
+    let s = begin(3);
+    const jack = fetchToHand(s, 0, 'ST04-008');
+    s = answer(play(s, 0, jack), 0, true);
+    const out = s.players[0].hand[0];
+    const deckBefore = s.players[0].donDeck;
+    s = applyAction(s, { type: 'choose', player: 0, uids: [out] });
+    s = applyAction(s, { type: 'option', player: 0, index: 1 });
+    expect(s.pending).toBeNull();
+    expect(s.players[0].trash).toContain(out);
+    expect(s.players[0].donDeck).toBe(deckBefore);
+    expect(s.players[0].donActive).toBe(0);
   });
 
   it('Blast Breath: [Counter] com DON!! −1 dá +4000', () => {
@@ -147,6 +165,12 @@ describe('ST04 — Animal Kingdom Pirates', () => {
       ps.stage = { uid: stage, rested: false, don: 0, playedOnTurn: 0 };
       const before = ps.donRested;
       s = applyAction(s, { type: 'activate', player: 0, uid: stage, ability: 0 });
+      // Só com o Líder do tipo o passo acontece, e aí o "up to 1" pergunta quantos.
+      if (gain) {
+        expect(s.pending).toMatchObject({ kind: 'option', player: 0, promptKey: 'engine.howManyDonToAddRested', options: ['1', '0'] });
+        s = applyAction(s, { type: 'option', player: 0, index: 0 });
+      }
+      expect(s.pending).toBeNull();
       expect(s.players[0].stage?.rested).toBe(true);
       expect(s.players[0].donRested).toBe(before + gain);
     }
@@ -164,6 +188,8 @@ describe('ST04 — Animal Kingdom Pirates', () => {
     s = applyAction(s, { type: 'pass', player: 0 });
     expect(s.pending).toMatchObject({ kind: 'lifeCard', card: bomber });
     s = applyAction(s, { type: 'answer', player: 0, yes: true });
+    expect(s.pending).toMatchObject({ kind: 'option', player: 0, promptKey: 'engine.howManyDonToAdd', options: ['1', '0'] });
+    s = applyAction(s, { type: 'option', player: 0, index: 0 });
     expect(s.players[0].donDeck).toBe(deckBefore - 1);
   });
 });

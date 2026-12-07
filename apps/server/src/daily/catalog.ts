@@ -631,7 +631,7 @@ export const DAILY_CATALOG: CatalogChallenge[] = [
   },
   {
     // Jack recupera um DON!!, os fracos abrem caminho e o Líder Kaido devolve 7 DON!! para tirar uma Vida sem atacar.
-    // Medido: 11 decisões, 7 armadilhas, 0.09% ao acaso, 1 solução.
+    // Medido: 12 decisões, 8 armadilhas, 0.04% ao acaso, 1 solução (o "add up to 1 DON!!" do Jack é uma decisão: 0 é armadilha).
     id: 'onigashima',
     goal: 'lethal',
     level: 3,
@@ -648,7 +648,7 @@ export const DAILY_CATALOG: CatalogChallenge[] = [
         { hand: ['ST06-014'], characters: ['ST06-007'], life: ['ST06-015', 'ST06-015', 'ST06-008'], donRested: 6 },
       ],
     },
-    solution: [{ play: 'ST04-008' }, { answer: true }, { choose: ['ST04-012'] }, { don: 'ST04-009', n: 3 }, { attack: 'ST04-009', target: 'leader' }, { don: 'ST04-007' }, { attack: 'ST04-007', target: 'leader' }, { activate: 'leader' }, { option: 0 }, { attack: 'leader', target: 'leader' }, { attack: 'ST04-012', target: 'leader' }],
+    solution: [{ play: 'ST04-008' }, { answer: true }, { choose: ['ST04-012'] }, { option: 0 }, { don: 'ST04-009', n: 3 }, { attack: 'ST04-009', target: 'leader' }, { don: 'ST04-007' }, { attack: 'ST04-007', target: 'leader' }, { activate: 'leader' }, { option: 0 }, { attack: 'leader', target: 'leader' }, { attack: 'ST04-012', target: 'leader' }],
     wrong: [{ attack: 'ST04-009', target: 'leader' }, { attack: 'leader', target: 'leader' }, { attack: 'ST04-012', target: 'leader' }, { attack: 'ST04-007', target: 'leader' }, 'end'],
   },
   {
@@ -767,7 +767,7 @@ export const DAILY_CATALOG: CatalogChallenge[] = [
   },
   {
     // Brachio Bomber tira o bloqueador e devolve um DON!!; o Page One esvazia o Counter antes de o Líder gastar os 7 DON!!.
-    // Medido: 9 decisões, 7 armadilhas, 0.04% ao acaso, 1 solução.
+    // Medido: 10 decisões, 8 armadilhas, 0.02% ao acaso, 1 solução (o "add up to 1 DON!!" do Brachio é uma decisão: 0 é armadilha).
     id: 'bombardeio',
     goal: 'lethal',
     level: 3,
@@ -784,7 +784,7 @@ export const DAILY_CATALOG: CatalogChallenge[] = [
         { hand: ['ST06-006', 'ST06-009'], characters: ['ST06-007', 'ST06-006', 'ST06-011'], life: ['ST06-013', 'ST06-002', 'ST06-002'], donActive: 1, donRested: 5 },
       ],
     },
-    solution: [{ play: 'ST04-015' }, { choose: ['ST06-007'] }, { don: 'ST04-012' }, { attack: 'ST04-012', target: 'leader' }, { activate: 'leader' }, { option: 0 }, { attack: 'leader', target: 'leader' }, { attack: 'ST04-005', target: 'leader' }, { attack: 'ST04-003', target: 'leader' }],
+    solution: [{ play: 'ST04-015' }, { choose: ['ST06-007'] }, { option: 0 }, { don: 'ST04-012' }, { attack: 'ST04-012', target: 'leader' }, { activate: 'leader' }, { option: 0 }, { attack: 'leader', target: 'leader' }, { attack: 'ST04-005', target: 'leader' }, { attack: 'ST04-003', target: 'leader' }],
     wrong: [{ attack: 'leader', target: 'leader' }, { attack: 'ST04-012', target: 'leader' }, { attack: 'ST04-005', target: 'leader' }, { attack: 'ST04-003', target: 'leader' }, 'end'],
   },
   {

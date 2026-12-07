@@ -2441,6 +2441,8 @@ export default {
   'engine.howManyActiveDonToRest': '{source}: combien de DON!! redressées incliner (sur {n|# carte|# cartes}) ?',
   'engine.howManyDonToRestForPower': '{source}: combien de DON!! incliner (+{power} de puissance chacune) ?',
   'engine.howManyDonToSetActive': '{source}: combien de DON!! redresser ?',
+  'engine.howManyDonToAdd': '{source}: combien de DON!! redressées ajouter depuis votre deck DON!! ?',
+  'engine.howManyDonToAddRested': '{source}: combien de DON!! inclinées ajouter depuis votre deck DON!! ?',
   'engine.opponentMayAddDon': '{source}: ajouter {n|# DON!! redressée|# DON!! redressées} depuis votre deck DON!! ?',
   // ---- hand, deck and trash ----
   'engine.drawUpToFirst': '{source}: piocher 1 carte ? ({drawn} sur {max} max.)',
