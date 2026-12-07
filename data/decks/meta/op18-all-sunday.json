@@ -1,0 +1,22 @@
+{
+  "id": "op18-all-sunday",
+  "name": "Ms. All Sunday Azul (OP18)",
+  "leader": "OP18-041",
+  "cards": [
+    { "id": "OP09-056", "count": 4 },
+    { "id": "OP16-054", "count": 4 },
+    { "id": "OP16-055", "count": 3 },
+    { "id": "OP18-047", "count": 2 },
+    { "id": "OP18-051", "count": 3 },
+    { "id": "OP18-054", "count": 4 },
+    { "id": "EB05-028", "count": 1 },
+    { "id": "OP16-045", "count": 4 },
+    { "id": "OP16-056", "count": 3 },
+    { "id": "OP18-049", "count": 4 },
+    { "id": "OP18-050", "count": 4 },
+    { "id": "OP18-052", "count": 4 },
+    { "id": "OP18-048", "count": 4 },
+    { "id": "OP18-046", "count": 4 },
+    { "id": "OP18-059", "count": 2 }
+  ]
+}

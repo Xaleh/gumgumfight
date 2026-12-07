@@ -248,6 +248,13 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   como leitura do rascunho as notas de confronto que a revisão não comentou; na Lim, a resposta sobre a lista não
   pediu troca (a Nico Robin OP18-031 fica para a próxima revisão). Os outros três revisados (Luffy OP18, Franky e Ms.
   All Sunday) ficam para a noite seguinte (no máximo 4 por noite).
+  07/12/2026 (rotina do meta, parte B): publicados os outros três guias do pacote de 04/12/2026, revisados pelo dono
+  do projeto em 04/12/2026: Luffy OP18 (`op18-luffy`), Franky (`op18-franky`) e Ms. All Sunday (`op18-all-sunday`).
+  As três listas de referência ficaram como a média do pacote (a revisão confirmou as três). Ficaram como leitura do
+  rascunho as notas de confronto que a revisão não comentou; no Franky, a resposta sobre os confrontos diz "robin"
+  sem dizer qual (o guia lê como a Ms. All Sunday, pelo custo 9 do Mr.0 & Ms. All Sunday); na Ms. All Sunday, a
+  resposta do mulligan diz quais cartas trazer, mas não quais mãos trocar. Na fila só resta o rascunho do Buggy,
+  que espera a revisão.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -306,6 +313,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   jogar com 10 DON!!); a carta de "última saída" (Buster Call, só sem volta contra o campo do oponente); a ordem do
   que o Líder baixa a cada turno (Lim: Sabo ou Doflamingo com 4 DON!!, Mihawk cedo); a carta que só se joga no
   turno 1 (Nola); e a proteção contra remoção por cor do oponente (Lim contra amarelo e azul).
+  Dos guias publicados em 07/12/2026: o Líder que desvira ao atacar (Luffy OP18), desvirar sempre que possível e
+  preferir desvirá-lo no fim do turno com quem não sai de campo (Nico Robin de 4, Luffy de 9) a descartar o Luffy de
+  2; o Counter que depende do oponente (Luffy OP18: contra deck agressivo, defender; no geral, receber o primeiro
+  dano); no confronto, bater na Vida antes de baixar cartas novas e jogar com poucos Personagens por causa dos
+  [Trigger] (Luffy OP18 contra o Spandam) e não jogar uma carta com uma carta específica do oponente em campo (o Zoro
+  & Sogeking com a Bonney do Law); um Estágio em campo por vez, jogado pelo Líder só quando não há nenhum, numa ordem
+  (Franky: Shark Submerge 3, Thousand Sunny, Mini-Merry), o Estágio de fechar que só entra quando o oponente não tem
+  defesa (Thousand Sunny) e quantos Estágios guardar como Counter +3000; atacar tudo antes do DON!! do finalizador
+  do oponente (Franky contra a Ms. All Sunday); deixar morrer sem Counter, e oferecer ao ataque, os Personagens
+  cujo K.O. rende a habilidade do Líder (Ms. All Sunday: os Baroque Works de custo 2 com 3000); a postura que muda
+  com o andamento da partida (Ms. All Sunday: pressão cedo, controle de mão e mesa, defesa); e o controle de mesa
+  como plano de confronto (Ms. All Sunday contra Buggy, Spandam, Xebec e Law).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 

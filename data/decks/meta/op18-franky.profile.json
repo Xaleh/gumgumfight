@@ -1,0 +1,42 @@
+{
+  "id": "op18-franky",
+  "leader": "OP18-021",
+  "archetype": "midrange",
+  "summary": "Deck de Estágios: o Líder joga um Estágio de custo 5 da mão por DON!! −1 e todo Estágio na mão vale Counter +3000; Iceburg busca, Franky de 6 traz um Straw Hat e vira um Personagem do oponente, e o Thousand Sunny desvira os atacantes para fechar.",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["OP18-061", "EB02-017"], "note": "Iceburg (olha 5, pega até 2 Estágios ou cartas Water Seven) ou Nami de 1" },
+    { "don": 4, "play": ["OP18-061", "EB02-017", "OP18-038"], "note": "Iceburg, Nami de 1 ou Shoot Down That Flag; um Estágio pelo Líder quando não há nenhum em campo (o Shark Submerge 3 primeiro)" },
+    { "don": 5, "play": ["EB02-035", "OP18-027"], "note": "Sanji & Pudding ou Zoro & Sogeking" },
+    { "don": 6, "play": ["OP18-034"], "note": "Franky de 6: joga da mão um Straw Hat de custo 5 ou menos (Zoro & Sogeking, Iceburg, Sanji & Pudding)" },
+    { "don": 8, "play": ["OP18-034", "OP18-061"], "note": "Franky de 6 e Iceburg" },
+    { "don": 10, "play": ["OP18-034", "EB02-035", "EB02-061"], "note": "Franky de 6, Sanji & Pudding ou Luffy de 6; o Thousand Sunny para fechar quando o oponente não tem defesa" }
+  ],
+  "mulligan": { "keep": ["OP18-034", "OP18-061"] },
+  "roles": {
+    "OP18-061": "engine",
+    "OP18-034": "engine",
+    "OP18-076": "engine",
+    "OP18-075": "finisher",
+    "OP18-078": "defense",
+    "OP18-038": "tech",
+    "EB02-061": "tech"
+  },
+  "matchups": {
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, desfavorável (22%): atacar tudo antes dos 9 DON!! dela (revisão: \"robin\"; leitura: o Mr.0 & Ms. All Sunday custa 9)" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, desfavorável (31%): com as listas atuais é um confronto muito ruim (revisão)" },
+    "ST30-001": { "note": "Luffy & Ace, desfavorável (36%)" },
+    "OP13-004": { "note": "Sabo, desfavorável (38%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, desfavorável (39%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, desfavorável (42%)" },
+    "OP13-001": { "note": "Luffy OP13, desfavorável (43%)" },
+    "OP15-058": { "note": "Enel, desfavorável (43%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, desfavorável (43%)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, levemente desfavorável (45%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, levemente desfavorável (47%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "espelho (50%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, favorável (58%)" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, favorável (64%)" }
+  },
+  "notes": "Escrito a partir do guia op18-franky.md, revisado pelo dono do projeto em 04/12/2026. goFirst: em segundo (revisão: o deck não tem tanta preferência). Mulligan: o Franky de 6 (\"franky verde\") e o Iceburg seguram a mão; a mão só de Estágios se troca (sem keep, vale o critério padrão dos Personagens baratos, que troca essa mão). Papéis: Shark Submerge 3 engine (o primeiro Estágio, sempre para defesa), Thousand Sunny finisher (para fechar), Mini-Merry defense (o último Estágio: fica na mão como Counter +3000). matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026; só Líderes com 3 listas ou mais. O perfil não diz: jogar um Estágio pelo Líder só quando não há nenhum em campo (não dá para ter dois), com a prioridade Shark Submerge 3, depois Thousand Sunny e Mini-Merry por último; jogar o Thousand Sunny quando o oponente não tem defesa; quantos Estágios guardar na mão como Counter; contra a Ms. All Sunday (\"robin\" na revisão), atacar tudo antes dos 9 DON!! dela."
+}

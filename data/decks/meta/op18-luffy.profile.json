@@ -1,0 +1,42 @@
+{
+  "id": "op18-luffy",
+  "leader": "OP18-022",
+  "archetype": "aggro",
+  "summary": "Um atacante só: o Líder, com 3 DON!!, desvira ao atacar e ataca de novo; Nico Robin de 4 e Luffy de 9 o desviram no fim do turno sem sair de campo, Gonbe, Chimney e Luffy de 2 também; Zoro & Sogeking protege o Líder no turno do oponente e o Twin Jet Pistol dá [Double Attack].",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["EB02-017", "OP18-036", "OP18-038", "OP18-025"], "note": "Nami de 1, Luffy de 2, Shoot Down That Flag ou Gonbe; o resto do DON!! vai para o Líder" },
+    { "don": 4, "play": ["OP18-031"], "note": "Nico Robin de 4: desvira o Líder (Water Seven) e 1 DON!! no fim do turno" },
+    { "don": 6, "play": ["OP18-027", "OP18-028"], "note": "Zoro & Sogeking (desvira 2 DON!!; no turno do oponente o Líder fica com 7000) ou Chimney" },
+    { "don": 8, "play": ["OP16-039", "OP18-027"], "note": "Twin Jet Pistol no Líder ou Zoro & Sogeking" },
+    { "don": 9, "play": ["OP18-118", "OP12-030"], "note": "Luffy de 9 (desvira 3 DON!! e o Líder no fim do turno) ou Mihawk de 8" },
+    { "don": 10, "play": ["OP18-118", "OP16-039", "OP12-037"], "note": "Luffy de 9, Twin Jet Pistol ou Demon Aura" }
+  ],
+  "mulligan": { "keep": ["OP18-031", "OP18-027", "EB02-017", "OP18-038"], "needKeep": true },
+  "roles": {
+    "OP18-031": "engine",
+    "OP18-027": "engine",
+    "OP18-025": "engine",
+    "OP18-028": "engine",
+    "OP18-118": "finisher",
+    "OP16-039": "tech",
+    "OP12-037": "tech"
+  },
+  "matchups": {
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, desfavorável (25%): bater sempre na Vida antes de baixar cartas novas, com poucos Personagens em campo (os [Trigger] dele); o Twin Jet Pistol ([Double Attack] no Líder) é a carta do confronto" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, desfavorável (26%): não jogar o Zoro & Sogeking com a Bonney dele em campo (ela reduz o poder do Líder, que fica com 4000 ou 3000); remover a Bonney e controlar o campo" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, desfavorável (35%)" },
+    "OP13-001": { "note": "Luffy OP13, desfavorável (38%)" },
+    "OP15-058": { "note": "Enel, desfavorável (40%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, desfavorável (42%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, levemente desfavorável (45%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, equilibrado (48%)" },
+    "OP13-004": { "note": "Sabo, equilibrado (49%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, equilibrado (50%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "espelho (50%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, favorável (58%)" },
+    "ST30-001": { "note": "Luffy & Ace, favorável (64%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, favorável (66%)" }
+  },
+  "notes": "Escrito a partir do guia op18-luffy.md, revisado pelo dono do projeto em 04/12/2026. goFirst: em segundo. Mulligan (needKeep): a mão fica só com a Nico Robin de 4, o Zoro & Sogeking ou um buscador deles (Nami de 1, Shoot Down That Flag); Gonbe e Chimney não são buscáveis e só fazem boa mão com um buscador ou a Robin junto. archetype aggro: o Líder é o atacante. Papéis: Nico Robin de 4, Zoro & Sogeking, Gonbe e Chimney engine; Luffy de 9 finisher. matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026; só Líderes com 3 listas ou mais. O perfil não diz: desvirar o Líder sempre que possível (com 3 DON!! nele) e preferir desvirá-lo no fim do turno com quem não sai de campo (Nico Robin de 4, Luffy de 9) a usar o Luffy de 2; o Counter depende do oponente (contra deck agressivo, defender; no geral, receber o primeiro dano); contra o Spandam, bater na Vida antes de baixar cartas novas e jogar com poucos Personagens; contra o Law, não jogar o Zoro & Sogeking com a Bonney dele em campo e remover a Bonney."
+}

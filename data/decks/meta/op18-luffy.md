@@ -1,6 +1,6 @@
 # Monkey.D.Luffy Verde (OP18): guia do deck
 
-> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#6); top 8 do
 > Semanal Stop 27/11/2026 (#5). Amostra: 10 jogos (5 vitórias) de 2 jogadores, em 10 partidas gravadas nos
 > torneios do pacote, com 826 decisões; 1 replay do pacote não pôde ser refeito. Torneios do pacote: Semanal
@@ -8,8 +8,9 @@
 > FIGHT: CAÇADA À RECOMPENSA (29/11/2026, 12 jogadores), Semanal Stop 27/11/2026 (27/11/2026, 9 jogadores). Os
 > matchups vêm do TCG Matchmaking, fila `LWS1BillionBounty`. **A amostra é muito pequena** (10 jogos de 2
 > jogadores): quase tudo aqui é "o que estes jogadores fizeram", não um padrão do deck. Onde está marcado
-> **(leitura)** é interpretação da rotina, não dado. Ainda não existe deck do meta deste Líder: a lista e o
-> perfil do bot só são escritos depois da revisão.
+> **(leitura)** é interpretação do rascunho que a revisão não comentou. Os seis pontos do rascunho (o Líder, a
+> lista, quem começa, o mulligan, o Counter cedo e os confrontos) foram conferidos na revisão (seção "Revisão", no
+> fim). A lista (`op18-luffy.json`) e o perfil do bot (`op18-luffy.profile.json`) saíram deste guia.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -44,6 +45,7 @@ melhor colocação (Semanal NovaEraTCG #01 · #6 5-1).
   Zoro de 4 e Mihawk de 8. A outra lista da amostra usa, no lugar, Nami OP17-023, Megalo, Franky OP18-034,
   Tony Tony.Chopper de 9 e Brook.
 - A média seguiu a lista de melhor colocação: as 50 cartas acima são exatamente as dela.
+- **A revisão confirmou a lista do 5-1 inteira**: é a do deck do meta.
 - **Comum às duas**: Nami de 1, Sanji de 2, Luffy de 2, Nico Robin de 4, Zoro & Sogeking, Luffy de 9 e os
   Eventos Shoot Down That Flag, Demon Aura, Twin Jet Pistol e Giant Axe.
 
@@ -59,14 +61,18 @@ de novo. Quase todo o DON!! vai para ele, e os Personagens existem para desvirá
   desvira o Líder), **Gonbe** (se estiver virado no fim do turno, desvira o Líder), **Chimney** (vira o Gonbe e
   a si mesma: desvira o Líder) e **Nico Robin de 4** (desvira uma carta Water Seven e 1 DON!!).
 - **Twin Jet Pistol** (Evento de 1: um Luffy ganha [Double Attack]) foi jogado 11 vezes, sempre no Líder.
+- **Desvirar o Líder sempre que possível** (revisão): com 3 DON!! nele, o Líder desvira, para não ficar travado
+  sem atacar no turno seguinte. Para desvirá-lo no fim do turno, preferir quem não sai de campo: **Nico Robin de 4**
+  e **Luffy de 9**.
 - **Zoro & Sogeking** (desvira 2 DON!! ao entrar; no turno do oponente, o Líder ativo com 3 ou mais DON!! fica
   com 7000 de base) saiu em 4 dos 8 turnos de 6 DON!!. **Luffy de 9** (desvira 3 DON!!) é o topo.
 
 ## Quem começa
 
-**A amostra não decide, e os jogadores preferiram ir em segundo.** Começando, 1-1; em segundo, 4-4. Quem ganhou
-a escolha foi em segundo nas 3 vezes. São 10 jogos, e o pacote não traz o global separado por quem começa:
-ponto a conferir.
+**Ir em segundo** (revisão).
+
+Na amostra, começando, 1-1; em segundo, 4-4. Quem ganhou a escolha foi em segundo nas 3 vezes. São 10 jogos, e o
+pacote não traz o global separado por quem começa.
 
 ## Mulligan
 
@@ -74,8 +80,12 @@ Trocaram a mão em 3 dos 10 jogos e perderam os 3; quem manteve venceu 5 de 7.
 
 - Por faixa de custo, as mãos mantidas e as trocadas são quase iguais (1,7 carta de custo 2 ou menos nas duas).
   **A amostra não mostra o critério.**
-- **(leitura)** A Nico Robin de 4 foi a jogada de 5 dos 8 turnos de 4 DON!!; uma mão com ela, ou com um
-  buscador (Nami de 1, Shoot Down That Flag), parece ser o que se quer. Ponto a conferir.
+- **A mão precisa da Nico Robin de 4 ou do Zoro & Sogeking, ou de como buscá-los** (revisão): são as cartas-chave
+  do deck, e a mão sem elas nem um buscador se troca. Os buscadores da lista que pegam os dois (Straw Hat Crew) são
+  a Nami de 1 e o Shoot Down That Flag.
+- **Gonbe e Chimney** não são buscáveis: a mão que abre com os dois e mais um buscador ou a Robin é boa, porque
+  habilita a agressão do Líder (revisão).
+- Na amostra, a Nico Robin de 4 foi a jogada de 5 dos 8 turnos de 4 DON!!.
 
 ## Curva (por DON!! do turno)
 
@@ -106,8 +116,9 @@ sua próxima fase de Refresh."
   "sim" para desvirar)**.
 - Os ataques por turno confirmam o segundo ataque: 1,0 até 5 DON!!; 2,4 com 6 DON!!; 2,8 com 8.
 - **Chimney** foi ativada só 2 vezes na amostra.
-- **(leitura)** Desvirar o Líder sem ter como desvirá-lo no fim do turno custa o ataque do turno seguinte. A
-  regra de quando vale a pena não sai dos números: ponto a conferir.
+- **Quando desvirar** (revisão): sempre que possível, com 3 DON!! no Líder, para não ficar travado sem atacar
+  no turno seguinte. Para desvirá-lo no fim do turno, a preferência é por quem não precisa sair de campo: Nico
+  Robin de 4 e Luffy de 9 (o Luffy de 2 se descarta para isso).
 
 ## Ataque: Vida ou Personagens
 
@@ -139,7 +150,9 @@ Ataques ao Líder, por Vida de quem defende:
 | 1 | 11 | 6 | 0 | 5 |
 | 0 | 4 | 1 | 0 | 3 |
 
-- **Usa Counter desde a Vida cheia**: 10 de 20 ataques com 5 de Vida, 9 de 18 com 4, 12 de 21 com 3, 7 de 16
+- **No geral, receber o primeiro dano** (revisão): defender desde a Vida cheia só contra deck agressivo; depende
+  do oponente. A resposta não diz quais confrontos são "agressivos".
+- **Na amostra, usou Counter desde a Vida cheia**: 10 de 20 ataques com 5 de Vida, 9 de 18 com 4, 12 de 21 com 3, 7 de 16
   com 2, 6 de 11 com 1.
 - **Por margem pedida**: 1000 em 65% (26 de 40), 2000 em 47% (8 de 17), 3000 em 27% (6 de 22), 5000 em 4 de 6.
 - **Com qual carta**: Luffy de 2 8, Demon Aura 7 (+3000 no Líder), Sanji 7, Nico Robin de 4 5, Giant Axe 5
@@ -180,21 +193,38 @@ Nos torneios do pacote (vitórias-derrotas): 1-1 contra Nico Robin, 1-0 contra N
 OP16-022, 1-0 contra Marshall.D.Teach, 0-1 contra Franky, 0-1 contra Spandam, 1-0 contra Perona, 0-1 contra
 Luffy & Ace, 0-1 contra Law.
 
-Como jogar **(leitura, sem conferência)**:
+Como jogar:
 
-- **Spandam (25%, 63 jogos) e Law (26%, 65 jogos)**: os dois piores confrontos; 0-1 contra cada um na amostra.
+- **Spandam (25%, 63 jogos)**: bater sempre na Vida antes de baixar cartas novas, para não ter problema com os
+  [Trigger] da Vida dele, e jogar sem muitos Personagens em campo. Tirar proveito do Evento que dá [Double Attack]
+  ao Luffy (o Twin Jet Pistol) (revisão). 0-1 na amostra.
+- **Law (26%, 65 jogos)**: um confronto bem complicado. Não usar o Zoro & Sogeking quando a Bonney do Law estiver
+  em campo: ela reduz o poder do Líder e isso volta no seu turno, deixando o Líder com 4000 (ou 3000, com duas
+  Bonney). Remover a Bonney e controlar o campo (revisão). 0-1 na amostra.
+
+As notas abaixo são **(leitura)**: a revisão não as comentou.
+
 - **Buggy (35%), Luffy OP13-001 (38%), Enel (40%), Franky (42%)**: desfavoráveis.
 - **Luffy ST10-002 (66%), Luffy & Ace (64%), Gunko (58%)**: favoráveis.
 - **Xebec (45%, 194 jogos)**: o confronto mais jogado, levemente desfavorável.
-- Na amostra, os 10 jogos foram contra 9 Líderes diferentes: não há dado de como jogar nenhum confronto.
+- Na amostra, os 10 jogos foram contra 9 Líderes diferentes: não há dado de como jogar os outros confrontos.
 
-## Pontos a conferir
+## Revisão
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+Respostas do dono do projeto em 04/12/2026 aos pontos deixados em aberto no rascunho:
 
-- **lider**: O Líder que desvira ao atacar não desvira no turno seguinte, a menos que Luffy de 2, Gonbe, Chimney ou Nico Robin de 4 o desvirem no fim do turno. O bot desvira sempre que tem 3 DON!! no Líder, ou só quando tem como desvirar no fim do turno (ou quando fecha o jogo)?
-- **lista**: São duas construções: a do 5-1 (Gonbe, Chimney, Zoro de 4, Mihawk de 8) e a outra (Nami OP17-023, Megalo, Franky de 6, Chopper de 9, Brook). A lista de referência é a do 5-1 inteira?
-- **quem-comeca**: Quem ganhou a escolha foi em segundo nas 3 vezes; o resultado foi 1-1 começando e 4-4 em segundo. O guia recomenda ir em segundo?
-- **mulligan**: Quais cartas seguram a mão (Nico Robin de 4, Luffy de 2, Gonbe, buscadores) e quais mãos você troca?
-- **counter-cedo**: Com 5 de Vida usaram Counter em metade dos ataques (10 de 20). O bot deve defender desde a Vida cheia com este deck?
-- **matchups**: Spandam (25%) e Law (26%) são os piores confrontos, e a amostra não tem jogos suficientes contra ninguém. Como se joga cada confronto?
+1. **Líder**: a habilidade só vale com 3 DON!! ou mais nele, e sempre que possível o Líder desvira, para não
+   ficar travado sem atacar no turno seguinte. Para desvirá-lo no fim do turno, preferir os Personagens que não
+   saem de campo (Nico Robin de 4, Luffy de 9).
+2. **Lista**: a do 5-1 inteira.
+3. **Quem começa**: em segundo.
+4. **Mulligan**: trocar a mão sem como buscar a Nico Robin de 4 e o Zoro & Sogeking (as cartas-chave). Gonbe e
+   Chimney não são buscáveis: os dois com um buscador ou a Robin fazem uma boa mão.
+5. **Counter cedo**: depende do oponente: contra deck agressivo vale defender; no geral, é melhor receber o
+   primeiro dano.
+6. **Matchups**: contra o Spandam, bater na Vida antes de baixar cartas novas, com poucos Personagens e o Evento
+   de [Double Attack]; contra o Law, não usar o Zoro & Sogeking com a Bonney dele em campo, removê-la e controlar
+   o campo. As outras notas não foram comentadas e seguem como leitura do rascunho.
+
+O que os dados ainda não medem: quais cartas estavam na mão no mulligan, qual carta saiu da Vida, e quantas vezes
+o Líder desvirou ao atacar (a habilidade dispara no ataque e o registro de ativações fica zerado).
