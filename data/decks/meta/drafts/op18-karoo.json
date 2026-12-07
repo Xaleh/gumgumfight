@@ -1,0 +1,36 @@
+{
+  "leader": "OP18-001",
+  "name": "Karoo Vermelho/Azul (OP18)",
+  "round": "2026-12-07",
+  "pack": "2026-12-07",
+  "questions": [
+    {
+      "id": "lista",
+      "text": "A média é a lista do 11º do Feriadão (3-2), com Linlin, Mr.3 de 4, Mr.4, Roger e This Kingdom is Doomed. A outra construção usa Pell, Leo, Accelegator e 4 Chopper. A lista de referência é a do 3-2? A Vivi EB02-026 e o Fight and Die with Me!!!, que apareceram na amostra, entram?"
+    },
+    {
+      "id": "quem-comeca",
+      "text": "Os jogadores foram em segundo nos 10 jogos (2-8). O guia recomenda ir em segundo?"
+    },
+    {
+      "id": "mulligan",
+      "text": "As mãos trocadas quase não tinham carta de custo 2 ou menos. Quais cartas seguram a mão (Vivi de 1, Vivi de 2, Karoo de 3) e quais mãos você troca?"
+    },
+    {
+      "id": "curva-karoo-de-3",
+      "text": "O Karoo de 3 recebeu tanto DON!! quanto o Líder. Quanto DON!! dar a ele (5000 para [Rush], 6000 para [Banish], 7000 para [Unblockable]), contando o +1000 do Líder e o da Vivi de 2?"
+    },
+    {
+      "id": "ataque-personagens",
+      "text": "Bateram em Personagem com o oponente em 5 de Vida ou mais (13 de 36 ataques) e quase nunca depois. Em quais Personagens bater, e até quando?"
+    },
+    {
+      "id": "counter-bloqueio",
+      "text": "Bloquearam com as Vivis quase tanto quanto usaram Counter, e nunca usaram Counter para uma margem de 1000. O bot deve preferir o bloqueio da Vivi de 2 ao Counter?"
+    },
+    {
+      "id": "matchups",
+      "text": "Buggy (25%) e Xebec (28%) são os piores confrontos com amostra global razoável. Como se joga contra cada um?"
+    }
+  ]
+}
