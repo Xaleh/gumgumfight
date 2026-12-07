@@ -23,6 +23,7 @@ const tickets: Record<keyof typeof ticketsPtBR, string> = {
   'tix.codeSubmit': 'Code verwenden',
   'tix.confirmed': '🎟 Ticket bestätigt.',
   'tix.confirmedGuest': '🎟 Du stehst auf der Gästeliste.',
+  'tix.confirmedOrganizer': '🎟 Du bist der Veranstalter: Du meldest dich ohne Ticket für dein eigenes Turnier an.',
   'tix.spareTitle': '{n|Du hast # Ticket übrig|Du hast # Tickets übrig}',
   'tix.spareHint': 'Gib jeder Person einen Code: Sie öffnet dieses Turnier, tippt auf „Ich habe einen Code“ und das Ticket geht auf ihr Konto über.',
   'tix.copy': 'Kopieren',

@@ -23,6 +23,7 @@ const tickets: Record<keyof typeof ticketsPtBR, string> = {
   'tix.codeSubmit': 'コードを使う',
   'tix.confirmed': '🎟 チケットを確認しました。',
   'tix.confirmedGuest': '🎟 招待リストに登録されています。',
+  'tix.confirmedOrganizer': '🎟 あなたは主催者です。チケットなしで自分の大会にエントリーできます。',
   'tix.spareTitle': '余分のチケットが{n|#枚}あります',
   'tix.spareHint': '1人に1つずつコードを渡してください。相手がこの大会を開いて「コードを持っている」をタップすると、チケットが相手のアカウントに移ります。',
   'tix.copy': 'コピー',

@@ -92,12 +92,14 @@ export function publicTicket(db: DB, t: Tournament) {
 export function myTicket(db: DB, t: Tournament, u: User | null) {
   if (!t.ticketed) return null;
   const store = getStore(db, t.ticketStoreId);
-  const access = u ? ticketAccess(db, t, u.id) : { guest: false, pix: false, ticket: null, has: false };
+  const access = u ? ticketAccess(db, t, u.id) : { guest: false, pix: false, organizer: false, ticket: null, has: false };
   const pay = u ? getPixPayment(db, t.id, u.id) : null;
   return {
     /** Pode se inscrever e abrir o lobby: tem ingresso ou está na lista de convidados. */
     has: access.has,
     guest: access.guest,
+    /** É quem criou o torneio: joga sem ingresso. */
+    organizer: access.organizer,
     /** Códigos dos ingressos que a conta comprou a mais, para repassar. */
     spare: u ? spareTickets(db, t, u.id).map((k) => formatCode(k.code)) : [],
     /** Link de compra que já leva a conta (null = sem login, ou torneio sem loja). */

@@ -134,6 +134,9 @@ test('torneio com ingresso por Pix: comprovante e chave do jogador, o organizado
   await expect(organizer.getByRole('button', { name: label('tour.start'), exact: true })).toBeVisible();
   const { tournaments } = (await (await organizer.request.get('/api/tournaments')).json()) as { tournaments: Array<{ id: string; name: string }> };
   const id = tournaments.find((t) => t.name === name)!.id;
+  // O organizador joga o próprio torneio sem ingresso: nada de comprovante.
+  await expect(organizer.getByText(label('tix.confirmedOrganizer'), { exact: true })).toBeVisible();
+  await register(organizer, id, 'Luffy Roxo/Vermelho (ST10)');
 
   // O Caio vê a chave e o valor, sem inscrição nem lobby, e manda o comprovante com a chave dele.
   await caio.goto(inviteUrl(id));

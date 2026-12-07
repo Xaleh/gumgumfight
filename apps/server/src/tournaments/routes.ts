@@ -57,7 +57,7 @@ import { pushText, roundName } from '../push/messages';
 import { resolveTicketConfig, type TicketBody, ticketProductText } from '../tickets/config';
 import { myTicket, publicTicket } from '../tickets/routes';
 import type { ProductLookup } from '../tickets/shopify';
-import { releaseTicket, releaseTournamentTickets, revokedEntrants, ticketAccess, useTicket } from '../tickets/store';
+import { entersFree, releaseTicket, releaseTournamentTickets, revokedEntrants, ticketAccess, useTicket } from '../tickets/store';
 import { noNotifier, type Notifier } from '../push/routes';
 import {
   absentSides,
@@ -3119,7 +3119,7 @@ export function registerTournamentRoutes(
     }
     const profile = ensurePlayer(db, accountOwnerKey(me.id));
     // A inscrição prende o ingresso a este torneio (o convidado da lista não gasta ingresso).
-    if (access?.ticket && !access.guest && !access.pix) useTicket(db, access.ticket.id, t.id);
+    if (access?.ticket && !entersFree(access)) useTicket(db, access.ticket.id, t.id);
     if (late) {
       lateRegister(db, t, me.id, profile.name, deck.id ?? null, deck, nowIso());
       app.log.info(`torneio ${t.id}: inscrição atrasada de ${me.id} (derrota na rodada 1)`);

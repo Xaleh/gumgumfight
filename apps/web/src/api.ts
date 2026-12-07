@@ -2071,6 +2071,8 @@ export interface MyTicket {
   /** Pode se inscrever e abrir o lobby: tem ingresso ou está na lista de convidados. */
   has: boolean;
   guest: boolean;
+  /** É quem criou o torneio: joga sem ingresso (servidores antigos não mandam). */
+  organizer?: boolean;
   /** Códigos dos ingressos que a conta comprou a mais, para repassar. */
   spare: string[];
   /** Link de compra que já leva a conta (null = sem login, ou torneio sem loja). */

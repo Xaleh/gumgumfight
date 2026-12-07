@@ -308,7 +308,7 @@ describe('ingressos: torneio com ingresso', () => {
     const { store, t } = await ticketed(app, db);
     const zoro = login(db);
     expect((await register(app, t.id, zoro)).json().errorCode).toBe('ticketRequired');
-    expect(await myTicket(app, t.id)).toEqual({ has: false, guest: false, spare: [], buyUrl: null, pixKey: null, pix: null });
+    expect(await myTicket(app, t.id)).toEqual({ has: false, guest: false, spare: [], buyUrl: null, pixKey: null, pix: null, organizer: false });
     const mine = await myTicket(app, t.id, zoro);
     expect(mine).toMatchObject({ has: false, guest: false, spare: [] });
     // O link abre o checkout da loja com a variante do ingresso e leva a conta de quem compra.
@@ -570,7 +570,7 @@ describe('ingressos: torneio com ingresso', () => {
     expect(added.json().guests.map((g: { email: string }) => g.email)).toEqual([guest.email, 'streamer@example.com']);
     expect(added.json()).toMatchObject({ store: null, counts: { sold: 0 }, tickets: [] });
 
-    expect(await myTicket(app, t.id, guest)).toEqual({ has: true, guest: true, spare: [], buyUrl: null, pixKey: null, pix: null });
+    expect(await myTicket(app, t.id, guest)).toEqual({ has: true, guest: true, spare: [], buyUrl: null, pixKey: null, pix: null, organizer: false });
     expect((await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, guest)).statusCode).toBe(200);
     expect((await register(app, t.id, other)).json().errorCode).toBe('ticketRequired');
     expect((await register(app, t.id, guest)).statusCode).toBe(200);
@@ -718,6 +718,24 @@ describe('ingressos: pagamento por Pix', () => {
     expect((await register(app, t.id, luffy)).statusCode).toBe(200);
     expect((await req(app, 'POST', `/api/tournaments/${t.id}/start`, org)).statusCode).toBe(200);
     expect((await decide(app, t.id, org, nami.id, { approve: false })).json().errorCode).toBe('pixApprovedStarted');
+  });
+
+  it('o organizador se inscreve no próprio torneio sem ingresso; outro organizador ou o admin, não', async () => {
+    const { db, app } = setup();
+    const { org, t } = await pixTour(app, db);
+    expect(await myTicket(app, t.id, org)).toMatchObject({ has: true, organizer: true, pix: null });
+    expect((await register(app, t.id, org)).statusCode).toBe(200);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, org)).json().pixPayments).toEqual([]);
+    // Só quem criou o torneio: o admin que o gerencia e outro organizador pagam como todo mundo.
+    for (const who of [login(db, 'admin'), login(db, 'organizer')]) {
+      expect(await myTicket(app, t.id, who)).toMatchObject({ has: false, organizer: false });
+      expect((await register(app, t.id, who)).json().errorCode).toBe('ticketRequired');
+    }
+
+    // No torneio da loja, o organizador também entra sem gastar ingresso.
+    const shop = await ticketed(app, db);
+    expect((await register(app, shop.t.id, shop.org)).statusCode).toBe(200);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM tickets').get()).toEqual({ n: 0 });
   });
 
   it('torneio sem Pix não recebe comprovante', async () => {

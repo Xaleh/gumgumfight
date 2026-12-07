@@ -28,6 +28,7 @@ const ticketsPtBR = {
   // ---- quem já tem ----
   'tix.confirmed': '🎟 Ingresso confirmado.',
   'tix.confirmedGuest': '🎟 Você está na lista de convidados.',
+  'tix.confirmedOrganizer': '🎟 Você é o organizador: se inscreve no próprio torneio sem ingresso.',
   'tix.spareTitle': '{n|Você tem # ingresso a mais|Você tem # ingressos a mais}',
   'tix.spareHint': 'Passe um código para cada pessoa: ela abre este torneio, toca em "Tenho um código" e o ingresso passa para a conta dela.',
   'tix.copy': 'Copiar',

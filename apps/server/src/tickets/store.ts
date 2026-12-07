@@ -195,7 +195,7 @@ const newCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[ra
 export const normalizeCode = (v: unknown) => (typeof v === 'string' ? v.toUpperCase().replace(/[^A-Z0-9]/g, '') : '');
 export const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
-type TicketTarget = Pick<Tournament, 'id' | 'ticketed' | 'ticketStoreId' | 'ticketProductId' | 'ticketVariantId'>;
+type TicketTarget = Pick<Tournament, 'id' | 'ticketed' | 'ticketStoreId' | 'ticketProductId' | 'ticketVariantId' | 'organizerId'>;
 
 /** Condição SQL "ingresso do produto deste torneio" (falsa para o torneio sem loja ou sem produto). */
 function matchSql(t: TicketTarget, alias = ''): { sql: string; params: Array<string | null> } {
@@ -433,18 +433,24 @@ export interface TicketAccess {
   guest: boolean;
   /** O organizador aprovou o pagamento por Pix desta conta (ver pix.ts). */
   pix: boolean;
+  /** É quem criou o torneio: joga o próprio torneio sem ingresso. */
+  organizer: boolean;
   /** O ingresso da conta para este torneio (usado nele ou livre). */
   ticket: Ticket | null;
   /** Pode se inscrever e abrir o lobby. */
   has: boolean;
 }
 
+/** Entra sem gastar um ingresso da loja: convidado, Pix aprovado ou o próprio organizador. */
+export const entersFree = (a: Pick<TicketAccess, 'guest' | 'pix' | 'organizer'>) => a.guest || a.pix || a.organizer;
+
 /** O que a conta tem para entrar num torneio com ingresso. */
 export function ticketAccess(db: DB, t: TicketTarget, userId: string): TicketAccess {
   const guest = isGuest(db, t.id, userId);
   const pix = pixApproved(db, t.id, userId);
+  const organizer = t.organizerId === userId;
   const ticket = heldTicket(db, t, userId);
-  return { guest, pix, ticket, has: guest || pix || ticket !== null };
+  return { guest, pix, organizer, ticket, has: guest || pix || organizer || ticket !== null };
 }
 
 /**
@@ -453,7 +459,7 @@ export function ticketAccess(db: DB, t: TicketTarget, userId: string): TicketAcc
  */
 export function reseatAfterRevoke(db: DB, t: TicketTarget, userId: string): boolean {
   const access = ticketAccess(db, t, userId);
-  if (access.ticket && access.ticket.tournamentId === null && !access.guest && !access.pix) useTicket(db, access.ticket.id, t.id);
+  if (access.ticket && access.ticket.tournamentId === null && !entersFree(access)) useTicket(db, access.ticket.id, t.id);
   return access.has;
 }
 
