@@ -92,7 +92,7 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
    * O painel do Pix: para quem ainda não entrou, no torneio por Pix; e para quem entrou pelo Pix aprovado (mostra a
    * aprovação e deixa trocar a chave do prêmio, mesmo que o torneio tenha deixado de ser por Pix).
    */
-  const pixApproved = mine.pix?.status === 'approved' && !mine.guest;
+  const pixApproved = mine.pix?.status === 'approved' && !mine.guest && !mine.organizer;
   const pixView = Boolean(user && (has ? pixApproved : mine.pixKey));
 
   const submit = async (fn: () => Promise<unknown>) => {
@@ -122,7 +122,7 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
         <PixPay t={t} mine={mine} price={ticket.pix?.price ?? null} onChanged={onChanged} />
       ) : has ? (
         <>
-          <p className="tour-my-result">{tr(mine.guest ? 'tix.confirmedGuest' : 'tix.confirmed')}</p>
+          <p className="tour-my-result">{tr(mine.organizer ? 'tix.confirmedOrganizer' : mine.guest ? 'tix.confirmedGuest' : 'tix.confirmed')}</p>
           {mine.spare.length > 0 && (
             <div className="tix-spare">
               <p className="small">
@@ -139,7 +139,7 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
               <p className="muted small">{tr('tix.spareHint')}</p>
             </div>
           )}
-          {mine.buyUrl && !mine.guest && t.status === 'registration' && (
+          {mine.buyUrl && !mine.guest && !mine.organizer && t.status === 'registration' && (
             <p className="small tix-more">
               <a href={mine.buyUrl} target="_blank" rel="noopener noreferrer">
                 {tr('tix.buyMore')}

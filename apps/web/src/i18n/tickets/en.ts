@@ -23,6 +23,7 @@ const tickets: Record<keyof typeof ticketsPtBR, string> = {
   'tix.codeSubmit': 'Use code',
   'tix.confirmed': '🎟 Ticket confirmed.',
   'tix.confirmedGuest': '🎟 You are on the guest list.',
+  'tix.confirmedOrganizer': '🎟 You are the organizer: you can register for your own tournament without a ticket.',
   'tix.spareTitle': '{n|You have # extra ticket|You have # extra tickets}',
   'tix.spareHint': 'Give one code to each person: they open this tournament, tap "I have a code" and the ticket moves to their account.',
   'tix.copy': 'Copy',

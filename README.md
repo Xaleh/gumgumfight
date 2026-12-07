@@ -1359,6 +1359,8 @@ movimenta dinheiro: o Pix vai direto para o organizador, que confere cada compro
   (com o motivo, que o jogador vê). Recusar um pagamento já aprovado antes do início derruba a inscrição feita com
   ele; depois do início não dá (tire o jogador do torneio, se for o caso). Quando o torneio termina, aparece
   **Premiação: chaves Pix por colocação**, a classificação final com a chave de cada jogador, para pagar os prêmios.
+- **Quem criou o torneio** se inscreve nele sem ingresso (sem comprovante, e sem gastar ingresso da loja no torneio
+  da Shopify). O admin que gerencia o torneio de outro, e os outros organizadores, entram como qualquer jogador.
 - O comprovante e a chave do jogador só são vistos por ele e por quem gerencia o torneio. A lista de convidados vale
   também aqui (cortesias), e quem já foi aprovado continua com acesso mesmo que o torneio deixe de ser por Pix.
 
