@@ -50,7 +50,7 @@ import { PlaysSheet } from './JudgePlays';
 import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
 import { BracketPanel } from './TournamentBracket';
-import { TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
+import { centsText, TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
 import { ChoiceCards, clock, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
 import { PageMenu } from './AppShell';
@@ -532,6 +532,8 @@ function TournamentForm({
     ticketed: Boolean(initial?.ticket),
     ticketStoreId: initial?.ticketStoreId ?? null,
     ticketProduct: initial?.ticketProduct ?? '',
+    ticketPixKey: initial?.ticketPixKey ?? null,
+    ticketPixPrice: initial?.ticketPixPrice ? centsText(initial.ticketPixPrice) : '',
   }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

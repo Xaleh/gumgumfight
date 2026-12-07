@@ -766,6 +766,29 @@ function migrateTickets(db: DB) {
   for (const col of ['ticket_store_id', 'ticket_product_id', 'ticket_variant_id', 'ticket_url', 'ticket_title']) {
     if (!tCols.includes(col)) db.exec(`ALTER TABLE tournaments ADD COLUMN ${col} TEXT`);
   }
+  // Ingresso pago por Pix (ver tickets/pix.ts): ticket_pix_key é a chave do organizador que recebe o pagamento
+  // (null = o ingresso não é por Pix); ticket_pix_price, o valor em centavos (null = o organizador não informou).
+  if (!tCols.includes('ticket_pix_key')) db.exec('ALTER TABLE tournaments ADD COLUMN ticket_pix_key TEXT');
+  if (!tCols.includes('ticket_pix_price')) db.exec('ALTER TABLE tournaments ADD COLUMN ticket_pix_price INTEGER');
+  db.exec(`
+    -- Pagamento do ingresso por Pix: um por conta e torneio. O jogador anexa o comprovante (receipt) e informa a
+    -- chave Pix dele para receber um prêmio (prize_key); o organizador confere e aprova (o acesso ao torneio)
+    -- ou recusa (note: o motivo). status: pending | approved | rejected.
+    CREATE TABLE IF NOT EXISTS ticket_pix_payments (
+      tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      user_id       TEXT NOT NULL,
+      status        TEXT NOT NULL,
+      prize_key     TEXT,
+      receipt       BLOB,
+      receipt_type  TEXT,
+      note          TEXT,
+      sent_at       TEXT NOT NULL,
+      decided_at    TEXT,
+      decided_by    TEXT,
+      PRIMARY KEY (tournament_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS ticket_pix_user ON ticket_pix_payments(user_id);
+  `);
 }
 
 function migrateTournaments(db: DB) {

@@ -25,6 +25,7 @@ import { createsTournaments, type User } from '../auth/store';
 import { dataVersion } from '../cache';
 import { type DB, transaction } from '../db';
 import type { Tournament } from '../tournaments/store';
+import { pixApproved } from './pix';
 import type { PaidOrder, Refund } from './shopify';
 
 /** Quem pode ter lojas de ingressos: quem organiza torneios (perfil Organizador ou Admin). */
@@ -430,6 +431,8 @@ export function isGuest(db: DB, tournamentId: string, userId: string): boolean {
 export interface TicketAccess {
   /** Está na lista de convidados. */
   guest: boolean;
+  /** O organizador aprovou o pagamento por Pix desta conta (ver pix.ts). */
+  pix: boolean;
   /** O ingresso da conta para este torneio (usado nele ou livre). */
   ticket: Ticket | null;
   /** Pode se inscrever e abrir o lobby. */
@@ -439,8 +442,9 @@ export interface TicketAccess {
 /** O que a conta tem para entrar num torneio com ingresso. */
 export function ticketAccess(db: DB, t: TicketTarget, userId: string): TicketAccess {
   const guest = isGuest(db, t.id, userId);
+  const pix = pixApproved(db, t.id, userId);
   const ticket = heldTicket(db, t, userId);
-  return { guest, ticket, has: guest || ticket !== null };
+  return { guest, pix, ticket, has: guest || pix || ticket !== null };
 }
 
 /**
@@ -449,7 +453,7 @@ export function ticketAccess(db: DB, t: TicketTarget, userId: string): TicketAcc
  */
 export function reseatAfterRevoke(db: DB, t: TicketTarget, userId: string): boolean {
   const access = ticketAccess(db, t, userId);
-  if (access.ticket && access.ticket.tournamentId === null && !access.guest) useTicket(db, access.ticket.id, t.id);
+  if (access.ticket && access.ticket.tournamentId === null && !access.guest && !access.pix) useTicket(db, access.ticket.id, t.id);
   return access.has;
 }
 

@@ -1288,6 +1288,9 @@ export function registerTournamentRoutes(
       /** Para quem gerencia: a loja e o produto do ingresso, como estão no formulário. */
       ticketStoreId: manage ? t.ticketStoreId : null,
       ticketProduct: manage ? ticketProductText(t) : null,
+      /** Para quem gerencia: a chave Pix que recebe e o valor (centavos) do ingresso por Pix, como estão no formulário. */
+      ticketPixKey: manage ? t.ticketPixKey : null,
+      ticketPixPrice: manage ? t.ticketPixPrice : null,
       canManage: manage,
       /** Quem pede é Judge deste torneio (ou organizador/admin): entra nas salas vendo as mãos, retoma partidas e dá warnings. */
       isJudge: judge,
@@ -3116,7 +3119,7 @@ export function registerTournamentRoutes(
     }
     const profile = ensurePlayer(db, accountOwnerKey(me.id));
     // A inscrição prende o ingresso a este torneio (o convidado da lista não gasta ingresso).
-    if (access?.ticket && !access.guest) useTicket(db, access.ticket.id, t.id);
+    if (access?.ticket && !access.guest && !access.pix) useTicket(db, access.ticket.id, t.id);
     if (late) {
       lateRegister(db, t, me.id, profile.name, deck.id ?? null, deck, nowIso());
       app.log.info(`torneio ${t.id}: inscrição atrasada de ${me.id} (derrota na rodada 1)`);

@@ -137,3 +137,47 @@ export async function crewLogo(file: File, maxBytes = 120 * 1024): Promise<strin
     URL.revokeObjectURL(url);
   }
 }
+
+/** Maior lado da foto do comprovante de um Pix, em pixels (o texto continua legível). */
+const RECEIPT_SIDE = 1800;
+
+/**
+ * Comprovante de pagamento como data URL: a foto (print do app do banco) vira JPEG reduzido, para caber em `maxBytes`
+ * (o limite do servidor é 3 MB); o PDF vai como está.
+ */
+export async function receiptFile(file: File, maxBytes = 1536 * 1024): Promise<string> {
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).replace(/^data:[^;,]*/, 'data:application/pdf'));
+      reader.onerror = () => reject(reader.error ?? new Error('arquivo ilegível'));
+      reader.readAsDataURL(file);
+    });
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const { naturalWidth: w, naturalHeight: h } = img;
+    if (!w || !h) throw new Error('imagem vazia');
+    const scale = Math.min(1, RECEIPT_SIDE / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    let quality = 0.88;
+    let data = canvas.toDataURL('image/jpeg', quality);
+    while ((data.length - data.indexOf(',') - 1) * 0.75 > maxBytes && quality > 0.5) {
+      quality -= 0.1;
+      data = canvas.toDataURL('image/jpeg', quality);
+    }
+    return data;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

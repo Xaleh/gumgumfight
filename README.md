@@ -1343,6 +1343,25 @@ achar o produto; se a loja não deixar, serve o número da variante). Detalhes q
   entrada, use outro produto para ela.
 - Cada organizador liga as próprias lojas (até 10); a de um não aparece para o outro.
 
+### Torneio com ingresso por Pix (o organizador confere o comprovante)
+
+Sem loja, o ingresso pode ser pago por **Pix**: em **Como o jogador consegue o ingresso**, escolha **Pix** (é a opção
+que já vem marcada) e informe a **sua chave Pix**, que recebe os pagamentos, e, se quiser, o **valor**. O site não
+movimenta dinheiro: o Pix vai direto para o organizador, que confere cada comprovante à mão.
+
+- **O jogador** vê a chave e o valor (a chave só aparece para quem está logado), faz o Pix e **anexa o comprovante**
+  (print ou PDF do app do banco; a foto é reduzida no navegador, o PDF vai como está, até 3 MB). Junto, informa a
+  **chave Pix dele**, onde recebe um prêmio se for premiado. Enquanto o organizador não confere, a página mostra
+  "esperando" e avisa sozinha quando ele decide. Recusado, aparece o motivo e o jogador manda outro comprovante.
+  Aprovado, a inscrição e o lobby abrem; a chave do prêmio pode ser trocada depois.
+- **O organizador** recebe um aviso no celular a cada comprovante e confere em **Organização → Ingressos**: o apelido,
+  a chave do jogador, **Ver comprovante** (a foto abre numa aba isolada; o PDF é baixado), **Aprovar** e **Recusar**
+  (com o motivo, que o jogador vê). Recusar um pagamento já aprovado antes do início derruba a inscrição feita com
+  ele; depois do início não dá (tire o jogador do torneio, se for o caso). Quando o torneio termina, aparece
+  **Premiação: chaves Pix por colocação**, a classificação final com a chave de cada jogador, para pagar os prêmios.
+- O comprovante e a chave do jogador só são vistos por ele e por quem gerencia o torneio. A lista de convidados vale
+  também aqui (cortesias), e quem já foi aprovado continua com acesso mesmo que o torneio deixe de ser por Pix.
+
 ## Bandos e liga por pontos
 
 O plano, as fases e as ideias para movimentar a comunidade estão em
