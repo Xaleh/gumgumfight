@@ -293,14 +293,15 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   07/12/2026 (rotina do meta, parte B): listas e perfis de Luffy OP18 (`op18-luffy`), Franky (`op18-franky`) e Ms.
   All Sunday (`op18-all-sunday`), com as listas médias do pacote do meta de 04/12/2026. Medição no auto-jogo (nível
   Time, 100 ms por decisão, 80 partidas por série, sementes a partir de 100, adversários sem perfil), com o perfil e
-  sem: Luffy OP18 contra o Law 13 a 67 e 13 a 67, contra o Xebec 7 a 73 e 16 a 64; Franky contra o Law 32 a 48 e
+  sem: Luffy OP18 contra o Law 13 a 67 e 13 a 67, contra o Xebec 7 a 73 e 16 a 64; Franky contra o Law 37 a 43 e
   30 a 50, contra o Xebec 12 a 68 e 17 a 63; Ms. All Sunday contra o Law 54 a 26 e 53 a 27, contra o Xebec 49 a 31
   e 41 a 39. Nenhum perfil perdeu por 10 partidas ou mais contra os dois adversários, e os três foram publicados. O
   do Luffy OP18 perdeu 9 partidas contra o Xebec (empate contra o Law), com o mulligan que troca menos (10 em 80,
-  contra 32 sem o perfil); o da Ms. All Sunday ganhou 8 contra o Xebec. As diferenças vão de 0 a 9 partidas, perto
-  do ruído de 80. No Franky, o bot troca a mão em 54 de 80 com o perfil (58 sem): a lista tem poucos Personagens
-  baratos, e o mulligan da revisão (trocar só a mão de Estágios) não cabe no critério do perfil. Falta medir a
-  concordância com as decisões dos torneios.
+  contra 32 sem o perfil); o da Ms. All Sunday ganhou 8 contra o Xebec e o do Franky, 7 contra o Law. As diferenças
+  vão de 0 a 9 partidas, perto do ruído de 80. No Franky, o mulligan da revisão (o Franky de 6 ou o Iceburg
+  seguram a mão; trocar a mão só de Estágios) virou `minCheap: 1`: com o critério padrão, o bot trocava 54 mãos em
+  80 (58 sem o perfil) e, na primeira versão do perfil, fez 32 a 48 contra o Law e 12 a 68 contra o Xebec; com
+  `minCheap: 1`, troca 22. Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
