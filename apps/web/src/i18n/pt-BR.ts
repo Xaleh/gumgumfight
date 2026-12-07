@@ -2444,6 +2444,8 @@ const ptBR = {
   'engine.howManyActiveDonToRest': '{source}: quantos DON!! ativos virar (de {n|# carta|# cartas})?',
   'engine.howManyDonToRestForPower': '{source}: quantos DON!! virar (+{power} de poder cada)?',
   'engine.howManyDonToSetActive': '{source}: quantos DON!! deixar ativos?',
+  'engine.howManyDonToAdd': '{source}: quantos DON!! ativos adicionar do deck de DON!!?',
+  'engine.howManyDonToAddRested': '{source}: quantos DON!! virados adicionar do deck de DON!!?',
   'engine.opponentMayAddDon': '{source}: adicionar {n|# DON!! ativo|# DON!! ativos} do seu deck de DON!!?',
   // ---- mão, deck e descarte ----
   'engine.drawUpToFirst': '{source}: comprar 1 carta? ({drawn} de até {max})',

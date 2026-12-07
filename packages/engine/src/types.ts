@@ -637,7 +637,7 @@ type EffectStepBody =
   | { do: 'giveRestedDon'; target: TargetRef; count: number; fromOpponent?: boolean; fromOwner?: boolean; anyState?: boolean }
   /** "Draw N cards"; com `upTo` ("draw up to N cards", 4-5-4), uma por vez, podendo parar antes de cada uma. */
   | { do: 'draw'; count: number; upTo?: true }
-  | { do: 'addDonFromDeck'; count: number; rested?: boolean; /** "Add up to N": o texto diz "até". */ upTo?: true }
+  | { do: 'addDonFromDeck'; count: number; rested?: boolean; /** "Add up to N": quem ativa escolhe quantos, de N a 0. */ upTo?: true }
   | { do: 'restOpponentDon'; count: number }
   | { do: 'returnToHand'; target: TargetRef }
   /** A batalha atual não permite [Blocker] (opcionalmente só de quem tem >= minPower). */

@@ -2441,6 +2441,8 @@ export default {
   'engine.howManyActiveDonToRest': '{source}: how many active DON!! to rest (out of {n|# card|# cards})?',
   'engine.howManyDonToRestForPower': '{source}: how many DON!! to rest (+{power} power each)?',
   'engine.howManyDonToSetActive': '{source}: how many DON!! to set as active?',
+  'engine.howManyDonToAdd': '{source}: how many active DON!! to add from your DON!! deck?',
+  'engine.howManyDonToAddRested': '{source}: how many rested DON!! to add from your DON!! deck?',
   'engine.opponentMayAddDon': '{source}: add {n|# active DON!!|# active DON!!} from your DON!! deck?',
   // ---- hand, deck and trash ----
   'engine.drawUpToFirst': '{source}: draw 1 card? ({drawn} of up to {max})',

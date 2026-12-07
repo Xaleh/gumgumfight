@@ -23,8 +23,16 @@ const tour = (over: Partial<PendingTour> = {}): PendingTour => ({
 });
 
 describe('inscrição pendente em torneio', () => {
-  beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()));
-  afterEach(() => vi.unstubAllGlobals());
+  // O relógio fica em NOW: `setPendingDeck` lê a pendência com a hora de verdade, e depois de 05/12/2026 (o início
+  // do torneio de teste) ela já teria vencido.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    vi.stubGlobal('localStorage', memoryStorage());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
   it('guarda o torneio e, depois, o deck montado para ele', () => {
     setPendingTour(tour());

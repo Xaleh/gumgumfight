@@ -100,7 +100,9 @@ describe('Trello: custo "devolver 1 ou mais DON!!" (Zoro OP09-076)', () => {
     // Há DON!! virados e ativos: o jogador escolhe quais devolver.
     expect(s.pending).toMatchObject({ kind: 'option', player: 0, don: ['rested', 'active'] });
     s = returnDonInOrder(s);
-    // Devolveu 3 ao deck de DON!! (5 + 3 = 8) e o efeito pôs 1 ativo de volta (7 no deck).
+    // Devolveu 3 ao deck de DON!! (5 + 3 = 8) e o efeito ("add up to 1": o jogador escolhe 1) pôs 1 ativo de volta (7 no deck).
+    expect(s.pending).toMatchObject({ kind: 'option', player: 0, promptKey: 'engine.howManyDonToAdd', options: ['1', '0'] });
+    s = applyAction(s, { type: 'option', player: 0, index: 0 });
     expect(s.pending).toBeNull();
     expect(s.players[0].donDeck).toBe(7);
     expect(s.players[0].donActive + s.players[0].donRested).toBe(3);

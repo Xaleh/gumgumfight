@@ -4,7 +4,7 @@ import { applyAction, createGame } from './engine';
 import type { Action, GameConfig, GameState } from './types';
 
 /** Versão atual dos replays (`ReplayFile.version`). */
-export const REPLAY_VERSION = 15;
+export const REPLAY_VERSION = 16;
 
 /**
  * Configuração para refazer um replay da versão `version`: até a versão 8, a preparação antiga
@@ -75,7 +75,9 @@ export function replayConfig<T extends GameConfig>(config: T, version: number | 
  * rumo). Até a versão 14, "give … up to N rested DON!! cards" a mais de uma carta ("your Leader and all of your
  * Characters", Mr.0 & Ms. All Sunday OP18-046; "up to 2 of your Characters … each") dava o máximo a cada carta, na
  * ordem do campo, sem perguntar; as perguntas novas ("dar o máximo a todas ou escolher?" e "quantos a esta carta?")
- * são respondidas com a primeira opção, que é isso. Uma jogada que o motor de hoje recusa encerra a conversão: dali em
+ * são respondidas com a primeira opção, que é isso. Até a versão 15, "add up to N DON!! cards from your DON!! deck"
+ * adicionava N sem perguntar (os Estágios de custo 5 do OP18, Kaido OP01-061, Brachio Bomber ST04-015); a pergunta
+ * "quantos?" é respondida com a quantidade máxima. Uma jogada que o motor de hoje recusa encerra a conversão: dali em
  * diante o roteiro fica como estava, e quem o refaz para nela (o replay abre até ali).
  */
 export function upgradeReplayActions(config: GameConfig, actions: Action[]): Action[] {
@@ -106,10 +108,10 @@ export function upgradeReplayActions(config: GameConfig, actions: Action[]): Act
     if (p.kind === 'selectTargets' && p.hidden && !p.options.length) {
       return next?.type === 'choose' && !next.uids.length && next.player === p.player ? null : { type: 'choose', player: p.player, uids: [] };
     }
-    // Versão 10: escolhas novas da auditoria das cartas (e a da versão 12, `setDonActive`).
+    // Versão 10: escolhas novas da auditoria das cartas (e as das versões 12, `setDonActive`, e 15, `addDonFromDeck`).
     const current = currentStep();
     if (p.kind === 'option' && !(next?.type === 'option' && next.player === p.player)) {
-      if (current && ['trashLife', 'opponentLifeToHand', 'addLifeFromDeck', 'giveRestedDon', 'lifeFace', 'setDonActive'].includes(current.do)) return { type: 'option', player: p.player, index: 0 };
+      if (current && ['trashLife', 'opponentLifeToHand', 'addLifeFromDeck', 'giveRestedDon', 'lifeFace', 'setDonActive', 'addDonFromDeck'].includes(current.do)) return { type: 'option', player: p.player, index: 0 };
       if (current?.do === 'restOwn') return { type: 'option', player: p.player, index: p.options.length - 1 };
       if (current?.do === 'restDonOrCharacter') {
         const card = p.options.findIndex((o) => !/DON!!|Nenhum/.test(o));

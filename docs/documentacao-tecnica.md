@@ -245,7 +245,7 @@ Tamanho do código (linhas, sem testes): motor ≈ 14.400, servidor ≈ 5.600, w
   Só o servidor a cria, pela rota do Judge; seção 12).
 - **Determinismo**: o RNG vive dentro do estado. `mulberry32` (32 bits) nas partidas locais; `sfc32` (128 bits,
   seed do `crypto`) nas online, porque 32 bits poderiam ser descobertos por força bruta a partir da mão inicial.
-- **Replays**: `REPLAY_VERSION = 11`; `upgradeReplayActions` insere respostas implícitas de versões antigas. Não há
+- **Replays**: `REPLAY_VERSION = 16`; `upgradeReplayActions` insere respostas implícitas de versões antigas. Não há
   "verificador" no motor: verificar um replay é refazer a partida com `createGame` + `applyAction`. `ReplayCursor`
   navega por um replay (avançar, voltar, pular para a ação N): guarda o estado a cada 20 ações e refaz a partir do
   mais próximo; uma ação que o motor recusa encurta o replay (`failed`).

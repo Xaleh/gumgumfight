@@ -269,6 +269,8 @@ function sanitizeFrame(state: GameState, f: Frame, viewer: PlayerId | null, ref:
           last: refs(f.last),
           revealed: refs(f.revealed),
           trashed: refs(f.trashed),
+          koTargets: refs(f.koTargets),
+          ...(f.lastOf ? { lastOf: { cards: Object.fromEntries(Object.entries(f.lastOf.cards).map(([k, v]) => [k, v.map(ref)])), tail: f.lastOf.tail.map(ref) } } : {}),
         };
       }
       return { kind: 'effect', source: ref(f.source), controller: f.controller, steps: [], i: 0, ...(f.trigger ? { trigger: true as const } : {}) };

@@ -11,7 +11,7 @@ import { fixCard } from '../src/errata';
 import { translateCardPt } from '../src/i18n/render';
 import { upgradeReplayActions } from '../src/replay';
 import type { Action, CardData, DeckList, GameState, PlayerId } from '../src/types';
-import { cards as baseCards, toTurn } from './helpers';
+import { cards as baseCards, returnDonInOrder, toTurn } from './helpers';
 
 const fixture = JSON.parse(readFileSync(join(__dirname, 'fixtures/op18-oficial.json'), 'utf8')) as {
   cards: CardData[];
@@ -37,6 +37,13 @@ const extra: CardData[] = [
   { id: 'SPO-L01', name: 'Sugar', category: 'leader', colors: ['purple'], life: 5, power: 5000, types: ['Donquixote Pirates'], text: '' },
   char('SPO-201', 'Buffalo', { cost: 2, power: 3000, types: ['Donquixote Pirates'] }),
   { id: 'SPO-E01', name: 'Remoção', category: 'event', colors: ['red'], cost: 0, types: [], text: "[Main] Return up to 1 of your opponent's Characters to the owner's hand." },
+  // Sanji & Pudding (EB02-035, texto da optcgapi): o deck do Franky quer ficar com DON!! igual ou abaixo do oponente.
+  char('EB02-035', 'Sanji & Pudding', {
+    colors: ['purple'],
+    power: 7000,
+    types: ['Straw Hat Crew', 'Big Mom Pirates'],
+    text: "[Your Turn] [Once Per Turn] When 2 or more DON!! cards on your field are returned to your DON!! deck, add up to 1 DON!! card from your DON!! deck and set it as active.\n[On Play] If the number of DON!! cards on your field is equal to or less than the number on your opponent's field, draw 1 card.",
+  }),
   char('SPO-301', 'Alabasta 1', { colors: ['red'], types: ['Alabasta'] }),
   char('SPO-302', 'Fora de Alabasta', { colors: ['red'], types: ['Navy'] }),
 ];
@@ -521,5 +528,141 @@ describe('Líderes dos starters ST37 e ST38 (spoilers)', () => {
     expect(s.pending).toBeNull();
     expect(s.players[0].hand).toHaveLength(4);
     expect(s.activePlayer).toBe(1);
+  });
+});
+
+describe('"add up to 1 DON!! card": o jogador escolhe 1 ou 0 (Estágios de custo 5 com Sanji & Pudding EB02-035)', () => {
+  /** Índice da habilidade [Activate: Main] da carta. */
+  const activateMain = (s: GameState, uid: string) => s.defs[s.cards[uid].cardId].abilities.findIndex((a) => a.timing === 'activateMain');
+  /** Líder Franky com `mine` DON!! ativos, o oponente com `theirs`; o Líder paga DON!! −1 e joga o Estágio da mão. */
+  const frankyPlays = (stageId: string, mine: number, theirs: number) => {
+    let s = toTurn(game(['OP18-021', 'ST02-001']), 3);
+    for (const [p, n] of [[0, mine], [1, theirs]] as const) {
+      const ps = s.players[p];
+      ps.donDeck += ps.donActive + ps.donRested - n;
+      ps.donActive = n;
+      ps.donRested = 0;
+    }
+    const stage = hand(s, 0, stageId);
+    const pudding = hand(s, 0, 'EB02-035');
+    s = applyAction(s, { type: 'activate', player: 0, uid: s.players[0].leader.uid, ability: activateMain(s, s.players[0].leader.uid) });
+    if (s.pending?.kind === 'confirm') s = applyAction(s, { type: 'answer', player: 0, yes: true });
+    s = returnDonInOrder(s);
+    expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0 });
+    s = applyAction(s, { type: 'choose', player: 0, uids: [stage] });
+    return { s, stage, pudding };
+  };
+  const donOnField = (s: GameState, p: PlayerId) => {
+    const ps = s.players[p];
+    return ps.donActive + ps.donRested + ps.leader.don + ps.characters.reduce((n, c) => n + c.don, 0);
+  };
+
+  it.each(['OP18-075', 'OP18-076', 'OP18-077', 'OP18-078'])('%s: o [On Play] compra 1 e pergunta quantos DON!! virados adicionar', (stageId) => {
+    const { s, stage } = frankyPlays(stageId, 6, 5);
+    expect(s.players[0].stage?.uid).toBe(stage);
+    expect(s.pending).toMatchObject({ kind: 'option', player: 0, promptKey: 'engine.howManyDonToAddRested', options: ['1', '0'] });
+    // A compra vem antes da pergunta ("Draw 1 card, then add up to 1 DON!! card…").
+    expect(s.log.some((l) => l.key === 'engine.draws' || /compra 1/.test(l.text))).toBe(true);
+  });
+
+  it('escolhendo 0, o DON!! fica igual ao do oponente e a Sanji & Pudding compra 1 ao entrar', () => {
+    let { s, pudding } = frankyPlays('OP18-075', 6, 5);
+    const deckBefore = s.players[0].donDeck;
+    s = applyAction(s, { type: 'option', player: 0, index: 1 });
+    expect(s.pending).toBeNull();
+    expect(s.players[0].donDeck).toBe(deckBefore);
+    expect(donOnField(s, 0)).toBe(5);
+    expect(donOnField(s, 1)).toBe(5);
+    const cardsBefore = s.players[0].hand.length;
+    s = applyAction(s, { type: 'playCard', player: 0, uid: pudding });
+    expect(s.pending).toBeNull();
+    // Saiu a Sanji & Pudding da mão e entrou a carta comprada.
+    expect(s.players[0].hand).toHaveLength(cardsBefore);
+  });
+
+  it('escolhendo 1, fica com mais DON!! que o oponente e a Sanji & Pudding não compra', () => {
+    let { s, pudding } = frankyPlays('OP18-075', 6, 5);
+    const deckBefore = s.players[0].donDeck;
+    s = applyAction(s, { type: 'option', player: 0, index: 0 });
+    expect(s.pending).toBeNull();
+    expect(s.players[0].donDeck).toBe(deckBefore - 1);
+    expect(s.players[0].donRested).toBe(1);
+    expect(donOnField(s, 0)).toBe(6);
+    const cardsBefore = s.players[0].hand.length;
+    s = applyAction(s, { type: 'playCard', player: 0, uid: pudding });
+    expect(s.pending).toBeNull();
+    expect(s.players[0].hand).toHaveLength(cardsBefore - 1);
+  });
+
+  it('sem DON!! no deck de DON!! não há o que perguntar', () => {
+    let s = toTurn(game(['OP18-021', 'ST02-001']), 3);
+    const ps = s.players[0];
+    ps.donActive += ps.donDeck;
+    ps.donDeck = 0;
+    const stage = hand(s, 0, 'OP18-078');
+    // Jogado da mão pelo custo: o deck de DON!! segue vazio quando o [On Play] resolve.
+    s = applyAction(s, { type: 'playCard', player: 0, uid: stage });
+    expect(s.pending).toBeNull();
+    expect(s.players[0].stage?.uid).toBe(stage);
+    expect(s.players[0].donDeck).toBe(0);
+  });
+
+  it('Sanji & Pudding em campo: devolvidos 2 DON!! (Thousand Sunny), o "add up to 1 DON!!" dela também pergunta', () => {
+    let s = toTurn(game(['OP18-021', 'ST02-001']), 3);
+    const ps = s.players[0];
+    ps.donActive += 3;
+    ps.donDeck -= 3;
+    const sunny = take(s, 0, 'OP18-075');
+    ps.stage = { uid: sunny, rested: false, don: 0, playedOnTurn: 0 };
+    field(s, 0, 'EB02-035', true);
+    const deckBefore = ps.donDeck;
+    s = applyAction(s, { type: 'activate', player: 0, uid: sunny, ability: activateMain(s, sunny) });
+    for (let i = 0; i < 6 && s.pending && !(s.pending.kind === 'option' && s.pending.promptKey === 'engine.howManyDonToAdd'); i++) {
+      if (s.pending.kind === 'confirm') s = applyAction(s, { type: 'answer', player: 0, yes: true });
+      else if (s.pending.kind === 'option') s = returnDonInOrder(s);
+      else if (s.pending.kind === 'selectTargets') s = applyAction(s, { type: 'choose', player: 0, uids: s.pending.options.slice(0, s.pending.max) });
+    }
+    expect(s.pending).toMatchObject({ kind: 'option', player: 0, promptKey: 'engine.howManyDonToAdd', promptParams: { source: 'Sanji & Pudding' }, options: ['1', '0'] });
+    expect(s.players[0].donDeck).toBe(deckBefore + 2);
+    s = applyAction(s, { type: 'option', player: 0, index: 1 });
+    expect(s.players[0].donDeck).toBe(deckBefore + 2);
+  });
+
+  it('replay gravado antes da pergunta (até a versão 15): a resposta implícita é o máximo, como o motor fazia', () => {
+    const stages: DeckList = { id: 'f', name: 'f', leader: 'OP18-021', cards: [{ id: 'OP18-077', count: 50 }] };
+    const config = {
+      seed: 5,
+      firstPlayer: 0 as PlayerId,
+      cards,
+      players: [
+        { name: 'A', deck: stages },
+        { name: 'B', deck: deck('ST02-001') },
+      ] as [{ name: string; deck: DeckList }, { name: string; deck: DeckList }],
+    };
+    const opening: Action[] = [
+      { type: 'mulligan', player: 0, redraw: false },
+      { type: 'mulligan', player: 1, redraw: false },
+      { type: 'endTurn', player: 0 },
+      { type: 'endTurn', player: 1 },
+    ];
+    let s = createGame(config);
+    for (const a of opening) s = applyAction(s, a);
+    // Turno 3, com 3 DON!!: o Líder paga DON!! −1 e joga um Estágio da mão.
+    const leader = s.players[0].leader.uid;
+    const stage = s.players[0].hand[0];
+    const activate: Action = { type: 'activate', player: 0, uid: leader, ability: activateMain(s, leader) };
+    const pick: Action = { type: 'choose', player: 0, uids: [stage] };
+    // Roteiro gravado até a versão 15: depois do Estágio escolhido, o DON!! entrava sem pergunta.
+    const old: Action[] = [...opening, activate, pick, { type: 'endTurn', player: 0 }];
+    const upgraded = upgradeReplayActions(config, old);
+    expect(upgraded).toEqual([...opening, activate, pick, { type: 'option', player: 0, index: 0 }, { type: 'endTurn', player: 0 }]);
+    let r = createGame(config);
+    for (const a of upgraded) r = applyAction(r, a);
+    expect(r.activePlayer).toBe(1);
+    expect(r.players[0].stage?.uid).toBe(stage);
+    // 3 − 1 (custo do Líder) + 1 (o Estágio, no máximo).
+    expect(r.players[0].donDeck).toBe(10 - 3);
+    // Um roteiro de hoje (com a resposta gravada) passa igual pela conversão.
+    expect(upgradeReplayActions(config, upgraded)).toEqual(upgraded);
   });
 });

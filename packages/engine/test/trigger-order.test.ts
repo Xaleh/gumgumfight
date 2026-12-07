@@ -83,6 +83,9 @@ describe('efeito disparado espera o efeito que o disparou (8-6-3)', () => {
     let s = play(s0, 0, brachio);
     expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0 });
     s = choose(s, 0, [caribou]);
+    // O Brachio ainda pergunta quantos DON!! adicionar ("up to 1"): o [On K.O.] de Caribou espera.
+    expect(s.pending).toMatchObject({ kind: 'option', player: 0, promptKey: 'engine.howManyDonToAdd' });
+    s = applyAction(s, { type: 'option', player: 0, index: 0 });
     // Caribou (P1) pede o alvo do [On K.O.] só depois de o Brachio adicionar o DON!!.
     expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 1, options: [mine] });
     expect(s.players[0].donDeck).toBe(deckBefore - 1);
@@ -104,6 +107,11 @@ describe('jogador do turno resolve os seus efeitos primeiro (8-6-1)', () => {
       const deckBefore = s0.players[turnPlayer].donDeck;
       let s = play(s0, turnPlayer, brachio);
       s = choose(s, turnPlayer, [caribou]);
+      // Brachio e Kaido: cada "add up to 1 DON!!" pergunta quantos (o máximo é a primeira opção).
+      for (const source of ['Brachio Bomber', 'Kaido']) {
+        expect(s.pending).toMatchObject({ kind: 'option', player: turnPlayer, promptKey: 'engine.howManyDonToAdd', promptParams: { source } });
+        s = applyAction(s, { type: 'option', player: turnPlayer, index: 0 });
+      }
       // Na vez do Caribou, o Brachio (+1) e o Kaido (+1) já resolveram.
       expect(s.pending).toMatchObject({ kind: 'selectTargets', player: other });
       expect(s.players[turnPlayer].donDeck).toBe(deckBefore - 2);

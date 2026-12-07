@@ -81,8 +81,10 @@ export interface ReplayFile {
    *    ordem; nos antigos, a escolha de "quais vão para o fundo" vira "fundo" (todas) ou "topo" (as demais).
    * 15: "give … up to N rested DON!! cards" a mais de uma carta (Mr.0 & Ms. All Sunday OP18-046) pergunta quanto
    *    cada carta recebe (`option`); nos antigos, o máximo a cada uma, na ordem do campo.
+   * 16: "add up to N DON!! cards from your DON!! deck" (os Estágios de custo 5 do OP18) pergunta quantos
+   *    (`option`); nos antigos, o máximo.
    */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
   seed: number;
   /** Partidas online: seed de 128 bits. */
   seed128?: number[];
