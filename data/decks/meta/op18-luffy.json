@@ -1,0 +1,22 @@
+{
+  "id": "op18-luffy",
+  "name": "Monkey.D.Luffy Verde (OP18)",
+  "leader": "OP18-022",
+  "cards": [
+    { "id": "EB02-017", "count": 4 },
+    { "id": "OP18-025", "count": 4 },
+    { "id": "OP18-026", "count": 4 },
+    { "id": "OP18-028", "count": 4 },
+    { "id": "OP18-036", "count": 4 },
+    { "id": "OP13-037", "count": 2 },
+    { "id": "OP18-031", "count": 4 },
+    { "id": "OP18-027", "count": 4 },
+    { "id": "OP12-030", "count": 2 },
+    { "id": "OP18-118", "count": 4 },
+    { "id": "OP05-037", "count": 2 },
+    { "id": "OP12-037", "count": 3 },
+    { "id": "OP16-039", "count": 2 },
+    { "id": "OP18-038", "count": 4 },
+    { "id": "OP18-039", "count": 3 }
+  ]
+}

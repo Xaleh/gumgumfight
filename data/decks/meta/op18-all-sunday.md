@@ -1,15 +1,16 @@
 # Ms. All Sunday Azul (OP18): guia do deck
 
-> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA
 > (#6). Amostra: 9 jogos (3 vitórias) de 3 jogadores, em 9 partidas gravadas nos torneios do pacote, com 787
 > decisões; 1 replay do pacote não pôde ser refeito. Torneios do pacote: Semanal NovaEraTCG #01 (30/11/2026,
 > 73 jogadores), Torneiozinho de teste (30/11/2026, 11 jogadores), TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA
 > (29/11/2026, 12 jogadores), Semanal Stop 27/11/2026 (27/11/2026, 9 jogadores). Os matchups vêm do TCG
 > Matchmaking, fila `LWS1BillionBounty`. **A amostra é muito pequena** (9 jogos de 3 jogadores): quase tudo
-> aqui é "o que estes jogadores fizeram", não um padrão do deck. Onde está marcado **(leitura)** é
-> interpretação da rotina, não dado. Ainda não existe deck do meta deste Líder: a lista e o perfil do bot só
-> são escritos depois da revisão.
+> aqui é "o que estes jogadores fizeram", não um padrão do deck. Os seis pontos do rascunho (a lista, o Líder,
+> atacar Personagem, o mulligan, quem começa e os confrontos) foram conferidos na revisão (seção "Revisão", no
+> fim). Onde ainda está marcado **(leitura)**, é interpretação do rascunho que a revisão não comentou. A lista
+> (`op18-all-sunday.json`) e o perfil do bot (`op18-all-sunday.profile.json`) saíram deste guia.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -40,7 +41,8 @@ melhor colocação (Semanal NovaEraTCG #01 · #47 2-4).
   (4), Mr.1 OP16-054 (3,6).
 - **Ficaram de fora** (média pesada de cópias): Mr.7 & Miss.Father'sDay OP18-053 (0,8).
 - **São só 3 listas, com peso total 5** (a de melhor colocação, segundo o pacote, fez 2-4): é a lista menos
-  confiável desta rodada.
+  confiável desta rodada. **A revisão confirmou a média como lista de referência** ("vamos com essa"): é a do
+  deck do meta.
 - **Duas construções na amostra**: duas listas são de Baroque Works (as cartas OP18 da tabela); a terceira é de
   Impel Down (8 Prisoner of Impel Down, Buggy OP16-048, Boa Hancock OP16-032, Emporio.Ivankov), e das cartas que só
   ela usa nenhuma entrou na média. Mr.1 OP16-054, Mr.2 OP16-055 e Crocodile aparecem nas duas construções.
@@ -62,11 +64,16 @@ de Baroque Works com 3000 de base ou mais sofre K.O., você compra 1 e o oponent
 - **O topo é Mr.0 & Ms. All Sunday** (9, 10000; compra 2 e entrega até 2 DON!! virados ao Líder e a cada
   Personagem): 7 vezes nos 20 turnos de 10 DON!!.
 - **É o deck desta rodada que mais bate em Personagem**: 34% dos ataques (seção de ataque).
+- **A postura muda com a partida** (revisão): buscadores e Personagens de custo baixo com DON!! pressionam cedo;
+  do meio para o fim, o **Mr.4 & Miss.MerryChristmas** limpa as ameaças e o **Mr.0 & Ms. All Sunday** fecha ou
+  estabiliza a mesa. O deck alterna entre agressão, controle de mão e mesa, e defesa, conforme o andamento.
 
 ## Quem começa
 
-**A amostra não decide.** Começando, 0-1; em segundo, 3-5. Quem ganhou a escolha começou 1 de 3 vezes. São 9
-jogos, e o pacote não traz o global separado por quem começa: ponto a conferir.
+**Ir em segundo** (revisão), por enquanto: a ideia é ir juntando mais dados sobre o deck.
+
+Na amostra, começando, 0-1; em segundo, 3-5. Quem ganhou a escolha começou 1 de 3 vezes. São 9 jogos, e o pacote
+não traz o global separado por quem começa.
 
 ## Mulligan
 
@@ -74,7 +81,13 @@ Trocaram a mão em 5 dos 9 jogos. Quem trocou venceu 3 de 5; quem manteve perdeu
 
 - As mãos mantidas eram leves (2,8 cartas de custo 2 ou menos, 0,8 de custo 5 ou mais); as trocadas eram pesadas
   (1,0 e 2,6).
-- Com 9 jogos, e 5 deles contra Xebec e Law (0-5), isso não vira critério: ponto a conferir.
+- Com 9 jogos, e 5 deles contra Xebec e Law (0-5), isso não vira critério.
+- **A mão busca as cartas-chave** (revisão): **Mr.0 & Ms. All Sunday** (9; compra 2, entrega DON!! virado ao
+  Líder e aos Personagens e, no turno do oponente, descartando 1, deixa o Líder com 7000), **Mr.1 & Miss
+  Doublefinger** ([Rush] e mais um Baroque Works em campo), **Mr.2 de 5** (busca no topo e entrega DON!!) e **Mr.4 &
+  Miss.MerryChristmas** (limpa Personagens de custo baixo e médio do oponente, bom contra quem evita ou pune o K.O.).
+  A resposta não diz quais mãos se trocam: o deck do meta segura a mão com uma dessas cartas e, sem nenhuma, usa o
+  critério padrão dos Personagens baratos.
 
 ## Curva (por DON!! do turno)
 
@@ -105,7 +118,9 @@ descarta 1 carta da mão."
   Hancock, que não é Baroque Works. O Mr.1 OP16-054 (2000), o Mr.2 de 2 (1000) e o Mr.3 de 1 (2000) não disparam.
 - **Quem os jogadores deixaram morrer**: de 42 ataques a Personagens, só 9 levaram Counter. Crocodile (0 de 7)
   e Mr.8 & Ms. Monday (0 de 4) nunca foram protegidos; protegeram Mr.1 & Miss Doublefinger (4 de 6) e Mr.0 & Ms.
-  All Sunday (2 de 5). **(leitura)** Deixar o corpo pequeno morrer rende a compra e o descarte do Líder.
+  All Sunday (2 de 5).
+- **Deixar os corpos de custo 2 morrerem sem Counter e oferecê-los ao ataque** (revisão: "sim"): o K.O. deles
+  rende a compra e o descarte do Líder.
 
 ## Ataque: Vida ou Personagens
 
@@ -123,6 +138,9 @@ descarta 1 carta da mão."
 - **Alvos**: Captain John (13), Kyo (6), Bonney de 5 (5), Stussy de 3 (4). O Captain John virado obriga o
   oponente a atacá-lo, e 3 dos 9 jogos foram contra o Xebec: **parte desses 34% é do confronto, não do deck
   (leitura)**.
+- **Fora do Xebec** (revisão): pressionar cedo com buscadores e corpos baratos com DON!!; do meio para o fim,
+  limpar as ameaças com o Mr.4 & Miss.MerryChristmas e fechar ou estabilizar com o Mr.0 & Ms. All Sunday. A
+  resposta não diz em números quando bater em Personagem ou na Vida.
 - Atacantes: Líder 44, Mr.1 & Miss Doublefinger 16, Mr.8 & Ms. Monday 14, Mr.1 OP16-054 10.
 - **Mr.4 & Miss.MerryChristmas** (virando 5 DON!!: manda para o fundo do deck um Personagem de custo 6 ou menos
   e outro de 5 ou menos): alvos Charlotte Linlin de 5 (4), Newgate de 6, Don Marlon.
@@ -159,8 +177,7 @@ resposta foi "sim" em 0. O arquivo não registra qual carta saiu da Vida.
 
 **I Pray For Your Success** (como [Main]: vira 1 DON!! e descarta 1 Baroque Works para comprar 2; como
 [Counter]: descarta 1 para +3000), **Mr.0 & Ms. All Sunday** (descarta 1 na defesa) e **Mr.8 & Ms. Monday**
-(descarta 1 para um Baroque Works não sair do campo por efeito). O arquivo não registra o que foi descartado:
-ponto a conferir.
+(descarta 1 para um Baroque Works não sair do campo por efeito). O arquivo não registra o que foi descartado.
 
 ## Matchups
 
@@ -186,22 +203,32 @@ Global, fila `LWS1BillionBounty` (vitórias deste Líder; entre parênteses, os 
 Nos torneios do pacote (vitórias-derrotas): 0-3 contra Rocks.D.Xebec, 0-2 contra Law, 1-1 contra Spandam,
 1-0 contra Marshall.D.Teach, 1-0 contra Jewelry Bonney.
 
-Como jogar **(leitura, sem conferência)**:
+Como jogar:
 
-- **Buggy (23%, 109 jogos) e Spandam (34%, 58 jogos)**: os dois piores confrontos. Na amostra, 1-1 contra o Spandam.
-- **Xebec (40%, 223 jogos)**: o confronto mais jogado e desfavorável; 0-3 na amostra. O Captain John virado
-  absorve os ataques (13 ataques nele).
-- **Law (41%)**: desfavorável; 0-2 na amostra.
+- **Buggy (23%, 109 jogos), Spandam (34%, 58 jogos), Xebec (40%, 223 jogos) e Law (41%, 56 jogos)**: controle de
+  mesa, deixando o campo do oponente o menor possível (revisão). Na amostra, 1-1 contra o Spandam, 0-3 contra o
+  Xebec e 0-2 contra o Law. Contra o Xebec, o Captain John virado absorve os ataques (13 ataques nele).
+
+As notas abaixo são **(leitura)**: a revisão não as comentou.
+
 - **Franky (78%, 64 jogos) e Nico Robin (78%, 51 jogos)**: os dois confrontos favoráveis.
 - **Gunko, Luffy ST10-002, Sabo, Luffy & Ace, Luffy OP18-022**: perto de 50%.
 
-## Pontos a conferir
+## Revisão
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+Respostas do dono do projeto em 04/12/2026 aos pontos deixados em aberto no rascunho:
 
-- **lista**: A média saiu de 3 listas com peso 5 e tem 3 Mr.2 OP16-055 e 4 Crocodile, que a melhor lista usa com 0 e 2 cópias. A lista de referência é essa, ou você tem uma lista melhor?
-- **lider**: O Líder compra 1 e faz o oponente descartar quando um Baroque Works de 3000 ou mais sofre K.O. O bot deve deixar os corpos de custo 2 morrerem sem Counter (como na amostra) e oferecê-los ao ataque?
-- **ataque-personagem**: 34% dos ataques foram em Personagem, mas 13 deles no Captain John do Xebec, que obriga o ataque. Fora desse confronto, este deck bate em Personagem ou corre na Vida?
-- **mulligan**: Quem manteve mão leve perdeu os 4 jogos; quem trocou venceu 3 de 5. Quais cartas seguram a mão?
-- **quem-comeca**: Só 9 jogos: 0-1 começando, 3-5 em segundo. O guia recomenda começar ou ir em segundo?
-- **matchups**: Buggy (23%), Spandam (34%), Xebec (40%) e Law (41%) são os confrontos ruins. Como se joga contra eles? E as outras notas estão certas?
+1. **Lista**: a média é a lista de referência.
+2. **Líder**: sim: deixar os corpos de custo 2 morrerem sem Counter e oferecê-los ao ataque.
+3. **Atacar Personagem**: buscadores e Personagens de custo baixo com DON!! pressionam cedo; do meio para o fim,
+   o Mr.4 & Miss.MerryChristmas limpa as ameaças e o Mr.0 & Ms. All Sunday fecha ou estabiliza a mesa; o deck
+   alterna entre agressão, controle de mão e mesa, e defesa. A resposta não separa o que muda fora do confronto
+   com o Xebec.
+4. **Mulligan**: trazer as cartas-chave (Mr.0 & Ms. All Sunday, Mr.1 & Miss Doublefinger, Mr.2 de 5, Mr.4 &
+   Miss.MerryChristmas). A resposta não diz quais mãos se trocam.
+5. **Quem começa**: em segundo, e juntar mais dados com o tempo.
+6. **Matchups**: contra os confrontos ruins, controle de mesa (o campo do oponente o menor possível). As outras
+   notas não foram comentadas e seguem como leitura do rascunho.
+
+O que os dados ainda não medem: quais cartas estavam na mão no mulligan, quantas vezes a habilidade do Líder
+disparou, o que foi descartado, e quantas vezes o Mr.0 & Ms. All Sunday defendeu o Líder.

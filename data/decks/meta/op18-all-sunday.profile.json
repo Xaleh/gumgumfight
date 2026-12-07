@@ -1,0 +1,42 @@
+{
+  "id": "op18-all-sunday",
+  "leader": "OP18-041",
+  "archetype": "midrange",
+  "summary": "Troca de Personagens Baroque Works: buscadores e corpos baratos com DON!! pressionam cedo, o Mr.4 & Miss.MerryChristmas manda as ameaças para o fundo do deck, e o Mr.0 & Ms. All Sunday fecha ou estabiliza; cada Baroque Works de 3000 ou mais que sofre K.O. compra 1 e faz o oponente descartar 1.",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["OP18-054", "OP16-054", "OP09-056"], "note": "Mr.8 & Ms. Monday, Mr.1 de 2 (OP16-054) ou Mr.3 de 1; o DON!! vai nos corpos baratos" },
+    { "don": 4, "play": ["OP16-045", "OP18-054", "OP16-055"], "note": "Crocodile (devolve o Mr.1 OP16-054 para jogar de novo), Mr.8 & Ms. Monday ou Mr.2 de 2" },
+    { "don": 5, "play": ["OP18-049", "OP18-052"], "note": "Mr.2 de 5 (busca um Baroque Works e dá 1 DON!!) ou Mr.5 & Miss.Valentine" },
+    { "don": 6, "play": ["OP18-048"], "note": "Mr.1 & Miss Doublefinger ([Rush]; joga um Baroque Works de custo 5 ou menos)" },
+    { "don": 8, "play": ["OP18-050", "OP18-051", "OP16-045"], "note": "Mr.3 & Miss.Goldenweek, Mr.4 & Miss.MerryChristmas (vira 5 DON!! para limpar ameaças) ou Crocodile" },
+    { "don": 10, "play": ["OP18-046", "OP18-051"], "note": "Mr.0 & Ms. All Sunday (compra 2 e dá DON!! a todos) ou o Mr.4 com 5 DON!!" }
+  ],
+  "mulligan": { "keep": ["OP18-046", "OP18-048", "OP18-049", "OP18-051"] },
+  "roles": {
+    "OP18-049": "engine",
+    "OP18-048": "engine",
+    "OP18-052": "engine",
+    "OP18-046": "finisher",
+    "OP18-051": "removal",
+    "OP18-050": "blocker",
+    "OP16-045": "blocker"
+  },
+  "matchups": {
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy, desfavorável (23%): controle de mesa: deixar o campo dele o menor possível" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, desfavorável (34%): controle de mesa: deixar o campo dele o menor possível" },
+    "OP13-001": { "note": "Luffy OP13, desfavorável (40%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, desfavorável (40%): controle de mesa: deixar o campo dele o menor possível" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, desfavorável (41%): controle de mesa: deixar o campo dele o menor possível" },
+    "OP15-058": { "note": "Enel, levemente desfavorável (44%)" },
+    "ST30-001": { "note": "Luffy & Ace, equilibrado (49%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, equilibrado (49%)" },
+    "OP13-004": { "note": "Sabo, equilibrado (50%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "espelho (50%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, equilibrado (50%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, equilibrado (52%)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, favorável (78%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, favorável (78%)" }
+  },
+  "notes": "Escrito a partir do guia op18-all-sunday.md, revisado pelo dono do projeto em 04/12/2026. goFirst: em segundo (revisão: tentar e juntar mais dados). Mulligan: a revisão diz trazer as cartas-chave (Mr.0 & Ms. All Sunday, Mr.1 & Miss Doublefinger, Mr.2 de 5, Mr.4 & Miss.MerryChristmas): elas seguram a mão; sem elas, o critério padrão dos Personagens baratos. Papéis: Mr.2 de 5, Mr.1 & Miss Doublefinger e Mr.5 & Miss.Valentine engine (trazem outros corpos), Mr.0 & Ms. All Sunday finisher, Mr.4 & Miss.MerryChristmas removal. matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026; só Líderes com 3 listas ou mais. O perfil não diz: deixar os Baroque Works de custo 2 com 3000 (Mr.1 OP18-047, Mr.4 & Miss.MerryChristmas, Mr.8 & Ms. Monday) sofrer K.O. sem Counter e oferecê-los ao ataque (o Líder compra 1 e o oponente descarta 1); a postura que muda com a partida (pressão cedo, controle de mão e mesa, defesa); contra Buggy, Spandam, Xebec e Law, controle de mesa (o campo do oponente o menor possível)."
+}

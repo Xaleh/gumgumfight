@@ -248,6 +248,13 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   como leitura do rascunho as notas de confronto que a revisão não comentou; na Lim, a resposta sobre a lista não
   pediu troca (a Nico Robin OP18-031 fica para a próxima revisão). Os outros três revisados (Luffy OP18, Franky e Ms.
   All Sunday) ficam para a noite seguinte (no máximo 4 por noite).
+  07/12/2026 (rotina do meta, parte B): publicados os outros três guias do pacote de 04/12/2026, revisados pelo dono
+  do projeto em 04/12/2026: Luffy OP18 (`op18-luffy`), Franky (`op18-franky`) e Ms. All Sunday (`op18-all-sunday`).
+  As três listas de referência ficaram como a média do pacote (a revisão confirmou as três). Ficaram como leitura do
+  rascunho as notas de confronto que a revisão não comentou; no Franky, a resposta sobre os confrontos diz "robin"
+  sem dizer qual (o guia lê como a Ms. All Sunday, pelo custo 9 do Mr.0 & Ms. All Sunday); na Ms. All Sunday, a
+  resposta do mulligan diz quais cartas trazer, mas não quais mãos trocar. Na fila só resta o rascunho do Buggy,
+  que espera a revisão.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -283,6 +290,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   perdeu nos dois (8 e 10 partidas), com o mulligan que só fica com Yamato ou Mr.2.Bon.Kurei (32 trocas em 80,
   contra 22 sem o perfil): é o primeiro a rever. As outras diferenças vão de 0 a 11 partidas, perto do ruído de 80.
   Falta medir a concordância com as decisões dos torneios.
+  07/12/2026 (rotina do meta, parte B): listas e perfis de Luffy OP18 (`op18-luffy`), Franky (`op18-franky`) e Ms.
+  All Sunday (`op18-all-sunday`), com as listas médias do pacote do meta de 04/12/2026. Medição no auto-jogo (nível
+  Time, 100 ms por decisão, 80 partidas por série, sementes a partir de 100, adversários sem perfil), com o perfil e
+  sem: Luffy OP18 contra o Law 13 a 67 e 13 a 67, contra o Xebec 7 a 73 e 16 a 64; Franky contra o Law 37 a 43 e
+  30 a 50, contra o Xebec 12 a 68 e 17 a 63; Ms. All Sunday contra o Law 54 a 26 e 53 a 27, contra o Xebec 49 a 31
+  e 41 a 39. Nenhum perfil perdeu por 10 partidas ou mais contra os dois adversários, e os três foram publicados. O
+  do Luffy OP18 perdeu 9 partidas contra o Xebec (empate contra o Law), com o mulligan que troca menos (10 em 80,
+  contra 32 sem o perfil); o da Ms. All Sunday ganhou 8 contra o Xebec e o do Franky, 7 contra o Law. As diferenças
+  vão de 0 a 9 partidas, perto do ruído de 80. No Franky, o mulligan da revisão (o Franky de 6 ou o Iceburg
+  seguram a mão; trocar a mão só de Estágios) virou `minCheap: 1`: com o critério padrão, o bot trocava 54 mãos em
+  80 (58 sem o perfil) e, na primeira versão do perfil, fez 32 a 48 contra o Law e 12 a 68 contra o Xebec; com
+  `minCheap: 1`, troca 22. Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
@@ -306,6 +325,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   jogar com 10 DON!!); a carta de "última saída" (Buster Call, só sem volta contra o campo do oponente); a ordem do
   que o Líder baixa a cada turno (Lim: Sabo ou Doflamingo com 4 DON!!, Mihawk cedo); a carta que só se joga no
   turno 1 (Nola); e a proteção contra remoção por cor do oponente (Lim contra amarelo e azul).
+  Dos guias publicados em 07/12/2026: o Líder que desvira ao atacar (Luffy OP18), desvirar sempre que possível e
+  preferir desvirá-lo no fim do turno com quem não sai de campo (Nico Robin de 4, Luffy de 9) a descartar o Luffy de
+  2; o Counter que depende do oponente (Luffy OP18: contra deck agressivo, defender; no geral, receber o primeiro
+  dano); no confronto, bater na Vida antes de baixar cartas novas e jogar com poucos Personagens por causa dos
+  [Trigger] (Luffy OP18 contra o Spandam) e não jogar uma carta com uma carta específica do oponente em campo (o Zoro
+  & Sogeking com a Bonney do Law); um Estágio em campo por vez, jogado pelo Líder só quando não há nenhum, numa ordem
+  (Franky: Shark Submerge 3, Thousand Sunny, Mini-Merry), o Estágio de fechar que só entra quando o oponente não tem
+  defesa (Thousand Sunny) e quantos Estágios guardar como Counter +3000; atacar tudo antes do DON!! do finalizador
+  do oponente (Franky contra a Ms. All Sunday); deixar morrer sem Counter, e oferecer ao ataque, os Personagens
+  cujo K.O. rende a habilidade do Líder (Ms. All Sunday: os Baroque Works de custo 2 com 3000); a postura que muda
+  com o andamento da partida (Ms. All Sunday: pressão cedo, controle de mão e mesa, defesa); e o controle de mesa
+  como plano de confronto (Ms. All Sunday contra Buggy, Spandam, Xebec e Law).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 
