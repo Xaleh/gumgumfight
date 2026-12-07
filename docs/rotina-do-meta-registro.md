@@ -7,3 +7,4 @@ A publicação dos guias (parte B) não entra aqui: fica no [roadmap](roadmap.md
 | Data | Pacote | O que foi feito | PR |
 |---|---|---|---|
 | 2026-12-04 | 2026-12-04 | Parte A: 8 rascunhos (`st10-rp-luffy`, `op18-gunko`, `op18-spandam`, `op09-lim`, `op18-luffy`, `op09-buggy`, `op18-franky`, `op18-all-sunday`). Law sem mudança relevante; Xebec com rascunho anterior à espera; Karoo, Sugar, Luffy EB02-010, Luffy & Ace e Perona com amostra pequena. | [#328](https://github.com/Xaleh/gumgumfight/pull/328) |
+| 2026-12-07 | 2026-12-07 | Parte A: 2 rascunhos (`op16-luffy`, `op18-karoo`). Spandam, Law, Luffy ST10-002, Gunko, Lim e Xebec sem mudança relevante; Buggy e Franky com rascunho anterior à espera; Luffy OP18-022 e Sugar com amostra pequena. | [#339](https://github.com/Xaleh/gumgumfight/pull/339) |
