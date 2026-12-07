@@ -8,10 +8,11 @@ import type { User } from '../auth/store';
 import type { DB } from '../db';
 import { fail, type PlayerError } from '../errors';
 import { NO_TICKET, type TicketConfig, type Tournament } from '../tournaments/store';
+import { parsePixKey, parsePixPrice } from './pix';
 import { fetchProduct, parseProductRef, type ProductLookup } from './shopify';
 import { getStore } from './store';
 
-export type TicketBody = { ticketed?: unknown; ticketStoreId?: unknown; ticketProduct?: unknown };
+export type TicketBody = { ticketed?: unknown; ticketStoreId?: unknown; ticketProduct?: unknown; ticketPixKey?: unknown; ticketPixPrice?: unknown };
 
 /** O que o formulário mostra no campo do produto: o link da página, ou o número da variante. */
 export const ticketProductText = (t: Pick<Tournament, 'ticketUrl' | 'ticketVariantId'>) => t.ticketUrl ?? t.ticketVariantId ?? '';
@@ -29,6 +30,15 @@ export async function resolveTicketConfig(
 ): Promise<TicketConfig | PlayerError> {
   if (!body?.ticketed) return NO_TICKET;
   const storeId = typeof body.ticketStoreId === 'string' && body.ticketStoreId.trim() ? body.ticketStoreId.trim() : null;
+  // Sem loja e com a chave Pix do organizador (o texto, mesmo vazio: null = não é por Pix): o ingresso é pago por
+  // Pix e conferido à mão (ver pix.ts).
+  if (!storeId && typeof body.ticketPixKey === 'string') {
+    const key = parsePixKey(body.ticketPixKey);
+    if (!key) return fail('ticketPixKeyInvalid', 'Informe a chave Pix que recebe os pagamentos (CPF, CNPJ, e-mail, telefone ou chave aleatória).');
+    const price = parsePixPrice(body.ticketPixPrice);
+    if (price === 'invalid') return fail('ticketPixPriceInvalid', 'Valor do ingresso inválido (ex.: 25,00).');
+    return { ...NO_TICKET, ticketed: true, ticketPixKey: key, ticketPixPrice: price };
+  }
   if (!storeId) return { ...NO_TICKET, ticketed: true };
   const store = getStore(db, storeId);
   if (!store || (store.ownerId !== me.id && existing?.ticketStoreId !== storeId)) return fail('ticketStoreNotFound', 'Loja de ingressos não encontrada.');
@@ -42,6 +52,8 @@ export async function resolveTicketConfig(
       ticketVariantId: existing.ticketVariantId,
       ticketUrl: existing.ticketUrl,
       ticketTitle: existing.ticketTitle,
+      ticketPixKey: null,
+      ticketPixPrice: null,
     };
   }
   const ref = parseProductRef(product, store.domain);
@@ -49,10 +61,10 @@ export async function resolveTicketConfig(
     return fail('ticketProductInvalid', 'Cole o link da página do produto na loja (ex.: https://sualoja.com/products/ingresso).');
   }
   if (ref === 'otherStore') return fail('ticketProductOtherStore', `O link do produto precisa ser da loja ${store.domain}.`, { domain: store.domain });
-  if (ref.kind === 'variant') return { ticketed: true, ticketStoreId: storeId, ticketProductId: null, ticketVariantId: ref.variantId, ticketUrl: null, ticketTitle: null };
+  if (ref.kind === 'variant') return { ...NO_TICKET, ticketed: true, ticketStoreId: storeId, ticketVariantId: ref.variantId };
   const found = await fetchProduct(store.domain, ref, lookup);
   if (!found) {
     return fail('ticketProductNotFound', 'Não encontrei esse produto na loja. Confira o link: o produto precisa estar publicado na loja virtual.');
   }
-  return { ticketed: true, ticketStoreId: storeId, ticketProductId: found.productId, ticketVariantId: found.variantId, ticketUrl: ref.url, ticketTitle: found.title };
+  return { ...NO_TICKET, ticketed: true, ticketStoreId: storeId, ticketProductId: found.productId, ticketVariantId: found.variantId, ticketUrl: ref.url, ticketTitle: found.title };
 }

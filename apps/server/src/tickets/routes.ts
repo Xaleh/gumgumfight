@@ -3,12 +3,23 @@
 // ingressos vendidos e a lista de convidados. A trava da inscrição e do lobby fica em tournaments/routes.ts.
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { emailVerified, getUser, isAdmin, type User, userByVerifiedEmail } from '../auth/store';
+import { accountOwnerKey, emailVerified, getUser, isAdmin, type User, userByVerifiedEmail } from '../auth/store';
+import { ensurePlayer } from '../stats/store';
 import type { DB } from '../db';
 import { fail, type PlayerError } from '../errors';
 import { noNotifier, type Notifier } from '../push/routes';
 import { pushText } from '../push/messages';
 import { getTournament, listJudges, listPlayers, managesTournament, type Tournament, unregisterPlayer } from '../tournaments/store';
+import {
+  decidePix,
+  getPixPayment,
+  listPixPayments,
+  MAX_RECEIPT_BYTES,
+  parsePixKey,
+  pixReceipt,
+  readReceipt,
+  submitPix,
+} from './pix';
 import { buyUrl, normalizeDomain, parseOrder, parseRefund, signAccount, verifyAccount, verifyShopifyHmac } from './shopify';
 import {
   addGuests,
@@ -72,6 +83,8 @@ export function publicTicket(db: DB, t: Tournament) {
     store: store?.name ?? null,
     /** Dá para comprar pelo site (loja e produto definidos). */
     online: Boolean(store && t.ticketVariantId),
+    /** Ingresso pago por Pix e conferido pelo organizador (a chave só vai para quem está logado: ver myTicket). */
+    pix: t.ticketPixKey ? { price: t.ticketPixPrice } : null,
   };
 }
 
@@ -79,7 +92,8 @@ export function publicTicket(db: DB, t: Tournament) {
 export function myTicket(db: DB, t: Tournament, u: User | null) {
   if (!t.ticketed) return null;
   const store = getStore(db, t.ticketStoreId);
-  const access = u ? ticketAccess(db, t, u.id) : { guest: false, ticket: null, has: false };
+  const access = u ? ticketAccess(db, t, u.id) : { guest: false, pix: false, ticket: null, has: false };
+  const pay = u ? getPixPayment(db, t.id, u.id) : null;
   return {
     /** Pode se inscrever e abrir o lobby: tem ingresso ou está na lista de convidados. */
     has: access.has,
@@ -88,6 +102,10 @@ export function myTicket(db: DB, t: Tournament, u: User | null) {
     spare: u ? spareTickets(db, t, u.id).map((k) => formatCode(k.code)) : [],
     /** Link de compra que já leva a conta (null = sem login, ou torneio sem loja). */
     buyUrl: u && store && t.ticketVariantId ? buyUrl(store.domain, t.ticketVariantId, signAccount(store.linkKey, u.id)) : null,
+    /** Torneio com ingresso por Pix, para quem está logado: a chave que recebe (null = o ingresso não é por Pix). */
+    pixKey: u && t.ticketPixKey ? t.ticketPixKey : null,
+    /** O pagamento por Pix de quem pede (também depois de o torneio deixar de ser por Pix: o aprovado continua valendo). */
+    pix: pay ? { status: pay.status, prizeKey: pay.prizeKey, note: pay.note, sentAt: pay.sentAt, decidedAt: pay.decidedAt } : null,
   };
 }
 
@@ -310,6 +328,55 @@ export function registerTicketRoutes(app: FastifyInstance, { db, user, afterLogi
     return { ticket: publicTicket(db, t), myTicket: myTicket(db, t, me) };
   });
 
+  /**
+   * Ingresso por Pix: o jogador manda o comprovante e a chave Pix dele (para receber um prêmio). Sem pagamento, ou com o
+   * recusado, o comprovante é obrigatório; esperando o organizador, troca o comprovante ou só a chave; aprovado, só a chave.
+   */
+  app.post<{ Params: { id: string }; Body: { receipt?: unknown; prizeKey?: unknown } }>(
+    '/api/tournaments/:id/ticket/pix',
+    { bodyLimit: Math.ceil(MAX_RECEIPT_BYTES / 3) * 4 + 64 * 1024 },
+    async (req, reply) => {
+      const found = ticketed(req, reply);
+      if (!found) return reply;
+      const { t, me } = found;
+      const before = getPixPayment(db, t.id, me.id);
+      // O torneio que deixou de ser por Pix (ou acabou) só deixa trocar a chave de quem já pagou.
+      if ((!t.ticketPixKey || t.status === 'finished') && !before) return reply.code(409).send(fail('pixNotAccepted', 'Este torneio não recebe pagamento por Pix.'));
+      const prizeKey = parsePixKey(req.body?.prizeKey);
+      if (!prizeKey) return reply.code(400).send(fail('pixPrizeKeyRequired', 'Informe a sua chave Pix, para receber o prêmio se você for premiado.'));
+      const raw = req.body?.receipt;
+      let receipt = null;
+      if (raw !== undefined && raw !== null && raw !== '' && before?.status !== 'approved') {
+        if (!t.ticketPixKey || t.status === 'finished') return reply.code(409).send(fail('pixNotAccepted', 'Este torneio não recebe pagamento por Pix.'));
+        const r = readReceipt(raw);
+        if ('error' in r) {
+          const { code, ...body } = r;
+          return reply.code(code).send(body);
+        }
+        receipt = r;
+      }
+      if (submitPix(db, t.id, me.id, prizeKey, receipt, nowIso()) === 'receiptRequired') {
+        return reply.code(400).send(fail('pixReceiptRequired', 'Anexe o comprovante do Pix.'));
+      }
+      if (receipt) {
+        // O pagamento chega antes da inscrição: o organizador vê o apelido público do perfil (criado agora, se faltar).
+        const name = ensurePlayer(db, accountOwnerKey(me.id)).name;
+        app.log.info(`torneio ${t.id}: comprovante de Pix enviado por ${me.id}`);
+        void notifier.notify(
+          { userIds: [t.organizerId] },
+          {
+            category: 'tournaments',
+            text: (locale) => ({ title: t.name, body: pushText(locale, 'pixReceiptBody', { name }) }),
+            tag: `tour-${t.id}-pix`,
+            url: `/?torneio=${encodeURIComponent(t.id)}`,
+            ttl: 24 * 3_600,
+          },
+        );
+      }
+      return { ticket: publicTicket(db, t), myTicket: myTicket(db, t, me) };
+    },
+  );
+
   // ------------------------------------------------------------------ organizador: vendidos e convidados
 
   const managed = (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): { t: Tournament; me: User } | null => {
@@ -331,6 +398,20 @@ export function registerTicketRoutes(app: FastifyInstance, { db, user, afterLogi
       /** Vendidos (sem os reembolsados), já usados numa inscrição daqui, com dono e ainda sem dono. */
       counts: { sold: tickets.filter((k) => k.state !== 'revoked').length, used: count('used'), held: count('held'), spare: count('spare'), revoked: count('revoked') },
       tickets: tickets.map((k) => ({ ...k, code: k.code ? formatCode(k.code) : null })),
+      /** Ingresso por Pix: a chave que recebe, o valor (centavos) e os pagamentos, com o comprovante e a chave de cada jogador. */
+      pix: t.ticketPixKey ? { key: t.ticketPixKey, price: t.ticketPixPrice } : null,
+      pixPayments: listPixPayments(db, t.id).map((p) => ({
+        userId: p.userId,
+        name: p.name,
+        status: p.status,
+        prizeKey: p.prizeKey,
+        note: p.note,
+        sentAt: p.sentAt,
+        decidedAt: p.decidedAt,
+        registered: p.registered,
+        receiptUrl: p.hasReceipt ? `/api/tournaments/${encodeURIComponent(t.id)}/pix/${encodeURIComponent(p.userId)}/receipt` : null,
+        receiptPdf: p.receiptType === 'application/pdf',
+      })),
       guests: listGuests(db, t.id),
       maxGuests: MAX_GUESTS,
       /** Inscritos com o ingresso reembolsado depois do início: continuam na chave até o organizador decidir. */
@@ -361,6 +442,71 @@ export function registerTicketRoutes(app: FastifyInstance, { db, user, afterLogi
     app.log.info(`torneio ${t.id}: ${added} convidado(s) incluído(s) por ${me.id}`);
     return adminView(t);
   });
+
+  // ------------------------------------------------------------------ organizador: pagamentos por Pix
+
+  /**
+   * O comprovante de um pagamento, só para quem gerencia. A foto abre no navegador (numa página isolada: nada do que
+   * vem nela roda no site); o PDF é baixado.
+   */
+  app.get<{ Params: { id: string; userId: string } }>('/api/tournaments/:id/pix/:userId/receipt', async (req, reply) => {
+    const found = managed(req, reply);
+    if (!found) return reply;
+    const r = pixReceipt(db, found.t.id, req.params.userId);
+    if (!r) return reply.code(404).send(fail('pixNotFound', 'Pagamento não encontrado.'));
+    const pdf = r.type === 'application/pdf';
+    return reply
+      .header('Content-Type', r.type)
+      .header('Cache-Control', 'private, no-store')
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox")
+      .header('Content-Disposition', `${pdf ? 'attachment' : 'inline'}; filename="comprovante-pix.${pdf ? 'pdf' : r.type.split('/')[1]}"`)
+      .send(Buffer.from(r.data));
+  });
+
+  /**
+   * Aprova o pagamento (a conta pode se inscrever e abrir o lobby) ou o recusa, com o motivo (o jogador manda outro
+   * comprovante). Recusar o já aprovado só antes do início: a inscrição feita com ele cai. Depois do início, o
+   * organizador tira o jogador do torneio, se for o caso.
+   */
+  app.post<{ Params: { id: string; userId: string }; Body: { approve?: unknown; note?: unknown } }>(
+    '/api/tournaments/:id/pix/:userId',
+    async (req, reply) => {
+      const found = managed(req, reply);
+      if (!found) return reply;
+      const { t, me } = found;
+      const userId = req.params.userId;
+      const cur = getPixPayment(db, t.id, userId);
+      if (!cur) return reply.code(404).send(fail('pixNotFound', 'Pagamento não encontrado.'));
+      const approve = req.body?.approve === true;
+      const note = typeof req.body?.note === 'string' ? req.body.note.trim().replace(/\s+/g, ' ').slice(0, 300) || null : null;
+      if (!approve && cur.status === 'approved' && t.status !== 'registration') {
+        return reply.code(409).send(fail('pixApprovedStarted', 'O torneio já começou: tire o jogador do torneio, se for o caso.'));
+      }
+      decidePix(db, t.id, userId, approve ? 'approved' : 'rejected', note, me.id, nowIso());
+      app.log.info(`torneio ${t.id}: pagamento por Pix de ${userId} ${approve ? 'aprovado' : 'recusado'} por ${me.id}`);
+      // Recusado depois de aprovado, antes do início: sem outro jeito de entrar, a inscrição cai.
+      if (!approve && cur.status === 'approved' && !ticketAccess(db, t, userId).has && unregisterPlayer(db, t.id, userId)) {
+        app.log.info(`torneio ${t.id}: inscrição de ${userId} cancelada (pagamento por Pix recusado)`);
+      }
+      if (cur.status !== (approve ? 'approved' : 'rejected') || !approve) {
+        void notifier.notify(
+          { userIds: [userId] },
+          {
+            category: 'tournaments',
+            text: (locale) => ({
+              title: t.name,
+              body: approve ? pushText(locale, 'pixApprovedBody') : pushText(locale, note ? 'pixRejectedNoteBody' : 'pixRejectedBody', { note: note ?? '' }),
+            }),
+            tag: `tour-${t.id}-pix`,
+            url: `/?torneio=${encodeURIComponent(t.id)}`,
+            ttl: 24 * 3_600,
+          },
+        );
+      }
+      return adminView(getTournament(db, t.id)!);
+    },
+  );
 
   /** Tira um e-mail da lista de convidados (quem já se inscreveu continua inscrito: o organizador o tira à mão). */
   app.delete<{ Params: { id: string }; Querystring: { email?: string } }>('/api/tournaments/:id/guests', async (req, reply) => {

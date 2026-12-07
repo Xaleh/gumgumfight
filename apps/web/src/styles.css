@@ -27001,6 +27001,77 @@ div.dk-tile-main {
 .tix-status.warn {
   color: var(--danger);
 }
+.tix-status.wait {
+  color: var(--gold);
+}
+/* Ingresso por Pix: a chave e o valor, o comprovante e a lista do organizador. */
+.tix-pix-info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.tix-pix-info dt {
+  color: var(--muted);
+}
+.tix-pix-info dd {
+  margin: 0;
+  min-width: 0;
+}
+.tix-pix code,
+.tix-pix-admin code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.tix-pix-file {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.tix-pix-list,
+.tix-pix-prizes {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tix-pix-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--panel2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tix-pix-item.pending {
+  border-color: color-mix(in srgb, var(--gold) 60%, var(--line));
+}
+.tix-pix-item p {
+  margin: 0;
+}
+.tix-pix-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.tix-pix-prizes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.tix-pix-rank {
+  font-weight: 800;
+  min-width: 2.5em;
+}
 .tix-form-fields {
   display: flex;
   flex-direction: column;

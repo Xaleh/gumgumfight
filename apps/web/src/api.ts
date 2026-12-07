@@ -1598,6 +1598,12 @@ export const api = {
     tickets: (id: string) => get<TicketAdmin>(`/api/tournaments/${encodeURIComponent(id)}/tickets`),
     addGuests: (id: string, emails: string) => send<TicketAdmin>('PUT', `/api/tournaments/${encodeURIComponent(id)}/guests`, { emails }),
     removeGuest: (id: string, email: string) => send<TicketAdmin>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/guests?${new URLSearchParams({ email })}`),
+    /** Ingresso por Pix: manda o comprovante (data URL; sem ele, só a chave muda) e a chave Pix de quem joga. */
+    sendPix: (id: string, prizeKey: string, receipt: string | null) =>
+      send<TicketView>('POST', `/api/tournaments/${encodeURIComponent(id)}/ticket/pix`, { prizeKey, ...(receipt ? { receipt } : {}) }),
+    /** Para quem gerencia: aprova o pagamento por Pix ou o recusa (com o motivo). */
+    decidePix: (id: string, userId: string, approve: boolean, note?: string) =>
+      send<TicketAdmin>('POST', `/api/tournaments/${encodeURIComponent(id)}/pix/${encodeURIComponent(userId)}`, { approve, ...(note ? { note } : {}) }),
   },
   /** Tela "Apps conectados": tokens pessoais e apps vinculados (só com login). */
   tokens: {
@@ -2028,6 +2034,10 @@ export interface TournamentInput {
   ticketStoreId?: string | null;
   /** Link da página do produto do ingresso na loja (ou o número da variante). */
   ticketProduct?: string | null;
+  /** Ingresso pago por Pix (sem loja): a chave Pix que recebe; vazio = não é por Pix. */
+  ticketPixKey?: string | null;
+  /** Valor do ingresso por Pix, como digitado ("25,00"); vazio = não informado. */
+  ticketPixPrice?: string | null;
 }
 
 /** O que o torneio com ingresso mostra a todos. */
@@ -2039,6 +2049,21 @@ export interface TournamentTicket {
   store: string | null;
   /** Dá para comprar pelo site (loja e produto definidos). */
   online: boolean;
+  /** Ingresso pago por Pix e conferido pelo organizador; `price` em centavos (null = não informado). Servidores antigos não mandam. */
+  pix?: { price: number | null } | null;
+}
+
+export type PixStatus = 'pending' | 'approved' | 'rejected';
+
+/** O pagamento por Pix de quem vê o torneio. */
+export interface MyPix {
+  status: PixStatus;
+  /** Chave Pix da pessoa, para receber um prêmio. */
+  prizeKey: string | null;
+  /** Motivo da recusa. */
+  note: string | null;
+  sentAt: string;
+  decidedAt: string | null;
 }
 
 /** O ingresso de quem vê o torneio. */
@@ -2050,6 +2075,10 @@ export interface MyTicket {
   spare: string[];
   /** Link de compra que já leva a conta (null = sem login, ou torneio sem loja). */
   buyUrl: string | null;
+  /** Ingresso por Pix, para quem está logado: a chave que recebe o pagamento (null = não é por Pix). */
+  pixKey?: string | null;
+  /** O pagamento por Pix de quem vê (null = ainda não mandou). */
+  pix?: MyPix | null;
 }
 
 export interface TicketView {
@@ -2091,6 +2120,27 @@ export interface TicketAdmin {
   maxGuests: number;
   /** Inscritos com o ingresso reembolsado depois do início: continuam na chave até o organizador decidir. */
   revokedPlayers: Array<{ userId: string; name: string; dropped: boolean }>;
+  /** Ingresso por Pix: a chave que recebe e o valor (centavos); null = o ingresso não é por Pix. Servidores antigos não mandam. */
+  pix?: { key: string; price: number | null } | null;
+  /** Os pagamentos por Pix: os que esperam primeiro. */
+  pixPayments?: PixPaymentAdmin[];
+}
+
+/** Um pagamento por Pix, para quem gerencia: o comprovante e a chave do jogador para a premiação. */
+export interface PixPaymentAdmin {
+  userId: string;
+  /** Apelido público (null = conta sem perfil). */
+  name: string | null;
+  status: PixStatus;
+  prizeKey: string | null;
+  note: string | null;
+  sentAt: string;
+  decidedAt: string | null;
+  /** Está inscrito no torneio. */
+  registered: boolean;
+  /** Endereço do comprovante (abre numa aba nova; o PDF é baixado). */
+  receiptUrl: string | null;
+  receiptPdf: boolean;
 }
 
 export interface TournamentSummary {
@@ -2949,6 +2999,9 @@ export interface TournamentDetail {
   /** Para quem gerencia: a loja e o produto do ingresso, como estão no formulário. */
   ticketStoreId?: string | null;
   ticketProduct?: string | null;
+  /** Para quem gerencia: a chave Pix e o valor (centavos) do ingresso por Pix. */
+  ticketPixKey?: string | null;
+  ticketPixPrice?: number | null;
   /** Para quem gerencia: a janela da inscrição atrasada está aberta (suíço, rodada 1). */
   lateWindow: boolean;
   /** Para quem gerencia: a quem a inscrição atrasada foi liberada (null = fechada). */

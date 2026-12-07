@@ -119,6 +119,10 @@ export interface Tournament {
   /** Página e nome do produto na loja (para mostrar no torneio). */
   ticketUrl: string | null;
   ticketTitle: string | null;
+  /** Ingresso pago por Pix (ver tickets/pix.ts): a chave do organizador que recebe; null = o ingresso não é por Pix. */
+  ticketPixKey: string | null;
+  /** Valor do ingresso por Pix, em centavos (null = não informado). */
+  ticketPixPrice: number | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -224,6 +228,8 @@ type TournamentRow = {
   ticket_variant_id: string | null;
   ticket_url: string | null;
   ticket_title: string | null;
+  ticket_pix_key: string | null;
+  ticket_pix_price: number | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -276,6 +282,8 @@ const toTournament = (r: TournamentRow): Tournament => ({
   ticketVariantId: r.ticket_variant_id ?? null,
   ticketUrl: r.ticket_url ?? null,
   ticketTitle: r.ticket_title ?? null,
+  ticketPixKey: r.ticket_pix_key ?? null,
+  ticketPixPrice: r.ticket_pix_price === null || r.ticket_pix_price === undefined ? null : Number(r.ticket_pix_price),
   createdAt: r.created_at,
   startedAt: r.started_at,
   finishedAt: r.finished_at,
@@ -375,15 +383,28 @@ const inputValues = (i: TournamentInput) =>
   ] as const;
 
 /** O ingresso do torneio (ver tickets/config.ts): exigido ou não, a loja e o produto que valem. */
-export type TicketConfig = Pick<Tournament, 'ticketed' | 'ticketStoreId' | 'ticketProductId' | 'ticketVariantId' | 'ticketUrl' | 'ticketTitle'>;
+export type TicketConfig = Pick<
+  Tournament,
+  'ticketed' | 'ticketStoreId' | 'ticketProductId' | 'ticketVariantId' | 'ticketUrl' | 'ticketTitle' | 'ticketPixKey' | 'ticketPixPrice'
+>;
 
-export const NO_TICKET: TicketConfig = { ticketed: false, ticketStoreId: null, ticketProductId: null, ticketVariantId: null, ticketUrl: null, ticketTitle: null };
+export const NO_TICKET: TicketConfig = {
+  ticketed: false,
+  ticketStoreId: null,
+  ticketProductId: null,
+  ticketVariantId: null,
+  ticketUrl: null,
+  ticketTitle: null,
+  ticketPixKey: null,
+  ticketPixPrice: null,
+};
 
 export function setTournamentTicket(db: DB, id: string, c: TicketConfig) {
   dataVersion.bump();
   db.prepare(
-    'UPDATE tournaments SET ticketed = ?, ticket_store_id = ?, ticket_product_id = ?, ticket_variant_id = ?, ticket_url = ?, ticket_title = ? WHERE id = ?',
-  ).run(c.ticketed ? 1 : 0, c.ticketStoreId, c.ticketProductId, c.ticketVariantId, c.ticketUrl, c.ticketTitle, id);
+    `UPDATE tournaments SET ticketed = ?, ticket_store_id = ?, ticket_product_id = ?, ticket_variant_id = ?, ticket_url = ?, ticket_title = ?,
+       ticket_pix_key = ?, ticket_pix_price = ? WHERE id = ?`,
+  ).run(c.ticketed ? 1 : 0, c.ticketStoreId, c.ticketProductId, c.ticketVariantId, c.ticketUrl, c.ticketTitle, c.ticketPixKey, c.ticketPixPrice, id);
 }
 
 /**

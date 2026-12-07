@@ -7,10 +7,11 @@
 // consulta o servidor enquanto espera essa confirmação.
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, type TicketAdmin, type TicketStore, type TicketStoreInput, type TournamentDetail, type TournamentInput } from '../api';
+import { api, type MyTicket, type PixPaymentAdmin, type TicketAdmin, type TicketStore, type TicketStoreInput, type TournamentDetail, type TournamentInput } from '../api';
 import { useAuth } from '../auth';
 import { useLocale, useT } from '../i18n';
 import { fmtDateTime } from '../i18n/format';
+import { receiptFile } from '../picture';
 import { poll } from '../poll';
 import { Field, Note, ToggleRow } from './TourFormParts';
 
@@ -38,6 +39,12 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
+/** Centavos → "25,50" (o valor no formulário do torneio). */
+export const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
+
+/** Valor em reais, no formato do idioma (o ingresso por Pix é sempre em reais). */
+const money = (cents: number, locale: string) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' }).format(cents / 100);
+
 /** Selo "Com ingresso" (lista de torneios e título da página). */
 export function TicketBadge() {
   const tr = useT();
@@ -63,14 +70,30 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
 
   const has = Boolean(mine?.has);
   const waiting = Boolean(user && ticket?.online && mine && !mine.has && t.status !== 'finished');
+  /** Comprovante do Pix esperando o organizador: a página confere de vez em quando se ele já decidiu. */
+  const pixStatus = mine?.pix?.status ?? null;
+  const pixPending = Boolean(user && pixStatus === 'pending' && t.status !== 'finished');
+  useEffect(() => {
+    if (!pixPending) return;
+    return poll(() => api.tournaments.ticket(t.id).then((v) => void (v.myTicket?.pix?.status !== 'pending' && onChanged())), 15_000, { immediate: false });
+  }, [pixPending, t.id, onChanged]);
   // Enquanto a conta não tem ingresso, a compra pode ser confirmada pela loja a qualquer momento.
   useEffect(() => {
     if (!waiting) return;
     return poll(() => api.tournaments.ticket(t.id).then((v) => void (v.myTicket?.has && onChanged())), 5000, { immediate: false });
   }, [waiting, t.id, onChanged]);
 
-  // Torneio encerrado não tem mais o que comprar; o Judge (que não joga) entra sem ingresso.
+  // Torneio encerrado não tem mais o que comprar; o Judge (que não joga) entra sem ingresso; quem organiza o torneio por
+  // Pix é quem recebe (vê a chave e os pagamentos em Organização).
   if (!ticket || !mine || t.status === 'finished' || (t.isJudge && !t.canManage && !mine.has)) return null;
+  if (t.canManage && ticket.pix && !mine.pix && !mine.has) return null;
+
+  /**
+   * O painel do Pix: para quem ainda não entrou, no torneio por Pix; e para quem entrou pelo Pix aprovado (mostra a
+   * aprovação e deixa trocar a chave do prêmio, mesmo que o torneio tenha deixado de ser por Pix).
+   */
+  const pixApproved = mine.pix?.status === 'approved' && !mine.guest;
+  const pixView = Boolean(user && (has ? pixApproved : mine.pixKey));
 
   const submit = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -95,7 +118,9 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
           {[ticket.title ? tr('tix.lineProduct', { title: ticket.title }) : null, ticket.store ? tr('tix.lineStore', { store: ticket.store }) : null].filter(Boolean).join(' · ')}
         </p>
       )}
-      {has ? (
+      {pixView ? (
+        <PixPay t={t} mine={mine} price={ticket.pix?.price ?? null} onChanged={onChanged} />
+      ) : has ? (
         <>
           <p className="tour-my-result">{tr(mine.guest ? 'tix.confirmedGuest' : 'tix.confirmed')}</p>
           {mine.spare.length > 0 && (
@@ -123,7 +148,7 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
           )}
         </>
       ) : !user ? (
-        <p className="muted small">{tr(ticket.online ? 'tix.gateSignIn' : 'tix.gateGuestsOnly')}</p>
+        <p className="muted small">{tr(ticket.pix ? 'tix.pixSignIn' : ticket.online ? 'tix.gateSignIn' : 'tix.gateGuestsOnly')}</p>
       ) : !ticket.online ? (
         <p className="small">{tr('tix.gateGuestsOnly')}</p>
       ) : (
@@ -177,6 +202,149 @@ export function TicketPanel({ t, onChanged }: { t: TournamentDetail; onChanged: 
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * Ingresso por Pix, para quem joga: a chave e o valor, o comprovante e a chave Pix da pessoa (para receber um prêmio).
+ * Depois de mandar, a situação: esperando o organizador, recusado (com o motivo: manda outro) ou aprovado.
+ */
+function PixPay({ t, mine, price, onChanged }: { t: TournamentDetail; mine: MyTicket; price: number | null; onChanged: () => void }) {
+  const tr = useT();
+  const locale = useLocale();
+  const pay = mine.pix ?? null;
+  const status = pay?.status ?? null;
+  const [prizeKey, setPrizeKey] = useState(pay?.prizeKey ?? '');
+  const [receipt, setReceipt] = useState<{ data: string; name: string } | null>(null);
+  /** Esperando ou aprovado: o formulário só abre quando a pessoa quer trocar algo. */
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = status === null || status === 'rejected' || editing;
+  const needsReceipt = status === null || status === 'rejected';
+  const closed = t.status === 'finished';
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    try {
+      setReceipt({ data: await receiptFile(file), name: file.name });
+    } catch {
+      setError(tr('errors.pixReceiptInvalid'));
+    }
+  };
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.tournaments.sendPix(t.id, prizeKey.trim(), status === 'approved' ? null : (receipt?.data ?? null));
+      setReceipt(null);
+      setEditing(false);
+      onChanged();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="tix-pix">
+      {status === 'approved' && <p className="tour-my-result">{tr('tix.pixApproved')}</p>}
+      {status === 'pending' && (
+        <p className="tix-status wait">{tr('tix.pixPending', { date: fmtDateTime(pay!.sentAt, locale) })}</p>
+      )}
+      {status === 'rejected' && <div className="error">{pay?.note ? tr('tix.pixRejectedNote', { note: pay.note }) : tr('tix.pixRejected')}</div>}
+      {status !== 'approved' && !closed && (
+        <>
+          {status === null && <p className="small">{tr('tix.pixIntro')}</p>}
+          <dl className="tix-pix-info">
+            {price !== null && (
+              <>
+                <dt>{tr('tix.pixPrice')}</dt>
+                <dd>
+                  <b>{money(price, locale)}</b>
+                </dd>
+              </>
+            )}
+            {mine.pixKey && (
+              <>
+                <dt>{tr('tix.pixKey')}</dt>
+                <dd className="tix-url">
+                  <code>{mine.pixKey}</code>
+                  <CopyButton text={mine.pixKey} />
+                </dd>
+              </>
+            )}
+          </dl>
+        </>
+      )}
+      {pay && !open && (
+        <p className="small">
+          {tr('tix.pixMyKey')} <code>{pay.prizeKey ?? '—'}</code>{' '}
+          <button type="button" className="btn small" onClick={() => setEditing(true)}>
+            {tr(status === 'approved' ? 'tix.pixChangeKey' : 'tix.pixChange')}
+          </button>
+        </p>
+      )}
+      {open && !(closed && status !== 'approved') && (
+        <form
+          className="tix-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          {status !== 'approved' && (
+            <div className="field">
+              <span className="field-label">{tr('tix.pixReceipt')}</span>
+              <div className="btn-row">
+                <label className="btn small">
+                  {receipt ? tr('tix.pixReceiptChange') : tr('tix.pixReceiptChoose')}
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    hidden
+                    onChange={(e) => {
+                      void pick(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {receipt && <span className="small muted tix-pix-file">{receipt.name}</span>}
+              </div>
+              <p className="muted small">{tr(needsReceipt ? 'tix.pixReceiptHint' : 'tix.pixReceiptKeepHint')}</p>
+            </div>
+          )}
+          <div className="field">
+            <label htmlFor="tix-pix-prize">{tr('tix.pixMyKeyLabel')}</label>
+            <input
+              id="tix-pix-prize"
+              className="admin-search"
+              value={prizeKey}
+              maxLength={100}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={tr('tix.pixMyKeyPlaceholder')}
+              onChange={(e) => setPrizeKey(e.target.value)}
+            />
+            <p className="muted small">{tr('tix.pixMyKeyHint')}</p>
+          </div>
+          <div className="btn-row">
+            {editing && (
+              <button type="button" className="btn small" disabled={busy} onClick={() => setEditing(false)}>
+                {tr('common.cancel')}
+              </button>
+            )}
+            <button className="btn primary" type="submit" disabled={busy || prizeKey.trim().length < 3 || (needsReceipt && !receipt)}>
+              {busy ? tr('common.saving') : tr(status === 'approved' ? 'tix.pixSaveKey' : 'tix.pixSend')}
+            </button>
+          </div>
+        </form>
+      )}
+      {error && <div className="error">{error}</div>}
+    </div>
   );
 }
 
@@ -368,7 +536,11 @@ function TicketStores({ stores, topics, onChange, onClose }: { stores: TicketSto
 
 // ------------------------------------------------------------------ formulário do torneio
 
-type TicketForm = Pick<TournamentInput, 'ticketed' | 'ticketStoreId' | 'ticketProduct'>;
+type TicketForm = Pick<TournamentInput, 'ticketed' | 'ticketStoreId' | 'ticketProduct' | 'ticketPixKey' | 'ticketPixPrice'>;
+
+/** Como quem joga consegue o ingresso: comprando na loja (Shopify), pagando por Pix (o organizador confere) ou só convidado. */
+type TicketMode = 'store' | 'pix' | 'guests';
+const modeOf = (f: TicketForm): TicketMode => (f.ticketStoreId ? 'store' : typeof f.ticketPixKey === 'string' ? 'pix' : 'guests');
 
 /**
  * Campos do ingresso no formulário do torneio: exigir ou não, a loja e o link do produto. As lojas são as de
@@ -400,78 +572,233 @@ export function TicketFormFields({ form, patch, initial }: { form: TicketForm; p
   const chosen = stores?.find((s) => s.id === form.ticketStoreId) ?? null;
   /** A loja do torneio que não é de quem edita: fica como opção, só com o nome. */
   const foreign = form.ticketStoreId && stores && !chosen && initial?.ticketStoreId === form.ticketStoreId ? (initial.ticket?.store ?? form.ticketStoreId) : null;
+  /** "Loja" escolhida antes de haver uma loja na lista: o seletor da loja aparece vazio. */
+  const [storeMode, setStoreMode] = useState(false);
+  const mode: TicketMode = storeMode && !form.ticketStoreId ? 'store' : modeOf(form);
+  const pickMode = (m: TicketMode) => {
+    setStoreMode(m === 'store');
+    if (m === 'store') patch({ ticketPixKey: null, ticketStoreId: form.ticketStoreId ?? stores?.[0]?.id ?? null });
+    else if (m === 'pix') patch({ ticketStoreId: null, ticketPixKey: form.ticketPixKey ?? '' });
+    else patch({ ticketStoreId: null, ticketPixKey: null });
+  };
 
   return (
-    <ToggleRow id="tix-form-ticketed" label={tr('tix.formCheck')} hint={tr('tix.formHint')} checked={Boolean(form.ticketed)} onChange={(on) => patch({ ticketed: on })}>
+    <ToggleRow
+      id="tix-form-ticketed"
+      label={tr('tix.formCheck')}
+      hint={tr('tix.formHint')}
+      checked={Boolean(form.ticketed)}
+      // O torneio que passa a ter ingresso começa pelo Pix (o caminho sem loja).
+      onChange={(on) => patch({ ticketed: on, ...(on && !form.ticketStoreId && form.ticketPixKey == null && !initial?.ticket ? { ticketPixKey: '' } : {}) })}
+    >
       <div className="tix-form-fields">
           {error && <div className="error">{error}</div>}
-          <div className="tix-store-pick">
-            <Field id="tix-form-store" label={tr('tix.formStore')}>
-              <select
-                id="tix-form-store"
-                className="admin-search"
-                value={form.ticketStoreId ?? ''}
-                disabled={!stores}
-                onChange={(e) => patch({ ticketStoreId: e.target.value || null })}
-              >
-                <option value="">{tr(stores ? 'tix.formStoreNone' : 'common.loading')}</option>
-                {foreign && <option value={form.ticketStoreId!}>{foreign}</option>}
-                {stores?.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <button type="button" className="btn small tix-form-manage" disabled={!stores} aria-expanded={managing} onClick={() => setManaging((m) => !m)}>
-              {tr('tix.formManageStores')}
-            </button>
-          </div>
-          {managing && stores && (
-            <TicketStores
-              stores={stores}
-              topics={topics}
-              onClose={() => setManaging(false)}
-              onChange={(next, touched) => {
-                setStores(next);
-                // A loja recém-cadastrada já fica escolhida; a apagada sai do torneio.
-                if (touched && !form.ticketStoreId) patch({ ticketStoreId: touched.id });
-                if (form.ticketStoreId && !next.some((s) => s.id === form.ticketStoreId) && !foreign) patch({ ticketStoreId: null });
-              }}
-            />
+          <Field id="tix-form-mode" label={tr('tix.formMode')}>
+            <select id="tix-form-mode" className="admin-search" value={mode} onChange={(e) => pickMode(e.target.value as TicketMode)}>
+              <option value="pix">{tr('tix.formModePix')}</option>
+              <option value="store">{tr('tix.formModeStore')}</option>
+              <option value="guests">{tr('tix.formModeGuests')}</option>
+            </select>
+          </Field>
+          {mode === 'pix' && (
+            <>
+              <div className="tour-form-row">
+                <Field id="tix-form-pix-key" label={tr('tix.formPixKey')}>
+                  <input
+                    id="tix-form-pix-key"
+                    className="admin-search"
+                    value={form.ticketPixKey ?? ''}
+                    maxLength={100}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={tr('tix.formPixKeyPlaceholder')}
+                    onChange={(e) => patch({ ticketPixKey: e.target.value })}
+                  />
+                </Field>
+                <Field id="tix-form-pix-price" label={tr('tix.formPixPrice')}>
+                  <input
+                    id="tix-form-pix-price"
+                    className="admin-search"
+                    value={form.ticketPixPrice ?? ''}
+                    maxLength={14}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder={tr('tix.formPixPricePlaceholder')}
+                    onChange={(e) => patch({ ticketPixPrice: e.target.value })}
+                  />
+                </Field>
+              </div>
+              <Note>{tr('tix.formPixHint')}</Note>
+            </>
           )}
-          {form.ticketStoreId ? (
-            <Field
-              id="tix-form-product"
-              label={tr('tix.formProduct')}
-              hint={
-                <>
-                  {tr('tix.formProductHint')}
-                  {chosen && (!chosen.hasSecret || !chosen.lastEventAt) && <span className="tix-status warn tix-form-warn">{tr('tix.formStoreNotReady')}</span>}
-                </>
-              }
-            >
-              <input
-                id="tix-form-product"
-                className="admin-search"
-                value={form.ticketProduct ?? ''}
-                maxLength={500}
-                inputMode="url"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder={tr('tix.formProductPlaceholder')}
-                onChange={(e) => patch({ ticketProduct: e.target.value })}
-              />
-            </Field>
-          ) : (
-            <Note>{tr('tix.formGuestsOnlyHint')}</Note>
+          {mode === 'store' && (
+            <>
+              <div className="tix-store-pick">
+                <Field id="tix-form-store" label={tr('tix.formStore')}>
+                  <select
+                    id="tix-form-store"
+                    className="admin-search"
+                    value={form.ticketStoreId ?? ''}
+                    disabled={!stores}
+                    onChange={(e) => patch({ ticketStoreId: e.target.value || null })}
+                  >
+                    <option value="">{tr(stores ? 'tix.formStoreNone' : 'common.loading')}</option>
+                    {foreign && <option value={form.ticketStoreId!}>{foreign}</option>}
+                    {stores?.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button type="button" className="btn small tix-form-manage" disabled={!stores} aria-expanded={managing} onClick={() => setManaging((m) => !m)}>
+                  {tr('tix.formManageStores')}
+                </button>
+              </div>
+              {managing && stores && (
+                <TicketStores
+                  stores={stores}
+                  topics={topics}
+                  onClose={() => setManaging(false)}
+                  onChange={(next, touched) => {
+                    setStores(next);
+                    // A loja recém-cadastrada já fica escolhida; a apagada sai do torneio.
+                    if (touched && !form.ticketStoreId) patch({ ticketStoreId: touched.id, ticketPixKey: null });
+                    if (form.ticketStoreId && !next.some((s) => s.id === form.ticketStoreId) && !foreign) patch({ ticketStoreId: null });
+                  }}
+                />
+              )}
+              {form.ticketStoreId ? (
+                <Field
+                  id="tix-form-product"
+                  label={tr('tix.formProduct')}
+                  hint={
+                    <>
+                      {tr('tix.formProductHint')}
+                      {chosen && (!chosen.hasSecret || !chosen.lastEventAt) && <span className="tix-status warn tix-form-warn">{tr('tix.formStoreNotReady')}</span>}
+                    </>
+                  }
+                >
+                  <input
+                    id="tix-form-product"
+                    className="admin-search"
+                    value={form.ticketProduct ?? ''}
+                    maxLength={500}
+                    inputMode="url"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder={tr('tix.formProductPlaceholder')}
+                    onChange={(e) => patch({ ticketProduct: e.target.value })}
+                  />
+                </Field>
+              ) : (
+                <Note>{tr('tix.formStorePick')}</Note>
+              )}
+            </>
           )}
+          {mode === 'guests' && <Note>{tr('tix.formGuestsOnlyHint')}</Note>}
       </div>
     </ToggleRow>
   );
 }
 
 // ------------------------------------------------------------------ organizador: vendidos e convidados
+
+const PIX_STATE = { pending: 'tix.pixStatePending', approved: 'tix.pixStateApproved', rejected: 'tix.pixStateRejected' } as const;
+
+/**
+ * Para quem gerencia, no torneio por Pix: os comprovantes a conferir (aprovar libera a inscrição; recusar pede o motivo)
+ * e as chaves Pix dos jogadores, em ordem de colocação depois do fim, para pagar a premiação.
+ */
+function PixAdmin({ t, data, busy, run }: { t: TournamentDetail; data: TicketAdmin; busy: boolean; run: (fn: () => Promise<TicketAdmin>) => Promise<boolean> }) {
+  const tr = useT();
+  const locale = useLocale();
+  const pays = data.pixPayments ?? [];
+  const count = (st: PixPaymentAdmin['status']) => pays.filter((p) => p.status === st).length;
+  const decide = (p: PixPaymentAdmin, approve: boolean) => {
+    let note: string | undefined;
+    if (!approve) {
+      const typed = window.prompt(tr('tix.pixRejectPrompt', { name: p.name ?? tr('tix.noName') }));
+      if (typed === null) return;
+      note = typed.trim() || undefined;
+    }
+    void run(() => api.tournaments.decidePix(t.id, p.userId, approve, note));
+  };
+  const byUser = new Map(pays.map((p) => [p.userId, p] as const));
+  /** Depois do torneio: a classificação com a chave de cada um (quem pagou por Pix). */
+  const prizeRows = t.status === 'finished' ? t.standings.filter((s) => byUser.get(s.userId)?.prizeKey) : [];
+
+  return (
+    <div className="tix-pix-admin">
+      {data.pix && (
+        <p className="small">
+          {tr('tix.pixAdminKey')} <code>{data.pix.key}</code>
+          {data.pix.price !== null && <> · {tr('tix.pixAdminPrice', { price: money(data.pix.price, locale) })}</>}
+        </p>
+      )}
+      <p className="small">{tr('tix.pixAdminCounts', { pending: count('pending'), approved: count('approved'), rejected: count('rejected') })}</p>
+      {pays.length === 0 && <p className="small muted">{tr('tix.pixAdminEmpty')}</p>}
+      {prizeRows.length > 0 && (
+        <>
+          <h3>{tr('tix.pixPrizeTitle')}</h3>
+          <p className="small muted">{tr('tix.pixPrizeHint')}</p>
+          <ol className="tix-pix-prizes">
+            {prizeRows.map((s) => {
+              const key = byUser.get(s.userId)!.prizeKey!;
+              return (
+                <li key={s.userId}>
+                  <span className="tix-pix-rank">{s.rank}º</span>
+                  <b>{s.name}</b>
+                  <code>{key}</code>
+                  <CopyButton text={key} />
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+      {pays.length > 0 && (
+        <ul className="tix-pix-list">
+          {pays.map((p) => (
+            <li key={p.userId} className={`tix-pix-item ${p.status}`}>
+              <div className="tix-pix-head">
+                <b>{p.name ?? tr('tix.noName')}</b>
+                <span className={['tix-status', p.status === 'approved' ? 'ok' : p.status === 'pending' ? 'wait' : 'warn'].join(' ')}>{tr(PIX_STATE[p.status])}</span>
+                {p.registered && <span className="muted small">{tr('tix.pixRegistered')}</span>}
+                <span className="muted small">{tr('tix.pixSentAt', { date: fmtDateTime(p.sentAt, locale) })}</span>
+              </div>
+              {p.prizeKey && (
+                <div className="small tix-url">
+                  {tr('tix.pixPlayerKey')} <code>{p.prizeKey}</code>
+                  <CopyButton text={p.prizeKey} />
+                </div>
+              )}
+              {p.status === 'rejected' && p.note && <p className="small muted">{tr('tix.pixRejectedWhy', { note: p.note })}</p>}
+              <div className="btn-row">
+                {p.receiptUrl && (
+                  <a className="btn small" href={p.receiptUrl} target="_blank" rel="noopener noreferrer">
+                    {tr(p.receiptPdf ? 'tix.pixReceiptPdf' : 'tix.pixReceiptOpen')}
+                  </a>
+                )}
+                {p.status !== 'approved' && (
+                  <button className="btn small primary" disabled={busy} onClick={() => decide(p, true)}>
+                    {tr('tix.pixApprove')}
+                  </button>
+                )}
+                {p.status !== 'rejected' && (p.status === 'pending' || t.status === 'registration') && (
+                  <button className="btn small danger" disabled={busy} onClick={() => decide(p, false)}>
+                    {tr('tix.pixReject')}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** Para quem gerencia: a situação da loja, os ingressos do produto do torneio e a lista de convidados. */
 export function TicketAdminPanel({ t }: { t: TournamentDetail }) {
@@ -486,7 +813,13 @@ export function TicketAdminPanel({ t }: { t: TournamentDetail }) {
   // Cada inscrição nova pode ter usado um ingresso: a contagem acompanha a lista de inscritos.
   useEffect(() => {
     void load();
-  }, [load, t.players.length, t.ticketStoreId, t.ticketProduct]);
+  }, [load, t.players.length, t.ticketStoreId, t.ticketProduct, t.ticketPixKey]);
+  // Ingresso por Pix: os comprovantes chegam a qualquer momento; a lista se atualiza sozinha.
+  const pixLive = Boolean(data?.pix) && t.status !== 'finished';
+  useEffect(() => {
+    if (!pixLive) return;
+    return poll(() => api.tournaments.tickets(t.id).then(setData, () => undefined), 30_000, { immediate: false });
+  }, [pixLive, t.id]);
 
   /** Ação que devolve a visão atualizada; diz se deu certo. */
   const run = async (fn: () => Promise<TicketAdmin>): Promise<boolean> => {
@@ -510,7 +843,8 @@ export function TicketAdminPanel({ t }: { t: TournamentDetail }) {
       {!data && !error && <p className="muted small">{tr('common.loading')}</p>}
       {data && (
         <>
-          {!data.store ? (
+          {(data.pix || (data.pixPayments?.length ?? 0) > 0) && <PixAdmin t={t} data={data} busy={busy} run={run} />}
+          {data.pix ? null : !data.store ? (
             <p className="small muted">{tr('tix.adminNoStore')}</p>
           ) : (
             <>

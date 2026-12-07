@@ -272,7 +272,7 @@ describe('ingressos: torneio com ingresso', () => {
     const { db, app, shop } = setup();
     const { org, store, t } = await ticketed(app, db);
     const seen = (await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json();
-    expect(seen.ticket).toEqual({ title: 'Ingresso Torneio do Café', url: `https://${DOMAIN}/products/ingresso-torneio`, store: 'Café com One Piece', online: true });
+    expect(seen.ticket).toEqual({ title: 'Ingresso Torneio do Café', url: `https://${DOMAIN}/products/ingresso-torneio`, store: 'Café com One Piece', online: true, pix: null });
     expect(seen).toMatchObject({ ticketStoreId: store.id, ticketProduct: `https://${DOMAIN}/products/ingresso-torneio` });
     // Para quem não gerencia, a loja não aparece no formulário (o id dela é o endereço do aviso).
     const player = login(db);
@@ -308,7 +308,7 @@ describe('ingressos: torneio com ingresso', () => {
     const { store, t } = await ticketed(app, db);
     const zoro = login(db);
     expect((await register(app, t.id, zoro)).json().errorCode).toBe('ticketRequired');
-    expect(await myTicket(app, t.id)).toEqual({ has: false, guest: false, spare: [], buyUrl: null });
+    expect(await myTicket(app, t.id)).toEqual({ has: false, guest: false, spare: [], buyUrl: null, pixKey: null, pix: null });
     const mine = await myTicket(app, t.id, zoro);
     expect(mine).toMatchObject({ has: false, guest: false, spare: [] });
     // O link abre o checkout da loja com a variante do ingresso e leva a conta de quem compra.
@@ -559,7 +559,7 @@ describe('ingressos: torneio com ingresso', () => {
     const { db, app } = setup();
     const org = login(db, 'organizer');
     const t = (await req(app, 'POST', '/api/tournaments', org, { name: 'Fechado', format: 'egb', structure: 'swiss', ticketed: true })).json();
-    expect(t.ticket).toEqual({ title: null, url: null, store: null, online: false });
+    expect(t.ticket).toEqual({ title: null, url: null, store: null, online: false, pix: null });
     const [guest, other] = [login(db), login(db)];
     const guests = (who: Who, emails: string) => req(app, 'PUT', `/api/tournaments/${t.id}/guests`, who, { emails });
     expect((await guests(other, guest.email)).statusCode).toBe(403);
@@ -570,7 +570,7 @@ describe('ingressos: torneio com ingresso', () => {
     expect(added.json().guests.map((g: { email: string }) => g.email)).toEqual([guest.email, 'streamer@example.com']);
     expect(added.json()).toMatchObject({ store: null, counts: { sold: 0 }, tickets: [] });
 
-    expect(await myTicket(app, t.id, guest)).toEqual({ has: true, guest: true, spare: [], buyUrl: null });
+    expect(await myTicket(app, t.id, guest)).toEqual({ has: true, guest: true, spare: [], buyUrl: null, pixKey: null, pix: null });
     expect((await req(app, 'GET', `/api/tournaments/${t.id}/lobby`, guest)).statusCode).toBe(200);
     expect((await register(app, t.id, other)).json().errorCode).toBe('ticketRequired');
     expect((await register(app, t.id, guest)).statusCode).toBe(200);
@@ -592,5 +592,138 @@ describe('ingressos: torneio com ingresso', () => {
     expect(view.counts).toMatchObject({ sold: 1, used: 0, held: 1 });
     expect(view.tickets[0]).toMatchObject({ state: 'held', code: null, email: vip.email });
     expect(view.store).toMatchObject({ id: store.id, hasSecret: true });
+  });
+});
+
+describe('ingressos: pagamento por Pix', () => {
+  /** PNG mínimo (só a assinatura e um pedaço), como data URL. */
+  const PNG = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), randomBytes(64)]).toString('base64')}`;
+  const PDF = `data:application/pdf;base64,${Buffer.from('%PDF-1.4\n%comprovante\n').toString('base64')}`;
+
+  async function pixTour(app: App, db: DB, over: Record<string, unknown> = {}) {
+    const org = login(db, 'organizer');
+    const res = await req(app, 'POST', '/api/tournaments', org, {
+      name: 'Torneio do Pix',
+      format: 'egb',
+      structure: 'swiss',
+      ticketed: true,
+      ticketPixKey: '  pix@organizador.example.com ',
+      ticketPixPrice: '25,50',
+      ...over,
+    });
+    expect(res.statusCode).toBe(201);
+    return { org, t: res.json() as { id: string } };
+  }
+  const sendPix = (app: App, tId: string, who: Who, body: object) => req(app, 'POST', `/api/tournaments/${tId}/ticket/pix`, who, body);
+  const decide = (app: App, tId: string, who: Who, userId: string, body: object) => req(app, 'POST', `/api/tournaments/${tId}/pix/${userId}`, who, body);
+
+  it('o formulário: a chave Pix e o valor; quem gerencia vê, os outros só o valor (a chave, logados)', async () => {
+    const { db, app } = setup();
+    const { org, t } = await pixTour(app, db);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}`, org)).json()).toMatchObject({
+      ticket: { online: false, store: null, pix: { price: 2550 } },
+      ticketPixKey: 'pix@organizador.example.com',
+      ticketPixPrice: 2550,
+    });
+    const player = login(db);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}`, player)).json()).toMatchObject({ ticketPixKey: null, myTicket: { has: false, pixKey: 'pix@organizador.example.com', pix: null } });
+    expect(await myTicket(app, t.id)).toMatchObject({ pixKey: null });
+
+    const put = (body: object) => req(app, 'PUT', `/api/tournaments/${t.id}`, org, { name: 'Torneio do Pix', format: 'egb', structure: 'swiss', ticketed: true, ...body });
+    expect((await put({ ticketPixKey: 'ab\ncd' })).json().errorCode).toBe('ticketPixKeyInvalid');
+    expect((await put({ ticketPixKey: 'chave-ok', ticketPixPrice: 'vinte' })).json().errorCode).toBe('ticketPixPriceInvalid');
+    expect((await put({ ticketPixKey: 'chave-ok', ticketPixPrice: '-3' })).json().errorCode).toBe('ticketPixPriceInvalid');
+    expect((await put({ ticketPixKey: 'chave-ok', ticketPixPrice: 'R$ 1.234,00' })).json()).toMatchObject({ ticketPixPrice: 123400 });
+    expect((await put({ ticketPixKey: 'chave-ok', ticketPixPrice: '' })).json()).toMatchObject({ ticketPixPrice: null, ticket: { pix: { price: null } } });
+    expect((await put({ ticketPixKey: '' })).json().errorCode).toBe('ticketPixKeyInvalid');
+    // Sem o Pix (null): volta a ser só a lista de convidados.
+    expect((await put({ ticketPixKey: null })).json()).toMatchObject({ ticketPixKey: null, ticket: { pix: null } });
+  });
+
+  it('comprovante e chave do jogador: o organizador vê, aprova e o acesso é liberado', async () => {
+    const { db, app, sent } = setup();
+    const { org, t } = await pixTour(app, db);
+    await subscribe(app, org, 'org');
+    const zoro = login(db);
+    await subscribe(app, zoro, 'zoro');
+    expect((await register(app, t.id, zoro)).json().errorCode).toBe('ticketRequired');
+
+    expect((await sendPix(app, t.id, zoro, { receipt: PNG })).json().errorCode).toBe('pixPrizeKeyRequired');
+    expect((await sendPix(app, t.id, zoro, { prizeKey: '123.456.789-00' })).json().errorCode).toBe('pixReceiptRequired');
+    expect((await sendPix(app, t.id, zoro, { prizeKey: '123.456.789-00', receipt: 'data:text/html;base64,PGgxPm9pPC9oMT4=' })).json().errorCode).toBe('pixReceiptInvalid');
+    const sentRes = await sendPix(app, t.id, zoro, { prizeKey: '123.456.789-00', receipt: PNG });
+    expect(sentRes.statusCode).toBe(200);
+    expect(sentRes.json().myTicket).toMatchObject({ has: false, pix: { status: 'pending', prizeKey: '123.456.789-00', note: null } });
+    await flush();
+    expect(sent.filter((s) => s.endpoint.endsWith('/org'))).toHaveLength(1);
+    // Esperando: ainda não entra.
+    expect((await register(app, t.id, zoro)).json().errorCode).toBe('ticketRequired');
+
+    // O organizador vê o pagamento e o comprovante; os outros não.
+    const view = (await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, org)).json();
+    expect(view.pix).toEqual({ key: 'pix@organizador.example.com', price: 2550 });
+    expect(view.pixPayments).toEqual([
+      expect.objectContaining({ userId: zoro.id, status: 'pending', prizeKey: '123.456.789-00', registered: false, receiptPdf: false, receiptUrl: `/api/tournaments/${t.id}/pix/${zoro.id}/receipt` }),
+    ]);
+    const img = await req(app, 'GET', view.pixPayments[0].receiptUrl, org);
+    expect(img.statusCode).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(String(img.headers['content-security-policy'])).toContain('sandbox');
+    expect(img.rawPayload.subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    expect((await req(app, 'GET', view.pixPayments[0].receiptUrl, zoro)).statusCode).toBe(403);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, zoro)).statusCode).toBe(403);
+    expect((await decide(app, t.id, zoro, zoro.id, { approve: true })).statusCode).toBe(403);
+
+    const ok = await decide(app, t.id, org, zoro.id, { approve: true });
+    expect(ok.json().pixPayments[0]).toMatchObject({ status: 'approved' });
+    await flush();
+    expect(sent.filter((s) => s.endpoint.endsWith('/zoro'))).toHaveLength(1);
+    expect(await myTicket(app, t.id, zoro)).toMatchObject({ has: true, pix: { status: 'approved' } });
+    expect((await register(app, t.id, zoro)).statusCode).toBe(200);
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, org)).json().pixPayments[0]).toMatchObject({ registered: true });
+
+    // Aprovado: o comprovante não muda mais; a chave sim.
+    const again = await sendPix(app, t.id, zoro, { prizeKey: 'zoro@example.com', receipt: PDF });
+    expect(again.json().myTicket).toMatchObject({ has: true, pix: { status: 'approved', prizeKey: 'zoro@example.com' } });
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}/tickets`, org)).json().pixPayments[0]).toMatchObject({ receiptPdf: false, prizeKey: 'zoro@example.com' });
+  });
+
+  it('recusa com motivo: o jogador manda outro; recusar o aprovado antes do início tira a inscrição', async () => {
+    const { db, app } = setup();
+    const { org, t } = await pixTour(app, db);
+    const nami = login(db);
+    await sendPix(app, t.id, nami, { prizeKey: '+55 11 99999-0000', receipt: PNG });
+    const no = await decide(app, t.id, org, nami.id, { approve: false, note: '  valor   errado ' });
+    expect(no.json().pixPayments[0]).toMatchObject({ status: 'rejected', note: 'valor errado' });
+    expect(await myTicket(app, t.id, nami)).toMatchObject({ has: false, pix: { status: 'rejected', note: 'valor errado' } });
+    // Recusado: só a chave não basta, precisa de outro comprovante.
+    expect((await sendPix(app, t.id, nami, { prizeKey: '+55 11 99999-0000' })).json().errorCode).toBe('pixReceiptRequired');
+    const pdf = await sendPix(app, t.id, nami, { prizeKey: '+55 11 99999-0000', receipt: PDF });
+    expect(pdf.json().myTicket).toMatchObject({ pix: { status: 'pending', note: null } });
+    const file = await req(app, 'GET', `/api/tournaments/${t.id}/pix/${nami.id}/receipt`, org);
+    expect(file.headers['content-type']).toBe('application/pdf');
+    expect(String(file.headers['content-disposition'])).toMatch(/^attachment/);
+
+    await decide(app, t.id, org, nami.id, { approve: true });
+    expect((await register(app, t.id, nami)).statusCode).toBe(200);
+    await decide(app, t.id, org, nami.id, { approve: false });
+    expect((await req(app, 'GET', `/api/tournaments/${t.id}`, nami)).json().me).toBeNull();
+
+    // Depois do início, o aprovado não é desfeito por aqui.
+    await decide(app, t.id, org, nami.id, { approve: true });
+    expect((await register(app, t.id, nami)).statusCode).toBe(200);
+    const luffy = login(db);
+    await sendPix(app, t.id, luffy, { prizeKey: 'luffy-chave', receipt: PNG });
+    await decide(app, t.id, org, luffy.id, { approve: true });
+    expect((await register(app, t.id, luffy)).statusCode).toBe(200);
+    expect((await req(app, 'POST', `/api/tournaments/${t.id}/start`, org)).statusCode).toBe(200);
+    expect((await decide(app, t.id, org, nami.id, { approve: false })).json().errorCode).toBe('pixApprovedStarted');
+  });
+
+  it('torneio sem Pix não recebe comprovante', async () => {
+    const { db, app } = setup();
+    const { t } = await pixTour(app, db, { ticketPixKey: null });
+    const usopp = login(db);
+    expect((await sendPix(app, t.id, usopp, { prizeKey: 'usopp-chave', receipt: PNG })).json().errorCode).toBe('pixNotAccepted');
   });
 });

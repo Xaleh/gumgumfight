@@ -39,6 +39,9 @@ test('torneio com ingresso: loja do organizador, compra confirmada pelo aviso e 
   await organizer.getByRole('button', { name: label('tour.create'), exact: true }).click();
   await organizer.getByLabel(label('tour.name'), { exact: true }).fill(name);
   await organizer.getByLabel(label('tix.formCheck'), { exact: true }).check();
+  // O torneio com ingresso começa pelo Pix: aqui é o da loja.
+  await expect(organizer.getByLabel(label('tix.formMode'), { exact: true })).toHaveValue('pix');
+  await organizer.getByLabel(label('tix.formMode'), { exact: true }).selectOption('store');
   await organizer.getByRole('button', { name: label('tix.formManageStores'), exact: true }).click();
   const stores = organizer.locator('.tix-stores');
   await stores.getByLabel(label('tix.storeName'), { exact: true }).fill('Loja E2E');
@@ -107,4 +110,70 @@ test('torneio com ingresso: loja do organizador, compra confirmada pelo aviso e 
   await admin.getByRole('button', { name: label('tix.guestsAdd'), exact: true }).click();
   await expect(admin.getByText('cortesia@example.com', { exact: true })).toBeVisible();
   await expect(admin.getByText(label('tix.guestsCount', { n: 1 }), { exact: true })).toBeVisible();
+});
+
+/** PNG de 1 × 1 (o "print" do comprovante). */
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+test('torneio com ingresso por Pix: comprovante e chave do jogador, o organizador recusa, depois aprova @iphone', async ({ page: organizer, newPlayer }, testInfo) => {
+  test.setTimeout(3 * 60_000);
+  const caio = await newPlayer();
+  await login(organizer, `Org Pix ${testInfo.project.name}`, 'organizer');
+  await login(caio, 'Caio Pix');
+
+  // O organizador cria o torneio com ingresso por Pix: a chave que recebe e o valor.
+  await openHome(organizer);
+  const name = `Torneio do Pix ${Date.now()}`;
+  await organizer.getByRole('button', { name: label('menu.navTournaments'), exact: true }).first().click();
+  await organizer.getByRole('button', { name: label('tour.create'), exact: true }).click();
+  await organizer.getByLabel(label('tour.name'), { exact: true }).fill(name);
+  await organizer.getByLabel(label('tix.formCheck'), { exact: true }).check();
+  await organizer.getByLabel(label('tix.formPixKey'), { exact: true }).fill('pix@organizador.example.com');
+  await organizer.getByLabel(label('tix.formPixPrice'), { exact: true }).fill('25,50');
+  await organizer.getByRole('button', { name: label('tour.createSubmit'), exact: true }).click();
+  await expect(organizer.getByRole('button', { name: label('tour.start'), exact: true })).toBeVisible();
+  const { tournaments } = (await (await organizer.request.get('/api/tournaments')).json()) as { tournaments: Array<{ id: string; name: string }> };
+  const id = tournaments.find((t) => t.name === name)!.id;
+
+  // O Caio vê a chave e o valor, sem inscrição nem lobby, e manda o comprovante com a chave dele.
+  await caio.goto(inviteUrl(id));
+  const pay = caio.locator('.tix-pix');
+  await expect(pay.getByText('pix@organizador.example.com', { exact: true })).toBeVisible();
+  await expect(pay.getByText(/25,50/)).toBeVisible();
+  await expect(caio.getByRole('button', { name: label('tour.register'), exact: true })).toHaveCount(0);
+  await expect(caio.getByRole('button', { name: label('tour.openLobby'), exact: true })).toBeDisabled();
+  const send = pay.getByRole('button', { name: label('tix.pixSend'), exact: true });
+  await expect(send).toBeDisabled();
+  await pay.locator('input[type=file]').setInputFiles({ name: 'comprovante.png', mimeType: 'image/png', buffer: PNG });
+  await expect(pay.getByText('comprovante.png', { exact: true })).toBeVisible();
+  await pay.getByLabel(label('tix.pixMyKeyLabel'), { exact: true }).fill('caio@example.com');
+  await send.click();
+  await expect(pay.locator('.tix-status.wait')).toBeVisible();
+
+  // O organizador vê o pagamento, abre o comprovante e recusa com o motivo.
+  await organizer.goto(inviteUrl(id));
+  const admin = organizer.locator('.tix-pix-admin');
+  // O pagamento chega antes da inscrição: o Caio aparece com o apelido do perfil e a chave que informou.
+  const item = admin.locator('.tix-pix-item', { hasText: 'caio@example.com' });
+  await expect(item.getByText(label('tix.pixStatePending'), { exact: true })).toBeVisible();
+  await expect(item.getByText('caio@example.com', { exact: true })).toBeVisible();
+  const receipt = await organizer.request.get((await item.getByRole('link', { name: label('tix.pixReceiptOpen'), exact: true }).getAttribute('href'))!);
+  expect(receipt.headers()['content-type']).toBe('image/jpeg');
+  organizer.once('dialog', (d) => void d.accept('valor errado'));
+  await item.getByRole('button', { name: label('tix.pixReject'), exact: true }).click();
+  await expect(item.getByText(label('tix.pixStateRejected'), { exact: true })).toBeVisible();
+
+  // O Caio vê o motivo (a página confere sozinha) e manda outro comprovante.
+  await expect(pay.getByText(label('tix.pixRejectedNote', { note: 'valor errado' }), { exact: true })).toBeVisible({ timeout: 30_000 });
+  await pay.locator('input[type=file]').setInputFiles({ name: 'comprovante-2.png', mimeType: 'image/png', buffer: PNG });
+  await pay.getByRole('button', { name: label('tix.pixSend'), exact: true }).click();
+  await expect(pay.locator('.tix-status.wait')).toBeVisible();
+
+  // Aprovado: a inscrição abre para o Caio.
+  await organizer.reload();
+  await item.getByRole('button', { name: label('tix.pixApprove'), exact: true }).click();
+  await expect(item.getByText(label('tix.pixStateApproved'), { exact: true })).toBeVisible();
+  await expect(pay.getByText(label('tix.pixApproved'), { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(caio.getByRole('button', { name: label('tour.openLobby'), exact: true })).toBeEnabled();
+  await register(caio, id, 'Kid Roxo/Vermelho (ST10)');
 });
