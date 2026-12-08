@@ -310,6 +310,16 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   seguram a mão; trocar a mão só de Estágios) virou `minCheap: 1`: com o critério padrão, o bot trocava 54 mãos em
   80 (58 sem o perfil) e, na primeira versão do perfil, fez 32 a 48 contra o Law e 12 a 68 contra o Xebec; com
   `minCheap: 1`, troca 22. Falta medir a concordância com as decisões dos torneios.
+  08/12/2026 (rotina do meta, parte B): listas e perfis do Buggy (`op09-buggy`, a lista média do pacote de
+  04/12/2026) e do Luffy OP16 (`op16-luffy`, a lista do 7º do Feriadão, com 8 Prisoner of Impel Down). Medição no
+  auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série, sementes a partir de 100, adversários sem
+  perfil: Law e Xebec para o Buggy, os dois primeiros com deck do meta no pacote de 04/12/2026; Spandam e Law para
+  o Luffy OP16, os dois primeiros no pacote de 07/12/2026), com o perfil e sem: Buggy contra o Law 43 a 37 e 41 a
+  39, contra o Xebec 39 a 41 e 43 a 37; Luffy OP16 contra o Spandam 13 a 67 e 19 a 61, contra o Law 23 a 57 e 23 a
+  57. Nenhum perfil perdeu por 10 partidas ou mais contra os dois adversários, e os dois foram publicados. As
+  diferenças vão de 0 a 6 partidas, dentro do ruído de 80. O mulligan dos perfis troca menos (Buggy 30 em 80, contra
+  56 sem o perfil; Luffy OP16 14, contra 32). O Luffy OP16 perde muito com e sem perfil contra os dois adversários.
+  Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
