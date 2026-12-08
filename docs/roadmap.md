@@ -255,6 +255,14 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   sem dizer qual (o guia lê como a Ms. All Sunday, pelo custo 9 do Mr.0 & Ms. All Sunday); na Ms. All Sunday, a
   resposta do mulligan diz quais cartas trazer, mas não quais mãos trocar. Na fila só resta o rascunho do Buggy,
   que espera a revisão.
+  08/12/2026 (rotina do meta, parte B): publicados o Buggy (`op09-buggy`, rascunho do pacote de 04/12/2026) e o
+  Luffy OP16 (`op16-luffy`, rascunho do pacote de 07/12/2026), os dois revisados pelo dono do projeto em
+  07/12/2026. No Buggy, a lista de referência ficou a média do pacote (a revisão confirmou; a troca do Buggy de 6
+  pelo Borsalino de 6 ficou como opção de gosto, sem o número da carta); no Luffy OP16, a lista do 7º do Feriadão,
+  com 8 Prisoner of Impel Down. Ficaram como leitura do rascunho as notas de confronto que a revisão não comentou;
+  no Luffy OP16, a resposta de quem começa ("a melhor curva desse deck é na curva par") foi lida como ir em
+  segundo; no Buggy, a do mulligan ("Alvida, Mihawk e Crocodile") não diz qual Alvida nem quais mãos trocar. Na
+  fila de `drafts/` só resta o rascunho do Karoo, que espera a revisão.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -302,6 +310,16 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   seguram a mão; trocar a mão só de Estágios) virou `minCheap: 1`: com o critério padrão, o bot trocava 54 mãos em
   80 (58 sem o perfil) e, na primeira versão do perfil, fez 32 a 48 contra o Law e 12 a 68 contra o Xebec; com
   `minCheap: 1`, troca 22. Falta medir a concordância com as decisões dos torneios.
+  08/12/2026 (rotina do meta, parte B): listas e perfis do Buggy (`op09-buggy`, a lista média do pacote de
+  04/12/2026) e do Luffy OP16 (`op16-luffy`, a lista do 7º do Feriadão, com 8 Prisoner of Impel Down). Medição no
+  auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série, sementes a partir de 100, adversários sem
+  perfil: Law e Xebec para o Buggy, os dois primeiros com deck do meta no pacote de 04/12/2026; Spandam e Law para
+  o Luffy OP16, os dois primeiros no pacote de 07/12/2026), com o perfil e sem: Buggy contra o Law 43 a 37 e 41 a
+  39, contra o Xebec 39 a 41 e 43 a 37; Luffy OP16 contra o Spandam 13 a 67 e 19 a 61, contra o Law 23 a 57 e 23 a
+  57. Nenhum perfil perdeu por 10 partidas ou mais contra os dois adversários, e os dois foram publicados. As
+  diferenças vão de 0 a 6 partidas, dentro do ruído de 80. O mulligan dos perfis troca menos (Buggy 30 em 80, contra
+  56 sem o perfil; Luffy OP16 14, contra 32). O Luffy OP16 perde muito com e sem perfil contra os dois adversários.
+  Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
@@ -337,6 +355,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   cujo K.O. rende a habilidade do Líder (Ms. All Sunday: os Baroque Works de custo 2 com 3000); a postura que muda
   com o andamento da partida (Ms. All Sunday: pressão cedo, controle de mão e mesa, defesa); e o controle de mesa
   como plano de confronto (Ms. All Sunday contra Buggy, Spandam, Xebec e Law).
+  Dos guias publicados em 08/12/2026: a ordem do que o Líder baixa (Buggy: a Alvida de 9, que puxa o Mihawk de 6
+  de preferência ao Crocodile & Mihawk; sem ela, o Crocodile & Mihawk com a Alvida de 4) e a carta que encerra o
+  turno de Personagens e por isso vem depois da ativação do Líder (a Alvida de 9); ativar o Líder duas vezes no
+  mesmo turno para duas remoções quando o oponente tem duas ameaças (dois Buggy de 10); nunca descartar a carta que
+  o efeito vai jogar, e descartar primeiro as cartas sem Counter, a começar pelas cópias sobrando; só jogar uma
+  carta com a condição dela cumprida (o Buggy de 10 com 5 Personagens de custo 5 ou mais); a carta guardada na mão
+  para um confronto (Buggy: a Alvida de 4 e a Gravity Blade contra o Franky); a carta que só se baixa no turno do
+  letal e a sequência dela (Luffy OP16: o Brook vira uma carta do oponente, vai para o lixo para desvirar outro
+  atacante e o Líder desvira mais DON!!); o Evento de duas faces, [Main] quando dá o letal e Counter no resto (Let's
+  Go!!); a postura de baixar o máximo de atacantes num turno e agredir no seguinte; e a preferência pela curva par
+  (ir em segundo por causa dos DON!!).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 

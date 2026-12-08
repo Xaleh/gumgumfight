@@ -1,0 +1,43 @@
+{
+  "id": "op16-luffy",
+  "leader": "OP16-022",
+  "archetype": "aggro",
+  "summary": "Campo largo de Personagens Impel Down: os de 2 compram carta ao entrar, o Buggy de 5 baixa um Prisoner de graça, e o Líder desvira 2 DON!! por turno enquanto o campo é só de Impel Down; baixar o máximo de atacantes num turno e atacar no seguinte.",
+  "goFirst": false,
+  "plan": [
+    { "don": 2, "play": ["OP16-034", "OP16-054", "OP16-055", "EB05-025"], "note": "Luffy de 1, Mr.1, Mr.2 ou Domino: campo cedo e carta comprada ao entrar" },
+    { "don": 4, "play": ["OP16-045", "OP16-056", "EB05-028"], "note": "Crocodile (devolve um de 2 para jogar de novo), Mr.3 de 4 ou Hancock de 4; o Líder desvira 2 DON!! para mais um de 2" },
+    { "don": 6, "play": ["OP16-048", "OP16-042"], "note": "Buggy de 5 (baixa um Prisoner da mão) e mais corpos com os DON!! desvirados pelo Líder" },
+    { "don": 8, "play": ["OP16-032", "OP16-048"], "note": "Hancock de 7 ([Unblockable]) ou mais um Buggy de 5" },
+    { "don": 10, "play": ["OP16-032", "OP16-038", "OP15-032"], "note": "Hancock de 7; Let's Go!! como [Main] ou o Brook só quando dão o letal" }
+  ],
+  "mulligan": { "keep": ["OP16-034", "OP16-054", "OP16-055"] },
+  "roles": {
+    "OP16-048": "engine",
+    "OP16-034": "engine",
+    "OP16-054": "engine",
+    "OP16-055": "engine",
+    "OP16-032": "finisher",
+    "OP15-032": "finisher",
+    "OP16-045": "blocker",
+    "OP06-058": "removal",
+    "OP16-038": "tech"
+  },
+  "matchups": {
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, desfavorável (23%, só 13 jogos)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18 (33%, poucos jogos)" },
+    "OP13-004": { "note": "Sabo (36%, poucos jogos)" },
+    "OP09-042": { "counterCard": 0.58, "counterBig": 0.42, "note": "Buggy, desfavorável (38%, 32 jogos): agredir para deixá-lo desconfortável quando começar a baixar os Personagens caros (revisão)" },
+    "OP13-001": { "note": "Luffy OP13 (38%, poucos jogos)" },
+    "OP18-079": { "counterCard": 0.65, "counterBig": 0.45, "note": "Spandam (41%, poucos jogos)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.41, "note": "Nico Robin (43%, poucos jogos)" },
+    "OP15-058": { "note": "Enel (48%, poucos jogos)" },
+    "OP17-039": { "counterCard": 0.24, "counterBig": 0.68, "note": "Xebec, equilibrado (48%, 58 jogos): agredir para deixá-lo desconfortável quando começar a baixar os Personagens caros (revisão)" },
+    "OP18-021": { "counterCard": 0.42, "counterBig": 0.21, "note": "Franky (50%, poucos jogos)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday (50%, poucos jogos)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, favorável (56%, 41 jogos)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10 (61%, poucos jogos)" },
+    "ST30-001": { "note": "Luffy & Ace (71%, poucos jogos)" }
+  },
+  "notes": "Escrito a partir do guia op16-luffy.md, revisado pelo dono do projeto em 07/12/2026 (rascunho de 07/12/2026). Lista: a do 7º do Feriadão, com 8 Prisoner of Impel Down (revisão). goFirst: em segundo; a revisão diz que a melhor curva do deck é a par, e quem joga em segundo tem 2, 4, 6... DON!! (leitura). Mulligan: o Luffy de 1, o Mr.1 e o Mr.2 seguram a mão (revisão); a resposta não diz quais mãos trocar, então sem nenhum deles vale o critério padrão dos Personagens baratos. Papéis: Buggy de 5, Luffy de 1, Mr.1 e Mr.2 engine; Hancock de 7 e Brook finisher (o Brook só no turno do letal); o Prisoner fica sem papel: a revisão diz que vale usá-lo como Counter, porque com 8 cópias e os buscadores ele volta à mão até o turno do Buggy de 5. matchups: counterCard e counterBig são os do pacote do meta de 07/12/2026; só Líderes com 3 listas ou mais; a amostra global deste Líder é pequena (só 3 confrontos com 30 jogos ou mais). O perfil não diz: baixar o Brook só com letal possível, e em sequência (ele vira uma carta do oponente, um DON!! ativo para tirar Counter ou Blocker, ou o Estágio defensivo do Franky; é ativado para ir para o lixo e desvirar outro atacante; o Líder então desvira mais DON!! para anexar e atacar de novo); jogar o Let's Go!! como [Main] só quando dá o letal e a mesa favorece, senão guardar como Counter; baixar o máximo de atacantes num turno e atacar no seguinte; contra Buggy e Xebec, agredir para deixá-los desconfortáveis quando começarem a baixar os Personagens caros."
+}

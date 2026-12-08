@@ -956,8 +956,8 @@ modelo de Counter por Líder adversário), nunca como regras. Duas escolhas do i
 quem começa (`goFirst`; sem isso o bot joga em segundo) e o mulligan (`mulligan.needKeep`: só a carta-chave segura a
 mão); e a carta descartada como custo de um efeito é a que vale menos na mão pelo perfil. Sem perfil, o deck joga
 como o `difícil`. Os decks do meta hoje: Shanks verde, Xebec, Law, Luffy ST10, Saint Gunko, Spandam, Lim, Luffy
-OP18, Franky e Ms. All Sunday (todos menos o Shanks com o guia escrito a partir das decisões gravadas em torneios e
-revisado).
+OP18, Franky, Ms. All Sunday, Buggy e Luffy OP16 (todos menos o Shanks com o guia escrito a partir das decisões
+gravadas em torneios e revisado).
 
 - **No servidor sempre que dá**: o treino no nível Time abre uma sala de bot no servidor (aparece em "Assistir");
   lotado, roda no navegador com o mesmo perfil.

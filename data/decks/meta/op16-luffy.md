@@ -1,16 +1,23 @@
 # Monkey.D.Luffy Verde/Azul (OP16): guia do deck
 
-> **Rascunho para revisão (07/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-07`
+> **Revisado pelo dono do projeto em 07/12/2026** (rascunho de 07/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-07`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do TORNEIO GUMGUM FIGHT: FERIADÃO NA GRAND LINE
 > (#7, 3-2). Amostra: 11 jogos (5 vitórias), em 11 partidas gravadas nos torneios do pacote, com 1.055 decisões;
 > 1 replay do pacote não pôde ser refeito. Torneios do pacote: TORNEIO GUMGUM FIGHT: FERIADÃO NA GRAND LINE
 > (encerrado em 07/12/2026, 28 jogadores), Semanal NovaEraTCG #01 (30/11/2026, 73 jogadores), Torneiozinho de
 > teste (30/11/2026, 11 jogadores). Os matchups vêm do TCG Matchmaking, fila `LWS1BillionBounty`. **A amostra é
 > muito pequena** (11 jogos, quase todos de um jogador): quase tudo aqui é "o que estes jogadores fizeram", não um
-> padrão do deck. Onde está marcado **(leitura)** é interpretação da rotina, não dado. Ainda não existe deck do
-> meta deste Líder: a lista e o perfil do bot só são escritos depois da revisão.
+> padrão do deck. Onde está marcado **(leitura)** é interpretação do rascunho que a revisão não comentou. Os sete
+> pontos do rascunho (os Prisoner, o Brook, quem começa, o mulligan, o Let's Go!!, o Prisoner como Counter e os
+> confrontos) foram conferidos na revisão (seção "Revisão", no fim). A lista (`op16-luffy.json`) e o perfil do bot
+> (`op16-luffy.profile.json`) saíram deste guia.
 
-## Lista de referência (média das listas, pesada pelos resultados)
+## Lista de referência (a do 7º do Feriadão, com 8 Prisoner)
+
+**A lista de referência é a de melhor colocação** (a do 7º do FERIADÃO NA GRAND LINE, 3-2), com **8 Prisoner of
+Impel Down**, 1 Ivankov e 1 Hancock de 7 (revisão). É a coluna "Melhor lista" da tabela abaixo; a coluna "Qtd" é
+a média, que ficou de fora. Em relação à média: +4 Prisoner of Impel Down; −1 Ivankov, −1 Hancock de 7, −1 I Know
+You're Strong e −1 Electrical Luna.
 
 Média das 3 listas deste Líder dos torneios Standard encerrados no site nos últimos 60 dias (peso total 7:
 cada lista pesa pelas vitórias que fez; entram as 50 cópias de mais peso). A coluna "Melhor lista" é a de
@@ -42,9 +49,10 @@ melhor colocação (FERIADÃO NA GRAND LINE · #7 3-2).
 - **Prisoner of Impel Down**: a carta pode ter qualquer número de cópias, e as duas listas do dossiê jogam **8**.
   A lista média corta em 4 (o máximo de uma carta comum) e completa as 50 com cartas de pouco peso: Electrical
   Luna (0,29) e I Know You're Strong (0,57), que a melhor lista não usa. **A lista de melhor colocação, com 8
-  Prisoner, fecha 50 cartas sem elas** (e com 1 Ivankov e 1 Hancock de 7 no lugar de 2). Primeiro ponto a conferir.
+  Prisoner, fecha 50 cartas sem elas** (e com 1 Ivankov e 1 Hancock de 7 no lugar de 2). A revisão escolheu essa.
 - **Brook** (OP15-032) é Straw Hat Crew e não Impel Down: com ele em campo, a habilidade do Líder (que pede só
-  Personagens Impel Down) não funciona **(leitura, pelo texto das cartas)**. A melhor lista joga 1.
+  Personagens Impel Down) não funciona (pelo texto das cartas). **Fica na lista** (1 cópia), para o turno do letal
+  (revisão; ver "Plano de jogo").
 - **Ficaram de fora** (média pesada de cópias): Jinbe OP16-027 (0,57) e Monkey.D.Luffy ST30-012 (0,57), as duas da
   outra lista do dossiê.
 
@@ -62,14 +70,26 @@ que baixa um Prisoner de graça, e o Líder que devolve 2 DON!! por turno enquan
 - **Buggy de 5**: ao entrar, compra 1 e baixa um Prisoner da mão (em 12 das 14 escolhas depois dele, o alvo foi o
   Prisoner). No turno do oponente, dá [Blocker] a um Prisoner.
 - **Let's Go!! To the Navy Headquarters!!** (vira 6 DON!!: com 5 Impel Down de nomes diferentes, desvira o Líder e
-  todos os Personagens) foi jogado como [Main] 1 vez, com 9 DON!!. Como Counter (+3000), 5 vezes.
+  todos os Personagens) foi jogado como [Main] 1 vez, com 9 DON!!. Como Counter (+3000), 5 vezes. **Depende da
+  partida** (revisão): com letal possível e a mesa favorável ao Evento, como [Main]; senão, como Counter.
+- **Brook, o turno do letal** (revisão): baixar o Brook quando há possibilidade de letal. Vale pesar se ele entra
+  antes de atacar com o resto da mesa. Ao entrar, ele vira uma carta do oponente (um DON!! ativo, para tirar um
+  Counter ou um Blocker possível, ou o Estágio do Franky se o Estágio for defensivo). Depois, a habilidade dele
+  manda o Brook para o lixo e desvira outro atacante; aí o Líder desvira mais DON!!, que vão para o Personagem que
+  ataca de novo.
+- **Postura** (revisão): o deck quer baixar o máximo de atacantes num turno e agredir no seguinte.
 - **Fechamento**: a Hancock de 7 (9000, [Unblockable], e um Personagem do oponente não pode ser virado) entrou
   com 8 e 9 DON!!.
 
 ## Quem começa
 
-**A amostra não decide.** Começando, 3-2; em segundo, 2-4. Quem ganhou a escolha começou em 2 de 5 vezes. O
-pacote não traz o global separado por quem começa: ponto a conferir.
+**Em segundo (leitura da revisão).** A resposta diz que a melhor curva do deck é a **par**, para aproveitar o
+turno de baixar o máximo de atacantes e agredir no seguinte. Quem joga em segundo tem 2, 4, 6, 8 e 10 DON!! nos
+seus turnos; por isso o guia e o perfil leem a resposta como "ir em segundo". A resposta não diz isso com essas
+palavras.
+
+Na amostra, começando, 3-2; em segundo, 2-4. Quem ganhou a escolha começou em 2 de 5 vezes. O pacote não traz o
+global separado por quem começa.
 
 ## Mulligan
 
@@ -77,8 +97,9 @@ Trocaram a mão em 6 dos 11 jogos (2 vitórias); mantiveram em 5 (3 vitórias).
 
 - As mãos mantidas tinham mais cartas de custo 2 ou menos (2,8 em média) que as trocadas (1,7). Das 6 trocadas, 3
   tinham 2 ou mais cartas de custo 5 ou mais; das 5 mantidas, 1.
-- **(leitura)** Com a curva de 2 (Domino, Mr.1, Mr.2, Mr.3 de 2) e os buscadores de Impel Down (Luffy de 1,
-  Domino), a mão boa parece ser a que tem duas ou mais cartas baratas. Ponto a conferir.
+- **Luffy de 1, Mr.1 e Mr.2 seguram a mão** (revisão): fazem campo cedo, colocam pressão no oponente e repõem a
+  mão comprando carta ao entrar. A resposta não diz quais mãos se trocam; o perfil, sem nenhuma das três, usa o
+  critério padrão dos Personagens baratos.
 
 ## Curva (por DON!! do turno)
 
@@ -144,6 +165,9 @@ Ataques ao Líder, por Vida de quem defende:
 - **Por margem pedida**: 1000 em 54% (13 de 24), 2000 em 5 de 10, 3000 em 5 de 12, 4000 em 2 de 9, 5000 em 3 de 8.
 - **Com qual carta**: Prisoner of Impel Down 14 (8 delas com 0 de Vida), Buggy de 5 10, Let's Go!! 5, Mr.3 de 4 5,
   Mr.3 de 2 3, Mr.1 3.
+- **O Prisoner pode ir de Counter** (revisão): com 8 cópias, as compras e os buscadores do deck, é bem possível
+  achar outro até o turno do Buggy de 5.
+- **Let's Go!!**: como Counter, quando não dá o letal (revisão; ver "Plano de jogo").
 - **Blockers usados**: Crocodile 9, Prisoner (com o [Blocker] do Buggy de 5) 3.
 - **Proteger Personagem**: 21 de 62 ataques a Personagens levaram Counter. Protegidos: Buggy de 5 (6 de 8),
   Crocodile (4 de 12), Hancock de 7 (2 de 3). Mr.1 (2 de 16) e Luffy de 1 (0 de 3) foram deixados.
@@ -179,22 +203,33 @@ leitura fica "poucos jogos":
 Nos torneios do pacote (vitórias-derrotas): 2-1 contra Spandam, 1-2 contra Buggy, 1-1 contra Xebec, 1-1 contra
 Law, 0-1 contra Luffy OP18-022.
 
-Como jogar **(leitura, sem conferência)**:
+Como jogar:
 
-- **Buggy (38%, 32 jogos)**: o único confronto desfavorável com amostra global razoável; 1-2 na amostra.
+- **Buggy (38%, 32 jogos) e Xebec (48%, 58 jogos)**: agredir para deixá-los desconfortáveis quando começarem a
+  baixar os Personagens caros que costumam baixar (revisão). 1-2 contra o Buggy e 1-1 contra o Xebec na amostra.
+
+As notas abaixo são **(leitura)**: a revisão não as comentou.
+
+- **Buggy (38%, 32 jogos)**: o único confronto desfavorável com amostra global razoável.
 - **Gunko (56%, 41 jogos)**: favorável no global; nenhum jogo na amostra.
-- **Xebec (48%, 58 jogos)**: o confronto mais jogado, equilibrado; 1-1 na amostra.
+- **Xebec (48%, 58 jogos)**: o confronto mais jogado, equilibrado.
 - **Law (23%, 13 jogos)**: o pior número, mas com poucos jogos.
 - Na amostra não há jogos suficientes contra nenhum Líder para dizer como jogar o confronto.
 
-## Pontos a conferir
+## Revisão
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+Respostas do dono do projeto em 07/12/2026 aos pontos deixados em aberto no rascunho:
 
-- **lista-prisoner**: As duas listas do dossiê jogam 8 Prisoner of Impel Down, mas a lista média corta em 4 e completa com Electrical Luna e I Know You're Strong, que a melhor lista não usa. A lista de referência é a do 7º do Feriadão (8 Prisoner, 1 Ivankov, 1 Hancock de 7)?
-- **lista-brook**: O Brook não é Impel Down: com ele em campo, a habilidade do Líder não funciona até ele ser ativado (ir para o lixo). Ele fica na lista? Se fica, quando baixar?
-- **quem-comeca**: Começando, 3-2; em segundo, 2-4; quem ganhou a escolha começou em 2 de 5. O guia recomenda começar ou ir em segundo?
-- **mulligan**: As mãos mantidas tinham mais cartas de custo 2 ou menos que as trocadas. Quais cartas seguram a mão (Luffy de 1, Domino, os de 2, Buggy de 5) e quais mãos você troca?
-- **plano-lets-go**: O Let's Go!! saiu como [Main] (desvirar tudo com 5 Impel Down de nomes diferentes) só 1 vez, e como Counter 5 vezes. Quando o bot deve guardar para o [Main]?
-- **counter-prisoner**: O Prisoner foi o Counter mais usado (14, 8 deles com 0 de Vida), mas é também o que o Buggy de 5 baixa de graça. O bot guarda Prisoner na mão para o Counter ou para o Buggy?
-- **matchups**: Buggy (38%, 32 jogos) é o único confronto desfavorável com amostra global razoável, e a amostra do torneio é pequena contra todos. Como se joga contra o Buggy e contra o Xebec?
+1. **Lista (Prisoner)**: a lista de referência é a do 7º do Feriadão, com 8 Prisoner of Impel Down, 1 Ivankov e 1
+   Hancock de 7 ("Isso").
+2. **Lista (Brook)**: fica. Entra quando há possibilidade de letal: vira uma carta do oponente, vai para o lixo
+   pela própria habilidade para desvirar outro atacante, e o Líder desvira mais DON!! para o ataque seguinte.
+3. **Quem começa**: "a melhor curva desse deck é na curva par". O guia lê como ir em segundo **(leitura)**.
+4. **Mulligan**: Luffy de 1, Mr.1 e Mr.2 seguram a mão. A resposta não diz quais mãos se trocam.
+5. **Let's Go!!**: depende da partida; como [Main] quando dá o letal e a mesa favorece, senão como Counter.
+6. **Prisoner como Counter**: vale usar; com 8 cópias e os buscadores, outro aparece até o turno do Buggy de 5.
+7. **Matchups**: contra Buggy e Xebec, agredir para deixá-los desconfortáveis quando começarem a baixar os
+   Personagens caros. As outras notas não foram comentadas e seguem como leitura do rascunho.
+
+O que os dados ainda não medem: quais cartas estavam na mão no mulligan, qual carta saiu da Vida, e a amostra
+deste Líder é muito pequena (11 jogos, quase todos de um jogador).
