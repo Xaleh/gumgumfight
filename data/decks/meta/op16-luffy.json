@@ -1,0 +1,23 @@
+{
+  "id": "op16-luffy",
+  "name": "Monkey.D.Luffy Verde/Azul (OP16)",
+  "leader": "OP16-022",
+  "cards": [
+    { "id": "OP16-034", "count": 4 },
+    { "id": "EB05-025", "count": 4 },
+    { "id": "OP16-054", "count": 4 },
+    { "id": "OP16-055", "count": 4 },
+    { "id": "ST30-014", "count": 4 },
+    { "id": "EB05-028", "count": 2 },
+    { "id": "OP16-026", "count": 1 },
+    { "id": "OP16-045", "count": 4 },
+    { "id": "OP16-056", "count": 4 },
+    { "id": "OP16-048", "count": 4 },
+    { "id": "OP15-032", "count": 1 },
+    { "id": "OP16-042", "count": 8 },
+    { "id": "OP16-032", "count": 1 },
+    { "id": "OP12-037", "count": 1 },
+    { "id": "OP16-038", "count": 3 },
+    { "id": "OP06-058", "count": 1 }
+  ]
+}

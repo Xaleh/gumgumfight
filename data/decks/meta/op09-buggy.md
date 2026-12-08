@@ -1,6 +1,6 @@
 # Buggy Azul (OP09): guia do deck
 
-> **Rascunho para revisão (04/12/2026).** Escrito pela rotina do meta a partir do pacote `2026-12-04`
+> **Revisado pelo dono do projeto em 07/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#7); top 8 do
 > Torneiozinho de teste (#1); top 8 do Torneiozinho de teste (#2). Amostra: 29 jogos (20 vitórias) de 6
 > jogadores, em 27 partidas gravadas nos torneios do pacote, com 2546 decisões; 1 replay do pacote não pôde
@@ -8,8 +8,10 @@
 > (30/11/2026, 11 jogadores), TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA (29/11/2026, 12 jogadores), Semanal
 > Stop 27/11/2026 (27/11/2026, 9 jogadores). Os matchups vêm do TCG Matchmaking, fila `LWS1BillionBounty`. A
 > amostra é pequena: leia os números como "o que estes jogadores fizeram", não como estatística. Onde está
-> marcado **(leitura)** é interpretação da rotina, não dado. Ainda não existe deck do meta deste Líder: a
-> lista e o perfil do bot só são escritos depois da revisão.
+> marcado **(leitura)** é interpretação do rascunho que a revisão não comentou. Os sete pontos do rascunho (a
+> ordem do Líder, o descarte, o Buggy de 10, o mulligan, a lista, quem começa e os confrontos) foram conferidos na
+> revisão (seção "Revisão", no fim). A lista (`op09-buggy.json`) e o perfil do bot (`op09-buggy.profile.json`)
+> saíram deste guia.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -49,6 +51,11 @@ melhor colocação (Semanal NovaEraTCG #01 · #7 4-2).
   de 6 (0 a 4), Buggy de 7 P-084 (0 a 2), Hope (0 a 4), Gravity Blade (0 a 3), Emptee Bluffs Island (0 ou 2).
 - O campeão do Torneiozinho de teste (4-0, 11 jogadores) usa Boa Hancock, Mr.3 PRB02-009 e Buggy ST25-004, que
   ficaram de fora da média.
+- **A lista de referência é a média** (revisão). A **Gravity Blade** é essencial. Como gosto pessoal, o dono do
+  projeto prefere não usar Hope, jogar 2 Estágios Emptee Bluffs Island (pela consistência: filtram as cartas sem
+  Counter) e o Borsalino de 6 no lugar do Buggy de 6. A média já não tem Hope e já tem 2 Emptee Bluffs Island; a
+  troca do Buggy de 6 pelo Borsalino fica como opção (a resposta não diz qual Borsalino, e a amostra não tem
+  nenhum).
 
 ## Plano de jogo
 
@@ -61,15 +68,23 @@ carta para jogar da mão um Personagem Cross Guild de qualquer custo.
   Mihawk de 6 (60), Alvida de 9 (59), Crocodile & Mihawk (49), Buggy de 10 (41).
 - **Os corpos puxam outros**: Crocodile & Mihawk (8) joga um Cross Guild de custo 4 ou menos; a Alvida de 9
   joga um de custo 8 ou menos; o Buggy de 7 joga um de 6 ou menos.
+- **A ordem do que o Líder baixa** (revisão): antes dos 10 DON!!, a **Alvida de 9** é a prioridade, e com o efeito
+  dela o ideal é baixar o **Mihawk de 6** ou o **Crocodile & Mihawk**; com os dois na mão, o Mihawk de 6. Sem a
+  Alvida de 9, o Líder baixa o Crocodile & Mihawk, que traz a Alvida de 4 junto. **Nunca a Alvida e depois o
+  Líder**: depois da Alvida de 9, não se joga Personagem no turno, e a ativação se perde.
+- **Com 10 DON!!, o Buggy de 10 é o mais importante** (revisão). Com 2 cartas importantes no campo do oponente,
+  ativar o Líder 2 vezes para baixar 2 Buggy de 10.
 - **Buggy de 10** (12000; manda um Personagem do oponente para o fundo do deck, e volta ele mesmo para o fundo
-  se você não tiver 5 Personagens de custo 5 ou mais).
+  se você não tiver 5 Personagens de custo 5 ou mais). **Só com a condição cumprida** (revisão): não vale baixar
+  só pela remoção. O deck precisa estar sempre com o campo cheio, e baixar o Buggy sem a condição desperdiça uma
+  ativação do Líder que serviria para cumpri-la.
 - **Cabaji e Mohji** (custo 4, Counter +2000) ganham [Blocker] com 2 Personagens de custo base 5 ou mais em
   campo; na amostra serviram quase só de Counter (41 usos, contra 6 bloqueios).
 - Os turnos de 3 DON!! são de busca: Cross Guild (Evento) em 10 de 19, Mr.3 de 1 em 8 de 19.
 
 ## Quem começa
 
-**Começar.** Começando o deck fez 15-5; em segundo, 5-4. Quem ganhou a escolha começou nas 17 vezes. O pacote
+**Começar sempre que possível** (revisão). Começando o deck fez 15-5; em segundo, 5-4. Quem ganhou a escolha começou nas 17 vezes. O pacote
 não traz o global separado por quem começa, mas aqui o resultado e a escolha dos jogadores apontam para o mesmo
 lado.
 
@@ -80,8 +95,9 @@ quem trocou venceu 9 de 13.
 
 - As mãos mantidas tinham, em média, 2,2 cartas de custo 5 ou mais e 1,2 de custo 4; as trocadas, 0,9 e 2,5.
   **Mantiveram mão com corpos grandes (o que o Líder baixa) e trocaram mão cheia de cartas de custo 4.**
-- **(leitura)** A mão quer um corpo de custo 6 ou mais para o turno de 5 DON!! (Mihawk de 6, Crocodile &
-  Mihawk, Alvida de 9) e um buscador (Mr.3 de 1, Cross Guild). Ponto a conferir.
+- **Sempre procurar as cartas-chave do deck: Alvida, Mihawk e Crocodile** (revisão). O perfil do bot lê como a
+  Alvida de 9, o Mihawk de 6 e o Crocodile & Mihawk (os corpos que o Líder baixa no turno de 5 DON!!) e troca a
+  mão sem nenhum deles **(leitura)**: a resposta não diz se a Alvida de 4 também segura a mão.
 
 ## Curva (por DON!! do turno)
 
@@ -115,7 +131,8 @@ quem trocou venceu 9 de 13.
   13 de 18 no T9; 8 de 8 no T10; 11 de 16 no T11.
 - **Em 22 das 370 escolhas a resposta foi "nada"**: ativaram e não jogaram Personagem, ou não havia o que
   escolher **(leitura)**.
-- O arquivo não separa a carta descartada da carta jogada: a ordem de descarte é ponto a conferir.
+- O arquivo não separa a carta descartada da carta jogada. A ordem de descarte, da revisão, está em "Descarte".
+- A ordem do que baixar está em "Plano de jogo" (revisão): Alvida de 9 antes dos 10 DON!!, o Buggy de 10 com 10.
 
 ## Ataque: Vida ou Personagens
 
@@ -175,7 +192,14 @@ Vida.
   2, descarta 1; e descarta 1 para um Cross Guild não sair do campo por efeito) e **Alvida de 4** (compra 3,
   descarta 2): o deck descarta muito, e o arquivo não registra o quê.
 - **Emptee Bluffs Island** (Estágio: 2 cartas da mão para o fundo do deck, compra 2): ativado 16 vezes.
-- Ponto a conferir.
+
+O que sai e o que fica (revisão):
+
+- **Nunca descartar a carta que o efeito vai jogar**: indo baixar o Mihawk de 6 ou o Crocodile & Mihawk, eles
+  ficam.
+- Fora disso, **descartar primeiro as cartas sem Counter**, começando pelas cópias sobrando dessas mesmas cartas.
+- **Com 10 DON!!, não descartar o Buggy de 10.**
+- **Nunca é ideal descartar uma carta com Counter +2000** (Cabaji, Mohji, Mr.1, Buggy de 6).
 
 ## Matchups
 
@@ -202,25 +226,44 @@ Nos torneios do pacote (vitórias-derrotas): 5-1 contra Spandam, 4-0 contra Rock
 espelho, 2-1 contra Luffy ST10-002, 1-2 contra Law, 1-1 contra Lim, 1-1 contra Saint Gunko, 1-1 contra
 Edward.Newgate, 2-0 contra Karoo, 1-0 contra Franky.
 
-Como jogar **(leitura, sem conferência)**:
+Como jogar:
+
+- **Luffy & Ace (30%, 182 jogos)**: depende do **Buggy de 7** (P-084), que impede de atacar os Personagens de custo
+  3 e 4, como o Luffy que revela Eventos. A **Gravity Blade** é muito importante. Fora isso, é achar Alvidas e
+  Mihawks suficientes para aguentar os ataques frequentes e retomar o campo com as anulações de efeito, a Gravity
+  Blade e o Buggy de 10 (revisão). Na amostra não há jogo contra ele.
+- **Franky (36%, 285 jogos)**: o Franky depende de achar o Luffy que descansa DON!! na curva perfeita, o que anula
+  a habilidade do nosso Líder e atrasa o jogo. **Manter a Alvida de 4 na mão** para esse caso e **guardar as
+  Gravity Blade** para tirar do campo o Franky de 6 e o que ele baixar (revisão). 1-0 na amostra.
+
+As notas abaixo são **(leitura)**: a revisão não as comentou.
 
 - **Spandam (79%, 237 jogos)**: o melhor confronto; 5-1 na amostra.
 - **Ms. All Sunday (77%), Luffy OP18-022 (65%), Gunko (60%, 743 jogos)**: favoráveis.
 - **Xebec (56%, 826 jogos)**: o confronto mais jogado, levemente favorável; 4-0 na amostra.
-- **Luffy & Ace (30%, 182 jogos) e Franky (36%, 285 jogos)**: os dois piores confrontos. Na amostra há 1 jogo
-  contra o Franky (vitória) e nenhum contra Luffy & Ace.
 - **Luffy ST10-002 (41%, 512 jogos)**: desfavorável no global; 2-1 na amostra.
 - **Law (43%)**: desfavorável; 1-2 na amostra. O guia do Law registra que contra o Buggy o Law corre na Vida.
 - **Espelho**: 506 jogos no global; 2-2 na amostra.
 
-## Pontos a conferir
+## Revisão
 
-As perguntas desta rodada estão na tela de revisão (bloco "Rotina do meta"):
+Respostas do dono do projeto em 07/12/2026 aos pontos deixados em aberto no rascunho:
 
-- **lider-ordem**: No turno de 5 DON!! o Líder baixa um corpo grande. Qual é a ordem de preferência (Mihawk de 6, Crocodile & Mihawk, Alvida de 9, Buggy de 10), e ela muda com 10 DON!! (duas ativações)?
-- **descarte**: O Líder descarta 1 a cada ativação, e Mihawk, Crocodile & Mihawk e Alvida de 4 também descartam. O que sai primeiro e o que nunca sai?
-- **buggy-10**: O Buggy de 10 volta para o fundo do deck se você não tiver 5 Personagens de custo 5 ou mais. O bot só baixa com a condição cumprida, ou vale baixar só pela remoção?
-- **mulligan**: Mantiveram mão com corpos grandes e trocaram mão cheia de cartas de custo 4. Quais cartas seguram a mão?
-- **lista**: A média usa 2 Buggy de 6 (OP12-049) e 2 Gravity Blade, que a melhor lista não usa, e deixa de fora Hope e Boa Hancock. A lista de referência é a média mesmo?
-- **quem-comeca**: Começaram nas 17 vezes em que escolheram, e o deck fez 15-5 começando. O guia recomenda começar sempre?
-- **matchups**: Luffy & Ace (30%) e Franky (36%) são os piores confrontos. Como se joga contra eles? E as outras notas estão certas?
+1. **Ordem do Líder**: antes dos 10 DON!!, a Alvida de 9, e com ela o Mihawk de 6 (de preferência) ou o Crocodile
+   & Mihawk; sem a Alvida de 9, o Crocodile & Mihawk com a Alvida de 4. Com 10 DON!!, o Buggy de 10; contra 2
+   cartas importantes, o Líder 2 vezes para 2 Buggy. Nunca a Alvida e depois o Líder.
+2. **Descarte**: nunca a carta que o efeito vai jogar; primeiro as cartas sem Counter, a começar pelas cópias
+   sobrando; com 10 DON!!, nunca o Buggy de 10; nunca é ideal descartar Counter +2000.
+3. **Buggy de 10**: só com a condição dos 5 Personagens de custo 5 ou mais; não vale baixar só pela remoção.
+4. **Mulligan**: procurar as cartas-chave, Alvida, Mihawk e Crocodile. A resposta não diz qual Alvida, nem quais
+   mãos se trocam.
+5. **Lista**: a média é a lista de referência; a Gravity Blade é essencial. Por gosto, o dono do projeto jogaria
+   sem Hope, com 2 Emptee Bluffs Island e com o Borsalino de 6 no lugar do Buggy de 6 (a lista publicada é a
+   média).
+6. **Quem começa**: começar sempre que possível.
+7. **Matchups**: como jogar contra Luffy & Ace (Buggy de 7, Gravity Blade, Alvidas e Mihawks) e contra o Franky
+   (Alvida de 4 na mão, Gravity Blade guardada). As outras notas não foram comentadas e seguem como leitura do
+   rascunho.
+
+O que os dados ainda não medem: quais cartas estavam na mão no mulligan, qual carta foi descartada a cada
+ativação do Líder e qual carta saiu da Vida.

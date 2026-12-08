@@ -206,17 +206,19 @@ describe('revisão do rascunho no guia: cada ponto no seu capítulo', () => {
   });
 
   it('nos rascunhos da rotina, os pontos caem nos capítulos certos e "Pontos a conferir" não recebe nenhum', () => {
-    // O rascunho que ainda espera a publicação (Buggy) e, pelos pontos da revisão, os guias publicados em 07/12/2026
-    // (Luffy OP18, Franky e Ms. All Sunday; Spandam, Gunko, Luffy ST10 e Lim foram publicados em 05/12/2026).
+    // Pelos pontos da revisão, os guias publicados em 08/12/2026 (Buggy e Luffy OP16) e em 07/12/2026 (Luffy OP18,
+    // Franky e Ms. All Sunday; Spandam, Gunko, Luffy ST10 e Lim foram publicados em 05/12/2026).
     const q = (...ids: string[]) => ids.map((id) => ({ id, text: 'x' }));
     const published: Record<string, Array<{ id: string; text: string }>> = {
       'op18-luffy': q('lider', 'lista', 'quem-comeca', 'mulligan', 'counter-cedo', 'matchups'),
       'op18-franky': q('lista', 'quem-comeca', 'mulligan', 'matchups'),
       'op18-all-sunday': q('lista', 'lider', 'ataque-personagem', 'mulligan', 'quem-comeca', 'matchups'),
+      'op09-buggy': [...q('lider-ordem', 'descarte'), { id: 'buggy-10', text: 'O Buggy de 10 volta para o fundo do deck se você não tiver 5 Personagens de custo 5 ou mais.' }, ...q('mulligan', 'lista', 'quem-comeca', 'matchups')],
+      'op16-luffy': q('lista-prisoner', 'lista-brook', 'quem-comeca', 'mulligan', 'plano-lets-go', 'counter-prisoner', 'matchups'),
     };
-    for (const id of ['op09-buggy', ...Object.keys(published)]) {
-      const { sections } = splitGuide(read(published[id] ? `${id}.md` : `drafts/${id}.md`));
-      const questions = published[id] ?? (JSON.parse(read(`drafts/${id}.json`)) as { questions: Array<{ id: string; text: string }> }).questions;
+    for (const id of Object.keys(published)) {
+      const { sections } = splitGuide(read(`${id}.md`));
+      const questions = published[id];
       const { bySection, rest } = placeQuestions(sections, questions);
       const where = new Map([...bySection].flatMap(([i, qs]) => qs.map((q) => [q.id, sections[i].title] as const)));
       expect(where.size + rest.length, id).toBe(questions.length);
@@ -228,6 +230,10 @@ describe('revisão do rascunho no guia: cada ponto no seu capítulo', () => {
       if (where.has('descarte')) expect(where.get('descarte')).toBe('Descarte');
       if (where.has('lider')) expect(where.get('lider')).toBe('Habilidade do Líder');
       if (where.has('ataque-personagem')) expect(where.get('ataque-personagem')).toBe('Ataque: Vida ou Personagens');
+      if (where.has('lider-ordem')) expect(where.get('lider-ordem')).toBe('Habilidade do Líder');
+      if (where.has('lista-prisoner')) expect(where.get('lista-prisoner')).toMatch(/^Lista de referência/);
+      if (where.has('plano-lets-go')) expect(where.get('plano-lets-go')).toBe('Plano de jogo');
+      if (where.has('counter-prisoner')) expect(where.get('counter-prisoner')).toBe('Counter e bloqueio');
     }
     // Os dois pontos do rascunho do Spandam sem a palavra do capítulo no começo do texto, no guia publicado dele.
     const questions = [

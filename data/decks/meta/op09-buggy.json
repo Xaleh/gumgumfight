@@ -1,0 +1,23 @@
+{
+  "id": "op09-buggy",
+  "name": "Buggy Azul (OP09)",
+  "leader": "OP09-042",
+  "cards": [
+    { "id": "OP09-056", "count": 4 },
+    { "id": "OP18-047", "count": 3 },
+    { "id": "OP18-051", "count": 2 },
+    { "id": "OP16-056", "count": 4 },
+    { "id": "ST25-001", "count": 2 },
+    { "id": "ST25-002", "count": 4 },
+    { "id": "ST25-005", "count": 4 },
+    { "id": "OP09-048", "count": 4 },
+    { "id": "OP12-049", "count": 2 },
+    { "id": "P-084", "count": 1 },
+    { "id": "ST25-003", "count": 4 },
+    { "id": "EB05-021", "count": 4 },
+    { "id": "OP09-051", "count": 4 },
+    { "id": "OP09-057", "count": 4 },
+    { "id": "OP09-060", "count": 2 },
+    { "id": "OP06-058", "count": 2 }
+  ]
+}

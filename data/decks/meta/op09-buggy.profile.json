@@ -1,0 +1,50 @@
+{
+  "id": "op09-buggy",
+  "leader": "OP09-042",
+  "archetype": "midrange",
+  "summary": "Corpos grandes baixados pelo Líder: a partir de 5 DON!!, o Líder vira 5 DON!! e descarta 1 para jogar um Cross Guild de qualquer custo (Alvida de 9 primeiro, que puxa o Mihawk de 6 ou o Crocodile & Mihawk); com 10 DON!!, o Buggy de 10 tira um Personagem do oponente com o campo cheio.",
+  "goFirst": true,
+  "plan": [
+    { "don": 3, "play": ["OP09-057", "OP09-056"], "note": "buscar: Cross Guild (Evento) ou Mr.3 de 1" },
+    { "don": 4, "play": ["ST25-001", "OP16-056", "OP09-056"], "note": "Alvida de 4 (compra 3, descarta 2), Mr.3 de 4 ou Mr.3 de 1" },
+    { "don": 5, "play": ["EB05-021", "ST25-003", "OP09-048"], "note": "pelo Líder: Alvida de 9 primeiro (joga o Mihawk de 6 ou o Crocodile & Mihawk); sem ela, Crocodile & Mihawk com a Alvida de 4; depois da Alvida de 9, nada de Líder no mesmo turno" },
+    { "don": 7, "play": ["EB05-021", "OP09-048", "OP09-057"], "note": "o Líder de novo, e busca com o resto" },
+    { "don": 9, "play": ["EB05-021", "OP16-056", "OP06-058"], "note": "o Líder, Mr.3 de 4 ou Gravity Blade" },
+    { "don": 10, "play": ["OP09-051"], "note": "Buggy de 10 pelo Líder, com 5 Personagens de custo 5 ou mais; com duas ameaças no campo do oponente, o Líder duas vezes para dois Buggy" }
+  ],
+  "mulligan": { "keep": ["EB05-021", "OP09-048", "ST25-003"], "needKeep": true },
+  "roles": {
+    "EB05-021": "engine",
+    "OP09-048": "engine",
+    "ST25-003": "engine",
+    "OP09-051": "finisher",
+    "ST25-002": "defense",
+    "ST25-005": "defense",
+    "OP18-047": "defense",
+    "OP12-049": "defense",
+    "OP06-058": "removal",
+    "OP18-051": "removal",
+    "ST25-001": "tech",
+    "P-084": "tech"
+  },
+  "hold": {
+    "OP09-051": { "untilDon": 10 }
+  },
+  "matchups": {
+    "ST30-001": { "note": "Luffy & Ace, desfavorável (30%): o Buggy de 7 (P-084) neutraliza os atacantes de custo 3 e 4 (como o Luffy que revela Eventos); a Gravity Blade é muito importante; achar Alvidas e Mihawks para aguentar os ataques e retomar o campo (revisão)" },
+    "OP18-021": { "counterCard": 0.41, "counterBig": 0.21, "note": "Franky, desfavorável (36%): guardar a Alvida de 4 na mão para quando o Luffy dele descansa DON!! e trava o Líder; guardar a Gravity Blade para o Franky de 6 e o que ele baixar (revisão)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, desfavorável (41%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin, desfavorável (43%)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, desfavorável (43%): o Law corre na Vida contra o Buggy" },
+    "OP13-004": { "note": "Sabo, levemente desfavorável (44%)" },
+    "OP15-058": { "note": "Enel, equilibrado (49%)" },
+    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "espelho (50%)" },
+    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec, levemente favorável (56%): o confronto mais jogado (826 jogos)" },
+    "OP13-001": { "note": "Luffy OP13, levemente favorável (56%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, favorável (60%)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, favorável (65%)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, favorável (77%)" },
+    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam, favorável (79%): o melhor confronto" }
+  },
+  "notes": "Escrito a partir do guia op09-buggy.md, revisado pelo dono do projeto em 07/12/2026 (rascunho de 04/12/2026). goFirst: começar sempre que possível (revisão). Mulligan: procurar as cartas-chave, Alvida, Mihawk e Crocodile (revisão); o perfil lê como a Alvida de 9, o Mihawk de 6 e o Crocodile & Mihawk, e troca a mão sem nenhuma delas (needKeep; com 12 cópias, cerca de 3 de 4 mãos ficam). Papéis: Alvida de 9, Mihawk de 6 e Crocodile & Mihawk engine (o que o Líder baixa); Buggy de 10 finisher, guardado até 10 DON!! (hold: a partir daí não se descarta); Cabaji, Mohji, Mr.1 e Buggy de 6 defense (Counter +2000: nunca é ideal descartar); Alvida de 4 e Buggy de 7 tech (Franky e Luffy & Ace). matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026; só Líderes com 3 listas ou mais. O perfil não diz: a ordem do que o Líder baixa (Alvida de 9, que puxa o Mihawk de 6 de preferência ao Crocodile & Mihawk; sem a Alvida de 9, o Crocodile & Mihawk com a Alvida de 4); nunca a Alvida e depois o Líder no mesmo turno (depois da Alvida de 9 não se joga Personagem no turno, e a ativação se perde); com 10 DON!!, o Líder duas vezes para dois Buggy de 10 quando o oponente tem duas cartas importantes; nunca descartar a carta que o Líder ou o efeito vai jogar, e descartar primeiro as cartas sem Counter, começando pelas cópias sobrando; só baixar o Buggy de 10 com a condição dos 5 Personagens de custo 5 ou mais (o campo cheio); contra o Franky, guardar a Alvida de 4 e a Gravity Blade; contra Luffy & Ace, o Buggy de 7 nos atacantes de custo 3 e 4."
+}
