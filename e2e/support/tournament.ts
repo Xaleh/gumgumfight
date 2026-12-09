@@ -104,6 +104,12 @@ export async function openLiveMatch(page: Page) {
   await expect(page.locator('.hand-fan.watch')).toHaveCount(2);
 }
 
+/** Quem assiste a uma mesa de torneio (Judge ou organizador) entra como Judge pelo menu ☰ da mesa. */
+export async function enterAsJudge(page: Page) {
+  await page.getByRole('button', { name: label('game.menuLabel'), exact: true }).click();
+  await page.getByRole('button', { name: label('tour.watchAsJudge'), exact: true }).click();
+}
+
 /** O jogador abre o torneio pelo convite e marca "Estou pronto" para a rodada. */
 export async function markReady(page: Page, id: string) {
   await page.goto(inviteUrl(id));

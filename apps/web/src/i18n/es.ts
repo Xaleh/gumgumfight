@@ -2091,6 +2091,7 @@ export default {
   'game.layoutToLateral': '🃏 Mesa: lateral',
   'game.playmat': 'Tapete',
   'game.playmatHint': 'El tapete de la mesa lateral, con la brújula dorada en el centro.',
+  'game.watchOptions': 'Espectador',
   'game.playmat.navy': 'Azul',
   'game.playmat.red': 'Rojo',
   'game.playmat.green': 'Verde',

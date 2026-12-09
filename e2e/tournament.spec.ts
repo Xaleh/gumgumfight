@@ -7,7 +7,7 @@ import { openHome } from './support/app';
 import { expect, test } from './support/fixtures';
 import { label, t } from './support/i18n';
 import { concede, expectResult, playToFirstTurn } from './support/online';
-import { createTournament, inviteUrl, openLiveMatch, openLobbyChat, register, seatFirstRound } from './support/tournament';
+import { createTournament, enterAsJudge, inviteUrl, openLiveMatch, openLobbyChat, register, seatFirstRound } from './support/tournament';
 
 test('torneio suíço: criar, inscrever, jogar a rodada e encerrar @iphone', async ({ page: organizer, newPlayer }) => {
   test.setTimeout(3 * 60_000);
@@ -32,7 +32,7 @@ test('torneio suíço: criar, inscrever, jogar a rodada e encerrar @iphone', asy
   await organizer.goto(inviteUrl(id));
   await organizer.getByRole('button', { name: label('tour.watch'), exact: true }).click();
   // No celular o texto é o curto ("← Torneio"); a dica traz o completo nos dois.
-  const leave = organizer.locator('.spectator-bar').getByTitle(label('game.exitToTournament'), { exact: true });
+  const leave = organizer.locator('.top-center').getByTitle(label('game.exitToTournament'), { exact: true });
   await expect(leave).toBeVisible();
   await leave.click();
   await expect(organizer.getByRole('button', { name: label('tour.watch'), exact: true })).toBeVisible();
@@ -96,7 +96,7 @@ test('torneio no desktop: quem assiste vê as mãos de verso; oponente desconect
   // O organizador entra na mesa como Judge: vê quem está fora, o chamado com o motivo, e aplica a derrota.
   await organizer.goto('/');
   await openLiveMatch(organizer);
-  await organizer.getByRole('button', { name: label('tour.watchAsJudge'), exact: true }).click();
+  await enterAsJudge(organizer);
   await expect(organizer.getByText(label('judge.reason.disconnect'), { exact: true })).toBeVisible();
   const loss = organizer.locator('.judge-away').getByRole('button');
   await expect(loss).toBeVisible();
@@ -136,7 +136,7 @@ test('torneio em melhor de 3: o Judge aplica a derrota na partida inteira a um j
   // série, o Judge escolhe se vale só o jogo (o padrão) ou a partida inteira.
   await organizer.goto('/');
   await openLiveMatch(organizer);
-  await organizer.getByRole('button', { name: label('tour.watchAsJudge'), exact: true }).click();
+  await enterAsJudge(organizer);
   await organizer.getByRole('button', { name: t('judge.gameLossBtn', { name: loser }), exact: true }).click();
   await expect(organizer.getByRole('button', { name: t('judge.gameLossConfirm', { name: loser }), exact: true })).toBeVisible();
   await organizer.getByRole('radio', { name: t('judge.lossScopeMatch', { n: 3 }), exact: true }).check();

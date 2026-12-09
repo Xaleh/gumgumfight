@@ -2089,6 +2089,7 @@ export default {
   'game.layoutToLateral': '🃏 卓：横並び',
   'game.playmat': 'プレイマット',
   'game.playmatHint': '横並びの卓のマット（中央に金色のコンパス）。',
+  'game.watchOptions': '観戦',
   'game.playmat.navy': '青',
   'game.playmat.red': '赤',
   'game.playmat.green': '緑',

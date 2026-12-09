@@ -586,70 +586,23 @@ export function SpectatorCount({ online }: { online: OnlineGame }) {
  * Faixa do espectador: aviso de que está assistindo, para streamer/admin o botão "Ver mãos" e, para o
  * Judge ou o organizador do torneio que abriu a mesa por outro caminho (a lista "Ao vivo"), "Entrar como Judge".
  */
-export function SpectatorBar({
-  online,
-  canHands,
-  onToggleHands,
-  onJudge,
-  exit,
-  compact,
-}: {
-  online: OnlineGame;
-  canHands: boolean;
-  onToggleHands: () => void;
-  onJudge?: () => void;
-  /** Sair do modo espectador, à vista na mesa (antes só pelo menu ☰): volta ao torneio, à lista "Assistir" ou ao menu. */
-  exit?: { label: string; title: string; onClick: () => void };
-  /** Tela estreita: a etiqueta de quem assiste encolhe para o olho e o número e "Entrar como Judge" vira a balança (a fileira cabe ao lado da faixa do oponente). */
-  compact?: boolean;
-}) {
+export function SpectatorBar({ online }: { online: OnlineGame }) {
   const t = useT();
   const n = online.room?.spectators ?? 1;
   // Quem assiste enquanto espera na fila: a busca minimizada entra aqui, com as outras etiquetas, e a de quem
   // assiste encolhe para o olho e o número (no celular a fileira já vai até a faixa do oponente).
+  // "Ver mãos", "Balões" e "Entrar como Judge" ficam no menu ☰ (`TableMenu`), e a saída no meio da faixa de cima.
   const queued = useQueueMinimized();
-  const short = queued || compact;
   return (
     <div className="spectator-bar">
-      {exit && (
-        <button className="btn small spectator-exit" onClick={exit.onClick} title={exit.title}>
-          {exit.label}
-        </button>
-      )}
       {/* Na mesma linha: nas mesas em que a barra é uma coluna, a etiqueta da fila não empurra o resto para baixo. */}
       <span className="spectator-tags">
-        <span className="spectator-tag" title={t('online.watchingTitle', { n })} aria-label={short ? t('online.watchingTitle', { n }) : undefined}>
-          {short ? t('wait.watchingShort', { n }) : t('online.watching', { n })}
+        <span className="spectator-tag" title={t('online.watchingTitle', { n })} aria-label={queued ? t('online.watchingTitle', { n }) : undefined}>
+          {queued ? t('wait.watchingShort', { n }) : t('online.watching', { n })}
         </span>
         <QueueChip />
       </span>
-      {canHands && (
-        <button className={['auto-toggle', online.hands ? 'on' : ''].join(' ')} onClick={onToggleHands} title={t('online.handsTitle')}>
-          <span className="knob" />
-          {t('online.hands')}
-        </button>
-      )}
-      <button
-        className={['auto-toggle', online.muted ? '' : 'on'].join(' ')}
-        onClick={() => online.setMuted(!online.muted)}
-        aria-pressed={!online.muted}
-        title={t('online.watchChatTitle')}
-      >
-        <span className="knob" />
-        {t('online.watchChat')}
-      </button>
       {online.room?.delay ? <DelayTag ms={online.room.delay} /> : null}
-      {/* Na tela estreita, só a balança (o nome completo na dica e para o leitor de tela): a fileira cabe ao lado da faixa do oponente. */}
-      {onJudge && (
-        <button
-          className={['btn', 'small', 'primary', compact ? 'judge-enter-compact' : ''].join(' ')}
-          onClick={onJudge}
-          title={compact ? t('tour.watchAsJudge') : undefined}
-          aria-label={compact ? t('tour.watchAsJudge') : undefined}
-        >
-          {compact ? '⚖' : t('tour.watchAsJudge')}
-        </button>
-      )}
     </div>
   );
 }

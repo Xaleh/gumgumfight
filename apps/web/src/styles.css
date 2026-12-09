@@ -9403,20 +9403,65 @@ html.queue-pill-open .push-intro {
   align-items: flex-start;
   gap: 6px;
 }
-.spectator-exit {
+/* A saída de quem assiste: verde, no meio da faixa de cima da mesa (ver `.top-center`). */
+.btn.spectator-exit {
   flex: none;
   white-space: nowrap;
+  background: linear-gradient(180deg, #34b77d 0%, var(--green) 100%);
+  border-color: #17694a;
+  color: #fff;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15), 0 4px 14px rgba(35, 144, 98, 0.45);
 }
-/* "Entrar como Judge" na tela estreita: só a balança, redonda */
-.btn.judge-enter-compact {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 50%;
+.btn.spectator-exit:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3fc98b 0%, #27a26f 100%);
+}
+/* No meio da faixa de cima: na linha dos botões (mesa do celular deitada e a de quem transmite) */
+.top-center {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  z-index: 6;
+}
+/* Mesa lateral (quem assiste no desktop): a linha de cima em três colunas, o meio no centro da tela. */
+.lat-hud.has-center {
   display: grid;
-  place-items: center;
-  font-size: 16px;
+  grid-template-columns: 1fr auto 1fr;
+  column-gap: 8px;
+}
+.lat-hud-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* os lados não encolhem por baixo do meio: sem espaço, o meio desliza para o lado em vez de cobrir */
+  min-width: max-content;
+}
+.lat-hud-side.end {
+  justify-content: flex-end;
+}
+.lat-hud.has-center .top-center {
+  position: static;
+  transform: none;
+}
+/* Mesa em pé de quem transmite: o meio da linha de cima é da mão do oponente; a saída fica logo abaixo dela */
+.game.streamer .top-strip .top-center {
+  top: calc(100% + 4px);
+}
+/* menu de quem assiste: cada opção com o nome e a explicação embaixo */
+.check.watch-option {
+  align-items: flex-start;
+  margin-top: 6px;
+}
+.check.watch-option input {
+  margin-top: 2px;
+}
+.check.watch-option > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.check.watch-option b {
+  color: var(--text);
 }
 .spectator-tag,
 .spectator-count {
@@ -9507,12 +9552,9 @@ html.queue-pill-open .push-intro {
     flex-direction: row;
     align-items: center;
   }
-  /* celular estreito (360 px e menos): a conta de quem assiste sai da fileira, para o nome do oponente caber ao lado */
-  @media (max-width: 380px) {
-    .spectator-tag:where(.board-col:not([data-landscape]) *),
-    .spectator-tags:not(:has(.queue-chip)):where(.board-col:not([data-landscape]) *) {
-      display: none;
-    }
+  /* mesa em pé no celular: a saída logo abaixo da faixa de cima, no meio (a linha dos botões não tem espaço no centro) */
+  .top-center:where(.board-col:not([data-landscape]) *) {
+    top: calc(100% + 4px);
   }
   /* painel do chat abaixo da faixa, a partir da borda esquerda */
   .emote-bar:where(.board-col:not([data-landscape]) *) {

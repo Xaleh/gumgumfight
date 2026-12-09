@@ -793,6 +793,21 @@ export function Table({
       p === human && drag?.kind === 'hand' && drag.uid !== null && (canPlay(drag.uid) || canCounter(drag.uid)),
   };
 
+  /**
+   * Quem assiste (no torneio, sobretudo) sai pelo botão verde no meio da faixa de cima, sem precisar achar a saída
+   * no menu ☰: volta ao torneio, à lista "Assistir" ou ao menu. No celular, o texto curto (o completo na dica).
+   */
+  const spectatorExit =
+    spectator && online ? (
+      <button
+        className="btn small spectator-exit"
+        onClick={onExit}
+        title={toTournament ? t('game.exitToTournament') : exitTo === 'back' ? t('game.exitBack') : t('game.exitToMenu')}
+      >
+        {toTournament ? t(wide ? 'game.exitToTournament' : 'game.sideTournament') : exitTo === 'back' ? t(wide ? 'game.exitBack' : 'game.sideBack') : t(wide ? 'game.exitToMenu' : 'game.sideMenu')}
+      </button>
+    ) : undefined;
+
   const corner = (
     <>
       <div className="corner-row">
@@ -828,22 +843,7 @@ export function Table({
           </button>
         )}
       </div>
-      {spectator && online && (
-        <SpectatorBar
-          online={online}
-          // Fora da visão do Streamer, "Ver mãos" fica na faixa do meio (o olho): na barra seria repetido.
-          canHands={spectator.canHands && streamer}
-          onToggleHands={spectator.onToggleHands}
-          onJudge={spectator.onJudge}
-          // Quem assiste (no torneio, sobretudo) sai daqui, sem precisar achar a saída no menu; no celular, o texto curto.
-          exit={{
-            label: toTournament ? t(wide ? 'game.exitToTournament' : 'game.sideTournament') : exitTo === 'back' ? t(wide ? 'game.exitBack' : 'game.sideBack') : t(wide ? 'game.exitToMenu' : 'game.sideMenu'),
-            title: toTournament ? t('game.exitToTournament') : exitTo === 'back' ? t('game.exitBack') : t('game.exitToMenu'),
-            onClick: onExit,
-          }}
-          compact={!wide}
-        />
-      )}
+      {spectator && online && <SpectatorBar online={online} />}
       {/* Replay aberto por quem espera na fila: a busca minimizada (ao assistir, ela fica na barra do espectador). */}
       {!(spectator && online) && <QueueChip />}
       {online && !watching && <SpectatorCount online={online} />}
@@ -984,6 +984,7 @@ export function Table({
             state={state}
             left={bottom}
             corner={corner}
+            topCenter={spectatorExit}
             center={centerBand}
             bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
             miniHands={{ open: openHands, canOpen: canOpenHand, onToggle: toggleHand }}
@@ -1020,6 +1021,7 @@ export function Table({
           revealBottom={!handsSecret}
           revealTop={(showBotHand || endHand || Boolean(game.openOpponentHand)) && !handsSecret}
           corner={corner}
+          topCenter={spectatorExit}
           sideTools={sideTools}
           bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
           miniHands={streamer ? { open: openHands, canOpen: canOpenHand, onToggle: toggleHand } : undefined}
@@ -1180,6 +1182,7 @@ export function Table({
             tutorial={tutorial}
             embed={embed}
             spectator={spectator}
+            online={online}
             onExit={onExit}
             onRematch={onRematch}
             exitTo={exitTo}

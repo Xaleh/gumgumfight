@@ -2091,6 +2091,7 @@ export default {
   'game.layoutToLateral': '🃏 Tisch: seitlich',
   'game.playmat': 'Spielmatte',
   'game.playmatHint': 'Die Matte des seitlichen Tischs, mit dem goldenen Kompass in der Mitte.',
+  'game.watchOptions': 'Zuschauen',
   'game.playmat.navy': 'Blau',
   'game.playmat.red': 'Rot',
   'game.playmat.green': 'Grün',
