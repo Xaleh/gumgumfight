@@ -12,6 +12,11 @@
 // pela situação (falta jogador, não iniciada…), cada mesa pendente tem "Definir vencedor" (com
 // confirmação: DecideMatch.tsx) e o cabeçalho dá o W.O. a todos os ausentes de uma vez. Quem jogou uma
 // partida já decidida (e o Judge) volta à sala para ver como a mesa terminou, enquanto ela existe.
+//
+// O topo é o banner do torneio (nome, situação, formato, rodadas e os Líderes do pódio) e, para quem joga,
+// "Você no torneio": a posição, a campanha e a mesa da rodada. Ao lado das mesas ficam a classificação, com
+// a linha de quem vê em destaque, e a premiação (LobbyBoard.tsx, com a página do torneio que o Tournaments.tsx
+// já consulta). As animações seguem a opção "Animações" do jogador (`anim-*` na raiz).
 
 import { useEffect, useState } from 'react';
 import { DecideMatch } from './DecideMatch';
@@ -21,9 +26,11 @@ import { type Locale, useLocale, useT } from '../i18n';
 import { fmtTime } from '../i18n/format';
 import { useNow } from './HomeBlocks';
 import { LeaderArt } from './LeaderArt';
+import { LobbyHero, LobbyPrizes, LobbyStandings, LobbyYou, leadersOf } from './LobbyBoard';
 import { LobbyChat } from './LobbyChat';
 import { WarningDots } from './Tournaments';
 import { PageMenu } from './AppShell';
+import { useSettings } from '../settings';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const clockTime = (iso: string | null, locale: Locale) => (iso ? fmtTime(iso, locale) : '');
@@ -69,6 +76,7 @@ function clock(ms: number): string {
 
 export default function TournamentLobby({
   id,
+  detail = null,
   onClose,
   onPlay,
   onWatch,
@@ -77,6 +85,8 @@ export default function TournamentLobby({
   actionError,
 }: {
   id: string;
+  /** A página do torneio (classificação, rodadas, premiação), que o Tournaments.tsx mantém atualizada. */
+  detail?: TournamentDetail | null;
   onClose: () => void;
   onPlay: (seat: OnlineSeat) => void;
   onWatch: (t: WatchTarget) => void;
@@ -88,6 +98,7 @@ export default function TournamentLobby({
   const tr = useT();
   const locale = useLocale();
   const { user } = useAuth();
+  const { animations } = useSettings();
   const [lobby, setLobby] = useState<Lobby | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** performance.now() de quando os relógios chegaram (correm localmente até a próxima consulta). */
@@ -189,8 +200,70 @@ export default function TournamentLobby({
     }
   };
 
+  // Esta página só existe com o torneio aberto: a página dele (por trás) é desta mesma id.
+  const page = detail && detail.id === id ? detail : null;
+  const leaders = lobby ? leadersOf(lobby, page) : new Map();
+  const registered = Boolean(lobby && me && lobby.players.some((p) => p.userId === me));
+  // A mesa de quem joga vai para "Você no torneio" (fora da grade), menos para o Judge, que filtra as mesas.
+  const myTable = lobby && registered && !judge ? lobby.tables.find((m) => m.p1.userId === me || m.p2?.userId === me) : undefined;
+  const others = tables.filter((m) => m !== myTable);
+
+  const phase = !lobby
+    ? ''
+    : lobby.status === 'registration'
+      ? lobby.checkIn
+        ? tr('lobby.checkInPhase', { n: lobby.checkedIn, total: lobby.players.length })
+        : tr('lobby.registrationPhase', { n: lobby.players.length })
+      : lobby.status === 'finished'
+        ? tr('lobby.finished')
+        : lobby.roundStartedAt
+          ? tr('lobby.roundRunning', { label: lobby.label })
+          : tr('lobby.roundWaiting', { label: lobby.label });
+  const phaseNote =
+    lobby?.status === 'running'
+      ? lobby.roundStartedAt
+        ? lobby.deadline
+          ? tr('lobby.deadline', { time: clockTime(lobby.deadline, locale) })
+          : tr('lobby.startedAt', { time: clockTime(lobby.roundStartedAt, locale) })
+        : tr('lobby.readyTables', { ready: lobby.readyTables, total: lobby.pendingTables })
+      : lobby?.status === 'registration' && lobby.startsAt
+        ? lobby.autoStart
+          ? tr('lobby.autoStartAt', { time: clockTime(lobby.startsAt, locale) })
+          : tr('lobby.manualStartAt', { time: clockTime(lobby.startsAt, locale) })
+        : null;
+
+  const tableCard = (m: LobbyTable) => (
+    <TableCard
+      key={m.id}
+      m={m}
+      lobby={lobby!}
+      me={me}
+      judge={judge}
+      remaining={remaining}
+      busy={busy}
+      noShowLimit={noShowLimit}
+      onDecided={refresh}
+      onFinal={() => void openFinal(m)}
+      onReady={(ready) => run(() => api.tournaments.ready(id, m.id, ready))}
+      onPlay={() =>
+        run(async () => {
+          onPlay(await api.tournaments.play(id, m.id));
+        })
+      }
+      onWatch={(asJudge) => m.roomId && onWatch({ roomId: m.roomId, hands: false, ...(asJudge ? { judge: true } : {}) })}
+    />
+  );
+
+  // O que o organizador e o Judge operam: começar, abrir a rodada, W.O. de uma vez, quem são os Judges.
+  const ops =
+    lobby &&
+    ((manage && lobby.status === 'running' && !lobby.roundStartedAt) ||
+      (manage && lobby.status === 'registration') ||
+      (judge && lobby.status === 'running' && (lobby.missing?.players ?? 0) > 0) ||
+      judge);
+
   return (
-    <div className={['coverage', 'tournaments', 'tour-lobby', lobby?.chat ? 'has-chat' : ''].join(' ')}>
+    <div className={['coverage', 'tournaments', 'tour-lobby', `anim-${animations}`, lobby?.chat ? 'has-chat' : ''].join(' ')}>
       <header className="builder-header">
         <button className="btn small" onClick={onClose}>
           {tr('lobby.back')}
@@ -248,35 +321,17 @@ export default function TournamentLobby({
           {lobby && judge && lobby.warningsPending.length > 0 && (
             <div className="error small">{tr('lobby.warningsPending', { names: lobby.warningsPending.map((p) => p.name).join(', ') })}</div>
           )}
-          {lobby && (
+
+          {lobby && <LobbyHero lobby={lobby} detail={page} leaders={leaders} phase={phase} phaseNote={phaseNote} />}
+
+          {lobby && registered && me && (
+            <LobbyYou lobby={lobby} detail={page} me={me} leaders={leaders}>
+              {myTable && tableCard(myTable)}
+            </LobbyYou>
+          )}
+
+          {lobby && ops && (
             <section className="menu-card lobby-head">
-              <div className="tour-card-head">
-                <strong>
-                  {lobby.status === 'registration'
-                    ? lobby.checkIn
-                      ? tr('lobby.checkInPhase', { n: lobby.checkedIn, total: lobby.players.length })
-                      : tr('lobby.registrationPhase', { n: lobby.players.length })
-                    : lobby.status === 'finished'
-                      ? tr('lobby.finished')
-                      : lobby.roundStartedAt
-                        ? tr('lobby.roundRunning', { label: lobby.label })
-                        : tr('lobby.roundWaiting', { label: lobby.label })}
-                </strong>
-                {lobby.status === 'running' && (
-                  <span className="muted small">
-                    {lobby.roundStartedAt
-                      ? lobby.deadline
-                        ? tr('lobby.deadline', { time: clockTime(lobby.deadline, locale) })
-                        : tr('lobby.startedAt', { time: clockTime(lobby.roundStartedAt, locale) })
-                      : tr('lobby.readyTables', { ready: lobby.readyTables, total: lobby.pendingTables })}
-                  </span>
-                )}
-              </div>
-              {lobby.status === 'registration' && lobby.startsAt && (
-                <p className="muted small">
-                  {lobby.autoStart ? tr('lobby.autoStartAt', { time: clockTime(lobby.startsAt, locale) }) : tr('lobby.manualStartAt', { time: clockTime(lobby.startsAt, locale) })}
-                </p>
-              )}
               {manage && lobby.status === 'running' && !lobby.roundStartedAt && (
                 <div className="btn-row">
                   <button
@@ -311,7 +366,7 @@ export default function TournamentLobby({
                   {tr('tour.judgesLabel')} {lobby.judges.map((j) => j.name).join(', ')}
                 </p>
               )}
-              <p className="muted small">{tr(judge ? 'lobby.legendJudge' : 'lobby.legend')}</p>
+              {judge && <p className="muted small">{tr('lobby.legendJudge')}</p>}
             </section>
           )}
 
@@ -356,39 +411,38 @@ export default function TournamentLobby({
             </div>
           )}
 
-          {lobby && lobby.status === 'registration' && (
-            <div className="lobby-grid players">
-              {players.map((p) => (
-                <PlayerCard key={p.userId} p={p} apt={!lobby.checkIn || p.checkedIn} me={p.userId === me} judge={judge} />
-              ))}
-              {lobby.players.length === 0 && <p className="muted">{tr('tour.noPlayers')}</p>}
-            </div>
-          )}
-
-          {lobby && lobby.status !== 'registration' && filtering && tables.length === 0 && <p className="muted">{tr('ops.filterNone')}</p>}
-          {lobby && lobby.status !== 'registration' && (
-            <div className="lobby-grid">
-              {tables.map((m) => (
-                <TableCard
-                  key={m.id}
-                  m={m}
-                  lobby={lobby}
-                  me={me}
-                  judge={judge}
-                  remaining={remaining}
-                  busy={busy}
-                  noShowLimit={noShowLimit}
-                  onDecided={refresh}
-                  onFinal={() => void openFinal(m)}
-                  onReady={(ready) => run(() => api.tournaments.ready(id, m.id, ready))}
-                  onPlay={() =>
-                    run(async () => {
-                      onPlay(await api.tournaments.play(id, m.id));
-                    })
-                  }
-                  onWatch={(asJudge) => m.roomId && onWatch({ roomId: m.roomId, hands: false, ...(asJudge ? { judge: true } : {}) })}
-                />
-              ))}
+          {lobby && (
+            <div className={['lobby-board', page && (page.standings.length > 0 || (page.prizes?.length ?? 0) > 0) ? 'has-aside' : '', judge ? 'judge' : ''].join(' ')}>
+              <section className="lobby-tables" aria-label={lobby.status === 'registration' ? tr('lobby.playersTitle') : tr('lobby.tablesTitle')}>
+                <div className="lobby-section-head">
+                  <h3>
+                    {lobby.status === 'registration'
+                      ? tr('lobby.playersTitle')
+                      : myTable
+                        ? tr('lobby.otherTables')
+                        : lobby.label
+                          ? tr('lobby.tablesOf', { label: lobby.label })
+                          : tr('lobby.tablesTitle')}
+                  </h3>
+                  {!judge && lobby.status !== 'registration' && <p className="muted small">{tr('lobby.legend')}</p>}
+                </div>
+                {lobby.status === 'registration' && (
+                  <div className="lobby-grid players">
+                    {players.map((p) => (
+                      <PlayerCard key={p.userId} p={p} apt={!lobby.checkIn || p.checkedIn} me={p.userId === me} judge={judge} />
+                    ))}
+                    {lobby.players.length === 0 && <p className="muted">{tr('tour.noPlayers')}</p>}
+                  </div>
+                )}
+                {lobby.status !== 'registration' && filtering && tables.length === 0 && <p className="muted">{tr('ops.filterNone')}</p>}
+                {lobby.status !== 'registration' && <div className="lobby-grid">{others.map(tableCard)}</div>}
+              </section>
+              {page && (
+                <aside className="lobby-aside">
+                  <LobbyStandings detail={page} me={me} leaders={leaders} />
+                  <LobbyPrizes detail={page} />
+                </aside>
+              )}
             </div>
           )}
         </div>
