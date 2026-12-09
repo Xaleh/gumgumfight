@@ -600,7 +600,7 @@ export function SpectatorBar({
   onJudge?: () => void;
   /** Sair do modo espectador, à vista na mesa (antes só pelo menu ☰): volta ao torneio, à lista "Assistir" ou ao menu. */
   exit?: { label: string; title: string; onClick: () => void };
-  /** Tela estreita: a etiqueta de quem assiste encolhe para o olho e o número (abre espaço para a saída). */
+  /** Tela estreita: a etiqueta de quem assiste encolhe para o olho e o número e "Entrar como Judge" vira a balança (a fileira cabe ao lado da faixa do oponente). */
   compact?: boolean;
 }) {
   const t = useT();
@@ -639,9 +639,15 @@ export function SpectatorBar({
         {t('online.watchChat')}
       </button>
       {online.room?.delay ? <DelayTag ms={online.room.delay} /> : null}
+      {/* Na tela estreita, só a balança (o nome completo na dica e para o leitor de tela): a fileira cabe ao lado da faixa do oponente. */}
       {onJudge && (
-        <button className="btn small primary" onClick={onJudge}>
-          {t('tour.watchAsJudge')}
+        <button
+          className={['btn', 'small', 'primary', compact ? 'judge-enter-compact' : ''].join(' ')}
+          onClick={onJudge}
+          title={compact ? t('tour.watchAsJudge') : undefined}
+          aria-label={compact ? t('tour.watchAsJudge') : undefined}
+        >
+          {compact ? '⚖' : t('tour.watchAsJudge')}
         </button>
       )}
     </div>

@@ -831,7 +831,8 @@ export function Table({
       {spectator && online && (
         <SpectatorBar
           online={online}
-          canHands={spectator.canHands}
+          // Fora da visão do Streamer, "Ver mãos" fica na faixa do meio (o olho): na barra seria repetido.
+          canHands={spectator.canHands && streamer}
           onToggleHands={spectator.onToggleHands}
           onJudge={spectator.onJudge}
           // Quem assiste (no torneio, sobretudo) sai daqui, sem precisar achar a saída no menu; no celular, o texto curto.

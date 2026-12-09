@@ -9407,6 +9407,17 @@ html.queue-pill-open .push-intro {
   flex: none;
   white-space: nowrap;
 }
+/* "Entrar como Judge" na tela estreita: só a balança, redonda */
+.btn.judge-enter-compact {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
 .spectator-tag,
 .spectator-count {
   background: var(--slate);
@@ -9495,6 +9506,13 @@ html.queue-pill-open .push-intro {
   .spectator-bar:where(.board-col:not([data-landscape]) *) {
     flex-direction: row;
     align-items: center;
+  }
+  /* celular estreito (360 px e menos): a conta de quem assiste sai da fileira, para o nome do oponente caber ao lado */
+  @media (max-width: 380px) {
+    .spectator-tag:where(.board-col:not([data-landscape]) *),
+    .spectator-tags:not(:has(.queue-chip)):where(.board-col:not([data-landscape]) *) {
+      display: none;
+    }
   }
   /* painel do chat abaixo da faixa, a partir da borda esquerda */
   .emote-bar:where(.board-col:not([data-landscape]) *) {
