@@ -2114,6 +2114,7 @@ export default {
   'game.layoutToLateral': '🃏 Table : latérale',
   'game.playmat': 'Tapis',
   'game.playmatHint': 'Le tapis de la table latérale, avec la boussole dorée au centre.',
+  'game.watchOptions': 'Spectateur',
   'game.playmat.navy': 'Bleu',
   'game.playmat.red': 'Rouge',
   'game.playmat.green': 'Vert',

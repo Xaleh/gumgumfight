@@ -166,7 +166,8 @@ export function DonDeck({ state, player }: { state: GameState; player: PlayerId 
   const ps = state.players[player];
   return (
     <div className="don-deck" data-anchor={`dondeck-${player}`}>
-      {ps.donDeck > 0 ? <span className="don-card back" /> : <span className="don-card empty" />}
+      {/* O verso oficial do DON!! (o mesmo do deck da mesa lateral). */}
+      {ps.donDeck > 0 ? <span className="don-card back art" /> : <span className="don-card empty" />}
       <span className="pile-count">{ps.donDeck}</span>
     </div>
   );
@@ -792,6 +793,8 @@ interface BoardProps extends BoardHandlers {
   revealBottom: boolean;
   /** Botões do canto superior esquerdo (menu, Auto). */
   corner: ReactNode;
+  /** No meio da faixa de cima (a saída de quem assiste): na linha dos botões no desktop, logo abaixo dela no celular. */
+  topCenter?: ReactNode;
   /** Botões ao lado do seu deck e lixo, perto de onde o olho fica (histórico, chat). */
   sideTools?: ReactNode;
   center: ReactNode;
@@ -813,6 +816,7 @@ export function Board({
   revealTop,
   revealBottom,
   corner,
+  topCenter,
   sideTools,
   center,
   handOrder,
@@ -845,6 +849,7 @@ export function Board({
     <div className="mat">
       <div className="top-strip">
         <div className="corner">{corner}</div>
+        {topCenter && <div className="top-center">{topCenter}</div>}
         {miniHands ? miniHand(top, 'top') : <Hand state={state} player={top} reveal={revealTop} position="top" {...handlers} />}
         <PlayerBanner state={state} player={top} align="right" extra={bannerExtra?.(top)} />
       </div>

@@ -2117,6 +2117,7 @@ const ptBR = {
   'game.layoutToLateral': '🃏 Mesa: lateral',
   'game.playmat': 'Playmat',
   'game.playmatHint': 'O tapete da mesa lateral, com a bússola dourada no meio.',
+  'game.watchOptions': 'Quem assiste',
   'game.playmat.navy': 'Azul',
   'game.playmat.red': 'Vermelho',
   'game.playmat.green': 'Verde',

@@ -586,21 +586,12 @@ export function SpectatorCount({ online }: { online: OnlineGame }) {
  * Faixa do espectador: aviso de que está assistindo, para streamer/admin o botão "Ver mãos" e, para o
  * Judge ou o organizador do torneio que abriu a mesa por outro caminho (a lista "Ao vivo"), "Entrar como Judge".
  */
-export function SpectatorBar({
-  online,
-  canHands,
-  onToggleHands,
-  onJudge,
-}: {
-  online: OnlineGame;
-  canHands: boolean;
-  onToggleHands: () => void;
-  onJudge?: () => void;
-}) {
+export function SpectatorBar({ online }: { online: OnlineGame }) {
   const t = useT();
   const n = online.room?.spectators ?? 1;
   // Quem assiste enquanto espera na fila: a busca minimizada entra aqui, com as outras etiquetas, e a de quem
   // assiste encolhe para o olho e o número (no celular a fileira já vai até a faixa do oponente).
+  // "Ver mãos", "Balões" e "Entrar como Judge" ficam no menu ☰ (`TableMenu`), e a saída no meio da faixa de cima.
   const queued = useQueueMinimized();
   return (
     <div className="spectator-bar">
@@ -611,27 +602,7 @@ export function SpectatorBar({
         </span>
         <QueueChip />
       </span>
-      {canHands && (
-        <button className={['auto-toggle', online.hands ? 'on' : ''].join(' ')} onClick={onToggleHands} title={t('online.handsTitle')}>
-          <span className="knob" />
-          {t('online.hands')}
-        </button>
-      )}
-      <button
-        className={['auto-toggle', online.muted ? '' : 'on'].join(' ')}
-        onClick={() => online.setMuted(!online.muted)}
-        aria-pressed={!online.muted}
-        title={t('online.watchChatTitle')}
-      >
-        <span className="knob" />
-        {t('online.watchChat')}
-      </button>
       {online.room?.delay ? <DelayTag ms={online.room.delay} /> : null}
-      {onJudge && (
-        <button className="btn small primary" onClick={onJudge}>
-          {t('tour.watchAsJudge')}
-        </button>
-      )}
     </div>
   );
 }

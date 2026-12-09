@@ -71,7 +71,7 @@ interface DonFlight {
   fade: boolean;
   /** reveal: sai do deck de DON!! virado e desvira no voo; hide: vira ao voltar para o deck. */
   flip: 'none' | 'reveal' | 'hide';
-  /** Verso com a arte oficial (o deck de DON!! da mesa lateral); senão o verso listrado da mesa em pé. */
+  /** Verso com a arte oficial (o deck de DON!! da mesa lateral e o da mesa padrão); senão o verso listrado (Yonko). */
   art: boolean;
   delay: number;
   duration: number;
@@ -625,7 +625,7 @@ function donPlan(prev: GameState, next: GameState, before: Boxes, after: Boxes, 
     let used = 0;
     const poolSrc = () => before.get(`don:${p}:${Math.max(0, a.donActive - 1 - used++)}`) ?? before.get(`anchor:don-${p}`);
     const cardBox = (boxes: Boxes, uid: string) => boxes.get(`field:${uid}`);
-    const art = Boolean(root.querySelector('.lat-donback'));
+    const art = Boolean(root.querySelector('.lat-donback, .don-card.back.art'));
     const add = (from: Box | undefined, to: Box | undefined, hide: Element | null, group: number, fade = false, flip: DonFlight['flip'] = 'none') => {
       if (!from || !to || count >= MAX_DON) return;
       count++;

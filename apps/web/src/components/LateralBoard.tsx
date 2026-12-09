@@ -20,13 +20,15 @@ export interface LateralBoardProps extends BoardHandlers {
   left: PlayerId;
   /** Botões do canto (menu, histórico) e as etiquetas de quem assiste: na linha de cima do HUD. */
   corner: ReactNode;
+  /** No meio da linha de cima, centrado na tela (a saída de quem assiste). */
+  topCenter?: ReactNode;
   /** Faixa central (turno, batalha, mensagens), na vertical. */
   center: ReactNode;
   bannerExtra?: (player: PlayerId) => ReactNode;
   miniHands: { open: readonly PlayerId[]; canOpen: (player: PlayerId) => boolean; onToggle: (player: PlayerId) => void };
 }
 
-export function LateralBoard({ state, left, corner, center, bannerExtra, miniHands, ...h }: LateralBoardProps) {
+export function LateralBoard({ state, left, corner, topCenter, center, bannerExtra, miniHands, ...h }: LateralBoardProps) {
   const right = (left === 0 ? 1 : 0) as PlayerId;
   // As mãos ficam nos leques de verso das bordas (`WatchHand`); aqui, só o botão de quem pode virá-las.
   const mini = (player: PlayerId, position: 'top' | 'bottom') =>
@@ -35,13 +37,28 @@ export function LateralBoard({ state, left, corner, center, bannerExtra, miniHan
     );
   return (
     <div className="mat lateral">
-      <div className="lat-hud top">
-        <div className="corner">{corner}</div>
-        <span className="lat-spacer" />
-        {mini(right, 'top')}
-        <DonStats state={state} player={right} />
-        <PlayerBanner state={state} player={right} align="right" extra={bannerExtra?.(right)} />
-      </div>
+      {topCenter ? (
+        // Três colunas: o canto, o meio (no centro da tela enquanto os lados couberem) e a faixa do oponente.
+        <div className="lat-hud top has-center">
+          <div className="lat-hud-side">
+            <div className="corner">{corner}</div>
+          </div>
+          <div className="top-center">{topCenter}</div>
+          <div className="lat-hud-side end">
+            {mini(right, 'top')}
+            <DonStats state={state} player={right} />
+            <PlayerBanner state={state} player={right} align="right" extra={bannerExtra?.(right)} />
+          </div>
+        </div>
+      ) : (
+        <div className="lat-hud top">
+          <div className="corner">{corner}</div>
+          <span className="lat-spacer" />
+          {mini(right, 'top')}
+          <DonStats state={state} player={right} />
+          <PlayerBanner state={state} player={right} align="right" extra={bannerExtra?.(right)} />
+        </div>
+      )}
       <div className="lat-scene">
         <div className="lat-table" data-drop="field" data-anchor="arena">
           <LateralHalf state={state} player={left} side="left" {...h} />

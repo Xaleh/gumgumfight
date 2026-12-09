@@ -43,6 +43,8 @@ export function CenterBand(props: {
   hands?: { on: boolean; onToggle: () => void };
   /** Visão do Streamer (desktop): as mãos abrem clicando nelas, então a faixa fica sem o olho. */
   streamer?: boolean;
+  /** Visão do Streamer na mesa em pé: a saída de quem assiste, na ponta direita da faixa (no lugar vazio do olho). */
+  exit?: ReactNode;
   acting: PlayerId | null;
   mode: Mode;
   /** DON!! marcados: contador e barra de ações (DonBar), no lugar da dica. */
@@ -154,6 +156,8 @@ export function CenterBand(props: {
           >
             <EyeIcon closed={!props.hands.on} />
           </button>
+        ) : watching && props.streamer && props.exit ? (
+          <span className="band-exit">{props.exit}</span>
         ) : watching && props.streamer ? (
           <span className="end-turn placeholder" aria-hidden="true" />
         ) : watching ? (

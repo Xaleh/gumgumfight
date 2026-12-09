@@ -2114,6 +2114,7 @@ export default {
   'game.layoutToLateral': '🃏 Table: side by side',
   'game.playmat': 'Playmat',
   'game.playmatHint': 'The side-by-side table mat, with the golden compass in the middle.',
+  'game.watchOptions': 'Watching',
   'game.playmat.navy': 'Blue',
   'game.playmat.red': 'Red',
   'game.playmat.green': 'Green',

@@ -8,6 +8,7 @@ import { useT } from '../../i18n';
 import { playmatLogo } from '../../picture';
 import { PLAYMATS, SettingsControls, useSettings } from '../../settings';
 import type { TableEmbed, TableGame, TableKind, TableTutorial } from '../GameScreen';
+import type { OnlineGame } from '../../game/useOnlineGame';
 import { SheetFrame } from './CardZoom';
 import type { Panel, Sheet } from './shared';
 import type { ExitTo } from './Table';
@@ -18,6 +19,7 @@ export function TableMenu({
   tutorial,
   embed,
   spectator,
+  online,
   onExit,
   onRematch,
   exitTo,
@@ -38,7 +40,9 @@ export function TableMenu({
   kind: TableKind;
   tutorial?: TableTutorial;
   embed?: TableEmbed;
-  spectator?: { roomId?: string; onSwitchRoom?: (room: LiveRoom) => void };
+  spectator?: { roomId?: string; onSwitchRoom?: (room: LiveRoom) => void; canHands?: boolean; onToggleHands?: () => void; onJudge?: () => void };
+  /** A sala online (quem assiste: "Ver mãos" e "Balões"). */
+  online?: OnlineGame;
   onExit: () => void;
   /** Sandbox: recomeçar a situação. */
   onRematch?: () => void;
@@ -131,6 +135,17 @@ export function TableMenu({
             {t('game.downloadReplay')}
           </button>
         )}
+        {spectator?.onJudge && (
+          <button
+            className="btn primary"
+            onClick={() => {
+              setSheet(null);
+              spectator.onJudge?.();
+            }}
+          >
+            {t('tour.watchAsJudge')}
+          </button>
+        )}
         {callJudge && (
           <button className="btn judge-call" onClick={callJudge}>
             {t('judge.call')}
@@ -153,6 +168,28 @@ export function TableMenu({
           {tutorial ? (tutorial.exitLabel ?? t('tutorial.exitLesson')) : sandbox ? t('sandbox.backToEditor') : toTournament ? t('game.exitToTournament') : exitTo === 'back' ? t('game.exitBack') : t('game.exitToMenu')}
         </button>
       </div>
+      {/* Quem assiste: as opções que antes ficavam na barra de cima da mesa (a tela fica mais limpa). */}
+      {spectator && online && (
+        <div className="sheet-section watch-options">
+          <label className="sheet-label">{t('game.watchOptions')}</label>
+          {spectator.canHands && spectator.onToggleHands && (
+            <label className="check watch-option">
+              <input type="checkbox" checked={online.hands} onChange={spectator.onToggleHands} />
+              <span>
+                <b>{t('online.hands')}</b>
+                <span className="muted small">{t('online.handsTitle')}</span>
+              </span>
+            </label>
+          )}
+          <label className="check watch-option">
+            <input type="checkbox" checked={!online.muted} onChange={() => online.setMuted(!online.muted)} />
+            <span>
+              <b>{t('online.watchChat')}</b>
+              <span className="muted small">{t('online.watchChatTitle')}</span>
+            </span>
+          </label>
+        </div>
+      )}
       {lateral && (
         <div className="sheet-section">
           <label className="sheet-label">{t('game.playmat')}</label>
