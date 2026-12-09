@@ -27,6 +27,16 @@ test('torneio suíço: criar, inscrever, jogar a rodada e encerrar @iphone', asy
   // na sala da mesa. Eles jogam; quem não começou desiste.
   await seatFirstRound(organizer, [ana, bia], id);
   const [winner, loser] = await playToFirstTurn(ana, bia);
+
+  // Quem assiste à mesa pela página do torneio volta a ela pelo botão à vista na mesa (sem procurar no menu ☰).
+  await organizer.goto(inviteUrl(id));
+  await organizer.getByRole('button', { name: label('tour.watch'), exact: true }).click();
+  // No celular o texto é o curto ("← Torneio"); a dica traz o completo nos dois.
+  const leave = organizer.locator('.spectator-bar').getByTitle(label('game.exitToTournament'), { exact: true });
+  await expect(leave).toBeVisible();
+  await leave.click();
+  await expect(organizer.getByRole('button', { name: label('tour.watch'), exact: true })).toBeVisible();
+
   await concede(loser);
   await expectResult(winner, 'victory', 'game.backToTournament');
   await expectResult(loser, 'defeat', 'game.backToTournament');

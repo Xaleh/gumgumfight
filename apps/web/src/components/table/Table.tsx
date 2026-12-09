@@ -828,7 +828,21 @@ export function Table({
           </button>
         )}
       </div>
-      {spectator && online && <SpectatorBar online={online} canHands={spectator.canHands} onToggleHands={spectator.onToggleHands} onJudge={spectator.onJudge} />}
+      {spectator && online && (
+        <SpectatorBar
+          online={online}
+          canHands={spectator.canHands}
+          onToggleHands={spectator.onToggleHands}
+          onJudge={spectator.onJudge}
+          // Quem assiste (no torneio, sobretudo) sai daqui, sem precisar achar a saída no menu; no celular, o texto curto.
+          exit={{
+            label: toTournament ? t(wide ? 'game.exitToTournament' : 'game.sideTournament') : exitTo === 'back' ? t(wide ? 'game.exitBack' : 'game.sideBack') : t(wide ? 'game.exitToMenu' : 'game.sideMenu'),
+            title: toTournament ? t('game.exitToTournament') : exitTo === 'back' ? t('game.exitBack') : t('game.exitToMenu'),
+            onClick: onExit,
+          }}
+          compact={!wide}
+        />
+      )}
       {/* Replay aberto por quem espera na fila: a busca minimizada (ao assistir, ela fica na barra do espectador). */}
       {!(spectator && online) && <QueueChip />}
       {online && !watching && <SpectatorCount online={online} />}

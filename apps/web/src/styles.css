@@ -9403,6 +9403,10 @@ html.queue-pill-open .push-intro {
   align-items: flex-start;
   gap: 6px;
 }
+.spectator-exit {
+  flex: none;
+  white-space: nowrap;
+}
 .spectator-tag,
 .spectator-count {
   background: var(--slate);
