@@ -1873,6 +1873,12 @@ export default {
   'game.undoPaid': '{name} rückgängig machen',
   'game.undoPaidSub': 'aus Versehen bezahlt? Tippe, um es zurückzunehmen',
   'game.undoActionSub': 'macht die Aktion rückgängig',
+  'game.undoSubPlay': 'macht das Spielen von {card} rückgängig',
+  'game.undoSubActivate': 'macht die Aktivierung von {card} rückgängig',
+  'game.undoSubDon': 'macht die an {card} angelegten DON!! rückgängig',
+  'game.undoSubAttack': 'macht den Angriff von {card} rückgängig',
+  'game.undoSubEndTurn': 'macht das Beenden des Zuges rückgängig',
+  'game.undoSubEffect': 'macht die Nutzung des Effekts von {card} rückgängig',
   // ---- Menü der Partie / Seitenleiste ----
   'game.matchSheet': 'Partie',
   'game.undo': '↶ Rückgängig',

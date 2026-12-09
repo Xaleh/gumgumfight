@@ -15,7 +15,7 @@ import { type ReactNode } from 'react';
 import { type Translate, useT, useTryT } from '../../i18n';
 import { CardView } from '../CardView';
 import { counterOutlook, counterStepKey } from '../../game/counterStep';
-import { orderText, promptText } from './shared';
+import { cancelSubject, orderText, promptText } from './shared';
 import { useSkipGuard } from './Prompt';
 
 /** Zonas cujas cartas não ficam à vista na mesa: a escolha entre elas abre um modal com as cartas. */
@@ -150,7 +150,7 @@ export function DecisionButton({
       {onCancel && pending.kind === 'selectTargets' && (
         <button className="end-turn defense cancel side" data-hotkey="cancel" onClick={onCancel} title={t('game.undoActionTitle')}>
           <b>{t('common.cancel')}</b>
-          <small>{t('game.undoActionSub')}</small>
+          <small>{cancelSubject(t, state)}</small>
         </button>
       )}
       <button

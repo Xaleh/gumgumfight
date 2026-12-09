@@ -1873,6 +1873,12 @@ export default {
   'game.undoPaid': 'Deshacer {name}',
   'game.undoPaidSub': '¿pagaste sin querer? toca para volver atrás',
   'game.undoActionSub': 'deshace la acción',
+  'game.undoSubPlay': 'deshace la jugada de {card}',
+  'game.undoSubActivate': 'deshace la activación de {card}',
+  'game.undoSubDon': 'deshace los DON!! asignados a {card}',
+  'game.undoSubAttack': 'deshace el ataque de {card}',
+  'game.undoSubEndTurn': 'deshace el fin del turno',
+  'game.undoSubEffect': 'deshace el uso del efecto de {card}',
   // ---- menú de la partida / panel lateral ----
   'game.matchSheet': 'Partida',
   'game.undo': '↶ Deshacer',

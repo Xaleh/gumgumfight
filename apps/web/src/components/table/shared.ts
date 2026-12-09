@@ -52,6 +52,29 @@ export interface KeyedLabel {
 }
 
 /**
+ * O que o botão Cancelar desfaz, nomeando a carta ("desfaz a jogada de Sabo"), na mesma ordem do log do
+ * motor (`restoreCheckpoint`). A pergunta na tela pode ser de outra carta (o Evento que o [Ao Jogar] do Sabo
+ * ativou): sem o nome, "Cancelar" parece desfazer só essa pergunta, mas desfaz a jogada inteira.
+ */
+export function cancelSubject(t: Translate, state: GameState): string {
+  const info = state.cancel;
+  if (!info) return t('game.undoActionSub');
+  const a = info.action;
+  const card = (uid: string) => (state.cards[uid] ? cardDef(state, uid).name : null);
+  const named = (key: Parameters<Translate>[0], uid: string) => {
+    const name = card(uid);
+    return name ? t(key, { card: name }) : t('game.undoActionSub');
+  };
+  if (a.type === 'playCard') return named('game.undoSubPlay', a.uid);
+  if (a.type === 'activate') return named('game.undoSubActivate', a.uid);
+  if (a.type === 'attachDon') return named('game.undoSubDon', a.target);
+  if (a.type === 'attack') return named('game.undoSubAttack', a.attacker);
+  if (a.type === 'endTurn') return t('game.undoSubEndTurn');
+  if (info.source !== undefined) return named('game.undoSubEffect', info.source);
+  return t('game.undoActionSub');
+}
+
+/**
  * Texto de uma pergunta do motor no idioma da interface: a tradução da chave (`promptKey`), quando o motor
  * a manda e o dicionário a conhece; senão o texto que veio junto (`prompt`).
  */

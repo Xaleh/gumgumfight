@@ -1873,6 +1873,12 @@ export default {
   'game.undoPaid': 'Annuler {name}',
   'game.undoPaidSub': 'payé par erreur ? touchez pour revenir',
   'game.undoActionSub': 'annule l’action',
+  'game.undoSubPlay': 'annule le jeu de {card}',
+  'game.undoSubActivate': 'annule l’activation de {card}',
+  'game.undoSubDon': 'annule les DON!! attachées à {card}',
+  'game.undoSubAttack': 'annule l’attaque de {card}',
+  'game.undoSubEndTurn': 'annule la fin du tour',
+  'game.undoSubEffect': 'annule l’utilisation de l’effet de {card}',
   // ---- match menu / side panel ----
   'game.matchSheet': 'Partie',
   'game.undo': '↶ Annuler',

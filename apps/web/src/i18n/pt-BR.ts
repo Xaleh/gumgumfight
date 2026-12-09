@@ -1874,6 +1874,12 @@ const ptBR = {
   'game.undoPaid': 'Desfazer {name}',
   'game.undoPaidSub': 'pagou sem querer? toque para voltar atrás',
   'game.undoActionSub': 'desfaz a ação',
+  'game.undoSubPlay': 'desfaz a jogada de {card}',
+  'game.undoSubActivate': 'desfaz a ativação de {card}',
+  'game.undoSubDon': 'desfaz o DON!! anexado a {card}',
+  'game.undoSubAttack': 'desfaz o ataque de {card}',
+  'game.undoSubEndTurn': 'desfaz o fim do turno',
+  'game.undoSubEffect': 'desfaz o uso do efeito de {card}',
   // ---- menu da partida / painel lateral ----
   'game.matchSheet': 'Partida',
   'game.undo': '↶ Desfazer',
