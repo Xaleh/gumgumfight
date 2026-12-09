@@ -1493,6 +1493,8 @@ export const api = {
     /** `begin`: gera a rodada e já a inicia (sem ele, os jogadores marcam "Estou pronto" e o organizador inicia depois). */
     start: (id: string, begin = false) => send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/start`, { begin }),
     next: (id: string, begin = false) => send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/next`, { begin }),
+    /** Liga ou desliga o início automático (ligar com a rodada gerada e à espera do start já a inicia). */
+    setAuto: (id: string, on: boolean) => send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}/auto`, { on }),
     /** Inicia a rodada atual: as salas de todas as mesas abrem ao mesmo tempo. */
     beginRound: (id: string) => send<TournamentDetail>('POST', `/api/tournaments/${encodeURIComponent(id)}/rounds/begin`),
     ready: (id: string, matchId: number, ready: boolean) =>
@@ -3072,10 +3074,12 @@ export interface TournamentDetail {
   /** Relatos abertos dos jogadores (só para quem gerencia). */
   openReports: number;
   /**
-   * Início automático, para o Judge e o organizador: o que segura a próxima rodada quando esta terminar
-   * (relatos não resolvidos, chamados de Judge abertos, warnings à espera); null = nada segura, ou sem início automático.
+   * Início automático, para o Judge e o organizador: as pendências do torneio (relatos não resolvidos, chamados de
+   * Judge abertos, warnings à espera), que não seguram a próxima rodada; null = nada pendente, ou sem início automático.
    */
-  autoNextHold: { reports: number; calls: number; warnings: string[] } | null;
+  autoPending: { reports: number; calls: number; warnings: string[] } | null;
+  /** Para quem gerencia: dá para ligar ou desligar o início automático agora (torneio com hora marcada e check-in, antes do fim). */
+  canToggleAuto: boolean;
 }
 
 /** Vitórias necessárias numa melhor de N. */

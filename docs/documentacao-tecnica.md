@@ -1756,8 +1756,9 @@ tem, e `lastAction`.
   (`registration → running → finished`), `round`, `round_at` (quando a rodada atual foi gerada), `round_wo` (a
   varredura de ausentes da rodada já foi feita), `round_started_at` (quando o organizador **iniciou** a rodada atual:
   as salas abrem e a tolerância conta daqui; null = pareamentos gerados, à espera do início), `auto_start` (com
-  `check_in`: começa sozinho na hora marcada e as rodadas seguintes saem sozinhas; opção para quando o organizador não
-  está), `auto_hold_round` (rodada completa cuja próxima o início automático deixou à espera e cujo aviso já saiu), `max_warnings` (warnings por
+  `check_in`: começa sozinho na hora marcada e as rodadas seguintes saem sozinhas; o padrão, e o organizador o liga ou
+  desliga também com o torneio em andamento por `PUT …/auto`), `auto_hold_round` (sem uso: era a rodada que o início
+  automático deixava à espera por pendências), `max_warnings` (warnings por
   jogador até o organizador ter de decidir a eliminação; null = sem regra), `checkin_notice` (`starts_at` cujo aviso de check-in já saiu por
   notificação), `late_entry` (inscrição atrasada liberada: `*` = qualquer um, ou o id da conta; null = fechada),
   `organizer_id`, `private` (torneio privado), `invite_code` (o código do link de convite; ver "Torneio privado") e
@@ -2031,12 +2032,17 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
   inscritos, `beginTournament` sorteia e grava a rodada 1 entre **todos** os inscritos e `startRound` já a inicia.
 - **Rodadas seguintes sozinhas** (também só com `auto_start`): com o torneio `running` e todas as partidas da rodada
   atual com resultado (`roundComplete`), o relógio chama `advanceRound` (a mesma lógica de `POST /next`: suíço, top
-  cut, próxima fase ou `finishTournament`) e `startRound` na hora. Antes, `autoNextHold` confere o que segura: relatos
-  do torneio não resolvidos (`match_reports`), chamados de Judge abertos (`tournament_calls`) e warnings à espera da
-  decisão do organizador (`pendingWarnings`). Com algo pendente a rodada fica à espera, o organizador e os Judges
-  recebem um aviso uma vez por rodada (`auto_hold_round`) e o relógio volta a tentar a cada passo: resolvido tudo, a
-  rodada sai sozinha; ou o organizador gera à mão por `next` (que só trava por warnings). `GET /api/tournaments/:id`
-  devolve `autoNextHold` (para Judge e organizador) com os motivos. Sem `auto_start`, o relógio não gera rodadas.
+  cut, próxima fase ou `finishTournament`) e `startRound` na hora. **Nada segura o torneio além do organizador desligar
+  o início automático**: relatos do torneio não resolvidos (`match_reports`), chamados de Judge abertos
+  (`tournament_calls`) e warnings à espera da decisão do organizador (`pendingWarnings`) não impedem a rodada (o
+  organizador pode estar jogando ou ter saído); `autoPending` os conta e, se houver algum, a rodada sai assim mesmo e o
+  organizador e os Judges recebem o aviso `autoPendingBody` (ou `autoPendingFinishedBody`, no encerramento), numa
+  notificação à parte (`tag` `tour-<id>-pending`) para não tomar o lugar da do pareamento. `GET /api/tournaments/:id`
+  devolve `autoPending` (para Judge e organizador). O `POST /next` à mão continua travado por warnings pendentes. Sem
+  `auto_start`, o relógio não gera rodadas.
+- **Ligar e desligar** (`PUT /api/tournaments/:id/auto {on}`, só o organizador; `canToggleAuto` no detalhe): vale
+  antes do início e com o torneio em andamento, só com `check_in` (é o relógio desses torneios que gera as rodadas) e
+  fora da Sala do Tempo. Ligar com a rodada gerada e à espera do start (`round_started_at` null) já a inicia.
 - **W.O. por ausência**: `round_started_at + tolerance_min` depois de cada rodada **iniciada**, cada partida pendente com placar 0 x 0 é
   conferida: presença = entrou na sala (`p1_in`/`p2_in`, gravado em `play`) ou, na rodada 1, fez check-in. O ausente
   perde (`reported_by = noshow`) e, na segunda derrota por ausência no torneio (`NO_SHOW_LIMIT`, contada por
@@ -2794,6 +2800,7 @@ Quem chama, na coluna da direita:
 | PUT | `/api/tournaments/:id/matches/:m/ready` · POST `/play` | "Estou pronto"; abre ou entra na sala do jogo atual | Sessão (jogador da mesa) |
 | POST | `/api/tournaments/:id/matches/:m/call` | Chama o Judge (pausa a sala), com o motivo, o texto e a linha do histórico da jogada (`{ reason?, details?, logIndex? }`) | Sessão (jogador da mesa) ou Judge |
 | POST | `/api/tournaments/:id/{start,next,finish}` · `/rounds/begin` | Começa, avança, encerra; inicia a rodada atual | Organizador |
+| PUT | `/api/tournaments/:id/auto` | Liga ou desliga o início automático (também em andamento) | Organizador |
 | PUT · DELETE | `/api/tournaments/:id/judges` · `/judges/:userId` | Escolhe / remove Judges | Organizador |
 | POST | `/api/tournaments/:id/matches/:m/resume` · `/players/:userId/warnings` | Retoma a partida pausada com o desfecho (`{ outcome?, note? }`; erro do app abre o chamado de ajuste); dá um warning | Judge |
 | GET | `/api/tournaments/:id/incidents` | Chamados, warnings e intervenções do modo manual | Judge |
