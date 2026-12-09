@@ -1873,6 +1873,12 @@ export default {
   'game.undoPaid': 'Undo {name}',
   'game.undoPaidSub': 'paid by mistake? tap to go back',
   'game.undoActionSub': 'undoes the action',
+  'game.undoSubPlay': 'undoes playing {card}',
+  'game.undoSubActivate': 'undoes activating {card}',
+  'game.undoSubDon': 'undoes the DON!! attached to {card}',
+  'game.undoSubAttack': "undoes {card}'s attack",
+  'game.undoSubEndTurn': 'undoes ending the turn',
+  'game.undoSubEffect': "undoes using {card}'s effect",
   // ---- match menu / side panel ----
   'game.matchSheet': 'Match',
   'game.undo': '↶ Undo',

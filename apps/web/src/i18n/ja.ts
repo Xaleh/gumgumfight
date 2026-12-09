@@ -1871,6 +1871,12 @@ export default {
   'game.undoPaid': '{name}を取り消す',
   'game.undoPaidSub': '間違えて支払った？タップで元に戻せます',
   'game.undoActionSub': 'アクションを取り消す',
+  'game.undoSubPlay': '{card}のプレイを取り消す',
+  'game.undoSubActivate': '{card}の発動を取り消す',
+  'game.undoSubDon': '{card}へのドン!!の付与を取り消す',
+  'game.undoSubAttack': '{card}のアタックを取り消す',
+  'game.undoSubEndTurn': 'ターン終了を取り消す',
+  'game.undoSubEffect': '{card}の効果の使用を取り消す',
   // ---- 対戦メニュー / サイドパネル ----
   'game.matchSheet': '対戦',
   'game.undo': '↶ 元に戻す',

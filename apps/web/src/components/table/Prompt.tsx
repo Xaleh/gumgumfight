@@ -8,7 +8,7 @@ import { useT, useTryT } from '../../i18n';
 import { listText, msgText } from '../../game/engineText';
 import { cardText, useSettings } from '../../settings';
 import { CardView, type Highlight } from '../CardView';
-import { type Keyed, type KeyedOptions, orderText, promptText, type TryT, useMediaQuery } from './shared';
+import { cancelSubject, type Keyed, type KeyedOptions, orderText, promptText, type TryT, useMediaQuery } from './shared';
 import { battleClash } from './CenterBand';
 import { OFF_TABLE } from './decisions';
 import { ArrangeCards, type useArrange } from './ArrangeCards';
@@ -112,6 +112,7 @@ export function Prompt(props: {
   const cancel = onCancel ? (
     <button className="btn cancel" data-hotkey="cancel" onClick={onCancel} title={t('game.undoActionTitle')}>
       {t('common.cancel')}
+      <small>{cancelSubject(t, state)}</small>
     </button>
   ) : null;
   const hint = !onCancel && cancelHint ? <p className="muted small cancel-hint">{t('game.sentence', { text: cancelHint })}</p> : null;

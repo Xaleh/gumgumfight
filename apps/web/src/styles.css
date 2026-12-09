@@ -3605,7 +3605,7 @@ button.hint-pill.undo-pill {
 }
 .game.wide .end-turn.defense.cancel.side {
   min-width: 0;
-  max-width: 160px;
+  max-width: 200px;
   padding: 4px 14px;
 }
 .game.wide .defense-slot {
@@ -3655,6 +3655,16 @@ button.hint-pill.undo-pill {
   max-width: 120px;
   padding: 3px 9px;
 }
+/* "desfaz a jogada de <carta>": o nome pode ser longo; quebra em até duas linhas em vez de vazar do botão. */
+.end-turn.defense.cancel.side small {
+  white-space: normal;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 .defense-slot.in-sheet .end-turn.defense.cancel.side {
   min-width: 0;
   max-width: none;
@@ -3674,6 +3684,15 @@ button.hint-pill.undo-pill {
   background: var(--danger-bg);
   border-color: var(--danger-line);
   color: var(--danger-text);
+}
+/* O que o Cancelar desfaz ("desfaz a jogada de Sabo"), numa linha menor embaixo: a pergunta na tela pode ser de
+   outra carta, e o botão desfaz a ação inteira. */
+.btn.cancel > small {
+  display: block;
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 1.15;
+  opacity: 0.85;
 }
 
 /* pedido de um efeito que escolhe alvos na mesa: no meio da faixa central, com a carta de origem */
