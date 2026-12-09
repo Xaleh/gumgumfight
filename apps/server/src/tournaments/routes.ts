@@ -62,8 +62,8 @@ import { noNotifier, type Notifier } from '../push/routes';
 import {
   absentSides,
   advanceRound,
-  type AutoHold,
-  autoNextHold,
+  type AutoPending,
+  autoPending,
   beginTournament,
   CHECK_IN_MS,
   checkInOpen,
@@ -170,6 +170,7 @@ import {
   setMatchRoom,
   setMatchScore,
   setPrizeImage,
+  setAutoStart,
   setReady,
   startRound,
   type Tournament,
@@ -525,19 +526,22 @@ export function registerTournamentRoutes(
   const brDate = (d: Date) => d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
   const issueOut = (i: FormatIssue | null) => (i ? { message: i.message, code: i.code, params: i.params } : null);
   /** Aviso de torneio para uma conta (tocar abre a página do torneio, ou `url`). Avisos novos do mesmo torneio substituem os antigos. */
-  const tournamentNotice = (t: Tournament, userId: string, body: (locale: string) => string, ttl: number, url?: string) =>
+  const tournamentNotice = (t: Tournament, userId: string, body: (locale: string) => string, ttl: number, url?: string, tag = `tour-${t.id}`) =>
     isVirtualId(userId) ||
     void notifier.notify(
       { userIds: [userId] },
       {
         category: 'tournaments',
         text: (locale) => ({ title: t.name, body: body(locale) }),
-        tag: `tour-${t.id}`,
+        tag,
         url: url ?? `/?torneio=${encodeURIComponent(t.id)}`,
         ttl,
         urgency: 'high',
       },
     );
+
+  /** O início automático pode ser ligado ou desligado agora: torneio com hora marcada e check-in, antes do fim. */
+  const autoToggleable = (t: Tournament) => t.checkIn && !t.chamber && (t.status === 'registration' || t.status === 'running');
 
   /** Quem recebe os chamados de Judge: os Judges da lista e sempre o organizador. */
   const judgeIds = (t: Tournament) => [...new Set([t.organizerId, ...listJudges(db, t.id).map((j) => j.userId)])];
@@ -601,22 +605,35 @@ export function registerTournamentRoutes(
     }
   };
 
-  /** Os motivos que seguram a próxima rodada, em texto, para o aviso ao organizador e aos Judges. */
-  const holdReasons = (locale: string, hold: AutoHold) =>
+  /** As pendências do torneio, em texto, para o aviso ao organizador e aos Judges. */
+  const pendingReasons = (locale: string, pending: AutoPending) =>
     [
-      ...(hold.reports ? [pushText(locale, 'holdReports', { n: hold.reports })] : []),
-      ...(hold.calls ? [pushText(locale, 'holdCalls', { n: hold.calls })] : []),
-      ...(hold.warnings.length ? [pushText(locale, 'holdWarnings', { names: hold.warnings.join(', ') })] : []),
+      ...(pending.reports ? [pushText(locale, 'holdReports', { n: pending.reports })] : []),
+      ...(pending.calls ? [pushText(locale, 'holdCalls', { n: pending.calls })] : []),
+      ...(pending.warnings.length ? [pushText(locale, 'holdWarnings', { names: pending.warnings.join(', ') })] : []),
     ].join('; ');
 
-  /** Início automático: a rodada terminou, mas a próxima ficou à espera; o organizador e os Judges são avisados. */
-  const notifyHold = (id: string, round: number, hold: AutoHold) => {
+  /**
+   * Início automático: a rodada seguinte saiu (ou o torneio encerrou) com pendências; o organizador e os Judges são
+   * avisados (em outra notificação, para não tomar o lugar da do pareamento de quem também joga).
+   */
+  const notifyPending = (id: string, pending: AutoPending) => {
     const t = getTournament(db, id);
-    if (!t || t.status !== 'running') return;
-    const matches = listMatches(db, t.id).filter((m) => m.round === round);
+    if (!t) return;
+    const matches = listMatches(db, t.id).filter((m) => m.round === t.round);
     const stage = matches[0]?.stage ?? 'swiss';
     for (const userId of judgeIds(t)) {
-      tournamentNotice(t, userId, (locale) => pushText(locale, 'autoNextHoldBody', { round: roundName(locale, stage, round, matches.length), reasons: holdReasons(locale, hold) }), 3600);
+      tournamentNotice(
+        t,
+        userId,
+        (locale) =>
+          t.status === 'finished'
+            ? pushText(locale, 'autoPendingFinishedBody', { reasons: pendingReasons(locale, pending) })
+            : pushText(locale, 'autoPendingBody', { round: roundName(locale, stage, t.round, matches.length), reasons: pendingReasons(locale, pending) }),
+        3600,
+        undefined,
+        `tour-${t.id}-pending`,
+      );
     }
   };
 
@@ -676,10 +693,11 @@ export function registerTournamentRoutes(
           app.log.info(`torneio ${a.tournamentId}: rodada ${a.round} gerada e iniciada sozinha (${a.step})`);
           notifyRound(a.tournamentId, true);
         }
-      }
-      for (const h of r.held) {
-        app.log.info(`torneio ${h.tournamentId}: rodada ${h.round} completa, a próxima espera (relatos: ${h.hold.reports}, chamados: ${h.hold.calls}, warnings: ${h.hold.warnings.join(', ') || '-'})`);
-        notifyHold(h.tournamentId, h.round, h.hold);
+        if (a.pending) {
+          const p = a.pending;
+          app.log.info(`torneio ${a.tournamentId}: seguiu sozinho com pendências (relatos: ${p.reports}, chamados: ${p.calls}, warnings: ${p.warnings.join(', ') || '-'})`);
+          notifyPending(a.tournamentId, p);
+        }
       }
       return r;
     } catch (err) {
@@ -1324,10 +1342,12 @@ export function registerTournamentRoutes(
       /** Relatos abertos dos jogadores (só para quem gerencia; a lista vem de GET /api/reports?tournament=). */
       openReports: manage ? listReports(db, { tournamentId: t.id, status: 'open' }).length : 0,
       /**
-       * Início automático, para o Judge e o organizador: o que segura a próxima rodada quando esta terminar
-       * (relatos não resolvidos, chamados de Judge abertos, warnings à espera); null = nada segura, ou sem início automático.
+       * Início automático, para o Judge e o organizador: as pendências do torneio (relatos não resolvidos, chamados de
+       * Judge abertos, warnings à espera), que não seguram a próxima rodada; null = nada pendente, ou sem início automático.
        */
-      autoNextHold: judge && t.autoStart && t.status === 'running' ? autoNextHold(db, t, players) : null,
+      autoPending: judge && t.autoStart && t.status === 'running' ? autoPending(db, t, players) : null,
+      /** Para quem gerencia: dá para ligar ou desligar o início automático agora (`PUT /auto`). */
+      canToggleAuto: manage && autoToggleable(t),
     };
   };
 
@@ -2076,8 +2096,7 @@ export function registerTournamentRoutes(
    * Com a rodada atual completa: gera a próxima rodada (do suíço, o top cut ou a próxima fase) ou
    * encerra. Travada enquanto algum jogador que atingiu o limite de warnings espera a decisão do
    * organizador (manter ou eliminar). `{ begin: true }`: já inicia a rodada gerada. Com início
-   * automático, o relógio faz o mesmo sozinho quando a rodada termina (ver clock.ts); esta rota
-   * serve para o organizador passar por cima de relatos ou chamados pendentes.
+   * automático, o relógio faz o mesmo sozinho quando a rodada termina (ver clock.ts).
    */
   app.post<{ Params: { id: string }; Body: { begin?: unknown } }>('/api/tournaments/:id/next', async (req, reply) => {
     const found = managed(req, reply);
@@ -2111,6 +2130,28 @@ export function registerTournamentRoutes(
     if (t.status !== 'running') return reply.code(409).send(fail('tourNotRunning', 'O torneio não está em andamento.'));
     if (t.roundStartedAt) return reply.code(409).send(fail('roundAlreadyStarted', 'A rodada já foi iniciada.'));
     beginRound(t);
+    return detail(getTournament(db, t.id)!, me);
+  });
+
+  /**
+   * Liga (`on: true`) ou desliga o início automático, antes do início ou com o torneio em andamento (só com hora
+   * marcada e check-in: é o relógio desses torneios que gera as rodadas). Ligado, a rodada completa gera e inicia a
+   * próxima sozinha; e uma rodada já gerada e à espera do start é iniciada na hora, para nada ficar parado esperando
+   * o organizador. Desligado, o organizador gera e inicia cada rodada.
+   */
+  app.put<{ Params: { id: string }; Body: { on?: unknown } }>('/api/tournaments/:id/auto', async (req, reply) => {
+    const found = managed(req, reply);
+    if (!found) return reply;
+    const { t, me } = found;
+    if (typeof req.body?.on !== 'boolean') return reply.code(400).send(fail('invalidBody', 'Corpo inválido.'));
+    if (!autoToggleable(t)) {
+      return reply.code(409).send(fail('autoNotAvailable', 'O início automático só vale para torneios com hora marcada e check-in, antes do fim.'));
+    }
+    const on = req.body.on;
+    setAutoStart(db, t.id, on);
+    app.log.info(`torneio ${t.id}: início automático ${on ? 'ligado' : 'desligado'} por ${me.id}`);
+    const after = getTournament(db, t.id)!;
+    if (on && after.status === 'running' && !after.roundStartedAt) beginRound(after);
     return detail(getTournament(db, t.id)!, me);
   });
 

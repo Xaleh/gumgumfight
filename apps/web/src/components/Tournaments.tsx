@@ -97,12 +97,12 @@ const remaining = (tr: Translate, deadline: string, now: number) => {
 /** Minutos de um intervalo em ms ("30 min"). */
 const minutes = (tr: Translate, ms: number) => tr('tour.minutes', { n: Math.round(ms / 60_000) });
 
-/** O que segura a próxima rodada no início automático, em texto ("2 relatos não resolvidos; 1 chamado de Judge aberto"). */
-const holdReasons = (tr: Translate, hold: NonNullable<TournamentDetail['autoNextHold']>) =>
+/** As pendências do torneio no início automático, em texto ("2 relatos não resolvidos; 1 chamado de Judge aberto"). */
+const pendingReasons = (tr: Translate, pending: NonNullable<TournamentDetail['autoPending']>) =>
   [
-    ...(hold.reports ? [tr('tour.holdReports', { n: hold.reports })] : []),
-    ...(hold.calls ? [tr('tour.holdCalls', { n: hold.calls })] : []),
-    ...(hold.warnings.length ? [tr('tour.holdWarnings', { names: hold.warnings.join(', ') })] : []),
+    ...(pending.reports ? [tr('tour.holdReports', { n: pending.reports })] : []),
+    ...(pending.calls ? [tr('tour.holdCalls', { n: pending.calls })] : []),
+    ...(pending.warnings.length ? [tr('tour.holdWarnings', { names: pending.warnings.join(', ') })] : []),
   ].join('; ');
 
 /** Fases da eliminatória que o organizador pode escolher (vagas; 256 = toda a eliminatória). */
@@ -1324,10 +1324,27 @@ function TournamentPage({
                   </button>
                 </div>
                 {t.status === 'running' && !t.roundStartedAt && <p className="muted small">{tr('tour.beginRoundHint')}</p>}
-                {t.status === 'running' && t.autoStart && (
-                  <p className="muted small">
-                    {t.autoNextHold ? tr(t.roundComplete ? 'tour.autoNextHeld' : 'tour.autoNextHold', { reasons: holdReasons(tr, t.autoNextHold) }) : tr('tour.autoNextHint')}
-                  </p>
+                {t.status === 'running' && (t.autoStart || t.canToggleAuto) && (
+                  <div className="tour-auto">
+                    <p className="muted small">
+                      {t.autoStart ? tr('tour.autoNextHint') : tr('tour.autoOffHint')}
+                      {t.autoStart && t.autoPending && <> {tr('tour.autoPending', { reasons: pendingReasons(tr, t.autoPending) })}</>}
+                    </p>
+                    {t.canToggleAuto && (
+                      <button
+                        className="btn small"
+                        disabled={busy}
+                        onClick={() =>
+                          run(
+                            () => api.tournaments.setAuto(t.id, !t.autoStart),
+                            t.autoStart ? tr('tour.confirmAutoOff') : tr(t.roundStartedAt ? 'tour.confirmAutoOn' : 'tour.confirmAutoOnBegin'),
+                          )
+                        }
+                      >
+                        {tr(t.autoStart ? 'tour.autoTurnOff' : 'tour.autoTurnOn')}
+                      </button>
+                    )}
+                  </div>
                 )}
                 {t.warningsPending.length > 0 && (
                   <WarningsPending t={t} busy={busy} run={run} />

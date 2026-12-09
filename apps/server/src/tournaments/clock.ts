@@ -2,11 +2,12 @@
 // do início; com `auto_start`, na hora marcada o torneio começa sozinho (rodada 1 sorteada
 // entre todos os inscritos e iniciada na hora; sem a opção, o organizador dá o start, mesmo
 // com a hora atingida) e, assim que todas as partidas de uma rodada têm resultado, a rodada
-// seguinte (ou o top cut, a próxima fase ou o encerramento) é gerada e iniciada sozinha, a
-// menos que haja relatos não resolvidos, chamados de Judge abertos ou warnings à espera da
-// decisão do organizador (aí a rodada fica à espera, o organizador e os Judges são avisados
-// uma vez e o torneio segue sozinho quando tudo for resolvido, ou à mão por `next`); e em
-// cada rodada iniciada pelo organizador (`round_started_at`)
+// seguinte (ou o top cut, a próxima fase ou o encerramento) é gerada e iniciada sozinha. Nada
+// além do próprio organizador desligar o início automático (`PUT /auto`) faz o torneio parar:
+// relatos não resolvidos, chamados de Judge abertos e warnings à espera da decisão do
+// organizador não seguram a rodada, só entram no aviso ao organizador e aos Judges de que a
+// rodada saiu com pendências (o organizador pode estar jogando ou ter saído). E em
+// cada rodada iniciada (`round_started_at`)
 // cada jogador tem alguns minutos para entrar na sala. Quem não entra perde a partida por W.O.;
 // na segunda derrota por ausência no torneio, sai dele (`NO_SHOW_LIMIT`). Se nenhum dos dois
 // entra, os dois perdem (W.O. duplo). Na rodada 1, o check-in feito antes também vale como
@@ -15,9 +16,8 @@
 // tolerância (`tolerance_min`).
 //
 // `tournamentTick` roda a cada poucos segundos no servidor (ver routes.ts) e é
-// idempotente: cada rodada é varrida uma vez (`round_wo`), o aviso de check-in sai uma
-// vez por hora de início (`checkin_notice`) e o aviso de rodada à espera sai uma vez por
-// rodada (`auto_hold_round`).
+// idempotente: cada rodada é varrida uma vez (`round_wo`) e o aviso de check-in sai uma
+// vez por hora de início (`checkin_notice`).
 
 import { type CardData, type DeckList, type FormatIssue, formatIssues, spoilerIssues, spoilerRule } from '@gumgum/engine';
 import { randomInt } from 'node:crypto';
@@ -35,7 +35,6 @@ import {
   listMatches,
   listPlayers,
   listWarnings,
-  markAutoHold,
   markCheckInNotice,
   markRoundSwept,
   noShow,
@@ -191,8 +190,8 @@ export function advanceRound(db: DB, t: Tournament, players: TournamentPlayer[],
   return step;
 }
 
-/** O que segura a próxima rodada no início automático: relatos não resolvidos, chamados de Judge abertos e warnings à espera de decisão. */
-export interface AutoHold {
+/** Pendências do torneio no início automático: relatos não resolvidos, chamados de Judge abertos e warnings à espera de decisão. */
+export interface AutoPending {
   /** Relatos dos jogadores (e chamados de ajuste) deste torneio ainda não resolvidos. */
   reports: number;
   /** Chamados de Judge ainda abertos. */
@@ -202,17 +201,17 @@ export interface AutoHold {
 }
 
 /**
- * Por que o início automático não gera a próxima rodada agora (null = nada segura). Vale para o torneio
- * com `autoStart` em andamento e a rodada completa; os relatos e os chamados são conferidos no torneio
- * inteiro (um problema relatado numa rodada passada ainda pode mudar um resultado).
+ * O que o organizador tem a resolver no torneio (null = nada). Não segura a rodada seguinte do início
+ * automático: só vai no aviso de que ela saiu com pendências. Os relatos e os chamados são conferidos no
+ * torneio inteiro (um problema relatado numa rodada passada ainda pode mudar um resultado).
  */
-export function autoNextHold(db: DB, t: Tournament, players: TournamentPlayer[]): AutoHold | null {
-  const hold: AutoHold = {
+export function autoPending(db: DB, t: Tournament, players: TournamentPlayer[]): AutoPending | null {
+  const pending: AutoPending = {
     reports: listReports(db, { tournamentId: t.id, status: 'open' }).length,
     calls: listCalls(db, t.id).filter((c) => !c.resolvedAt).length,
     warnings: pendingWarnings(db, t, players).map((p) => p.name),
   };
-  return hold.reports || hold.calls || hold.warnings.length ? hold : null;
+  return pending.reports || pending.calls || pending.warnings.length ? pending : null;
 }
 
 /**
@@ -241,21 +240,22 @@ export interface TickResult {
   checkIns: string[];
   /** Partidas decididas por W.O., por torneio (`removed`: quem saiu do torneio pela segunda ausência). */
   noShows: Array<{ tournamentId: string; matchId: number; absent: Array<'p1' | 'p2'>; removed: string[] }>;
-  /** Rodadas geradas e iniciadas sozinhas (`finished`: em vez de rodada nova, o torneio encerrou). */
-  advanced: Array<{ tournamentId: string; round: number; step: 'swiss' | 'cut' | 'elim' | 'finish'; finished: boolean }>;
-  /** Rodadas completas cuja próxima rodada ficou à espera (o aviso sai uma vez por rodada). */
-  held: Array<{ tournamentId: string; round: number; hold: AutoHold }>;
+  /**
+   * Rodadas geradas e iniciadas sozinhas (`finished`: em vez de rodada nova, o torneio encerrou). `pending`: o que
+   * ficou para o organizador resolver quando a rodada saiu (relatos, chamados, warnings), para o aviso.
+   */
+  advanced: Array<{ tournamentId: string; round: number; step: 'swiss' | 'cut' | 'elim' | 'finish'; finished: boolean; pending?: AutoPending }>;
 }
 
 /**
  * Um passo do relógio: começa os torneios com início automático cuja hora chegou (a rodada 1
  * já sai iniciada: `round_started_at`), gera e inicia a rodada seguinte dos torneios com início
- * automático cuja rodada terminou (salvo relatos, chamados ou warnings pendentes) e dá W.O. a
+ * automático cuja rodada terminou (mesmo com relatos, chamados ou warnings pendentes) e dá W.O. a
  * quem não entrou na sala dentro da tolerância da rodada iniciada. `closeRoom`: fecha a sala em
  * espera de uma partida decidida (`winner`: quem venceu por W.O.; null no W.O. duplo).
  */
 export function tournamentTick(db: DB, now: number, closeRoom?: (roomId: string, winner: string | null) => void): TickResult {
-  const result: TickResult = { started: [], removed: [], checkIns: [], noShows: [], advanced: [], held: [] };
+  const result: TickResult = { started: [], removed: [], checkIns: [], noShows: [], advanced: [] };
   for (const t of listAutomatic(db)) {
     if (t.status === 'registration') {
       if (t.startsAt && checkInOpen(t, now) && t.checkInNotice !== t.startsAt && now < ms(t.startsAt)) {
@@ -283,20 +283,14 @@ export function tournamentTick(db: DB, now: number, closeRoom?: (roomId: string,
       const matches = listMatches(db, t.id);
       if (roundComplete(t, matches)) {
         const players = listPlayers(db, t.id);
-        const hold = autoNextHold(db, t, players);
-        if (hold) {
-          if (t.autoHoldRound !== t.round) {
-            markAutoHold(db, t.id, t.round);
-            result.held.push({ tournamentId: t.id, round: t.round, hold });
-          }
-          continue;
-        }
+        // Pendências não seguram a rodada (só desligar o início automático faz isso): vão no aviso ao organizador.
+        const pending = autoPending(db, t, players);
         const at = new Date(now).toISOString();
         const step = advanceRound(db, t, players, matches, at);
         const after = getTournament(db, t.id)!;
         // Sem o organizador para dar o start, a rodada gerada começa na hora.
         if (after.status === 'running') startRound(db, t.id, at);
-        result.advanced.push({ tournamentId: t.id, round: after.round, step, finished: after.status === 'finished' });
+        result.advanced.push({ tournamentId: t.id, round: after.round, step, finished: after.status === 'finished', ...(pending ? { pending } : {}) });
         continue;
       }
     }

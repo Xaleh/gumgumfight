@@ -10676,6 +10676,17 @@ html.queue-pill-open .push-intro {
 .tour-manage p {
   margin: 10px 0 0;
 }
+/* Início automático: o estado (e as pendências) e o botão de ligar/desligar logo abaixo. */
+.tour-manage .tour-auto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0;
+}
+.tour-manage .tour-auto p {
+  margin: 0;
+}
 .tour-form textarea {
   resize: vertical;
 }
