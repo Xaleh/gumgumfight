@@ -9443,9 +9443,11 @@ html.queue-pill-open .push-intro {
   position: static;
   transform: none;
 }
-/* Mesa em pé de quem transmite: o meio da linha de cima é da mão do oponente; a saída fica logo abaixo dela */
-.game.streamer .top-strip .top-center {
-  top: calc(100% + 4px);
+/* Mesa em pé de quem transmite: a saída na ponta direita da faixa do meio (no topo fica a mão do oponente) */
+.band-exit {
+  flex: none;
+  display: flex;
+  align-items: center;
 }
 /* menu de quem assiste: cada opção com o nome e a explicação embaixo */
 .check.watch-option {
@@ -9947,12 +9949,12 @@ html.queue-pill-open .push-intro {
   transition: none;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
-/* verso oficial do DON!! (o do deck da mesa lateral) */
-.flight-don .don-card.back.art {
+/* verso oficial do DON!! (o deck das mesas lateral e padrão, e o DON!! que voa dele) */
+.don-card.back.art {
   background: url('./assets/don-back.png') center / 100% 100% no-repeat;
   border: 0;
 }
-.flight-don .don-card.back.art::after {
+.don-card.back.art::after {
   display: none;
 }
 /* O destino fica escondido até a carta voadora pousar. */
@@ -14758,16 +14760,23 @@ a.sponsor-card:hover {
 .lateral .lat-hud .don-stats {
   grid-template-columns: auto auto;
   align-content: center;
-  column-gap: 12px;
-  padding: 0 16px;
-  font-size: 11px;
+  column-gap: 8px;
+  padding: 0 11px;
+  font-size: 10.5px;
 }
 .lateral .lat-hud .mini-hand {
-  margin: 0 2px;
+  margin: 0;
 }
+/* um pouco mais estreitos que os do jogador: a saída de quem assiste cabe no centro da linha de cima */
 .lateral .lat-hud .mini-hand-btn {
-  padding-top: 0;
-  padding-bottom: 0;
+  gap: 6px;
+  padding: 0 10px 0 5px;
+}
+.lateral .lat-hud .mini-hand.top .mini-hand-btn {
+  padding: 0 5px 0 10px;
+}
+.lateral .lat-hud .mini-stack {
+  --mw: 22px;
 }
 
 /* ---- a mesa, vista de cima: nas bordas fica o espaço dos leques das mãos; as zonas, juntas no meio ---- */
@@ -15345,7 +15354,7 @@ a.sponsor-card:hover {
   content: '';
   position: absolute;
   inset: 0;
-  background: url('./assets/playmat-compass.svg') center / auto 76% no-repeat;
+  background: url('./assets/playmat-compass.svg') center / auto 72% no-repeat;
   pointer-events: none;
 }
 .playmat-white .lat-table::before {

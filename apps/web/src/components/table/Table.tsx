@@ -904,6 +904,8 @@ export function Table({
           human={human}
           watching={watching}
           streamer={streamer}
+          // Mesa em pé de quem transmite: a saída fica na ponta direita da faixa do meio (no topo, a mão do oponente).
+          exit={streamer && !lateral ? spectatorExit : undefined}
           wide={wide}
           pulse={animate && myTurnIdle}
           hands={
@@ -1021,7 +1023,7 @@ export function Table({
           revealBottom={!handsSecret}
           revealTop={(showBotHand || endHand || Boolean(game.openOpponentHand)) && !handsSecret}
           corner={corner}
-          topCenter={spectatorExit}
+          topCenter={streamer ? undefined : spectatorExit}
           sideTools={sideTools}
           bannerExtra={online ? (p) => <OnlineBanner online={online} player={p} /> : undefined}
           miniHands={streamer ? { open: openHands, canOpen: canOpenHand, onToggle: toggleHand } : undefined}

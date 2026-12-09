@@ -166,7 +166,8 @@ export function DonDeck({ state, player }: { state: GameState; player: PlayerId 
   const ps = state.players[player];
   return (
     <div className="don-deck" data-anchor={`dondeck-${player}`}>
-      {ps.donDeck > 0 ? <span className="don-card back" /> : <span className="don-card empty" />}
+      {/* O verso oficial do DON!! (o mesmo do deck da mesa lateral). */}
+      {ps.donDeck > 0 ? <span className="don-card back art" /> : <span className="don-card empty" />}
       <span className="pile-count">{ps.donDeck}</span>
     </div>
   );
