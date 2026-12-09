@@ -966,6 +966,7 @@ function TournamentPage({
       <Suspense fallback={<p className="muted">{tr('common.loading')}</p>}>
         <TournamentLobby
           id={t.id}
+          detail={t}
           onClose={() => setLobbyOpen(false)}
           onPlay={(seat) => onPlay(seat, true)}
           onWatch={(w) => onWatch(w, true)}
