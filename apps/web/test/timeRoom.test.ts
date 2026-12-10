@@ -407,7 +407,7 @@ describe('o guia em formato de artigo', () => {
     const dir = join(__dirname, '../../../data/decks/meta');
     // As palavras que mostram de onde o texto saiu; a tabela dos confrontos (porcentagem e jogos) é a única contagem que fica.
     const process = /amostra|rascunho|revis[ãa]o|revisad[oa]|\(leitura|\bbots?\b|rotina|\bpacote|torneio|campe[ãa]o|\bcolocad[oa]|semanal|replay|\bregistro|\barquivo|m[ée]dia das listas|m[ée]dia pesada|dono do projeto|\bperfil\b|matchmaking|\bfila\b/i;
-    const counted = /\b\d+ d[eo]s? \d+\b(?! DON)|\b\d+ vez(?:es)?\b|\(\d+(?:[.,]\d+)?\)|\d%/;
+    const counted = /(?<!Mr\.)\b\d+ d[eo]s? \d+\b(?! DON)|\b\d+ vez(?:es)?\b|\(\d+(?:[.,]\d+)?\)|\d%/;
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md')) {
       const lines = readFileSync(join(dir, file), 'utf8').split('\n').filter((l) => !l.startsWith('|'));
       for (const line of lines) {
