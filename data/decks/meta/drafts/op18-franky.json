@@ -1,0 +1,32 @@
+{
+  "leader": "OP18-021",
+  "name": "Franky Verde/Roxo (OP18)",
+  "round": "2026-12-10",
+  "pack": "2026-12-09",
+  "questions": [
+    {
+      "id": "lista-white-hobby-horse",
+      "text": "A lista média agora tem 3 White Hobby Horse 1 (15 Estágios), 1 The Franky Family e 2 Shoot Down That Flag., e perde 1 Luffy de 4 e 1 Luffy de 6. A lista de referência passa a ser a média, a do campeão do Semanal (igual, com 2 Franky Family e 3 Mini-Merry) ou continua a publicada?"
+    },
+    {
+      "id": "lista-franky-family",
+      "text": "A The Franky Family é o único [Blocker] da lista e bloqueou 5 vezes; a lista do 2º do Feriadão joga 4, a média só 1. Quantas cópias?"
+    },
+    {
+      "id": "plano-white-hobby-horse",
+      "text": "Onde o White Hobby Horse 1 entra na ordem dos Estágios (Shark Submerge 3 primeiro, Thousand Sunny para finalizar, Mini-Merry por último)? Nas duas ativações, o alvo do [Rush: Character] foi o Franky de 6."
+    },
+    {
+      "id": "mulligan-campeao",
+      "text": "O campeão do Semanal trocou 3 das 4 mãos e venceu as 4; 2 das 3 mãos que ele trocou tinham carta de custo 2 ou menos. A regra da revisão de 04/12 (trocar só a mão com Estágios e nada mais) continua?"
+    },
+    {
+      "id": "ataque-personagens",
+      "text": "Com o oponente em 3 de Vida, 11 de 29 ataques foram em Personagem; com 2 ou menos, quase nenhum. Em quais Personagens bater, e até quando?"
+    },
+    {
+      "id": "matchups-spandam",
+      "text": "O campeão do Semanal venceu o Spandam (1-1 na amostra; 31% no global). A nota \"muito ruim com as listas atuais\" continua, e há um jeito de jogar o confronto?"
+    }
+  ]
+}
