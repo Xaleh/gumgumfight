@@ -1,6 +1,6 @@
 // Seção "Sala do Tempo": o markdown dos guias (blocos e capítulos), os números da lista de um deck e as regras do treino.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CardData } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
@@ -191,6 +191,25 @@ describe('confrontos do guia em cartões', () => {
   });
 });
 
+/** Um guia no formato antigo (um capítulo por assunto), como os rascunhos da rotina até 10/12/2026. */
+const OLD_FORMAT = [
+  '# Deck de teste (OP00): guia do deck',
+  '> **Rascunho para revisão**, escrito a partir do pacote de teste.',
+  '## Lista de referência (média das listas, pesada pelos resultados)\n\n| Qtd | Carta |\n|---|---|\n| 4 | Carta |\n\n- **Núcleo**: a carta.',
+  '## Plano de jogo\n\nO plano.',
+  '## Quem começa\n\nComece.',
+  '## Mulligan\n\nTroque.',
+  '## Curva (por DON!! do turno)\n\nA curva.',
+  '## Habilidade do Líder\n\nUse.',
+  '## Ataque: Vida ou Personagens\n\nNa Vida.',
+  '## Counter e bloqueio\n\nGuarde.',
+  '## Trigger\n\nAceite.',
+  '## Descarte\n\nSem Counter primeiro.',
+  '## Matchups\n\nOs confrontos.',
+  '## Pontos a conferir\n\n1. Um ponto.',
+  '## Revisão\n\n1. **Mulligan**: certo.',
+].join('\n\n');
+
 describe('revisão do rascunho no guia: cada ponto no seu capítulo', () => {
   const read = (file: string) => readFileSync(join(__dirname, '../../../data/decks/meta', file), 'utf8');
 
@@ -206,49 +225,46 @@ describe('revisão do rascunho no guia: cada ponto no seu capítulo', () => {
     expect(isPointsSection('Pontos a conferir')).toBe(true);
   });
 
-  it('nos rascunhos da rotina, os pontos caem nos capítulos certos e "Pontos a conferir" não recebe nenhum', () => {
-    // Pelos pontos da revisão, os guias publicados em 08/12/2026 (Buggy e Luffy OP16) e em 07/12/2026 (Luffy OP18,
-    // Franky e Ms. All Sunday; Spandam, Gunko, Luffy ST10 e Lim foram publicados em 05/12/2026).
+  it('num rascunho no formato antigo, os pontos caem nos capítulos certos e "Pontos a conferir" não recebe nenhum', () => {
+    // Os pontos da revisão dos guias publicados entre 05/12 e 08/12/2026, quando os rascunhos tinham um capítulo por assunto.
     const q = (...ids: string[]) => ids.map((id) => ({ id, text: 'x' }));
-    const published: Record<string, Array<{ id: string; text: string }>> = {
-      'op18-luffy': q('lider', 'lista', 'quem-comeca', 'mulligan', 'counter-cedo', 'matchups'),
-      'op18-franky': q('lista', 'quem-comeca', 'mulligan', 'matchups'),
-      'op18-all-sunday': q('lista', 'lider', 'ataque-personagem', 'mulligan', 'quem-comeca', 'matchups'),
-      'op09-buggy': [...q('lider-ordem', 'descarte'), { id: 'buggy-10', text: 'O Buggy de 10 volta para o fundo do deck se você não tiver 5 Personagens de custo 5 ou mais.' }, ...q('mulligan', 'lista', 'quem-comeca', 'matchups')],
-      'op16-luffy': q('lista-prisoner', 'lista-brook', 'quem-comeca', 'mulligan', 'plano-lets-go', 'counter-prisoner', 'matchups'),
-    };
-    for (const id of Object.keys(published)) {
-      const { sections } = splitGuide(read(`${id}.md`));
-      const questions = published[id];
-      const { bySection, rest } = placeQuestions(sections, questions);
-      const where = new Map([...bySection].flatMap(([i, qs]) => qs.map((q) => [q.id, sections[i].title] as const)));
-      expect(where.size + rest.length, id).toBe(questions.length);
-      expect([...bySection.keys()].some((i) => isPointsSection(sections[i].title)), id).toBe(false);
-      if (where.has('mulligan')) expect(where.get('mulligan')).toBe('Mulligan');
-      if (where.has('quem-comeca')) expect(where.get('quem-comeca')).toBe('Quem começa');
-      if (where.has('matchups')) expect(where.get('matchups')).toBe('Matchups');
-      if (where.has('lista')) expect(where.get('lista')).toMatch(/^Lista de referência/);
-      if (where.has('descarte')) expect(where.get('descarte')).toBe('Descarte');
-      if (where.has('lider')) expect(where.get('lider')).toBe('Habilidade do Líder');
-      if (where.has('ataque-personagem')) expect(where.get('ataque-personagem')).toBe('Ataque: Vida ou Personagens');
-      if (where.has('lider-ordem')) expect(where.get('lider-ordem')).toBe('Habilidade do Líder');
-      if (where.has('lista-prisoner')) expect(where.get('lista-prisoner')).toMatch(/^Lista de referência/);
-      if (where.has('plano-lets-go')) expect(where.get('plano-lets-go')).toBe('Plano de jogo');
-      if (where.has('counter-prisoner')) expect(where.get('counter-prisoner')).toBe('Counter e bloqueio');
-    }
-    // Os dois pontos do rascunho do Spandam sem a palavra do capítulo no começo do texto, no guia publicado dele.
-    const questions = [
-      { id: 'lider-vida', text: 'O Líder vira para ganhar 1 de Vida, então perde o ataque. Qual é a regra para o bot: quando ativar em vez de atacar?' },
-      { id: 'trigger', text: 'Aceitaram o [Trigger] em 279 de 444 vezes. Quais [Trigger] deste deck se recusam, e em que situação?' },
+    const sets: Array<Array<{ id: string; text: string }>> = [
+      q('lider', 'lista', 'quem-comeca', 'mulligan', 'counter-cedo', 'matchups'),
+      q('lista', 'lider', 'ataque-personagem', 'mulligan', 'quem-comeca', 'matchups'),
+      [...q('lider-ordem', 'descarte'), { id: 'buggy-10', text: 'O Buggy de 10 volta para o fundo do deck se você não tiver 5 Personagens de custo 5 ou mais.' }, ...q('mulligan', 'lista', 'quem-comeca', 'matchups')],
+      q('lista-prisoner', 'lista-brook', 'quem-comeca', 'mulligan', 'plano-lets-go', 'counter-prisoner', 'matchups'),
+      [
+        { id: 'lider-vida', text: 'O Líder vira para ganhar 1 de Vida, então perde o ataque. Qual é a regra para o bot: quando ativar em vez de atacar?' },
+        { id: 'trigger', text: 'Aceitaram o [Trigger] em 279 de 444 vezes. Quais [Trigger] deste deck se recusam, e em que situação?' },
+      ],
     ];
-    const spandam = placeQuestions(splitGuide(read('op18-spandam.md')).sections, questions);
-    const titles = splitGuide(read('op18-spandam.md')).sections.map((s) => s.title);
-    const of = (qid: string) => [...spandam.bySection].find(([, qs]) => qs.some((q) => q.id === qid))?.[0];
-    expect(titles[of('lider-vida')!]).toBe('Habilidade do Líder');
-    expect(titles[of('trigger')!]).toBe('Trigger');
+    const { sections } = splitGuide(OLD_FORMAT);
+    const expected: Record<string, string | RegExp> = {
+      mulligan: 'Mulligan',
+      'quem-comeca': 'Quem começa',
+      matchups: 'Matchups',
+      lista: /^Lista de referência/,
+      'lista-prisoner': /^Lista de referência/,
+      'lista-brook': /^Lista de referência/,
+      descarte: 'Descarte',
+      lider: 'Habilidade do Líder',
+      'lider-ordem': 'Habilidade do Líder',
+      'lider-vida': 'Habilidade do Líder',
+      'ataque-personagem': 'Ataque: Vida ou Personagens',
+      'plano-lets-go': 'Plano de jogo',
+      'counter-cedo': 'Counter e bloqueio',
+      'counter-prisoner': 'Counter e bloqueio',
+      trigger: 'Trigger',
+    };
+    for (const questions of sets) {
+      const { bySection, rest } = placeQuestions(sections, questions);
+      const where = new Map([...bySection].flatMap(([i, qs]) => qs.map((x) => [x.id, sections[i].title] as const)));
+      expect(where.size + rest.length).toBe(questions.length);
+      expect([...bySection.keys()].some((i) => isPointsSection(sections[i].title))).toBe(false);
+      for (const [id, title] of where) if (id in expected) expect(title, id).toMatch(expected[id] instanceof RegExp ? expected[id] : new RegExp(`^${expected[id]}$`));
+    }
   });
 });
-
 
 describe('cartas citadas no texto do guia', () => {
   const card = (id: string, name: string, cost: number | undefined, category: CardData['category'] = 'character') => ({ id, name, cost, category });
@@ -338,12 +354,50 @@ describe('o guia em formato de artigo', () => {
   });
 
   it('o guia no formato antigo continua inteiro: a lista primeiro, os capítulos e a revisão recolhida', () => {
-    const xebec = guideLayout(splitGuide(readFileSync(join(__dirname, '../../../data/decks/meta/op17-xebec.md'), 'utf8')));
-    expect(xebec.short).toBeNull();
-    expect(xebec.list?.title).toMatch(/^Lista de referência/);
-    expect(xebec.chapters.map((c) => c.title)).toContain('Mulligan');
-    expect(xebec.folded.map((c) => c.title)).toEqual(['Revisão']);
+    const old = guideLayout(splitGuide(OLD_FORMAT));
+    expect(old.short).toBeNull();
+    expect(old.lead).toBe('');
+    expect(old.note).toMatch(/^\*\*Rascunho para revisão/);
+    expect(old.list?.title).toMatch(/^Lista de referência/);
+    expect(old.chapters.map((c) => c.title)).toEqual(['Plano de jogo', 'Quem começa', 'Mulligan', 'Curva (por DON!! do turno)', 'Habilidade do Líder', 'Ataque: Vida ou Personagens', 'Counter e bloqueio', 'Trigger', 'Descarte', 'Matchups', 'Pontos a conferir']);
+    expect(old.folded.map((c) => c.title)).toEqual(['Revisão']);
     expect(guideLayout(splitGuide('só um texto'))).toEqual({ note: '', lead: 'só um texto', short: null, list: null, chapters: [], folded: [] });
+  });
+
+  it('todo guia publicado está no formato de artigo: versão curta, as fases, o plano em passos e os confrontos', () => {
+    const dir = join(__dirname, '../../../data/decks/meta');
+    const guides = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
+    expect(guides.length).toBeGreaterThan(10);
+    for (const file of guides) {
+      const parts = splitGuide(readFileSync(join(dir, file), 'utf8'));
+      const layout = guideLayout(parts);
+      const titles = layout.chapters.map((c) => c.title);
+      expect(layout.short?.title, file).toBe('Versão curta');
+      expect(layout.lead, file).toMatch(/^\*\*/);
+      expect(layout.note, file).not.toBe('');
+      for (const phase of [/^Começo de jogo: /, /^Meio de jogo: /, /^Fim de jogo: /, /^Plano de turnos para treinar$/, /^Ataque: /, /^Defesa: /]) expect(titles.some((t) => phase.test(t)), `${file}: ${phase}`).toBe(true);
+      const plan = parseBlocks(layout.chapters.find((c) => c.title === 'Plano de turnos para treinar')!.body);
+      expect(stepsOf(plan[0])?.length ?? 0, file).toBeGreaterThanOrEqual(3);
+      // Guia escrito de uma amostra: a lista em tabela, os confrontos lidos em cartões e os números e a revisão no fim.
+      if (!parts.sections.some((x) => x.title === 'Revisão')) continue;
+      expect(layout.list?.title, file).toMatch(/^Lista de referência/);
+      expect(layout.folded.map((c) => c.title), file).toEqual(['Os números da amostra', 'Revisão']);
+      expect(titles[titles.length - 1], file).toBe('Confrontos');
+      // Os pontos de uma revisão caem nas fases de jogo.
+      const q = ['lista', 'quem-comeca', 'mulligan', 'lider', 'plano', 'counter', 'trigger', 'ataque', 'matchups'].map((id) => ({ id, text: 'x' }));
+      const { bySection, rest } = placeQuestions(parts.sections, q);
+      const where = Object.fromEntries([...bySection].flatMap(([i, qs]) => qs.map((x) => [x.id, parts.sections[i].title] as const)));
+      expect(rest, file).toEqual([]);
+      expect(where.lista, file).toMatch(/^Lista de referência/);
+      expect(where['quem-comeca'], file).toMatch(/^Começo de jogo/);
+      expect(where.mulligan, file).toMatch(/^Começo de jogo/);
+      expect(where.lider, file).toMatch(/^Meio de jogo/);
+      expect(where.plano, file).toBe('Plano de turnos para treinar');
+      expect(where.counter, file).toMatch(/^Defesa/);
+      expect(where.trigger, file).toMatch(/^Defesa/);
+      expect(where.ataque, file).toMatch(/^Ataque/);
+      expect(where.matchups, file).toBe('Confrontos');
+    }
   });
 
   it('o aviso em destaque e o passo a passo pedem o título em negrito com a pontuação', () => {

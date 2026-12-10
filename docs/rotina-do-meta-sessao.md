@@ -124,7 +124,11 @@ Para cada guia:
 1. **Guia final.** Parta de `drafts/<id>.md`. Aplique cada resposta (`answers`, pelo id do ponto) e as observações
    (`notes`) no texto: a resposta do dono do projeto vale mais que a leitura do rascunho. Troque o aviso de rascunho
    pela citação "Revisado pelo dono do projeto em ..." e feche com a seção "Revisão", como a do guia do Law: o que o
-   dono do projeto decidiu em cada ponto. Confira se a abertura e a "Versão curta" ainda dizem o que o texto diz. Ponto sem
+   dono do projeto decidiu em cada ponto. Confira se a abertura e a "Versão curta" ainda dizem o que o texto diz.
+   O guia publicado é **sempre no formato de artigo**: se o rascunho foi escrito no formato antigo (um capítulo por
+   assunto: Plano de jogo, Quem começa, Mulligan...), passe o texto para o formato novo ao publicar, sem fato novo e
+   sem perder nenhum (as tabelas vão para "Os números da amostra"); o teste `apps/web/test/timeRoom.test.ts`
+   confere o formato de todo guia de `data/decks/meta/`. Ponto sem
    resposta fica como estava, e a seção "Revisão" diz que ele não foi respondido. Grave em
    `data/decks/meta/<id>.md` e apague `drafts/<id>.md` e `drafts/<id>.json`.
 2. **Lista** (`data/decks/meta/<id>.json`): a lista de referência do guia final (a média do pacote, com as trocas

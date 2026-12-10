@@ -444,7 +444,8 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   destaque, números da amostra recolhidos no fim) e as **cartas citadas no texto** mostram a carta no ponteiro e no
   toque; o texto do guia do Law foi reescrito nesse formato, como piloto, e o roteiro da rotina passou a pedir o
   formato novo. Falta o resto da fase 3 (os outros números do pacote do meta, o desempenho do Time por Líder
-  adversário) e reescrever os outros guias publicados no formato de artigo.
+  adversário). No mesmo dia, os outros onze guias publicados foram reescritos no formato de artigo, sem fato novo (a
+  lista, os confrontos, as tabelas da amostra e a revisão de cada um ficaram como estavam).
   *Feito em:* —
 
 - [ ] **D15. Revisão do rascunho dentro do guia visual**

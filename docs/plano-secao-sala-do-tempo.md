@@ -99,8 +99,8 @@ mesmo desenho, com os capítulos na ordem do texto.
    melhor de 1.
 3. **Guias mais ricos** (os confrontos em cartões prontos em 04/12/2026; o guia em formato de artigo e as cartas
    citadas no texto com a imagem, em 10/12/2026; o resto falta). Os números do pacote do meta dentro do guia (curva
-   por DON!!, confrontos com a taxa de vitória) e o desempenho de cada jogador do Time por Líder adversário. Falta
-   também passar os outros guias publicados para o texto em formato de artigo (o do Law é o piloto).
+   por DON!!, confrontos com a taxa de vitória) e o desempenho de cada jogador do Time por Líder adversário. Os
+   doze guias publicados já estão no formato de artigo (o do Law foi o piloto).
 
 ## 4. Fase 1 em detalhe
 
@@ -132,7 +132,8 @@ mesmo desenho, com os capítulos na ordem do texto.
   torneios sem as salas e a lista só delas.
 - Web: o renderizador de markdown e os números do guia visual (curva, Counter); os confrontos lidos dos guias do Law,
   do Xebec e do rascunho do Gunko; na revisão, cada ponto dos rascunhos da rotina no capítulo certo; as partes do
-  artigo (versão curta, lista, capítulos, o que fica recolhido) no guia do Law e num guia do formato antigo; os
+  artigo (versão curta, lista, capítulos, o que fica recolhido) no guia do Law e num guia do formato antigo; todo
+  guia publicado no formato de artigo (versão curta, fases, plano em passos, confrontos no fim); os
   destaques e os passos; e as cartas citadas no texto (número, nome, apelido com custo, o que fica sem marca)
   (`test/timeRoom.test.ts`).
 - Servidor: os rascunhos de `/api/meta-guides` trazem os Líderes e as cartas que citam (`meta-pack.test.ts`).
@@ -214,8 +215,9 @@ encerra o evento.
 - O guia visual tira a lista do deck (`data/decks/meta/<id>.json`) e os confrontos do capítulo de matchups do guia
   (ou, sem a tabela, do perfil); deck sem perfil nem tabela mostra só a lista e os capítulos. Os cartões dependem do
   formato da tabela e da lista "como jogar" (o do guia do Law, que os rascunhos da rotina seguem).
-- Só o guia do Law tem o texto em formato de artigo; os outros guias publicados e os rascunhos abrem no desenho novo
-  com o texto antigo, até serem reescritos.
+- Todos os guias publicados estão no formato de artigo (reescritos em 10/12/2026, sem fato novo: a lista, os
+  confrontos, as tabelas e a revisão ficaram como estavam). Os rascunhos escritos antes disso abrem no desenho novo
+  com o texto antigo, e viram artigo ao serem publicados.
 - A carta citada só é achada entre as cartas da lista e as citadas pelo número no guia: carta de fora sem número fica
   como texto comum, e um nome que também é o de um Líder adversário pode apontar para a carta do deck (no guia do
   Law, "Newgate" numa lista de oponentes abre o Newgate de 10 da lista).
