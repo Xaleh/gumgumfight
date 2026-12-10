@@ -3,11 +3,11 @@
 // favorável ao vermelho do desfavorável), e a lista "Como jogar cada um" ganha a foto do Líder na frente de cada item.
 // O texto do guia não muda: o que não for a tabela nem essa lista aparece como markdown.
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 import type { GuideLeader } from '../api';
 import { type MessageKey, useLocale, useT } from '../i18n';
 import { LeaderArt } from './LeaderArt';
-import { type Block, type ListItem, Markdown, inline, parseBlocks } from './Markdown';
+import { type Block, type ListItem, Markdown, MentionContext, inline, parseBlocks } from './Markdown';
 
 /** O lado do confronto: favorável, levemente favorável, equilibrado, levemente desfavorável, desfavorável. */
 export type Verdict = 'good' | 'goodSoft' | 'even' | 'badSoft' | 'bad';
@@ -186,6 +186,7 @@ function Avatar({ row, leaders, fallback }: { row: MatchupRow | null; leaders: R
 export function GuideMatchups({ parsed, leaders }: { parsed: ParsedMatchups; leaders: Record<string, GuideLeader> }) {
   const t = useT();
   const locale = useLocale();
+  const mention = useContext(MentionContext);
   const { rows, howTo } = parsed;
   const sums = (['good', 'even', 'bad'] as const).map((side) => ({
     side,
@@ -208,7 +209,7 @@ export function GuideMatchups({ parsed, leaders }: { parsed: ParsedMatchups; lea
       const Tag = next === 'howTo' ? 'h5' : 'p';
       parts.push(
         <Tag key={`lead-${i}`} className={next === 'howTo' ? 'tr-mu-subhead' : 'tr-mu-caption muted small'}>
-          {inline(next === 'howTo' ? b.text.replace(/[:.]\s*$/, '') : b.text)}
+          {inline(next === 'howTo' ? b.text.replace(/[:.]\s*$/, '') : b.text, mention)}
         </Tag>,
       );
       return;
@@ -275,7 +276,7 @@ export function GuideMatchups({ parsed, leaders }: { parsed: ParsedMatchups; lea
                     </span>
                   )}
                 </div>
-                {h.text && <p>{inline(capital(h.text))}</p>}
+                {h.text && <p>{inline(capital(h.text), mention)}</p>}
               </div>
             </li>
           ))}

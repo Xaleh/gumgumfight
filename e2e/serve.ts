@@ -18,10 +18,10 @@ rmSync(TMP_DIR, { recursive: true, force: true });
 mkdirSync(TMP_DIR, { recursive: true });
 
 // Rascunho de guia do teste da rotina do meta (meta-routine.spec.ts): uma versão nova do guia do Xebec, numa pasta
-// própria. Os rascunhos do repositório (data/decks/meta/drafts) entram e saem a cada noite da rotina.
+// própria, que cita uma carta do banco de teste (o Zoro do ST01) para o teste do nome de carta no texto. Os rascunhos do repositório (data/decks/meta/drafts) entram e saem a cada noite da rotina.
 const draftsDir = join(TMP_DIR, 'drafts');
 mkdirSync(draftsDir, { recursive: true });
-writeFileSync(join(draftsDir, 'op17-xebec.md'), '# Rocks.D.Xebec Azul (OP17): guia do deck\n\n> **Rascunho para revisão.** Texto do teste.\n\n## Plano de jogo\n\nA mão é o recurso do deck.\n\n## Mulligan\n\nTroque a mão sem personagem de 4.\n');
+writeFileSync(join(draftsDir, 'op17-xebec.md'), '# Rocks.D.Xebec Azul (OP17): guia do deck\n\n> **Rascunho para revisão.** Texto do teste.\n\n## Plano de jogo\n\nA mão é o recurso do deck.\n\n## Mulligan\n\nTroque a mão sem personagem de 4, como o Roronoa Zoro (ST01-013).\n');
 writeFileSync(
   join(draftsDir, 'op17-xebec.json'),
   JSON.stringify({

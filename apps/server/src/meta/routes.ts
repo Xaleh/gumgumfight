@@ -17,6 +17,7 @@ import { isDev, type User } from '../auth/store';
 import type { MetaPackOptions } from '../config';
 import { type DB, getCards } from '../db';
 import { fail } from '../errors';
+import type { ApiCard } from '../present';
 import { type HandledReport, routineReports } from './botReports';
 import type { GuideDrafts, GuideReview, ReviewPatch } from './reviews';
 import { localParts, type MetaPackRunner } from './schedule';
@@ -32,6 +33,8 @@ interface Deps {
   handledReports: () => Map<number, HandledReport>;
   /** CARD_IMAGES=off: as imagens das cartas não saem do servidor. */
   cardImages?: boolean;
+  /** As cartas como a API as entrega (texto em português, imagens conforme CARD_IMAGES). */
+  present?: (cards: ApiCard[]) => ApiCard[];
   now?: () => number;
 }
 
@@ -40,19 +43,19 @@ export const TOKEN_HEADER = 'x-meta-pack-token';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options, runner, drafts, handledReports, cardImages = true, now = Date.now }: Deps) {
+export function registerMetaPackRoutes(app: FastifyInstance, { db, user, options, runner, drafts, handledReports, cardImages = true, present = (cards) => cards, now = Date.now }: Deps) {
   /**
    * O rascunho com os Líderes que ele cita (o do deck e os da tabela de confrontos): nome, cores e imagem, para a
    * revisão no guia visual mostrar a arte de cada um.
    */
   const withLeaders = (g: GuideReview) => {
     const ids = [...new Set([g.leader, ...[...g.guide.matchAll(/\b[A-Z]{1,4}\d{2}-\d{3}\b/g)].map((m) => m[0])])];
+    const found = getCards(db, ids);
     const leaders = Object.fromEntries(
-      getCards(db, ids)
-        .filter((c) => c.category === 'leader')
-        .map((c) => [c.id, { name: c.name, colors: c.colors, ...(cardImages && c.imageUrl ? { imageUrl: c.imageUrl } : {}) }]),
+      found.filter((c) => c.category === 'leader').map((c) => [c.id, { name: c.name, colors: c.colors, ...(cardImages && c.imageUrl ? { imageUrl: c.imageUrl } : {}) }]),
     );
-    return { ...g, leaders };
+    // As cartas citadas pelo número (a lista de referência do rascunho): a revisão mostra a carta ao passar o mouse.
+    return { ...g, leaders, cards: present(found) };
   };
   const hasToken = (req: FastifyRequest): boolean => {
     const header = req.headers[TOKEN_HEADER];

@@ -18,8 +18,10 @@ deixe anotado no PR.
    (parte C), um por sessão. Sem nada a fazer, a sessão termina sem abrir PR.
 3. **A lista e o perfil do bot só mudam depois da revisão.** Rascunho de guia nunca mexe em `<id>.json` nem em
    `<id>.profile.json`.
-4. **Sem nome nem conta de jogador** nos guias: só a colocação ("o 3º colocado", "a lista do campeão").
-5. **Não invente dado.** Cada afirmação do guia cita a amostra do pacote. O que é interpretação leva **(leitura)**.
+4. **Sem nome nem conta de jogador** nos guias: só a colocação ("o 3º colocado", "a lista do campeão"), e só no
+   rascunho e na versão interna (`fontes/`). O guia público, que o Time lê, não fala de colocação nem de torneio.
+5. **Não invente dado.** No rascunho e na versão interna, cada afirmação cita a amostra do pacote, e o que é
+   interpretação leva **(leitura)**. O guia público diz as mesmas coisas em voz de jogador, sem número novo.
    Amostra pequena se diz pequena.
 6. Valem as [regras para todo item](roadmap.md#regras-para-todo-item): `npm run typecheck` e `npm test` têm que
    passar antes do PR, e nenhum teste é pulado ou desligado para passar.
@@ -75,15 +77,23 @@ gh api "repos/Xaleh/gumgumfight/pulls?state=open&per_page=100" --jq '.[].title'
 No máximo **8 rascunhos por noite**, na ordem do pacote. O que sobrar fica listado no PR para a noite seguinte
 (o registro só recebe o pacote quando todos os Líderes dele foram tratados).
 
-**Como escrever o rascunho.** O modelo é o guia do Law, [`data/decks/meta/op14-law.md`](../data/decks/meta/op14-law.md):
-as mesmas seções, na mesma ordem (lista de referência, plano de jogo, quem começa, mulligan, curva, habilidade do
-Líder, atacar Vida ou Personagens, Counter e bloqueio, Trigger, descarte quando o deck tem, matchups).
+**Como escrever o rascunho.** O modelo é o guia do Law, [`data/decks/meta/op14-law.md`](../data/decks/meta/op14-law.md),
+em **formato de artigo**: o texto é para quem vai jogar o deck ler de cima a baixo, na ordem da partida, e os números
+completos ficam no fim. As seções, a ordem e as convenções (destaques, passos numerados, como citar uma carta para
+ela abrir no texto) estão em [`data/decks/meta/README.md`](../data/decks/meta/README.md), "O formato do guia": o
+parágrafo de abertura, a versão curta, a lista de referência, começo, meio e fim de jogo, o plano de turnos para
+treinar, ataque, defesa, detalhes que decidem (quando o deck tem), confrontos e os números da amostra.
 
-- O cabeçalho diz que é rascunho, a data, de onde saiu a amostra (`reasons`, `sample`, os torneios do pacote) e a
-  fila dos confrontos (`matchupQueue`).
+- A citação do começo (`> **Rascunho para revisão ...**`) diz que é rascunho, a data, de onde saiu a amostra
+  (`reasons`, `sample`, os torneios do pacote) e a fila dos confrontos (`matchupQueue`).
+- A abertura e a "Versão curta" são escritas por último, depois dos capítulos: só entra nelas o que o texto sustenta.
 - A lista de referência é a `list` do pacote (a lista média), com o nome, o custo e o Counter de cada carta
   (`cards` do pacote), e as cartas de `list.out` como "ficaram de fora".
-- O resto sai do `dossier` do Líder. Leia o dossiê inteiro antes de escrever.
+- O resto sai do `dossier` do Líder. Leia o dossiê inteiro antes de escrever. Cada número do texto continua vindo
+  da amostra; as tabelas inteiras (mulligan, curva por DON!!, ataque e Counter por Vida) vão para "Os números da
+  amostra".
+- Carta de fora da lista leva o número na primeira vez que aparece, e duas versões da mesma carta levam o custo
+  ("Bonney de 5"): é assim que o nome abre a carta certa no guia.
 - Os matchups: favorável ou desfavorável pelos `matchups` do pacote (o global); como jogar, pela seção de matchups
   do dossiê.
 
@@ -94,9 +104,12 @@ Cada rascunho são dois arquivos em `data/decks/meta/drafts/`:
   id do pacote. `questions` são os **pontos a conferir**: de 3 a 8 perguntas, cada uma com um `id` curto em minúsculas
   (`mulligan`, `quem-comeca`, `lista`) e o `text`. Pergunte o que a amostra não respondeu, onde os jogadores do
   torneio e o global divergem, e as escolhas de lista em aberto. Pergunta boa se responde em uma ou duas frases.
-  O Dev responde no guia visual, com cada ponto no capítulo de que fala: comece o `id` pela palavra do capítulo
+  O Dev responde no guia visual, com cada ponto no capítulo de que fala: comece o `id` pela palavra do assunto
   (`lista-`, `plano-`, `quem-comeca`, `mulligan-`, `curva-`, `matchups-`, `counter-`, `ataque-`, `trigger-`,
-  `descarte-`, `lider-`), senão ele vai para "Outros pontos a conferir", no fim.
+  `descarte-`, `lider-`), senão ele vai para "Outros pontos a conferir", no fim. No formato de artigo, `quem-comeca`
+  e `mulligan-` caem em "Começo de jogo", `lider-` e `curva-` em "Meio de jogo", `plano-` em "Plano de turnos",
+  `counter-` e `trigger-` em "Defesa", `descarte-` em "Detalhes que decidem", `ataque-` em "Ataque", `lista-` na
+  lista e `matchups-` em "Confrontos".
 
 **O PR.** Título: `Rotina do meta: rascunhos do pacote <id>`. No corpo: a origem do pacote (torneios da semana ou
 meta semanal), uma linha por Líder (rascunho escrito, amostra pequena, sem mudança relevante, rascunho anterior à
@@ -110,14 +123,27 @@ resto fica para a noite seguinte.
 
 Para cada guia:
 
-1. **Guia final.** Parta de `drafts/<id>.md`. Aplique cada resposta (`answers`, pelo id do ponto) e as observações
-   (`notes`) no texto: a resposta do dono do projeto vale mais que a leitura do rascunho. Tire o aviso de rascunho
-   e feche com a seção "Revisão", como a do guia do Law: o que o dono do projeto decidiu em cada ponto. Ponto sem
-   resposta fica como estava, e a seção "Revisão" diz que ele não foi respondido. Grave em
-   `data/decks/meta/<id>.md` e apague `drafts/<id>.md` e `drafts/<id>.json`.
-2. **Lista** (`data/decks/meta/<id>.json`): a lista de referência do guia final (a média do pacote, com as trocas
+1. **Guia final, em duas versões.** A **versão interna** (`data/decks/meta/fontes/<id>.md`) é o rascunho com a
+   revisão aplicada, como descrito a seguir. O **guia público** (`data/decks/meta/<id>.md`), que é o que o Time lê,
+   é a versão interna reescrita **em voz de jogador**: sem a citação do começo, sem "Os números da amostra" e
+   sem "Revisão", sem falar de amostra, torneio, colocação, replay, rascunho, revisão, bot, perfil, rotina ou
+   pacote, e com cada contagem virando conselho ou frequência em palavras, fiel ao tamanho do número. As regras e o
+   modelo (o guia do Law, nas duas versões) estão em [`data/decks/meta/README.md`](../data/decks/meta/README.md),
+   "Duas versões de cada guia". Nenhum conselho do público pode faltar na interna.
+   Para a versão interna, parta de `drafts/<id>.md`. Aplique cada resposta (`answers`, pelo id do ponto) e as observações
+   (`notes`) no texto: a resposta do dono do projeto vale mais que a leitura do rascunho. Troque o aviso de rascunho
+   pela citação "Revisado pelo dono do projeto em ..." e feche com a seção "Revisão", como a do guia do Law: o que o
+   dono do projeto decidiu em cada ponto. Confira se a abertura e a "Versão curta" ainda dizem o que o texto diz.
+   As duas versões são **sempre no formato de artigo**: se o rascunho foi escrito no formato antigo (um capítulo por
+   assunto: Plano de jogo, Quem começa, Mulligan...), passe o texto para o formato novo ao publicar, sem fato novo e
+   sem perder nenhum (as tabelas vão para "Os números da amostra"); o teste `apps/web/test/timeRoom.test.ts`
+   confere o formato de todo guia de `data/decks/meta/`. Ponto sem
+   resposta fica como estava, e a seção "Revisão" diz que ele não foi respondido. Grave a versão interna em
+   `data/decks/meta/fontes/<id>.md`, o guia público em `data/decks/meta/<id>.md`, e apague `drafts/<id>.md` e
+   `drafts/<id>.json`.
+2. **Lista** (`data/decks/meta/<id>.json`): a lista de referência da versão interna do guia (a média do pacote, com as trocas
    que a revisão pediu). 50 cartas, no formato das outras listas da pasta.
-3. **Perfil** (`data/decks/meta/<id>.profile.json`): o que o guia diz, nos campos de `DeckProfile`
+3. **Perfil** (`data/decks/meta/<id>.profile.json`): o que a versão interna do guia diz, nos campos de `DeckProfile`
    (`packages/engine/src/bot/profile.ts`). Use o perfil do Law como modelo. Os campos `counterCard` e `counterBig` de
    cada matchup vêm de `counters` do pacote. O que o guia pede e o perfil não expressa vai no campo `notes` do perfil
    e no item D10 do roadmap.
@@ -172,7 +198,7 @@ relatórios". No máximo **5 relatórios por noite**, os mais antigos; o resto f
 Para cada relatório:
 
 1. **Leia tudo antes de concluir**: o relatório, o traço e o guia e o perfil do deck do bot
-   (`data/decks/meta/<botDeck>.md` e `.profile.json`). Deck do bot que não é do meta (sem guia nem perfil): só o
+   (`data/decks/meta/fontes/<botDeck>.md`, a versão interna com os números, e `.profile.json`). Deck do bot que não é do meta (sem guia nem perfil): só o
    passo 2 e a anotação no D10.
 2. **Cada jogada marcada e o comentário**, um por um: o que o bot fez, o que o jogador diz que era certo, e por que o
    bot escolheu o que escolheu (os termos pesados, a mão e a Vida no traço). Classifique:

@@ -827,6 +827,8 @@ export interface GuideReview {
   guide: string;
   /** Os Líderes que o rascunho cita (o do deck e os dos confrontos), para a revisão no guia visual. */
   leaders?: Record<string, GuideLeader>;
+  /** As cartas que o rascunho cita pelo número: a revisão mostra a carta ao passar o mouse no nome. */
+  cards?: CardData[];
 }
 
 /** Um deck do meta (`data/decks/meta`): o estado do guia e do perfil. */
@@ -1633,7 +1635,7 @@ export const api = {
     profiles: () => get<{ decks: MetaDeckInfo[] }>('/api/bot/profiles'),
     /** `leader`: num deck que não é do meta, o perfil do deck do meta com o mesmo Líder. */
     profile: (id: string, leader?: string) =>
-      get<MetaDeckInfo & { profile: DeckProfile | null; guide: string | null; leaders?: Record<string, GuideLeader> }>(
+      get<MetaDeckInfo & { profile: DeckProfile | null; guide: string | null; leaders?: Record<string, GuideLeader>; cards?: CardData[] }>(
         `/api/bot/profiles/${encodeURIComponent(id)}${leader ? `?leader=${encodeURIComponent(leader)}` : ''}`,
       ),
     /** Salva o guia (markdown) e/ou o perfil (JSON; o servidor confere); null volta ao arquivo. Só admin. */

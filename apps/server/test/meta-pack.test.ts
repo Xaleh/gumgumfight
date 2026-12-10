@@ -373,6 +373,8 @@ describe('revisão dos guias', () => {
     const [guide] = (await app.inject({ url: '/api/meta-guides', headers: { 'x-meta-pack-token': TOKEN } })).json().guides;
     expect(guide.leaders['ST30-001']).toMatchObject({ name: expect.any(String), colors: expect.any(Array) });
     expect(guide.leaders['OP14-015']).toBeUndefined();
+    // As cartas citadas pelo número vêm junto, para o nome delas abrir a carta no texto.
+    expect(guide.cards.map((c: { id: string }) => c.id)).toContain('ST30-001');
     // A resposta do PUT também traz os líderes: a tela troca o rascunho pelo salvo sem perder a arte.
     expect((await app.inject({ method: 'PUT', url: '/api/meta-guides/op14-law', headers: asDev, payload: { notes: 'x' } })).json().leaders).toHaveProperty('ST30-001');
   });

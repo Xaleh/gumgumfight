@@ -41,13 +41,34 @@ A entrada é um **saguão** com as portas da seção (cada porta com o ícone nu
 
 ### O guia visual
 
-Em vez do markdown num bloco de texto corrido:
+Em vez do markdown num bloco de texto corrido, o guia abre como um **artigo** (10/12/2026): uma coluna de leitura,
+do que fazer na mesa até os números da amostra, com as imagens das cartas. O formato do texto está em
+[`data/decks/meta/README.md`](../data/decks/meta/README.md), "O formato do guia"; o guia no formato antigo abre no
+mesmo desenho, com os capítulos na ordem do texto.
 
-- **Cabeçalho**: a carta do Líder, o nome do deck, o arquétipo, se prefere começar e o resumo do plano, com o botão
-  "Treinar contra este deck" (leva ao treino com ele já escolhido como adversário).
-- **Em resumo** (do perfil): as cartas que seguram a mão inicial e o plano por DON!! do turno.
-- **Lista de referência**: as cartas com a imagem e a quantidade, a curva de custo e a composição de Counter
-  (+2000, +1000, sem Counter, Eventos).
+- **Cabeçalho**: a carta do Líder, a etiqueta "Guia do deck" com o tempo de leitura, o nome do deck, o arquétipo, se
+  prefere começar e o resumo do plano, com o botão "Treinar contra este deck" (leva ao treino com ele já escolhido
+  como adversário).
+- **Versão curta**: a caixa de destaque do topo, com os itens da seção "Versão curta" do guia e as cartas que seguram
+  a mão inicial (do perfil). Guia sem a seção mostra "Em resumo": as cartas da mão inicial e o plano por DON!! do
+  turno, do perfil.
+- **Nesta página**: o índice, que pula para a lista e para cada capítulo.
+- **Abertura**: o parágrafo antes da primeira seção, em letra maior.
+- **Lista de referência**: um painel escuro com a curva de custo e a composição de Counter (+2000, +1000, sem
+  Counter, Eventos), as cartas com a imagem e a quantidade, e as notas da lista; a tabela do texto fica recolhida em
+  "Ver a lista em tabela".
+- **Capítulos**: cada seção do guia (`##`) com o markdown renderizado (títulos, listas, tabelas, negrito). Uma
+  citação que começa por um título em negrito vira uma **caixa de destaque**, e uma lista numerada com título em
+  negrito em cada item vira os **passos numerados** (o plano de turnos). "Os números da amostra" e "Revisão" ficam
+  recolhidos no fim, e a citação do começo do guia (de onde saiu a amostra) vai para "Sobre este guia", no pé.
+- **Cartas citadas** (`components/cardMentions.ts` e `CardMentions.tsx`): o nome de uma carta no texto fica
+  sublinhado; o ponteiro em cima mostra a carta com a imagem e o efeito, e o toque, o clique ou Enter abrem a carta
+  grande. O mesmo vale para as cartas da lista. A tela acha a carta pelo número, pelo nome inteiro, por uma palavra
+  do nome que só uma carta conhecida tem ou pelo apelido com o custo ("Bonney de 5"); entre duas cartas possíveis
+  vale a que está na lista do deck, e nome que continua em dúvida fica como texto comum. As cartas conhecidas são as
+  da lista e as citadas pelo número no guia (o servidor manda em `cards`, em `GET /api/bot/profiles/:id` e nos
+  rascunhos de `/api/meta-guides`). O próprio Líder só abre pelo número, e "Líder Fulano" só aponta para carta de
+  Líder. O popover não se mexe com a opção "Animações" desligada.
 - **Confrontos**: o capítulo de matchups do guia, desenhado (`components/GuideMatchups.tsx`). A tabela "Confronto |
   Vitórias | Leitura" vira um cartão por Líder adversário: a arte, a porcentagem de vitórias com a barra e a marca dos
   50%, os jogos da amostra e a cor do lado (verde favorável, verde-amarelado levemente favorável, dourado equilibrado,
@@ -57,12 +78,12 @@ Em vez do markdown num bloco de texto corrido:
   pela palavra do nome que só um Líder da tabela tem ("Xebec", "Law vermelho", "Teach"). O texto do guia não muda: o
   resto do capítulo segue como markdown. Guia sem a tabela (ou sem o capítulo) mostra o bloco antigo: um cartão por
   Líder do perfil com a nota dele, na cor do lado que a nota diz.
-- **Capítulos**: cada seção do guia (`##`) vira um cartão com ícone (plano, mulligan, curva, Counter, Trigger,
-  matchups...), com o markdown renderizado (títulos, listas, tabelas, negrito), e um índice para pular entre eles.
 - **Revisão do rascunho** (roadmap D15; `components/GuideDraftReview.tsx`): "Revisar no guia", na Oficina, abre o
-  rascunho com a mesma cara do guia publicado (capítulos, confrontos em cartões, a arte do Líder). Cada ponto a
+  rascunho em capítulos (cartões com ícone e índice), com os confrontos em cartões, a arte do Líder, os destaques, os
+  passos e as cartas citadas como no guia publicado. Cada ponto a
   conferir aparece no fim do capítulo de que fala, com o campo de resposta ali: o assunto sai do id do ponto
-  ("quem-comeca" → Quem começa, "lider-vida" → Habilidade do Líder) ou, sem ele, do texto; o que não tem capítulo vai
+  ("quem-comeca" → Quem começa, "lider-vida" → Habilidade do Líder) ou, sem ele, do texto; no formato de artigo, o
+  assunto cai no capítulo da fase de jogo que o cobre ("mulligan" → Começo de jogo, "counter" → Defesa); o que não tem capítulo vai
   para "Outros pontos a conferir". O capítulo "Pontos a conferir" do rascunho some, porque os pontos foram para os
   capítulos. As observações ficam no fim, e uma barra presa ao pé da tela mostra quantos pontos faltam, salva e marca
   como revisado. A rotina da noite lê as respostas como antes (`GET /api/meta-guides?status=reviewed`).
@@ -76,8 +97,10 @@ Em vez do markdown num bloco de texto corrido:
    do momento (os de `data/decks/meta`, na proporção do último pacote do meta), inscreve, começa e gera cada rodada
    sozinho quando a mesa do jogador termina. Usa o motor do torneio simulado (`tournaments.chamber`), sem top cut e em
    melhor de 1.
-3. **Guias mais ricos** (os confrontos em cartões prontos em 04/12/2026; o resto falta). Os números do pacote do meta dentro do guia (curva por DON!!, confrontos com a taxa de
-   vitória), as cartas citadas no texto com a imagem, e o desempenho de cada jogador do Time por Líder adversário.
+3. **Guias mais ricos** (os confrontos em cartões prontos em 04/12/2026; o guia em formato de artigo e as cartas
+   citadas no texto com a imagem, em 10/12/2026; o resto falta). Os números do pacote do meta dentro do guia (curva
+   por DON!!, confrontos com a taxa de vitória) e o desempenho de cada jogador do Time por Líder adversário. Os
+   doze guias publicados já estão no formato de artigo (o do Law foi o piloto).
 
 ## 4. Fase 1 em detalhe
 
@@ -108,14 +131,20 @@ Em vez do markdown num bloco de texto corrido:
 - Servidor: quem entra (marca Time, Dev) e quem não (admin sem a marca); só o Dev dá a marca e edita; a lista de
   torneios sem as salas e a lista só delas.
 - Web: o renderizador de markdown e os números do guia visual (curva, Counter); os confrontos lidos dos guias do Law,
-  do Xebec e do rascunho do Gunko; na revisão, cada ponto dos rascunhos da rotina no capítulo certo
+  do Xebec e do rascunho do Gunko; na revisão, cada ponto dos rascunhos da rotina no capítulo certo; as partes do
+  artigo (versão curta, lista, capítulos, o que fica recolhido) no guia do Law e num guia do formato antigo; todo
+  guia publicado no formato de artigo (versão curta, fases, plano em passos, confrontos no fim); os
+  destaques e os passos; e as cartas citadas no texto (número, nome, apelido com custo, o que fica sem marca)
   (`test/timeRoom.test.ts`).
-- Servidor: os rascunhos de `/api/meta-guides` trazem os Líderes que citam (`meta-pack.test.ts`).
-- Servidor: o guia de um deck traz os Líderes do perfil, os da tabela do guia e o do próprio deck (`team.test.ts`).
+- Servidor: os rascunhos de `/api/meta-guides` trazem os Líderes e as cartas que citam (`meta-pack.test.ts`).
+- Servidor: o guia de um deck traz os Líderes do perfil, os da tabela do guia e o do próprio deck, e as cartas
+  citadas pelo número (`team.test.ts`).
 - Ponta a ponta (`e2e/time-room.spec.ts`, desktop e celular): o Time abre a seção, vê as portas, abre um guia, chega
   ao treino e abre o formulário do torneio simulado; quem não é do Time (nem o admin sem a marca) não vê o menu nem
   entra pelo endereço; o Dev vê a Oficina (`e2e/meta-routine.spec.ts` revisa um rascunho no guia: o ponto do
-  mulligan no capítulo Mulligan, os outros no fim, a barra de progresso, marcar e desmarcar).
+  mulligan no capítulo Mulligan, os outros no fim, a carta citada no texto que abre no ponteiro e no toque, a barra
+  de progresso, marcar e desmarcar). O guia do Law abre com a versão curta, o índice, a lista, os seis passos do
+  plano de turnos e um destaque.
 
 ## 5. Fase 2 em detalhe: o torneio expresso
 
@@ -186,6 +215,15 @@ encerra o evento.
 - O guia visual tira a lista do deck (`data/decks/meta/<id>.json`) e os confrontos do capítulo de matchups do guia
   (ou, sem a tabela, do perfil); deck sem perfil nem tabela mostra só a lista e os capítulos. Os cartões dependem do
   formato da tabela e da lista "como jogar" (o do guia do Law, que os rascunhos da rotina seguem).
+- Todos os guias publicados estão no formato de artigo e em **voz de jogador** (10/12/2026): o texto que o Time lê
+  não fala de amostra, torneio, revisão nem bot, e não traz contagens; a versão com os números e a revisão de cada
+  guia fica em `data/decks/meta/fontes/`, que o app não mostra (ver o README da pasta). Os rascunhos, que só o Dev
+  vê, continuam com os números, e viram as duas versões ao serem publicados.
+- No guia público, "Sobre este guia", "Os números da amostra" e "Revisão" não aparecem (as seções não existem
+  nele); a tela continua sabendo mostrá-las, para um guia que as tenha.
+- A carta citada só é achada entre as cartas da lista e as citadas pelo número no guia: carta de fora sem número fica
+  como texto comum, e um nome que também é o de um Líder adversário pode apontar para a carta do deck (no guia do
+  Law, "Newgate" numa lista de oponentes abre o Newgate de 10 da lista).
 - Na revisão, um ponto cujo id e texto não falam de nenhum capítulo (um nome de carta, como "buster-call") vai para
   "Outros pontos a conferir", no fim do guia.
 - Quem era admin e treinava contra o Bot do Time sem a marca Time perde o acesso até o Dev dar a marca.

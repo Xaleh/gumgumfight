@@ -160,6 +160,9 @@ describe('Bot do Time: decks do meta, guia e perfil', () => {
     expect(law.leaders['ST30-001']).toMatchObject({ colors: expect.any(Array) });
     expect(law.leaders['OP14-015']).toBeUndefined();
     expect(Object.keys(law.leaders).every((id) => id in law.profile.matchups || law.guide.includes(id))).toBe(true);
+    // E as cartas citadas pelo número no texto, para o nome de cada uma abrir a carta no guia.
+    expect(law.cards.map((c: { id: string }) => c.id)).toContain('ST30-001');
+    expect(law.cards.every((c: { id: string; name: string }) => law.guide.includes(c.id) && c.name)).toBe(true);
     // Um deck de jogador com o mesmo Líder recebe o perfil do deck do meta (`?leader=`); sem Líder conhecido, 404.
     const borrowed = (await app.inject({ url: '/api/bot/profiles/u-2f2fa9ed?leader=OP17-020', headers: member.headers })).json();
     expect(borrowed).toMatchObject({ id: 'op17-green-shanks', profile: { id: 'op17-green-shanks', hold: { 'OP17-022': { untilDon: 10 } } } });
