@@ -1,4 +1,9 @@
-# Lim Verde/Roxo (OP09): guia do deck
+# Lim Verde/Roxo (OP09): a lista e como jogar
+
+**A Lim é um deck de campo virado: o Líder faz todos os seus Personagens entrarem virados, e as cartas do deck
+pagam por ter 2 ou 3 Personagens virados (comprar, virar o oponente, desvirar no fim do turno).** A forma
+principal de baixar carta é a habilidade do Líder, que joga da mão um Personagem ODYSSEY de custo 5 ou menos, e o
+topo é o Luffy de 9. A amostra é muito pequena: 9 jogos de 2 jogadores.
 
 > **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#5); top 8 do
@@ -11,6 +16,16 @@
 > mulligan, a ordem do Líder e os confrontos foram conferidos na revisão (seção "Revisão", no fim). Onde ainda
 > está marcado **(leitura)**, é interpretação do rascunho que a revisão não comentou. A lista (`op09-lim.json`) e
 > o perfil do bot (`op09-lim.profile.json`) saíram deste guia.
+
+## Versão curta
+
+- Comece sempre: começando, o deck fez 4-0 na amostra; em segundo, 1-4.
+- A Lim de 3, a buscadora, segura a mão. As mãos trocadas não tinham nenhuma carta de custo 3 ou menos.
+- Use a habilidade do Líder em quase todo turno para baixar um ODYSSEY de custo 5 ou menos. Com 4 DON!!, Sabo ou
+  Doflamingo; o Mihawk também sai cedo.
+- O foco é a Vida do oponente. A mão costuma ter muito Counter de 2000 para defender o campo.
+- Contra amarelo e azul, tenha proteção contra remoção: a Nola, só no turno 1.
+- O topo é o Luffy de 9: saiu em 5 dos 6 turnos de 9 DON!!.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -53,113 +68,110 @@ melhor colocação (Semanal NovaEraTCG #01 · #5 5-1).
   o meta tem muito Blocker pequeno. A resposta não diz se a Robin entra nem no lugar de quê: **a lista do deck do
   meta ficou a média acima** (a do 5-1), sem troca.
 
-## Plano de jogo
+## Começo de jogo: começar e segurar a Lim de 3
 
-Deck de **campo virado**: o Líder (5000 de poder, 4 de Vida) faz todos os seus Personagens entrarem virados, e
-as cartas do deck pagam por ter 2 ou 3 Personagens virados (comprar, virar o oponente, desvirar no fim do turno).
+**Comece sempre** (revisão). Com 4 DON!! no segundo turno, o deck precisa ter pelo menos uma carta de pé para usar
+a habilidade do Líder; as cartas ODYSSEY geralmente precisam de alguma carta em jogo desvirada. Na amostra (9
+jogos), começando o deck fez 4-0 e em segundo 1-4; quem ganhou a escolha começou nas 3 vezes.
 
-- **A habilidade do Líder** (virar 3 DON!!: +1 DON!! virado e joga da mão um Personagem ODYSSEY de custo 5 ou
-  menos) é a forma principal de baixar carta: nos turnos de 3 DON!! não houve nenhuma carta "jogada" pelo custo
-  (0 de 4 turnos); o Líder ativou em 24 dos 27 turnos do T3 ao T8 do registro.
-- **Os Personagens de 5** (Doflamingo, Mihawk, Sabo, e Newgate ou Enel conforme a lista) entram pelo Líder a
-  partir do segundo turno **(leitura: o arquivo lista o que foi escolhido depois de ativar, sem separar)**.
-- **Desvirar no fim do turno**: Lim de 1 (desvira um ODYSSEY), Lim de 3 (desvira a si com 3 ou mais virados),
-  Doflamingo (desvira a si com 2 ou mais virados, e tem [Blocker]), Kikunojo.
-- **O topo é o Luffy de 9** (10000; desvira 3 DON!! e impede um Personagem do oponente de ser virado): saiu em 5
-  dos 6 turnos de 9 DON!!.
-- Com 10 DON!! o deck faz 3,4 ataques por turno.
-
-## Quem começa
-
-**Sempre começar** (revisão). Com 4 DON!! no segundo turno, o deck precisa ter pelo menos uma carta de pé para
-usar a habilidade do Líder; as cartas ODYSSEY geralmente precisam de alguma carta em jogo desvirada.
-
-Na amostra (9 jogos), começando o deck fez 4-0 e em segundo 1-4; quem ganhou a escolha começou nas 3 vezes.
-
-## Mulligan
+> **A Lim de 3 segura a mão.** Ela é a buscadora (revisão). No turno de 6 DON!!, dá para baixá-la pelo custo e
+> ainda usar a habilidade do Líder.
 
 Trocaram a mão em 4 dos 9 jogos.
 
-- As 4 mãos trocadas **não tinham nenhuma carta de custo 3 ou menos**; as 5 mantidas tinham em média 1,6.
-- **A Lim de 3 (buscadora) segura a mão** (revisão). No turno de 6 DON!!, dá para baixá-la pelo custo e ainda
-  usar a habilidade do Líder.
-- A revisão lembra que a mão costuma ter muito Counter de 2000 para defender o campo.
+- **Mão sem carta barata foi trocada**: as 4 mãos trocadas **não tinham nenhuma carta de custo 3 ou menos**; as 5
+  mantidas tinham em média 1,6.
+- **Counter na mão**: a revisão lembra que a mão costuma ter muito Counter de 2000 para defender o campo.
 
-## Curva (por DON!! do turno)
+Nos primeiros turnos, quase nada é pago pelo custo: a forma principal de baixar carta é a habilidade do Líder.
 
-| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
-|---|---|---|---|---|
-| 3 | 4 | nada | 1,5 | 4 de 4 |
-| 4 | 5 | Lim de 1 (1), Kikunojo (1) | 1,2 | 3 de 5 |
-| 6 | 4 | Lim de 3 (2), Lim de 1 (1), Zoro & Sogeking (1) | 2,0 | 0 de 4 |
-| 7 | 5 | Zoro & Sogeking (2), Nico Robin (2) | 1,8 | 2 de 5 |
-| 9 | 6 | Luffy de 9 (5) | 3,0 | 1 de 6 |
-| 10 | 24 | Luffy de 9 (5), Zoro & Sogeking (4), Lim de 3 (2), Nami (2) | 3,4 | 10 de 24 |
+- **Turno de 3 DON!!**: não houve nenhuma carta "jogada" pelo custo (0 de 4 turnos).
+- **Turno de 4 DON!!**: pelo custo saíram só a Lim de 1 (1) e o Kikunojo (1); em 3 de 5 turnos, nada.
+- **Nola** entra só no turno 1, como proteção contra remoção contra amarelo e azul; baixada depois, morre fácil
+  (revisão; a nota está em Confrontos).
 
-- A tabela conta só as cartas pagas pelo custo; o que entra pela habilidade do Líder não aparece nela. Por isso
-  "sem baixar nada" está alto.
-- DON!! anexado: 32 no Líder, 19 no Lim de 3, 17 no Doflamingo, 16 no Luffy de 9. Com 10 DON!!, 4,0 por turno.
-- **Lim de 3** buscou Nami de 2 (4), Lim de 4 (3) e Doflamingo (3).
+## Meio de jogo: a habilidade do Líder e o campo virado
 
-## Habilidade do Líder
+O texto do Líder (5000 de poder, 4 de Vida): "Os seus Personagens entram virados. [Activate: Main] [Once Per Turn]
+Vire 3 DON!!: adicione 1 DON!! virado e jogue da mão um Personagem ODYSSEY de custo 5 ou menos."
 
-"Os seus Personagens entram virados. [Activate: Main] [Once Per Turn] Vire 3 DON!!: adicione 1 DON!! virado e
-jogue da mão um Personagem ODYSSEY de custo 5 ou menos."
+**Use a habilidade do Líder em quase todo turno**: é a forma principal de baixar carta. Do T3 ao T8 do registro, o
+Líder ativou em 24 dos 27 turnos.
 
-- **Do T3 ao T8 do registro, em quase todo turno** (24 ativações em 27 turnos). Do T9 em diante, 9 em 21.
-- **O que escolheram depois de ativar** (89 escolhas): Doflamingo de 5 (13), Mihawk de 5 (10), Sabo (10), Lim
-  de 3 (10), Lim de 1 (9), Enel (9).
-- **A ordem** (revisão): com 4 DON!!, **Sabo ou Doflamingo**. O Sabo porque, no turno seguinte, com 3 cartas
-  viradas ele compra uma ao atacar; o Doflamingo para a defesa. O **Mihawk** sai bastante já no começo, mesmo só
-  para dar 2 ataques de 7000, e deixa um corpo de 6000 no campo (antes a revisão o guardava para o fim do jogo).
-- Como o Personagem entra virado, ele não ataca nem bloqueia no turno em que entra; as cartas que desviram no
-  fim do turno é que deixam o Doflamingo pronto para bloquear **(leitura)**.
+> **Com 4 DON!!, Sabo ou Doflamingo.** O Sabo porque, no turno seguinte, com 3 cartas viradas ele compra uma ao
+> atacar; o Doflamingo para a defesa (revisão).
+
+- **Mihawk** sai bastante já no começo, mesmo só para dar 2 ataques de 7000, e deixa um corpo de 6000 no campo
+  (antes a revisão o guardava para o fim do jogo).
+- **Os Personagens de 5** (Doflamingo, Mihawk, Sabo, e Newgate de 5 ou Enel, OP10-025, conforme a lista) entram
+  pelo Líder a partir do segundo turno **(leitura: o arquivo lista o que foi escolhido depois de ativar, sem
+  separar)**.
+- **O que escolheram depois de ativar** (89 escolhas): Doflamingo de 5 (13), Mihawk de 5 (10), Sabo (10), Lim de
+  3 (10), Lim de 1 (9) e Enel (9).
+
+As cartas que desviram no fim do turno:
+
+- **Lim de 1** desvira um ODYSSEY.
+- **Lim de 3** desvira a si com 3 ou mais virados.
+- **Doflamingo** desvira a si com 2 ou mais virados, e tem [Blocker].
+- **Kikunojo** também desvira no fim do turno.
+
+O DON!! anexado foi 32 no Líder, 19 no Lim de 3, 17 no Doflamingo e 16 no Luffy de 9.
+
+## Fim de jogo: o Luffy de 9
+
+**O topo é o Luffy de 9** (10000; desvira 3 DON!! e impede um Personagem do oponente de ser virado): saiu em 5 dos
+6 turnos de 9 DON!!, que tiveram 3,0 ataques por turno.
+
+- **Com 10 DON!!** o deck faz 3,4 ataques por turno e anexa 4,0 DON!! por turno. O que mais jogaram: Luffy de 9
+  (5), Zoro & Sogeking (4), Lim de 3 (2) e Nami (2).
+- **A habilidade do Líder** aparece menos no fim: do T9 do registro em diante, 9 ativações em 21 turnos.
+
+## Plano de turnos para treinar
+
+1. **3 DON!!: a habilidade do Líder.** Vire os 3 DON!!: você adiciona 1 DON!! virado e joga da mão um ODYSSEY de
+   custo 5 ou menos. Ninguém pagou carta pelo custo neste turno.
+2. **4 DON!!: Sabo ou Doflamingo pelo Líder.** Tenha uma carta de pé para usar a habilidade. O Sabo compra no
+   turno seguinte, ao atacar com 3 cartas viradas; o Doflamingo é a defesa. O Mihawk também serve, pelos 2
+   ataques de 7000.
+3. **6 DON!!: Lim de 3 e o Líder.** Baixe a Lim de 3 pelo custo, busque e ainda use a habilidade do Líder.
+4. **9 DON!!: Luffy de 9.** Ele desvira 3 DON!! e impede um Personagem do oponente de ser virado.
+5. **10 DON!!: Luffy de 9 e ataques.** Luffy de 9, Lim de 3 ou Nami pelo custo; o turno chega a 3,4 ataques.
 
 ## Ataque: Vida ou Personagens
 
-| Vida do oponente | No Líder | Em Personagem |
-|---|---|---|
-| 5 | 9 | 0 |
-| 4 | 31 | 3 |
-| 3 | 35 | 8 |
-| 2 | 17 | 3 |
-| 1 | 12 | 2 |
-| 0 | 9 | 0 |
+**O foco é a Vida do oponente** (revisão). No total: 113 ataques no Líder e 16 em Personagens (12% em
+Personagens).
 
-- No total: 113 ataques no Líder e 16 em Personagens (12% em Personagens).
-- Alvos de Personagem: Newgate de 6 (2), Shiki (2), Boa Hancock (2), Kaido de 4 (2) e cópias únicas.
-- Atacantes: Líder 45, Lim de 3 19, Doflamingo 16, Luffy de 9 15, Sabo 9, Nico Robin 7, Mihawk 6.
+- **Alvos de Personagem**: Newgate de 6 (2), Shiki (2), Boa Hancock (2), Kaido de 4 (2) e cópias únicas.
+- **Atacantes**: Líder 45, Lim de 3 19, Doflamingo 16, Luffy de 9 15, Sabo 9, Nico Robin (OP18-031) 7 e Mihawk 6.
 - **Sabo** compra 1 ao atacar com 3 ou mais Personagens virados.
 
-## Counter e bloqueio
+## Defesa: Counter, bloqueio e Trigger
 
-Ataques ao Líder, por Vida de quem defende:
+**O deck protege os Personagens mais que os outros decks**: 16 de 42 ataques a Personagens levaram Counter. Mihawk
+(5 de 6) e Enel (5 de 7) foram os protegidos; Doflamingo, 2 de 9.
 
-| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
-|---|---|---|---|---|
-| 4 | 19 | 8 | 3 | 8 |
-| 3 | 15 | 8 | 1 | 6 |
-| 2 | 18 | 9 | 3 | 6 |
-| 1 | 5 | 0 | 0 | 5 |
-| 0 | 6 | 1 | 2 | 3 |
-
-- Com 4, 3 e 2 de Vida usaram Counter em cerca de metade dos ataques (8 de 19, 8 de 15, 9 de 18). Com 1 de
-  Vida tomaram os 5 ataques.
-- **Por margem pedida**: 1000 em 15 de 20; 2000 em 2 de 5; 3000 em 5 de 18; 4000 em 2 de 8.
+- **No Líder**: com 4, 3 e 2 de Vida usaram Counter em cerca de metade dos ataques (8 de 19, 8 de 15, 9 de 18).
+  Com 1 de Vida tomaram os 5 ataques.
+- **Quanto pagar**: defenderam 15 de 20 ataques que pediam 1000; dos que pediam 3000, 5 de 18.
 - **Com qual carta**: Mihawk de 5 11, Sabo 5, Nami de 2 4, Lim de 4 4.
-- **Blockers**: Doflamingo 8, Borsalino 2.
-- **Protege os Personagens mais que os outros decks**: 16 de 42 ataques a Personagens levaram Counter. Mihawk
-  (5 de 6) e Enel (5 de 7) foram os protegidos; Doflamingo, 2 de 9.
-- **Soul Franky Swing Arm Boxing Solid** (+2000 e, com 2 ou mais virados, desvira 2 Personagens): 6 dos 10 alvos
-  foram o Enel. Só uma das listas usa.
+- **Blockers**: Doflamingo 8, Borsalino (OP16-073) 2.
+- **Soul Franky Swing Arm Boxing Solid** (OP09-041; +2000 e, com 2 ou mais virados, desvira 2 Personagens): 6 dos
+  10 alvos foram o Enel. Só uma das listas usa.
+- **Trigger**: as cartas da lista média com [Trigger] são Slow-Slow Beam Sword (2) e Electrical Luna (1). Na
+  amostra, a pergunta da carta da Vida apareceu 23 vezes e a resposta foi "sim" em 0. O arquivo não registra
+  qual carta saiu da Vida.
 
-## Trigger
+## Detalhes que decidem
 
-Cartas da lista média com [Trigger]: Slow-Slow Beam Sword (2), Electrical Luna (1). Na amostra, a pergunta
-da carta da Vida apareceu 23 vezes e a resposta foi "sim" em 0. O arquivo não registra qual carta saiu da
-Vida.
+- **Quem entra virado não age no turno**: como o Personagem entra virado, ele não ataca nem bloqueia no turno em
+  que entra; as cartas que desviram no fim do turno é que deixam o Doflamingo pronto para bloquear **(leitura)**.
+- **Lim de 3** buscou Nami de 2 (4), Lim de 4 (3) e Doflamingo (3).
+- **Eventos para travar**: o Electrical Luna ou o "mini Luna" servem para travar o oponente (revisão; a nota está
+  em Confrontos, e a resposta não diz qual carta é o "mini Luna").
 
-## Matchups
+## Confrontos
 
 Global, fila `LWS1BillionBounty` (vitórias deste Líder; entre parênteses, os jogos):
 
@@ -191,6 +203,52 @@ Na amostra, 1-1 contra Buggy, Xebec e Spandam. Como jogar, pela revisão:
 - **Enel roxo**: um confronto ruim demais.
 - **Quem joga na curva de 2** deixa o jogo difícil, com o campo mais vulnerável: é preciso ter a Lim de 3 com
   outro ODYSSEY para ter mais campo.
+
+## Os números da amostra
+
+As tabelas dos 9 jogos da amostra, para conferir o que o guia diz.
+
+### Curva (por DON!! do turno)
+
+| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
+|---|---|---|---|---|
+| 3 | 4 | nada | 1,5 | 4 de 4 |
+| 4 | 5 | Lim de 1 (1), Kikunojo (1) | 1,2 | 3 de 5 |
+| 6 | 4 | Lim de 3 (2), Lim de 1 (1), Zoro & Sogeking (1) | 2,0 | 0 de 4 |
+| 7 | 5 | Zoro & Sogeking (2), Nico Robin (2) | 1,8 | 2 de 5 |
+| 9 | 6 | Luffy de 9 (5) | 3,0 | 1 de 6 |
+| 10 | 24 | Luffy de 9 (5), Zoro & Sogeking (4), Lim de 3 (2), Nami (2) | 3,4 | 10 de 24 |
+
+A tabela conta só as cartas pagas pelo custo; o que entra pela habilidade do Líder não aparece nela. Por isso
+"sem baixar nada" está alto.
+
+### Ataque por Vida do oponente
+
+| Vida do oponente | No Líder | Em Personagem |
+|---|---|---|
+| 5 | 9 | 0 |
+| 4 | 31 | 3 |
+| 3 | 35 | 8 |
+| 2 | 17 | 3 |
+| 1 | 12 | 2 |
+| 0 | 9 | 0 |
+
+### Counter e bloqueio por Vida
+
+Ataques ao Líder, por Vida de quem defende:
+
+| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
+|---|---|---|---|---|
+| 4 | 19 | 8 | 3 | 8 |
+| 3 | 15 | 8 | 1 | 6 |
+| 2 | 18 | 9 | 3 | 6 |
+| 1 | 5 | 0 | 0 | 5 |
+| 0 | 6 | 1 | 2 | 3 |
+
+- **Por margem pedida**: 1000 em 15 de 20; 2000 em 2 de 5; 3000 em 5 de 18; 4000 em 2 de 8.
+- **Com qual carta**: Mihawk de 5 11, Sabo 5, Nami de 2 4, Lim de 4 4.
+- **Proteger Personagem**: 16 de 42 ataques a Personagens levaram Counter. Mihawk (5 de 6), Enel (5 de 7) e
+  Doflamingo (2 de 9).
 
 ## Revisão
 

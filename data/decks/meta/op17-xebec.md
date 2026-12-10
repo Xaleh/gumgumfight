@@ -1,4 +1,9 @@
-# Rocks.D.Xebec Azul (OP17): guia do deck
+# Rocks.D.Xebec Azul (OP17): a lista e como jogar
+
+**O Xebec é um deck de controle pela mão: o Líder ataca em todo turno e descarta para tentar comprar 2, e a mão
+que ele repõe é o recurso do deck.** Quase nenhum Personagem tem Counter impresso; a defesa sai da mão, com dois
+Eventos de custo 0. Os corpos crescem em ordem até o Xebec de 10, que compra 1 e baixa até 2 Rocks Pirates da mão,
+e o jogo é longo: 27 dos 38 jogos da amostra chegaram ao turno 13 ou passaram dele.
 
 > **Revisado pelo dono do projeto em 03/12/2026** (rascunho de 02/12/2026). Escrito a partir das decisões
 > gravadas no Semanal NovaEraTCG #01 (30/11/2026, 73 jogadores): 38 jogos de 10 jogadores com este Líder; o
@@ -7,6 +12,17 @@
 > leia os números como "o que estes jogadores fizeram", não como estatística. Quem começa, o mulligan, o
 > descarte, o Buckin e as notas de quatro matchups foram conferidos na revisão (seção "Revisão", no fim).
 > Onde ainda está marcado **(leitura)**, é interpretação do rascunho que a revisão não comentou.
+
+## Versão curta
+
+- Jogue em segundo na maior parte das vezes. Comece contra o Buggy e contra o Law vermelho.
+- Fique com a mão que joga os primeiros turnos: em segundo, Kyo, um Personagem de custo 4 e o Newgate; começando,
+  Don Marlon, um Evento de custo 0 e a Linlin. Mão com muito Counter e sem jogada inicial é ruim.
+- Ataque com o Líder em todo turno e descarte para tentar comprar 2. Ative o Líder antes do Newgate.
+- Ataque a Vida; quem bate em Personagem é o Shiki.
+- Defenda desde os 5 de Vida com os Eventos de custo 0: um Evento resolve, dois quase nunca. O Buckin é só
+  Counter, nunca vai para a mesa.
+- Com 10 DON!!, baixe o Xebec de 10: ele compra 1 e baixa até 2 Rocks Pirates da mão.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -45,156 +61,145 @@ era a lista de referência do rascunho.
   sem o tipo Rocks Pirates é a cópia da Boa Hancock; o Buckin é Former Rocks Pirates). No meta de OP18 talvez
   caiba uma lista só de Rocks, ainda não testada.
 
-## Plano de jogo
+## Começo de jogo: em segundo, com a mão mais jogável
 
-Deck de **controle pela mão**. Quase nenhum Personagem tem Counter impresso: a defesa são os dois Eventos de
-custo 0 (+2000 cada), a Gloriosa e o Kaido como [Blocker], o Newgate (+3000 no Líder descartando 1) e a Linlin
-(+1000 descartando 1). A mão é o recurso, e o Líder a repõe.
-
-- **O Líder ataca em todo turno e quase sempre descarta para tentar comprar 2**: 213 de 219 ataques do Líder
-  (97%), no começo, no meio e no fim, com a mão cheia ou com 3 cartas ou menos (27 de 28).
-- Os corpos crescem em ordem: Kyo (2), Don Marlon ou Stussy (3), Linlin (5), Newgate (6), Shiki (7) e o Xebec
-  de 10, que compra 1 e baixa até 2 Rocks Pirates da mão.
-- O jogo é longo: 27 dos 38 jogos chegaram ao turno 13 ou passaram dele (mediana no turno 14; o mais longo foi ao 22).
-
-## Quem começa
-
-**Em segundo, na maior parte das vezes** (revisão): é a melhor curva do deck, onde ele gera mais recursos e
+**Jogue em segundo, na maior parte das vezes** (revisão): é a melhor curva do deck, onde ele gera mais recursos e
 chega mais rápido no Xebec de 10 (o "Boss"). Em alguns confrontos vale **começar**, para tirar a curva do
 oponente; depende do rival:
 
-- **Começar** contra o Buggy e contra o Law vermelho. No meta anterior, também contra "melancia miracle" e a
-  Robin verde e amarela.
+- **Comece** contra o Buggy e contra o Law vermelho. No meta anterior, também contra "melancia miracle" e a Robin
+  verde e amarela.
 - **Em segundo** no espelho e no geral.
 
-Os dados não fecham a questão: no torneio escolheram começar em 12 de 24 vezes; quem começou venceu 13 de 22
-e quem foi em segundo, 3 de 16. No global da temporada é o contrário: 51,3% começando (151.558 jogos) e 54,7%
-em segundo (175.885).
+Os dados não fecham a questão: no torneio escolheram começar em 12 de 24 vezes; quem começou venceu 13 de 22 e
+quem foi em segundo, 3 de 16. No global da temporada é o contrário: 51,3% começando (151.558 jogos) e 54,7% em
+segundo (175.885).
 
-- **No bot**: o perfil joga em segundo sempre que ganha a escolha (`goFirst: false`); ele ainda não escolhe por
-  confronto.
-
-## Mulligan
-
-**Olhar a curva e ficar com a mão mais jogável no início** (revisão). Trocaram a mão em 22 dos 38 jogos; o
-arquivo só traz a mão por faixa de custo.
+**Olhe a curva e fique com a mão mais jogável no início** (revisão). Trocaram a mão em 22 dos 38 jogos; o arquivo
+só traz a mão por faixa de custo.
 
 - **Começando**: Don Marlon, um Evento de custo 0 e a Linlin já é uma mão boa.
 - **Em segundo**: Kyo, um Personagem de custo 4 e o Newgate é a melhor mão.
-- Mão com muito Counter e sem jogada inicial é ruim. Mão que joga os primeiros turnos, mesmo sem jogada de fim
-  de jogo, é jogável: o deck compra muito e chega nas jogadas.
-- Em alguns confrontos você quer ver uma carta específica e faz o mulligan atrás dela.
-- **No bot**: o perfil segura a mão que tem uma jogada do começo, Kyo, Don Marlon ou Stussy (`mulligan.keep` com
-  `needKeep`), e troca as outras. São 12 cópias em 50 cartas: 76% das mãos iniciais ficam. A Stussy entra por
-  ser a segunda jogada mais comum do turno de 3 DON!! (5 de 22); a revisão não a cita. O perfil não muda o
-  critério conforme começa ou não, nem por confronto.
+- **Por confronto**: em alguns você quer ver uma carta específica e faz o mulligan atrás dela.
 
-## Curva (por DON!! do turno)
+> **Mão que joga os primeiros turnos fica.** Mão com muito Counter e sem jogada inicial é ruim. Mão que joga os
+> primeiros turnos, mesmo sem jogada de fim de jogo, é jogável: o deck compra muito e chega nas jogadas.
 
-| DON!! | O que mais jogaram |
-|---|---|
-| 3 | **Kyo** (11 de 22), Stussy (5), Don Marlon (4) |
-| 4 (em segundo) | Don Marlon (5 de 16), Gloriosa, Kaido, Captain John |
-| 5 | **Charlotte Linlin** (12 de 22), Gloriosa (5) |
-| 6 (em segundo) | Newgate (6 de 17), Gloriosa, Linlin |
-| 7 | **Shiki** (6 de 19), Gloriosa, Newgate, Linlin |
-| 8 (em segundo) | Shiki (5 de 15), Stussy, Gloriosa |
-| 9 | Newgate (6 de 20), Gloriosa, Shiki, Kyo |
-| 10 | **Xebec de 10** (28 vezes), Gloriosa (17), Stussy (13), Newgate (9), Shiki (7) |
+Nos primeiros turnos, baixe um corpo de custo baixo:
 
-- **Xebec de 10, o que ele baixa**: 2 cartas em 14 das 28 vezes, 1 em 12, nenhuma em 2. O mais comum: Shiki
-  sozinho (8), Kyo + Shiki (5), Linlin + Gloriosa (3), Newgate sozinho (3).
-- **Don Marlon** recuperou do lixo o Evento There's No Authority 12 vezes e o Rocks Pirates 4.
-- **DON!! anexado**: Líder 146, Kyo 61, Shiki 40, Linlin 26, Stussy 26. O Kyo de 4000 ataca com DON!! desde cedo.
-- **Eventos pelo efeito [Main]**: praticamente nunca (1 uso de cada em 38 jogos). Eles são guardados para o Counter.
+- **Kyo** é a jogada do turno de 3 DON!! (11 de 22). O Kyo de 4000 ataca com DON!! desde cedo.
+- **Stussy** (5) e **Don Marlon** (4) são as outras jogadas de 3 DON!!.
+- **Don Marlon** é a jogada de 4 DON!! de quem joga em segundo (5 de 16). Ele recuperou do lixo o Evento There's
+  No Authority 12 vezes e o Evento Rocks Pirates 4.
+- **Gloriosa**, **Kaido** e **Captain John** são as outras jogadas de 4 DON!!.
 
-## Descarte (habilidade do Líder e Newgate)
+## Meio de jogo: o Líder repõe a mão
 
-**A ordem das habilidades** (revisão): ativar primeiro o efeito do Líder, para ver o que comprou, e só depois o
-do Newgate (+3000 no Líder descartando 1). Se o efeito do Líder falhar, você pode escolher não descartar com o
-Newgate, para não perder recurso. Sabendo o que comprou, escolhe-se melhor o que descartar.
+**Ataque com o Líder em todo turno e descarte para tentar comprar 2.** Foi assim em 213 de 219 ataques do Líder
+(97%), no começo, no meio e no fim, com a mão cheia ou com 3 cartas ou menos (27 de 28). A mão é o recurso, e o
+Líder a repõe.
 
-**O que descartar com o Líder a cada turno** é, segundo a revisão, a parte mais difícil de jogar com o Xebec; a
-revisão não deu uma ordem. O que os jogadores do torneio fizeram:
+> **Líder antes do Newgate.** Ative primeiro o efeito do Líder, para ver o que comprou, e só depois o do Newgate
+> (+3000 no Líder descartando 1): sabendo o que comprou, escolhe-se melhor o que descartar. Se o efeito do Líder
+> falhar, você pode escolher não descartar com o Newgate, para não perder recurso (revisão).
 
-Cartas descartadas nos ataques do Líder (o arquivo junta o descarte do Líder com o do Newgate de +3000):
+Os corpos crescem em ordem: Kyo (2), Don Marlon ou Stussy (3), Linlin (5), Newgate (6) e Shiki (7).
 
-| Fase | Mais descartadas |
-|---|---|
-| Até o turno 4 | Don Marlon 7, There's No Authority 5, Kyo 5, Newgate 4, Rocks Pirates 4 |
-| Turnos 5 a 8 | Don Marlon 16, Kyo 14, Linlin 12, Newgate 7, Captain John 6, Shiki 6, Kaido 6 |
-| Turno 9 em diante | Kyo 17, Newgate 16, Linlin 14, Gloriosa 13, Shiki 12, Don Marlon 12, Captain John 10 |
+- **Linlin** é a jogada de 5 DON!! (12 de 22); a outra é a Gloriosa (5).
+- **Newgate** é a jogada de 6 DON!! de quem joga em segundo (6 de 17) e a de 9 DON!! (6 de 20).
+- **Shiki** é a jogada de 7 DON!! (6 de 19) e a de 8 DON!! de quem joga em segundo (5 de 15).
 
-- Quase nunca descartados: o **Xebec de 10** (6 em 264 descartes), o **Buckin** (11) e, do meio do jogo em
-  diante, os **Eventos** (4 dos 13 descartes de Evento foram depois do turno 4).
-- **(leitura)** Cedo, descartar um Evento é aceitável porque o Don Marlon o traz de volta; depois, descartam-se
-  as cópias repetidas dos Personagens de custo baixo e médio, e os Eventos ficam para a defesa.
+As cartas que fazem o controle:
+
+- **Stussy**, ativada (virar 3 DON!! e ela mesma: um Personagem do oponente não ataca): 21 usos, sempre no maior
+  atacante do outro lado. Alvos: Xebec de 10 do espelho (8), Teach de 8 (3), Shanks de 10 (2), Luffy de 10 (2),
+  Alvida (2) e Franky de 6 (2).
+- **Gloriosa**, ao entrar (um Personagem de custo 5 ou menos para o fundo do deck): Mr.3 & Miss.Goldenweek (5),
+  Saint Killingham (4), Baby 5 (3) e a Linlin do espelho (3).
+- **Captain John** (virar para comprar 1 e descartar 1; virado, o oponente só pode atacar ele): 17 ativações. Foi
+  atacado 51 vezes e protegido com Counter em 20.
+
+O DON!! anexado foi para o Líder (146) e depois para Kyo (61), Shiki (40), Linlin (26) e Stussy (26).
+
+## Fim de jogo: o Xebec de 10
+
+**Com 10 DON!!, baixe o Xebec de 10**: ele compra 1 e baixa até 2 Rocks Pirates da mão. Foi o mais jogado com 10
+DON!! (28 vezes); depois dele, Gloriosa (17), Stussy (13), Newgate (9) e Shiki (7). Contra o Law vermelho, leia
+antes a nota do confronto.
+
+- **Quantas cartas ele baixa**: 2 em 14 das 28 vezes, 1 em 12, nenhuma em 2.
+- **O mais comum**: Shiki sozinho (8), Kyo + Shiki (5), Linlin + Gloriosa (3) e Newgate sozinho (3).
+
+O jogo é longo: a mediana ficou no turno 14, e o jogo mais longo foi ao turno 22.
+
+## Plano de turnos para treinar
+
+1. **3 DON!!: Kyo.** Baixe o Kyo; sem ele, a Stussy ou o Don Marlon. O Líder ataca e descarta para tentar
+   comprar 2, como em todo turno.
+2. **4 DON!! (em segundo): Don Marlon.** Ele recupera do lixo um dos dois Eventos de custo 0. As outras jogadas
+   são Gloriosa, Kaido e Captain John.
+3. **5 DON!!: Linlin.** A outra jogada é a Gloriosa, que manda um Personagem de custo 5 ou menos para o fundo do
+   deck.
+4. **6 DON!! (em segundo): Newgate.** Ative o Líder antes do +3000 do Newgate. As outras jogadas são Gloriosa e
+   Linlin.
+5. **7 DON!!: Shiki.** Ele dá −3000 num Personagem descartando um Rocks Pirates. Em segundo, com 8 DON!!, é o
+   Shiki de novo, a Stussy ou a Gloriosa.
+6. **9 DON!!: Newgate.** As outras jogadas são Gloriosa, Shiki e Kyo.
+7. **10 DON!!: Xebec de 10.** Compre 1 e baixe até 2 Rocks Pirates da mão: o Shiki sozinho, ou Kyo e Shiki.
 
 ## Ataque: Vida ou Personagens
 
-| Vida do oponente | No Líder | Em Personagem |
-|---|---|---|
-| 5 | 42 | 5 |
-| 4 | 77 | 36 |
-| 3 | 112 | 50 |
-| 2 | 69 | 45 |
-| 1 | 43 | 2 |
-| 0 | 26 | 0 |
+**O padrão é a Vida**: 73% dos ataques foram no Líder. Com o oponente em 2 a 4 de Vida, cerca de um terço vai em
+Personagem; com 1 ou 0, tudo vai na Vida.
 
-- 73% dos ataques foram no Líder. Com o oponente em 2 a 4 de Vida, cerca de um terço vai em Personagem; com 1
-  ou 0, tudo vai na Vida.
-- O **Shiki** ([Rush: Character], −3000 num Personagem descartando um Rocks Pirates) é quem mais bate em
-  Personagem. Alvos mais comuns: Shiki do espelho, Captain John, Van Augur, Stussy, Zoro EB04-007, Alvida, Sabo.
-- Por confronto: 40% dos ataques em Personagem contra o Teach e 33% no espelho; 12% contra o Franky e 17% contra
-  a Robin.
+- **Shiki** ([Rush: Character], −3000 num Personagem descartando um Rocks Pirates) é quem mais bate em Personagem.
+- **Alvos mais comuns**: Shiki do espelho, Captain John, Van Augur, Stussy, Zoro EB04-007, Alvida e Sabo.
+- **Por confronto**: 40% dos ataques em Personagem contra o Teach e 33% no espelho; 12% contra o Franky e 17%
+  contra a Robin.
 
-## Habilidades
+## Defesa: Counter, bloqueio e Trigger
+
+**Defenda desde os 5 de Vida.** Diferente dos outros decks, este usa Counter já com 5 de Vida (29%) e fica perto
+de metade dos ataques daí em diante, porque o Counter custa 0. Quase nenhum Personagem tem Counter impresso: a
+defesa são os dois Eventos de custo 0 (+2000 cada), a Gloriosa e o Kaido como [Blocker], o Newgate (+3000 no Líder
+descartando 1) e a Linlin (+1000 descartando 1).
+
+- **Quanto pagar**: um Evento resolve, dois quase nunca. Defenderam 61% dos ataques que pediam 1000 e 66% dos que
+  pediam 2000; dos que pediam 3000, 34%, e dos que pediam 4000, 19%.
+- **Com qual carta**: os Eventos There's No Authority (48) e Rocks Pirates (43), o Buckin (29) e o Xebec de 10
+  (26). O Buckin sai primeiro; o Xebec de 10 só vira Counter quando a Vida aperta.
+- **Eventos pelo efeito [Main]**: praticamente nunca (1 uso de cada em 38 jogos). Eles são guardados para o
+  Counter.
+- **Proteger Personagem**: Captain John, Stussy, Shiki, Kyo e Newgate foram os protegidos. **Nunca a Gloriosa**
+  (0 de 38) e quase nunca o Kaido (3 de 21): os dois [Blocker] são para morrer.
+- **Blockers usados**: Gloriosa 36, Kaido 15. Com 2 de Vida o bloqueio aparece mais (12 de 55).
+- **Trigger**: nenhuma carta da lista de referência tem Trigger (nas listas dos torneios, só o Evento And That's
+  When Somebody Makes Fun of Their Friend's Dream!!!!, que ficou fora da média).
+
+> **Buckin é só Counter.** Ele nunca é jogado na mesa (revisão). Por isso não atrapalha o +2000 do Xebec de 10 na
+> mão, que só vale se todos os seus Personagens em campo não têm Counter. Na lista média, a outra carta com
+> Counter impresso é a Boa Hancock (1 cópia): em campo, ela desliga esse +2000.
+
+## Detalhes que decidem
+
+**O que descartar com o Líder a cada turno** é, segundo a revisão, a parte mais difícil de jogar com o Xebec; a
+revisão não deu uma ordem. A referência é o que os jogadores do torneio fizeram (a tabela do descarte por fase
+está em "Os números da amostra"):
+
+- **Quase nunca descartados**: o Xebec de 10 (6 em 264 descartes), o Buckin (11) e, do meio do jogo em diante, os
+  Eventos (4 dos 13 descartes de Evento foram depois do turno 4).
+- **Evento cedo, Personagem repetido depois** **(leitura)**: cedo, descartar um Evento é aceitável porque o Don
+  Marlon o traz de volta; depois, descartam-se as cópias repetidas dos Personagens de custo baixo e médio, e os
+  Eventos ficam para a defesa.
+
+Duas habilidades de entrada dependem de ter alvo ou de ter a mão certa:
 
 - **Stussy, ao entrar** (um Personagem de custo base 6 ou menos não ataca até o fim do próximo turno do
   oponente): em 7 de 26 vezes não havia alvo.
-- **Stussy, ativar** (virar 3 DON!! e ela mesma: um Personagem do oponente não ataca): 21 usos, sempre no maior
-  atacante do outro lado. Alvos: Xebec de 10 do espelho (8), Teach de 8 (3), Shanks de 10 (2), Luffy de 10 (2),
-  Alvida (2), Franky de 6 (2).
-- **Gloriosa, ao entrar** (um Personagem de custo 5 ou menos para o fundo do deck): Mr.3 & Miss.Goldenweek (5),
-  Saint Killingham (4), Baby 5 (3), Linlin do espelho (3).
-- **Captain John** (virar para comprar 1 e descartar 1; virado, o oponente só pode atacar ele): 17 ativações.
-  Foi atacado 51 vezes e protegido com Counter em 20.
-- **Kaido, ao entrar** (revelar 3 Rocks Pirates da mão para dar −3000): o alvo que mais apareceu foi o Zoro EB04-007 (3 vezes).
+- **Kaido, ao entrar** (revelar 3 Rocks Pirates da mão para dar −3000): o alvo que mais apareceu foi o Zoro
+  EB04-007 (3 vezes).
 
-## Counter e bloqueio
-
-Ataques ao Líder com margem positiva, por Vida de quem defende:
-
-| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
-|---|---|---|---|---|
-| 5 | 58 | 17 | 3 | 38 |
-| 4 | 78 | 38 | 7 | 33 |
-| 3 | 67 | 32 | 8 | 27 |
-| 2 | 55 | 23 | 12 | 20 |
-| 1 | 35 | 19 | 0 | 16 |
-| 0 | 33 | 15 | 4 | 14 |
-
-- Diferente dos outros decks, **este defende desde os 5 de Vida** (29%) e fica perto de metade dos ataques daí
-  em diante, porque o Counter custa 0.
-- **Por margem pedida**: 1000 em 61% das vezes (70 de 114), 2000 em 66% (47 de 71), 3000 em 34% (13 de 38),
-  4000 em 19% (8 de 42), 5000 ou mais em 10% (6 de 61). Ou seja: um Evento resolve, dois quase nunca.
-- **Com qual carta**: There's No Authority 48, Rocks Pirates 43, Buckin 29 (17 delas com 5 ou 4 de Vida),
-  Xebec de 10 26 (19 delas com 3 a 1 de Vida), Boa Hancock 5. O Buckin sai primeiro; o Xebec de 10 só vira
-  Counter quando a Vida aperta.
-- **Buckin é só Counter** (revisão): nunca é jogado na mesa. Por isso ele não atrapalha o +2000 do Xebec de 10
-  na mão, que só vale se todos os seus Personagens em campo não têm Counter. Na lista média, a outra carta com
-  Counter impresso é a Boa Hancock (1 cópia): em campo, ela desliga esse +2000.
-- **Proteger Personagem**: 83 de 279 ataques a Personagens levaram Counter (30%). Protegidos: Captain John
-  (20 de 51), Stussy (19 de 43), Shiki (12 de 37), Kyo (11 de 30), Newgate (7 de 17). **Nunca a Gloriosa**
-  (0 de 38) e quase nunca o Kaido (3 de 21): os dois [Blocker] são para morrer.
-- **Blockers usados**: Gloriosa 36, Kaido 15. Com 2 de Vida o bloqueio aparece mais (12 de 55).
-
-## Trigger
-
-Nenhuma carta da lista de referência tem Trigger (nas listas dos torneios, só o Evento And That's When Somebody
-Makes Fun of Their Friend's Dream!!!!, que ficou fora da média).
-
-## Matchups
+## Confrontos
 
 Global, "LW Standard 1Billion" (vitórias do Xebec; entre parênteses, os jogos):
 
@@ -250,6 +255,74 @@ continuam como **(leitura)** do rascunho:
   ativar no maior atacante.
 - **Franky (favorável)** **(leitura)**: quase só Vida (12% em Personagem) e muita defesa do próprio Líder
   (Counter em 19 de 27).
+
+## Os números da amostra
+
+As tabelas dos 38 jogos do torneio, para conferir o que o guia diz.
+
+### Quem começa e mulligan no bot
+
+- **Quem começa**: o perfil joga em segundo sempre que ganha a escolha (`goFirst: false`); ele ainda não escolhe
+  por confronto.
+- **Mulligan**: o perfil segura a mão que tem uma jogada do começo, Kyo, Don Marlon ou Stussy (`mulligan.keep` com
+  `needKeep`), e troca as outras. São 12 cópias em 50 cartas: 76% das mãos iniciais ficam. A Stussy entra por
+  ser a segunda jogada mais comum do turno de 3 DON!! (5 de 22); a revisão não a cita. O perfil não muda o
+  critério conforme começa ou não, nem por confronto.
+
+### Curva (por DON!! do turno)
+
+| DON!! | O que mais jogaram |
+|---|---|
+| 3 | **Kyo** (11 de 22), Stussy (5), Don Marlon (4) |
+| 4 (em segundo) | Don Marlon (5 de 16), Gloriosa, Kaido, Captain John |
+| 5 | **Charlotte Linlin** (12 de 22), Gloriosa (5) |
+| 6 (em segundo) | Newgate (6 de 17), Gloriosa, Linlin |
+| 7 | **Shiki** (6 de 19), Gloriosa, Newgate, Linlin |
+| 8 (em segundo) | Shiki (5 de 15), Stussy, Gloriosa |
+| 9 | Newgate (6 de 20), Gloriosa, Shiki, Kyo |
+| 10 | **Xebec de 10** (28 vezes), Gloriosa (17), Stussy (13), Newgate (9), Shiki (7) |
+
+### Descarte nos ataques do Líder
+
+Cartas descartadas nos ataques do Líder (o arquivo junta o descarte do Líder com o do Newgate de +3000):
+
+| Fase | Mais descartadas |
+|---|---|
+| Até o turno 4 | Don Marlon 7, There's No Authority 5, Kyo 5, Newgate 4, Rocks Pirates 4 |
+| Turnos 5 a 8 | Don Marlon 16, Kyo 14, Linlin 12, Newgate 7, Captain John 6, Shiki 6, Kaido 6 |
+| Turno 9 em diante | Kyo 17, Newgate 16, Linlin 14, Gloriosa 13, Shiki 12, Don Marlon 12, Captain John 10 |
+
+### Ataque por Vida do oponente
+
+| Vida do oponente | No Líder | Em Personagem |
+|---|---|---|
+| 5 | 42 | 5 |
+| 4 | 77 | 36 |
+| 3 | 112 | 50 |
+| 2 | 69 | 45 |
+| 1 | 43 | 2 |
+| 0 | 26 | 0 |
+
+### Counter e bloqueio por Vida
+
+Ataques ao Líder com margem positiva, por Vida de quem defende:
+
+| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
+|---|---|---|---|---|
+| 5 | 58 | 17 | 3 | 38 |
+| 4 | 78 | 38 | 7 | 33 |
+| 3 | 67 | 32 | 8 | 27 |
+| 2 | 55 | 23 | 12 | 20 |
+| 1 | 35 | 19 | 0 | 16 |
+| 0 | 33 | 15 | 4 | 14 |
+
+- **Por margem pedida**: 1000 em 61% das vezes (70 de 114), 2000 em 66% (47 de 71), 3000 em 34% (13 de 38),
+  4000 em 19% (8 de 42), 5000 ou mais em 10% (6 de 61).
+- **Com qual carta**: There's No Authority 48, Rocks Pirates 43, Buckin 29 (17 delas com 5 ou 4 de Vida),
+  Xebec de 10 26 (19 delas com 3 a 1 de Vida), Boa Hancock 5.
+- **Proteger Personagem**: 83 de 279 ataques a Personagens levaram Counter (30%). Protegidos: Captain John
+  (20 de 51), Stussy (19 de 43), Shiki (12 de 37), Kyo (11 de 30), Newgate (7 de 17), Gloriosa (0 de 38) e Kaido
+  (3 de 21).
 
 ## Revisão
 
