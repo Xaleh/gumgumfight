@@ -24,6 +24,7 @@ import { isDev, isTeam, type User } from '../auth/store';
 import { type DB, getCards, getDeck } from '../db';
 import { describeAction, positionAt } from '../decisions/extract';
 import { fail } from '../errors';
+import type { ApiCard } from '../present';
 import { type Complete, draftProfile, reviewMatch } from './agent';
 import type { MetaProfiles } from './profiles';
 import { matchTrace } from './trace';
@@ -40,6 +41,8 @@ interface Deps {
   complete?: Complete | null;
   /** CARD_IMAGES=off: as imagens das cartas não saem do servidor. */
   cardImages?: boolean;
+  /** As cartas como a API as entrega (texto em português, imagens conforme CARD_IMAGES). */
+  present?: (cards: ApiCard[]) => ApiCard[];
   /** Os relatórios que a rotina do meta já tratou: contam como usados. */
   handledReports?: () => Map<number, HandledReport>;
 }
@@ -61,7 +64,7 @@ const safeJson = (s: string): unknown => {
 
 type MatchRow = { id: number; mode: string; queue: string | null; deck0: string | null; deck1: string | null };
 
-export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, complete = null, cardImages = true, handledReports = () => new Map() }: Deps) {
+export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, complete = null, cardImages = true, present = (cards) => cards, handledReports = () => new Map() }: Deps) {
   /** Conta do Time (ou o Dev), ou responde 401/403. */
   const member = (req: FastifyRequest, reply: FastifyReply): User | null => {
     const u = user(req);
@@ -203,12 +206,14 @@ export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, c
     // cita pelo número (a tabela de confrontos) e o do próprio deck (o espelho). Carta que não é Líder fica de fora.
     const cited = [...(guide ?? '').matchAll(/\b[A-Z]{1,4}\d{2}-\d{3}\b/g)].map((m) => m[0]);
     const ids = [...new Set([...Object.keys(profile?.matchups ?? {}), info.leader, ...cited])];
+    const found = getCards(db, ids);
     const leaders = Object.fromEntries(
-      getCards(db, ids)
-        .filter((c) => c.category === 'leader')
-        .map((c) => [c.id, { name: c.name, colors: c.colors, ...(cardImages && c.imageUrl ? { imageUrl: c.imageUrl } : {}) }]),
+      found.filter((c) => c.category === 'leader').map((c) => [c.id, { name: c.name, colors: c.colors, ...(cardImages && c.imageUrl ? { imageUrl: c.imageUrl } : {}) }]),
     );
-    return { ...info, profile, guide, leaders };
+    // As cartas que o guia cita pelo número (as de fora da lista também): o guia visual mostra a carta ao passar o
+    // mouse sobre o nome dela no texto.
+    const cards = present(found.filter((c) => cited.includes(c.id)));
+    return { ...info, profile, guide, leaders, cards };
   });
 
   /** O Dev (só ele atualiza a Sala do Tempo: guia, perfil, agente), ou 401/403. */

@@ -29517,12 +29517,6 @@ div.dk-tile-main {
   gap: 2px;
   min-width: 0;
 }
-.tr-guide-stats {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-  margin-bottom: 14px;
-}
 .tr-guide-curve,
 .tr-guide-counter {
   display: flex;
@@ -30096,6 +30090,404 @@ div.dk-tile-main {
   border-bottom: 0;
 }
 
+/* ---- O guia em formato de artigo (TimeRoomGuide): uma coluna de leitura numa folha só, com a versão curta, o índice,
+   os capítulos com título grande e, no fim, os números e a revisão recolhidos. ---- */
+.timeroom {
+  --tr-fig: #12304b;
+  --tr-fig-ink: #f4f8fb;
+  --tr-fig-muted: #a9c0d3;
+  --tr-accent: #c8452f;
+}
+:root[data-theme='dark'] .timeroom {
+  --tr-fig: #0b1726;
+  --tr-fig-ink: #f3e9d2;
+  --tr-fig-muted: #a9b6c6;
+  --tr-accent: #f08a6c;
+}
+.tr-article {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+.tr-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+}
+.tr-kicker-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--tr-ink);
+  background: var(--tr-gold);
+  color: #12304b;
+}
+.tr-kicker-plain {
+  color: var(--muted);
+}
+.tr-article .tr-guide-head h2 {
+  font-size: clamp(26px, 6vw, 40px);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.tr-article .tr-guide-summary {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.tr-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  padding: 18px 16px 22px;
+  border-radius: 22px;
+  border: 1px solid var(--tr-card-line);
+  background: var(--tr-card);
+  box-shadow: 0 2px 12px rgba(var(--shadow-rgb), 0.07);
+}
+.tr-sheet .md {
+  font-size: 16px;
+  line-height: 1.7;
+}
+.tr-sheet .md p {
+  margin-bottom: 14px;
+}
+.tr-sheet .md li {
+  margin: 7px 0;
+}
+.tr-sheet .md ul > li::marker {
+  color: var(--tr-accent);
+}
+.tr-sheet .md strong {
+  color: var(--tr-ink);
+}
+.tr-sheet .md h4,
+.tr-sheet .md h5,
+.tr-sheet .md h6 {
+  margin: 22px 0 8px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--tr-ink);
+}
+.tr-short {
+  padding: 18px 18px 16px;
+  border-radius: 18px;
+  border: 2px solid var(--tr-ink);
+  background: var(--tr-gold-soft);
+  box-shadow: 5px 5px 0 var(--tr-ink);
+}
+.tr-short > h3,
+.tr-toc > h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tr-ink);
+}
+.tr-short .md {
+  font-weight: 600;
+  line-height: 1.6;
+}
+.tr-short .md ul {
+  padding-left: 20px;
+}
+.tr-short .tr-quick {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed color-mix(in srgb, var(--tr-ink) 35%, transparent);
+}
+.tr-short > h3 + .tr-quick {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.tr-short .tr-plan {
+  margin-top: 14px;
+}
+.tr-toc {
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+}
+.tr-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tr-toc a {
+  display: block;
+  padding: 4px 0;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tr-toc a:hover,
+.tr-toc a:focus-visible {
+  color: var(--tr-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--tr-gold);
+  text-underline-offset: 4px;
+}
+.tr-lead .md {
+  font-size: 17px;
+}
+.tr-sec {
+  scroll-margin-top: 70px;
+}
+.tr-sec > h3 {
+  margin: 0 0 14px;
+  font-size: clamp(22px, 5vw, 28px);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--tr-ink);
+}
+.tr-figure {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-bottom: 16px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--tr-fig);
+  color: var(--tr-fig-ink);
+}
+.tr-figure .dk-curve-bar {
+  background: #62b3aa;
+}
+.tr-figure .dk-curve-cost,
+.tr-figure .tr-counter-legend {
+  color: var(--tr-fig-muted);
+}
+.tr-figure .tr-counter-legend b {
+  color: var(--tr-fig-ink);
+}
+.tr-figure .tr-counter-bar {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.12);
+}
+.tr-list-notes {
+  margin-top: 18px;
+}
+/* A tabela do guia: cabeçalho escuro e linhas alternadas. */
+.tr-sheet .md-table {
+  border: 2px solid var(--tr-fig);
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.tr-sheet .md-table table {
+  font-size: 14px;
+}
+.tr-sheet .md-table th {
+  padding: 9px 12px;
+  background: var(--tr-fig);
+  color: var(--tr-fig-ink);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tr-sheet .md-table td {
+  padding: 9px 12px;
+}
+.tr-sheet .md-table tbody tr:nth-child(odd) td {
+  background: var(--panel2);
+}
+/* Tabela recolhida atrás de um rótulo (a lista em tabela). */
+.md-fold {
+  margin: 0 0 14px;
+}
+.md-fold > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.md-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.md-fold > summary::before {
+  content: '+';
+  font-weight: 900;
+  color: var(--tr-gold, var(--gold));
+}
+.md-fold[open] > summary::before {
+  content: '−';
+}
+.md-fold[open] > summary {
+  margin-bottom: 10px;
+}
+/* O aviso em destaque: citação que abre com um título em negrito. */
+.md-callout {
+  margin: 4px 5px 18px 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 2px solid var(--tr-ink, var(--heading));
+  background: var(--tr-card, var(--panel));
+  box-shadow: 5px 5px 0 var(--tr-ink, var(--heading));
+}
+.md-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 16px;
+  color: var(--tr-ink, var(--heading));
+}
+.md-callout-title svg {
+  flex: none;
+  color: var(--tr-accent, var(--red));
+}
+.md .md-callout p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+/* O passo a passo: lista numerada com um título em negrito por item. */
+.md ol.md-steps {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+}
+.md ol.md-steps > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+}
+.md-step-n {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--tr-ink, var(--heading));
+  background: var(--tr-accent, var(--red));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+}
+.md-step-title {
+  display: block;
+  font-size: 16px;
+  color: var(--tr-ink, var(--heading));
+}
+.md ol.md-steps p {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.md ol.md-steps ul {
+  margin: 4px 0 0;
+}
+/* Os capítulos de consulta (os números da amostra, a revisão): recolhidos. */
+.tr-fold {
+  scroll-margin-top: 70px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+}
+.tr-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--tr-ink);
+}
+.tr-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.tr-fold > summary svg {
+  flex: none;
+  color: var(--tr-gold);
+}
+.tr-fold > summary h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.tr-fold > summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.tr-fold[open] > summary::after {
+  transform: rotate(-135deg);
+}
+.tr-fold > :not(summary) {
+  padding: 0 16px 16px;
+}
+.tr-fold .md {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.tr-fold + .tr-fold {
+  margin-top: -18px;
+}
+.tr-about {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.tr-about > b {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.tr-about .md,
+.tr-about .md p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.tr-about .md strong {
+  color: inherit;
+}
+/* O nome de uma carta no texto: com o mouse em cima, a carta. */
+.card-mention {
+  cursor: pointer;
+  border-radius: 4px;
+  text-decoration: underline dotted var(--tr-gold, var(--gold));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.card-mention:hover,
+.card-mention:focus-visible {
+  background: var(--tr-gold-soft, var(--panel2));
+  text-decoration-style: solid;
+}
+.card-mention:focus-visible {
+  outline: 2px solid var(--tr-gold, var(--gold));
+  outline-offset: 1px;
+}
+
 /* ---- Telas largas ---- */
 /* ---- Torneio expresso ---- */
 .tr-express-setup {
@@ -30330,8 +30722,19 @@ div.dk-tile-main {
   .tr-guide-head .tr-chips {
     justify-content: flex-start;
   }
-  .tr-guide-stats {
+  .tr-figure {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 22px 24px;
+  }
+  .tr-sheet {
+    gap: 38px;
+    padding: 32px 40px 36px;
+  }
+  .tr-short {
+    padding: 22px 24px 20px;
+  }
+  .tr-kicker-row {
+    justify-content: flex-start;
   }
   .tr-guide-cards {
     --cw: 92px;
@@ -30406,9 +30809,11 @@ div.dk-tile-main {
 .timeroom:not(.anim-off) .tr-door:hover {
   transform: translateY(-2px);
 }
+/* Só "backwards": a animação que continua valendo depois do fim (forwards) prende ao painel o que é fixo na tela
+   (a carta sob o mouse e a carta ampliada do guia). */
 .timeroom:not(.anim-off) .tr-panel,
 .timeroom:not(.anim-off) .tr-guide {
-  animation: tr-rise 0.24s ease-out both;
+  animation: tr-rise 0.24s ease-out backwards;
 }
 /* As barras do campo crescem ao entrar (uma vez); o anel da rodada da vez pulsa só com as animações completas. */
 .timeroom:not(.anim-off) .tr-share-bar > span {

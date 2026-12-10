@@ -1,8 +1,17 @@
 // Markdown dos guias (docs/plano-secao-sala-do-tempo.md): títulos, parágrafos, listas (com um nível de recuo),
 // citações, tabelas, linha e os destaques de texto (negrito, itálico, código, link). O texto vira elementos do React,
 // nunca HTML cru: o que não é reconhecido aparece como texto.
+//
+// Três formas do guia ganham desenho próprio: a citação que abre com um título em negrito vira um aviso em destaque
+// ("> **Ordem das jogadas:** ..."), a lista numerada com um título em negrito por item vira um passo a passo
+// ("1. **Achar a Bonney**: ...") e, dentro de um `MentionProvider`, o nome de uma carta conhecida mostra a carta.
 
-import { Fragment, type ReactNode } from 'react';
+import { createContext, Fragment, type ReactNode, useContext } from 'react';
+import { Icon } from './Icons';
+
+/** Desenha as cartas citadas num trecho de texto (ver `CardMentions.tsx`); null = o texto como está. */
+export type MentionRenderer = (text: string, key: string) => ReactNode;
+export const MentionContext = createContext<MentionRenderer | null>(null);
 
 export type Block =
   | { kind: 'heading'; level: number; text: string }
@@ -131,21 +140,22 @@ export function splitGuide(md: string): { title: string | null; intro: string; s
 
 const INLINE = /(\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\s][^*]*)\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/;
 
-/** Negrito, itálico, código e link (só http/https; os outros endereços ficam como texto). */
-export function inline(text: string): ReactNode {
+/** Negrito, itálico, código e link (só http/https; os outros endereços ficam como texto). Com `mention`, as cartas citadas. */
+export function inline(text: string, mention?: MentionRenderer | null): ReactNode {
   const out: ReactNode[] = [];
   let rest = text;
   let key = 0;
+  const plain = (s: string) => out.push(mention ? <Fragment key={key++}>{mention(s, `m${key}`)}</Fragment> : s);
   while (rest) {
     const m = INLINE.exec(rest);
     if (!m) {
-      out.push(rest);
+      plain(rest);
       break;
     }
-    if (m.index > 0) out.push(rest.slice(0, m.index));
-    if (m[2] !== undefined) out.push(<strong key={key++}>{inline(m[2])}</strong>);
+    if (m.index > 0) plain(rest.slice(0, m.index));
+    if (m[2] !== undefined) out.push(<strong key={key++}>{inline(m[2], mention)}</strong>);
     else if (m[3] !== undefined) out.push(<code key={key++}>{m[3]}</code>);
-    else if (m[4] !== undefined) out.push(<em key={key++}>{inline(m[4])}</em>);
+    else if (m[4] !== undefined) out.push(<em key={key++}>{inline(m[4], mention)}</em>);
     else
       out.push(
         <a key={key++} href={m[6]} target="_blank" rel="noreferrer noopener">
@@ -157,40 +167,92 @@ export function inline(text: string): ReactNode {
   return out.length === 1 ? out[0] : out;
 }
 
-function Items({ items, ordered }: { items: ListItem[]; ordered: boolean }) {
+/** "**Título**: texto" ou "**Título.** texto" (o título em negrito abrindo o trecho, com a pontuação), ou null. */
+export function titled(text: string): { title: string; text: string } | null {
+  const m = /^\*\*([^*]+?)([:.])?\*\*\s*([:.])?\s*(.*)$/s.exec(text.trim());
+  if (!m || !(m[2] || m[3]) || !m[1].trim()) return null;
+  return { title: m[1].trim(), text: m[4].trim() };
+}
+
+/** A lista numerada é um passo a passo: dois itens ou mais, todos com título em negrito e texto. */
+export function stepsOf(block: Block): Array<{ title: string; text: string; children: ListItem[] }> | null {
+  if (block.kind !== 'list' || !block.ordered || block.items.length < 2) return null;
+  const steps = block.items.map((it) => {
+    const t = titled(it.text);
+    return t && (t.text || it.children.length) ? { ...t, children: it.children } : null;
+  });
+  return steps.every((s) => s !== null) ? (steps as Array<{ title: string; text: string; children: ListItem[] }>) : null;
+}
+
+function Items({ items, ordered, mention }: { items: ListItem[]; ordered: boolean; mention: MentionRenderer | null }) {
   const Tag = ordered ? 'ol' : 'ul';
   return (
     <Tag>
       {items.map((it, i) => (
         <li key={i}>
-          {inline(it.text)}
-          {it.children.length > 0 && <Items items={it.children} ordered={false} />}
+          {inline(it.text, mention)}
+          {it.children.length > 0 && <Items items={it.children} ordered={false} mention={mention} />}
         </li>
       ))}
     </Tag>
   );
 }
 
-/** O markdown renderizado. `shift` rebaixa os títulos (um guia dentro de uma página que já tem h1 e h2). */
-export function Markdown({ text, shift = 0 }: { text: string; shift?: number }) {
+/**
+ * O markdown renderizado. `shift` rebaixa os títulos (um guia dentro de uma página que já tem h1 e h2). Com
+ * `tableSummary`, cada tabela fica recolhida atrás desse rótulo (a lista em tabela, que repete as cartas da tela).
+ */
+export function Markdown({ text, shift = 0, tableSummary }: { text: string; shift?: number; tableSummary?: string }) {
+  const mention = useContext(MentionContext);
   return (
     <div className="md">
       {parseBlocks(text).map((b, i) => {
         if (b.kind === 'heading') {
           const Tag = `h${Math.min(6, b.level + shift)}` as 'h1';
-          return <Tag key={i}>{inline(b.text)}</Tag>;
+          return <Tag key={i}>{inline(b.text, mention)}</Tag>;
         }
-        if (b.kind === 'paragraph') return <p key={i}>{inline(b.text)}</p>;
-        if (b.kind === 'quote') return <blockquote key={i}>{inline(b.text)}</blockquote>;
+        if (b.kind === 'paragraph') return <p key={i}>{inline(b.text, mention)}</p>;
+        if (b.kind === 'quote') {
+          const call = titled(b.text);
+          if (!call || !call.text) return <blockquote key={i}>{inline(b.text, mention)}</blockquote>;
+          return (
+            <aside key={i} className="md-callout">
+              <b className="md-callout-title">
+                <Icon name="bulb" size={18} />
+                <span>{inline(call.title, mention)}</span>
+              </b>
+              <p>{inline(call.text, mention)}</p>
+            </aside>
+          );
+        }
         if (b.kind === 'rule') return <hr key={i} />;
-        if (b.kind === 'list') return <Items key={i} items={b.items} ordered={b.ordered} />;
-        return (
+        if (b.kind === 'list') {
+          const steps = stepsOf(b);
+          if (!steps) return <Items key={i} items={b.items} ordered={b.ordered} mention={mention} />;
+          return (
+            <ol key={i} className="md-steps">
+              {steps.map((s, j) => (
+                <li key={j}>
+                  <span className="md-step-n" aria-hidden="true">
+                    {j + 1}
+                  </span>
+                  <div>
+                    <b className="md-step-title">{inline(s.title, mention)}</b>
+                    {s.text && <p>{inline(s.text, mention)}</p>}
+                    {s.children.length > 0 && <Items items={s.children} ordered={false} mention={mention} />}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          );
+        }
+        const table = (
           <div key={i} className="md-table">
             <table>
               <thead>
                 <tr>
                   {b.head.map((h, j) => (
-                    <th key={j}>{inline(h)}</th>
+                    <th key={j}>{inline(h, mention)}</th>
                   ))}
                 </tr>
               </thead>
@@ -198,13 +260,21 @@ export function Markdown({ text, shift = 0 }: { text: string; shift?: number }) 
                 {b.rows.map((r, j) => (
                   <tr key={j}>
                     {b.head.map((_, k) => (
-                      <td key={k}>{r[k] ? inline(r[k]) : <Fragment />}</td>
+                      <td key={k}>{r[k] ? inline(r[k], mention) : <Fragment />}</td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        );
+        return tableSummary ? (
+          <details key={i} className="md-fold">
+            <summary>{tableSummary}</summary>
+            {table}
+          </details>
+        ) : (
+          table
         );
       })}
     </div>

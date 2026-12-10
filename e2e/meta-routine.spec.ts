@@ -31,6 +31,18 @@ test.describe('Rotina do meta', () => {
     const mulligan = review.locator('.tr-chapter').filter({ has: page.getByRole('heading', { name: 'Mulligan' }) });
     await expect(mulligan.locator('.tr-review-q')).toHaveCount(1);
     await expect(mulligan.locator('.tr-review-q')).toContainText('Ponto a conferir: mulligan?');
+    // A carta citada no texto vira um nome marcado: no computador, o ponteiro em cima mostra a carta; o toque (ou o
+    // clique) abre a carta grande, que fecha com Esc.
+    const mention = mulligan.locator('.card-mention[data-card="ST01-013"]').first();
+    await expect(mention).toHaveText('Roronoa Zoro');
+    if (!isMobile) {
+      await mention.hover();
+      await expect(page.locator('.card-hover')).toBeVisible();
+    }
+    await mention.click();
+    await expect(page.locator('.dk-zoom')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.dk-zoom')).toHaveCount(0);
     const answers = review.getByPlaceholder(label('teambot.draftAnswer'));
     await expect(answers).toHaveCount(6);
     await review.getByRole('textbox', { name: 'Ponto a conferir: quem-comeca?' }).fill('Ir em segundo, menos contra o Law.');

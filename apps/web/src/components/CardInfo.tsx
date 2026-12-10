@@ -199,8 +199,9 @@ export function StaticCardZoom({ card, onClose, className }: { card: CardData; o
 /**
  * Popover com a carta ampliada e o texto do efeito, ao lado do elemento sob o mouse (construtor de deck).
  * Fica à direita da carta quando cabe, senão à esquerda, sempre dentro da tela; não captura o mouse.
+ * `placement="below"`: embaixo do elemento (ou em cima, se não couber), para um nome de carta no meio de um texto.
  */
-export function CardHoverPreview({ card, anchor }: { card: CardData; anchor: HTMLElement }) {
+export function CardHoverPreview({ card, anchor, placement = 'side' }: { card: CardData; anchor: HTMLElement; placement?: 'side' | 'below' }) {
   const def = useMemo(() => buildCardDef(card), [card]);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -211,8 +212,17 @@ export function CardHoverPreview({ card, anchor }: { card: CardData; anchor: HTM
     const h = el.offsetHeight;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const gap = 14;
     const pad = 8;
+    if (placement === 'below') {
+      const gap = 8;
+      const fitsBelow = a.bottom + gap + h <= vh - pad;
+      const fitsAbove = a.top - gap - h >= pad;
+      const top = fitsBelow || !fitsAbove ? Math.min(vh - h - pad, a.bottom + gap) : a.top - gap - h;
+      el.style.left = `${Math.max(pad, Math.min(vw - w - pad, a.left))}px`;
+      el.style.top = `${Math.max(pad, top)}px`;
+      return;
+    }
+    const gap = 14;
     let left = a.right + gap;
     if (left + w > vw - pad) left = a.left - gap - w;
     // Não cabe de nenhum lado (tela estreita): centraliza sobre a carta.
@@ -220,7 +230,7 @@ export function CardHoverPreview({ card, anchor }: { card: CardData; anchor: HTM
     const top = Math.max(pad, Math.min(vh - h - pad, a.top + a.height / 2 - h / 2));
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
-  }, [card, anchor]);
+  }, [card, anchor, placement]);
   if (!anchor.isConnected) return null;
   return (
     <div className="card-hover" ref={ref} role="tooltip" aria-live="polite">

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, type GuideReview } from '../api';
 import { type MessageKey, useLocale, useT } from '../i18n';
 import { fmtDate } from '../i18n/format';
+import { CardMentionProvider } from './CardMentions';
 import { GuideMatchups, parseMatchups } from './GuideMatchups';
 import { Icon } from './Icons';
 import { LeaderArt } from './LeaderArt';
@@ -16,6 +17,8 @@ import { BackButton, sectionIcon } from './TimeRoomGuide';
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Question = GuideReview['questions'][number];
+
+const NO_CARDS: NonNullable<GuideReview['cards']> = [];
 
 const plain = (s: string) =>
   s
@@ -61,14 +64,36 @@ export function questionTopic(q: Question): string | null {
 /** O capítulo "Pontos a conferir" do rascunho: some na revisão, porque os pontos vão para os capítulos. */
 export const isPointsSection = (title: string) => /pontos a conferir|points to check/.test(plain(title));
 
+/**
+ * Os capítulos do guia em formato de artigo, que juntam mais de um assunto: o começo de jogo fala de quem começa e do
+ * mulligan, a defesa fala de Counter, bloqueio e Trigger, e assim por diante.
+ */
+const PHASES: Array<[RegExp, string[]]> = [
+  [/^comeco de jogo\b|^early game\b/, ['comeca', 'mulligan']],
+  [/^meio de jogo\b|^mid game\b/, ['lider', 'curva']],
+  [/^plano de turnos\b|turn plan\b/, ['plano', 'curva']],
+  [/^defesa\b|^defen[cs]e\b/, ['counter', 'trigger']],
+  [/^detalhes\b|^details\b/, ['descarte', 'trigger', 'lider']],
+];
+
+/** Os assuntos de um capítulo: o do título e, no formato de artigo, os da fase de jogo. */
+export function sectionTopics(title: string): string[] {
+  if (isPointsSection(title)) return [];
+  const s = plain(title);
+  const own = topicOf(title);
+  return [...(own ? [own] : []), ...PHASES.filter(([re]) => re.test(s)).flatMap(([, topics]) => topics)];
+}
+
 /** Cada ponto no capítulo do assunto dele; o que não tem capítulo fica para o fim. */
 export function placeQuestions(sections: GuideSection[], questions: Question[]): { bySection: Map<number, Question[]>; rest: Question[] } {
   const bySection = new Map<number, Question[]>();
   const rest: Question[] = [];
-  const topics = sections.map((s) => (isPointsSection(s.title) ? null : topicOf(s.title)));
+  const topics = sections.map((s) => sectionTopics(s.title));
   for (const q of questions) {
     const t = questionTopic(q);
-    const i = t ? topics.indexOf(t) : -1;
+    // O capítulo que tem o assunto no título vem antes do que só o cobre pela fase de jogo.
+    const direct = t ? topics.findIndex((list) => list[0] === t) : -1;
+    const i = direct >= 0 || !t ? direct : topics.findIndex((list) => list.includes(t));
     if (i >= 0) bySection.set(i, [...(bySection.get(i) ?? []), q]);
     else rest.push(q);
   }
@@ -149,106 +174,108 @@ export function GuideDraftReview({ guide, onSaved, onBack }: { guide: GuideRevie
   return (
     <article className="tr-guide tr-review">
       <BackButton onBack={onBack} />
-      <header className="tr-guide-hero tr-review-hero">
-        <div className="tr-review-leader">
-          <LeaderArt name={own?.name ?? guide.name} image={own?.imageUrl} colors={own?.colors} />
-        </div>
-        <div className="tr-guide-head">
-          <span className="tr-kicker">{t('timeroom.review.kicker')}</span>
-          <h2>{guide.name}</h2>
-          <div className="tr-chips">
-            <span className={['tr-chip', 'strong', reviewed ? 'tr-review-done' : ''].join(' ')}>{t(`teambot.draftStatus.${guide.status}` as MessageKey)}</span>
-            <span className="tr-chip">{guide.leader}</span>
-            <span className="tr-chip">{t('teambot.draftRound', { date: /^\d{4}-\d{2}-\d{2}$/.test(guide.round) ? fmtDate(`${guide.round}T12:00:00Z`, locale) : guide.round })}</span>
+      <CardMentionProvider cards={guide.cards ?? NO_CARDS} ownLeader={guide.leader}>
+        <header className="tr-guide-hero tr-review-hero">
+          <div className="tr-review-leader">
+            <LeaderArt name={own?.name ?? guide.name} image={own?.imageUrl} colors={own?.colors} />
           </div>
-          <p className="muted small">{t('timeroom.review.help')}</p>
-        </div>
-      </header>
+          <div className="tr-guide-head">
+            <span className="tr-kicker">{t('timeroom.review.kicker')}</span>
+            <h2>{guide.name}</h2>
+            <div className="tr-chips">
+              <span className={['tr-chip', 'strong', reviewed ? 'tr-review-done' : ''].join(' ')}>{t(`teambot.draftStatus.${guide.status}` as MessageKey)}</span>
+              <span className="tr-chip">{guide.leader}</span>
+              <span className="tr-chip">{t('teambot.draftRound', { date: /^\d{4}-\d{2}-\d{2}$/.test(guide.round) ? fmtDate(`${guide.round}T12:00:00Z`, locale) : guide.round })}</span>
+            </div>
+            <p className="muted small">{t('timeroom.review.help')}</p>
+          </div>
+        </header>
 
-      <section className="tr-guide-block">
-        {parts.intro && <Markdown text={parts.intro} shift={3} />}
-        {sections.length > 1 && (
-          <nav className="tr-guide-index" aria-label={t('timeroom.guide.index')}>
-            {sections.map((s) => (
-              <a key={s.i} href={`#tr-rev-${s.i}`} className={['tr-chip', placed.bySection.has(s.i) ? 'tr-review-has' : ''].join(' ')}>
-                <Icon name={sectionIcon(s.title)} size={14} />
-                {s.title}
-                {placed.bySection.has(s.i) && <span className="tr-review-count">{placed.bySection.get(s.i)!.length}</span>}
-              </a>
-            ))}
-          </nav>
+        <section className="tr-guide-block">
+          {parts.intro && <Markdown text={parts.intro} shift={3} />}
+          {sections.length > 1 && (
+            <nav className="tr-guide-index" aria-label={t('timeroom.guide.index')}>
+              {sections.map((s) => (
+                <a key={s.i} href={`#tr-rev-${s.i}`} className={['tr-chip', placed.bySection.has(s.i) ? 'tr-review-has' : ''].join(' ')}>
+                  <Icon name={sectionIcon(s.title)} size={14} />
+                  {s.title}
+                  {placed.bySection.has(s.i) && <span className="tr-review-count">{placed.bySection.get(s.i)!.length}</span>}
+                </a>
+              ))}
+            </nav>
+          )}
+          {sections.map((s) => {
+            const mu = sectionIcon(s.title) === 'chart' ? parseMatchups(s.body, guide.leader) : null;
+            return (
+              <section key={s.i} id={`tr-rev-${s.i}`} className="tr-chapter">
+                <h4>
+                  <span className="tr-chapter-icon">
+                    <Icon name={sectionIcon(s.title)} size={18} />
+                  </span>
+                  {s.title}
+                </h4>
+                {mu ? <GuideMatchups parsed={mu} leaders={leaders} /> : <Markdown text={s.body} shift={3} />}
+                {placed.bySection.get(s.i)?.map(point)}
+              </section>
+            );
+          })}
+        </section>
+
+        {placed.rest.length > 0 && (
+          <section className="tr-guide-block">
+            <h3>
+              <Icon name="bulb" size={18} />
+              {t('timeroom.review.others')}
+            </h3>
+            {placed.rest.map(point)}
+          </section>
         )}
-        {sections.map((s) => {
-          const mu = sectionIcon(s.title) === 'chart' ? parseMatchups(s.body, guide.leader) : null;
-          return (
-            <section key={s.i} id={`tr-rev-${s.i}`} className="tr-chapter">
-              <h4>
-                <span className="tr-chapter-icon">
-                  <Icon name={sectionIcon(s.title)} size={18} />
-                </span>
-                {s.title}
-              </h4>
-              {mu ? <GuideMatchups parsed={mu} leaders={leaders} /> : <Markdown text={s.body} shift={3} />}
-              {placed.bySection.get(s.i)?.map(point)}
-            </section>
-          );
-        })}
-      </section>
 
-      {placed.rest.length > 0 && (
         <section className="tr-guide-block">
           <h3>
-            <Icon name="bulb" size={18} />
-            {t('timeroom.review.others')}
+            <Icon name="check" size={18} />
+            {t('timeroom.review.final')}
           </h3>
-          {placed.rest.map(point)}
+          <label className="tr-review-notes">
+            <b className="small">{t('teambot.draftNotes')}</b>
+            <textarea
+              value={notes}
+              rows={4}
+              maxLength={8000}
+              placeholder={t('teambot.draftNotesPlaceholder')}
+              onChange={(e) => {
+                setSaved(false);
+                setNotes(e.target.value);
+              }}
+            />
+          </label>
         </section>
-      )}
 
-      <section className="tr-guide-block">
-        <h3>
-          <Icon name="check" size={18} />
-          {t('timeroom.review.final')}
-        </h3>
-        <label className="tr-review-notes">
-          <b className="small">{t('teambot.draftNotes')}</b>
-          <textarea
-            value={notes}
-            rows={4}
-            maxLength={8000}
-            placeholder={t('teambot.draftNotesPlaceholder')}
-            onChange={(e) => {
-              setSaved(false);
-              setNotes(e.target.value);
-            }}
-          />
-        </label>
-      </section>
-
-      <div className="tr-review-bar" role="region" aria-label={t('timeroom.review.kicker')}>
-        <div className="tr-review-progress">
-          <span className="small">{t('timeroom.review.progress', { n: answered, total })}</span>
-          <div className="tr-review-meter">
-            <span style={{ width: `${total ? (answered / total) * 100 : 100}%` }} />
+        <div className="tr-review-bar" role="region" aria-label={t('timeroom.review.kicker')}>
+          <div className="tr-review-progress">
+            <span className="small">{t('timeroom.review.progress', { n: answered, total })}</span>
+            <div className="tr-review-meter">
+              <span style={{ width: `${total ? (answered / total) * 100 : 100}%` }} />
+            </div>
+          </div>
+          <div className="tr-review-actions">
+            {saved && !dirty && <span className="muted small">{t('teambot.saved')}</span>}
+            {error && <span className="error small">{error}</span>}
+            <button className="btn small" disabled={busy || !dirty} onClick={() => save()}>
+              {busy ? t('common.saving') : t('teambot.draftSave')}
+            </button>
+            {reviewed ? (
+              <button className="btn small" disabled={busy} onClick={() => save(false)}>
+                {t('teambot.draftUnmark')}
+              </button>
+            ) : (
+              <button className="btn small primary" disabled={busy} onClick={() => save(true)}>
+                {t('teambot.draftMark')}
+              </button>
+            )}
           </div>
         </div>
-        <div className="tr-review-actions">
-          {saved && !dirty && <span className="muted small">{t('teambot.saved')}</span>}
-          {error && <span className="error small">{error}</span>}
-          <button className="btn small" disabled={busy || !dirty} onClick={() => save()}>
-            {busy ? t('common.saving') : t('teambot.draftSave')}
-          </button>
-          {reviewed ? (
-            <button className="btn small" disabled={busy} onClick={() => save(false)}>
-              {t('teambot.draftUnmark')}
-            </button>
-          ) : (
-            <button className="btn small primary" disabled={busy} onClick={() => save(true)}>
-              {t('teambot.draftMark')}
-            </button>
-          )}
-        </div>
-      </div>
+      </CardMentionProvider>
     </article>
   );
 }

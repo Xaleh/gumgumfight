@@ -38,16 +38,19 @@ test.describe('Sala do Tempo', () => {
     for (const door of ['train', 'events', 'express', 'guides', 'reports']) await expect(page.locator(`.tr-door[data-door="${door}"]`)).toBeVisible();
     await expect(page.locator('.tr-door[data-door="workshop"]')).toHaveCount(0);
 
-    // Guias: os decks do meta em cartões; o do Law tem guia pronto e abre com o resumo, a lista e os capítulos.
+    // Guias: os decks do meta em cartões; o do Law tem guia pronto e abre como um artigo: a versão curta, o índice,
+    // a lista e os capítulos, com o plano de turnos numerado e os destaques.
     await openTimeRoomDoor(page, 'guides');
     const law = page.locator('.tr-guide-tile').filter({ hasText: 'Trafalgar Law' });
     await expect(law.getByText(label('timeroom.guides.ready'), { exact: true })).toBeVisible();
     await law.click();
     await expect(page.getByRole('heading', { level: 2, name: 'Trafalgar Law Vermelho (OP14)' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: label('timeroom.guide.quick'), exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: label('timeroom.guide.short'), exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: label('timeroom.guide.index'), exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: label('timeroom.guide.list', { n: 50 }), exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: label('timeroom.guide.chapters'), exact: true })).toBeVisible();
-    await expect(page.locator('.tr-chapter').first()).toBeVisible();
+    const plan = page.locator('.tr-sec').filter({ has: page.getByRole('heading', { level: 3, name: 'Plano de turnos para treinar', exact: true }) });
+    await expect(plan.locator('.md-steps > li')).toHaveCount(6);
+    await expect(page.locator('.md-callout').first()).toBeVisible();
     // Matchups: a tabela de confrontos vira cartões na cor do lado (verde favorável, vermelho desfavorável), e cada
     // item de "como jogar" traz a foto do Líder na frente.
     await expect(page.locator('.tr-mu-tile.v-good').first()).toBeVisible();

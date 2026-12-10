@@ -615,7 +615,7 @@ export function buildApp(
 
   registerReportRoutes(app, { db, user: auth.viewer, notifier });
   const handledReports = () => readHandled(opts.reportsHandledFile ?? HANDLED_FILE);
-  registerTeamRoutes(app, { db, user: auth.viewer, profiles: metaProfiles, complete: agentComplete, cardImages: server.cardImages, handledReports });
+  registerTeamRoutes(app, { db, user: auth.viewer, profiles: metaProfiles, complete: agentComplete, cardImages: server.cardImages, present, handledReports });
   registerMetaPackRoutes(app, {
     db,
     user: auth.viewer,
@@ -624,6 +624,7 @@ export function buildApp(
     drafts: new GuideDrafts(db, opts.guideDraftsDir),
     handledReports,
     cardImages: server.cardImages,
+    present,
     now: opts.now,
   });
   registerSupportRoutes(app, {

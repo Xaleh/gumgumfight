@@ -439,8 +439,12 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   servidor monta o evento com os decks do meta na proporção do último pacote do meta, começa e gera cada rodada
   quando a mesa do jogador termina. 04/12/2026: começo da **fase 3**: os confrontos do guia em cartões (a arte do
   Líder, a porcentagem e a cor do lado, do verde ao vermelho) e a lista "Como jogar cada um" com a foto do Líder na
-  frente de cada item. Falta o resto da fase 3 (os outros números do pacote do meta, as cartas citadas com imagem, o
-  desempenho do Time por Líder adversário).
+  frente de cada item. 10/12/2026: o guia abre em **formato de artigo** (versão curta em destaque, índice, abertura,
+  lista num painel com as imagens, começo, meio e fim de jogo, plano de turnos em passos numerados, caixas de
+  destaque, números da amostra recolhidos no fim) e as **cartas citadas no texto** mostram a carta no ponteiro e no
+  toque; o texto do guia do Law foi reescrito nesse formato, como piloto, e o roteiro da rotina passou a pedir o
+  formato novo. Falta o resto da fase 3 (os outros números do pacote do meta, o desempenho do Time por Líder
+  adversário) e reescrever os outros guias publicados no formato de artigo.
   *Feito em:* —
 
 - [ ] **D15. Revisão do rascunho dentro do guia visual**
