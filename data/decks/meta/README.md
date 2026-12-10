@@ -40,6 +40,9 @@ guia pede e o perfil ainda não expressa fica anotado no campo `notes` do perfil
   número de contagem vira conselho ou frequência em palavras, fiel ao tamanho do número ("quase sempre", "na maior
   parte dos jogos", "pouco", "não há regra"). Ficam os números do jogo (custo, poder, DON!!, Vida, Counter, cópias)
   e a taxa de vitória da tabela de confrontos. Não tem a citação do começo, "Os números da amostra" nem "Revisão".
+  A tabela da lista tem só Qtd, Carta, Número, Custo e Counter e é **a lista de verdade** (a do `<id>.json`), não a
+  média. Em "Como jogar cada um", o parêntese do título diz o lado do confronto ("Buggy (desfavorável)"), não a
+  porcentagem; na coluna "Leitura" da tabela, "amostra pequena" vira "poucos jogos".
 - **`fontes/<id>.md`, a versão interna.** O mesmo guia com tudo o que o sustenta: a citação do começo (de onde saiu
   a amostra), a lista com a média e a melhor lista, cada afirmação com a contagem, as marcas **(leitura)**, as
   tabelas em "Os números da amostra" e a seção "Revisão". É a base da rotina do meta e do perfil do bot, e é o
@@ -70,7 +73,7 @@ ordem (a coluna "Só na interna" marca o que não vai para o guia público):
 | `## Plano de turnos para treinar` | A sequência ideal, um passo por DON!! do turno | Passos numerados | |
 | `## Ataque: ...` e `## Defesa: ...` | Vida ou Personagens; Counter, bloqueio e Trigger | Capítulos | |
 | `## Detalhes que decidem` | Descarte, regras de carta, erros comuns (quando o deck tem) | Capítulo | |
-| `## Confrontos` | A tabela "Confronto \| Vitórias \| Leitura" (igual nas duas versões) e a lista "Como jogar cada um" | Cartões por Líder adversário | |
+| `## Confrontos` | A tabela "Confronto \| Vitórias \| Leitura" (as mesmas linhas nas duas versões) e a lista "Como jogar cada um" | Cartões por Líder adversário | |
 | `## Os números da amostra` | As tabelas completas (mulligan, curva por DON!!, ataque e Counter por Vida) | Recolhido no fim | sim |
 | `## Revisão` | O que o dono do projeto decidiu em cada ponto | Recolhido no fim | sim |
 
