@@ -1,4 +1,9 @@
-# Saint Gunko Roxo/Preto (OP18): guia do deck
+# Saint Gunko Roxo/Preto (OP18): a lista e como jogar
+
+**O Gunko é um deck de lixo (trash): os Holy Knights voltam do lixo para o campo, e cada volta alimenta o Líder
+(compra 2, descarta 1).** Os primeiros turnos montam o lixo e a mão, o jogo começa no Shamrock de 8, que entra com
+7 DON!! graças ao Abyss Pentagram, e termina com o campo largo: 3,5 ataques por turno com 10 DON!!. O Líder tem
+5000 de poder e 4 de Vida.
 
 > **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#3); top 8 do
@@ -12,6 +17,18 @@
 > Luffy e o Buggy foram conferidos na revisão (seção "Revisão", no fim). Onde ainda está marcado **(leitura)**,
 > é interpretação do rascunho que a revisão não comentou. A lista (`op18-gunko.json`) e o perfil do bot
 > (`op18-gunko.profile.json`) saíram deste guia.
+
+## Versão curta
+
+- Vá em segundo na grande maioria dos confrontos; comece contra o Buggy, o Law e os Luffy.
+- O Gunko de 1 ou o Abyss Pentagram seguram a mão; o Shamrock só segura com 2 ou mais buscadores.
+- Monte o lixo e a mão nos primeiros turnos e baixe o Shamrock com 7 DON!!, com o Abyss Pentagram em campo. O
+  Cerberus volta para a mão para dar [Rush], [Banish] ou [Unblockable] a ele.
+- No descarte, os Killingham de preferência; nunca o Shamrock nem o Gunko de 10, a não ser com muitas cópias deles
+  na mão.
+- Use Counter desde a primeira Vida, sempre que o ataque pede uma carta só.
+- Ataque a Vida: com o oponente em 1 ou 0 de Vida ninguém atacou Personagem, e o campo largo chega a 3,5 ataques
+  por turno com 10 DON!!.
 
 ## Lista de referência (média das listas, com as trocas da revisão)
 
@@ -55,139 +72,124 @@ tinha 4), **2 Saint Gunko de 10** (tinha 3) e **nenhum St. Topman Warcury** (tin
   Sugar EB05-034 (0 a 2), Gamma Knife (0 a 3).
 - Uma lista usa 1 Monkey.D.Luffy de 10 (OP05-119); ficou fora da média.
 
-## Plano de jogo
+## Começo de jogo: montar o lixo e a mão
 
-Deck de **lixo (trash)**: os Holy Knights voltam do lixo para o campo, e cada volta alimenta o Líder (compra 2,
-descarta 1). O Líder tem 5000 de poder e 4 de Vida.
-
-- **Turnos iniciais montam o lixo e a mão**: Abyss Pentagram (Estágio de 1: compra 1, manda 2 do topo para o
-  lixo e barateia os Holy Knights em 1), I'm Late (busca) e o Gunko de 1 (olha 4, pega 1 e manda o resto para o
-  lixo). Nos turnos de 4 e de 5 DON!! não baixaram nada em 13 de 23 turnos.
-- **O jogo começa no Shamrock de 8** (9000; baixado com 7 DON!! graças ao Abyss Pentagram): saiu em 9 dos 12
-  turnos de 7 DON!! e em 11 dos 14 de 8. No turno em que entra, a habilidade dele joga do lixo um Holy Knight de
-  custo 6 ou menos (40 ativações).
-- **Cerberus** (custo 1, volta para a mão para dar [Rush], [Banish] ou [Unblockable] ao Shamrock): 78
-  ativações, todas no Shamrock. Como volta para a mão, é jogado de novo: 28 vezes só nos turnos de 10 DON!!.
-- **Gunko de 1** também ativa: virando 4 DON!!, joga do lixo um Holy Knight de custo 6 ou menos (34 ativações).
-- **Gunko de 10** (11000, [Blocker], traz do lixo um Celestial Dragon de 6000 ou menos): 13 vezes nos 56
-  turnos de 10 DON!!.
-- No fim, o campo é largo: 3,5 ataques por turno com 10 DON!!.
-
-## Quem começa
-
-**Em segundo na grande maioria dos confrontos** (revisão). **Começar contra o Buggy, o Law e os Luffy**
+**Vá em segundo na grande maioria dos confrontos** (revisão). **Comece contra o Buggy, o Law e os Luffy**
 (revisão: "Luffy e Buggy escolher ir primeiro"; a resposta não diz quais Luffy, e os dois piores confrontos são o
-ST10-002 e o OP13-001).
+ST10-002 e o OP13-001). Na amostra, começando 7-6 e em segundo 7-5; quem ganhou a escolha preferiu ir em segundo
+em 6 de 9 vezes.
 
-Na amostra, começando 7-6 e em segundo 7-5; quem ganhou a escolha preferiu ir em segundo em 6 de 9 vezes.
+> **O que segura a mão.** O Gunko de 1 ou o Abyss Pentagram seguram a mão (revisão). O Shamrock só segura a mão
+> com muito buscador: 2 ou mais (revisão).
 
-## Mulligan
+Trocaram a mão em 11 dos 25 jogos; quem manteve venceu 10 de 14, quem trocou venceu 4 de 11. **Trocaram mão pesada
+sem jogada de custo baixo** (as médias por faixa de custo estão em "Os números da amostra").
 
-Trocaram a mão em 11 dos 25 jogos; quem manteve venceu 10 de 14, quem trocou venceu 4 de 11.
+Os turnos iniciais montam o lixo e a mão, com três cartas:
 
-- As mãos mantidas tinham, em média, 1,1 carta de custo 2 ou menos e 1,8 de custo 5 ou mais; as trocadas, 0,5
-  e 2,4. Ou seja: **trocaram mão pesada sem jogada de custo baixo**.
-- **O Gunko de 1 ou o Abyss Pentagram seguram a mão** (revisão).
-- **O Shamrock só segura a mão com muito buscador**: 2 ou mais (revisão).
+- **Abyss Pentagram** (Estágio de 1) compra 1, manda 2 do topo para o lixo e barateia os Holy Knights em 1. Foi a
+  carta mais jogada no turno de 3 DON!!: 8 vezes em 13 turnos.
+- **I'm Late** busca. Pegou Shamrock (17), I'll Make the Call (15), os dois Killingham (15 cada), Sleeptids (13) e
+  Gunko de 1 (13).
+- **Gunko de 1** olha 4, pega 1 e manda o resto para o lixo.
 
-## Curva (por DON!! do turno)
+Nos turnos de 4 e de 5 DON!! não baixaram nada em 13 de 23 turnos.
 
-| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
-|---|---|---|---|---|
-| 2 | 2 | nada | 1,5 | 2 de 2 |
-| 3 | 13 | Abyss Pentagram (8), I'm Late (4), Gunko de 1 (3), Yamato (2) | 1,0 | 3 de 13 |
-| 4 | 12 | Gunko de 1 (2), Yamato (2), I'm Late (1), St. Topman Warcury (1) | 1,0 | 6 de 12 |
-| 5 | 11 | I'm Late (2), Yamato (1), Abyss Pentagram (1), Killingham OP18-083 (1) | 0,9 | 7 de 11 |
-| 6 | 13 | I'm Late (5), Gunko de 1 (5), Abyss Pentagram (3), Killingham OP18-083 (1) | 1,6 | 2 de 13 |
-| 7 | 12 | Shamrock (9), Cerberus (4), Killingham OP18-083 (1), Abyss Pentagram (1) | 1,8 | 0 de 12 |
-| 8 | 14 | Shamrock (11), Cerberus (7), Killingham OP18-083 (1), I'm Late (1) | 2,5 | 1 de 14 |
-| 9 | 9 | Gunko de 10 (3), Shamrock (3), Cerberus (3), Gunko de 1 (2) | 2,8 | 0 de 9 |
-| 10 | 56 | Cerberus (28), Shamrock (18), Gunko de 10 (13), I'm Late (4) | 3,5 | 5 de 56 |
+## Meio de jogo: o Shamrock e a volta dos Holy Knights
 
-- Sobra de DON!!: abaixo de 1 por turno em todas as faixas.
-- DON!! anexado: 76 no Líder, 31 no Killingham OP18-083, 29 no Shamrock, 21 no Killingham OP18-064, 16 no Sommers.
+**O jogo começa no Shamrock de 8** (9000), baixado com 7 DON!! graças ao Abyss Pentagram: saiu em 9 dos 12 turnos
+de 7 DON!! e em 11 dos 14 de 8. No turno em que entra, a habilidade dele joga do lixo um Holy Knight de custo 6 ou
+menos (40 ativações).
+
+- **Cerberus** (custo 1) volta para a mão para dar [Rush], [Banish] ou [Unblockable] ao Shamrock: 78 ativações,
+  todas no Shamrock.
+- **Gunko de 1** também ativa: virando 4 DON!!, joga do lixo um Holy Knight de custo 6 ou menos (34 ativações).
 - **O que voltou do lixo**: pelo Gunko de 1, o mais escolhido foi o Killingham OP18-083 (22) e depois o Sommers
   (13) e o Killingham OP18-064 (11); pelo Shamrock, os dois Killingham (20 e 17) e o Gunko de 1 (14).
-- **I'm Late** buscou Shamrock (17), I'll Make the Call (15), os dois Killingham (15 cada), Sleeptids (13) e
-  Gunko de 1 (13).
 
-## Habilidade do Líder
+O Líder tem duas habilidades:
 
-Duas habilidades:
+- **A automática**: "[Once Per Turn] Quando um Personagem é jogado do seu lixo, compre 2 e descarte 1." É o motor
+  de cartas do deck.
+- **A de ativar**: "[Activate: Main] [Once Per Turn] Descarte 1 carta: se você tem um Personagem de 8000 de base
+  ou mais, adicione 1 DON!! ativo." Quase não aparece antes de haver um corpo de 8000 (6 ativações em 50 turnos
+  do T3 ao T6). Do T7 ao T11, 39 de 61 turnos (64%).
 
-1. "[Once Per Turn] Quando um Personagem é jogado do seu lixo, compre 2 e descarte 1." É automática, e é o
-   motor de cartas do deck.
-2. "[Activate: Main] [Once Per Turn] Descarte 1 carta: se você tem um Personagem de 8000 de base ou mais,
-   adicione 1 DON!! ativo."
+> **O descarte certo.** Os Killingham de preferência; **nunca o Shamrock nem o Gunko de 10 (Blocker)**, a não ser
+> que haja muitas cópias deles na mão (revisão).
 
-- A segunda quase não aparece antes de haver um corpo de 8000 (6 ativações em 50 turnos do T3 ao T6). Do T7
-  ao T11, 39 de 61 turnos (64%).
-- **O que descartaram ao ativar** (51 escolhas): Killingham OP18-064 (8), Killingham OP18-083 (7), Gunko de 1
-  (5), Abyss Pentagram, Shamrock e Gunko de 10 (4 cada).
-- **O descarte certo** (revisão): os Killingham de preferência; **nunca o Shamrock nem o Gunko de 10 (Blocker)**, a
-  não ser que haja muitas cópias deles na mão.
+Quase não sobra DON!!: abaixo de 1 por turno em todas as faixas. DON!! anexado: 76 no Líder, 31 no Killingham
+OP18-083, 29 no Shamrock, 21 no Killingham OP18-064 e 16 no Sommers.
+
+## Fim de jogo: campo largo, Cerberus de novo e Gunko de 10
+
+No fim, o campo é largo: 3,5 ataques por turno com 10 DON!!. Nos 56 turnos de 10 DON!! da amostra:
+
+- **Cerberus**, como volta para a mão, é jogado de novo: 28 vezes só nestes turnos.
+- **Shamrock** continuou entrando: 18 vezes.
+- **Gunko de 10** (11000, [Blocker]) traz do lixo um Celestial Dragon de 6000 ou menos: entrou 13 vezes.
+
+## Plano de turnos para treinar
+
+1. **3 DON!!: Abyss Pentagram.** Compre 1, mande 2 do topo para o lixo e deixe os Holy Knights custando 1 a menos.
+   Sem ele, I'm Late ou Gunko de 1.
+2. **4 e 5 DON!!: lixo e mão.** Gunko de 1, I'm Late ou Yamato. São os turnos em que o deck muitas vezes não baixa
+   nada.
+3. **6 DON!!: I'm Late ou Gunko de 1.** Busque o que falta com o I'm Late. O Gunko de 1, virando 4 DON!!, joga do
+   lixo um Holy Knight de custo 6 ou menos.
+4. **7 DON!!: Shamrock.** Com o Abyss Pentagram em campo ele entra neste turno e joga do lixo um Holy Knight de
+   custo 6 ou menos.
+5. **8 DON!!: Shamrock e Cerberus.** O Cerberus volta para a mão e dá [Rush], [Banish] ou [Unblockable] ao
+   Shamrock.
+6. **9 DON!!: Gunko de 10 ou Shamrock.** Cerberus e Gunko de 1 também saíram neste turno, que chega a 2,8
+   ataques.
+7. **10 DON!!: Cerberus de novo, Shamrock ou Gunko de 10.** O campo largo chega a 3,5 ataques por turno.
 
 ## Ataque: Vida ou Personagens
 
-| Vida do oponente | No Líder | Em Personagem |
-|---|---|---|
-| 6 | 2 | 0 |
-| 5 | 28 | 3 |
-| 4 | 63 | 28 |
-| 3 | 63 | 14 |
-| 2 | 60 | 12 |
-| 1 | 37 | 0 |
-| 0 | 27 | 0 |
+O padrão é a Vida: 280 ataques no Líder e 57 em Personagens (17% em Personagens).
 
-- No total: 280 ataques no Líder e 57 em Personagens (17% em Personagens).
-- Bater em Personagem acontece com o oponente em 4 de Vida (28 de 91 ataques) e some no fim: nenhum ataque em
-  Personagem com o oponente em 1 ou 0.
-- Alvos: Kalifa (5), Alvida de 9 (5), Captain John (5), Zoro & Sogeking (4), Newgate de 6 (4), Bonney de 5 (3),
-  Mihawk de 6 (3).
-- Atacantes: Líder 118, Shamrock 85, Killingham OP18-083 56, Killingham OP18-064 34, Sommers 29.
+- **Quando bater em Personagem**: acontece com o oponente em 4 de Vida (28 de 91 ataques) e some no fim: nenhum
+  ataque em Personagem com o oponente em 1 ou 0.
+- **Alvos**: Kalifa (5), Alvida de 9 (5), Captain John (5), Zoro & Sogeking (4), Newgate de 6 (4), Bonney de 5 (3)
+  e Mihawk de 6 (3).
+- **Atacantes**: Líder 118, Shamrock 85, Killingham OP18-083 56, Killingham OP18-064 34 e Sommers 29.
 - **Killingham OP18-064** ao entrar impede de atacar um Personagem de 7000 de base ou menos e outro de 5000 ou
   menos; **Sommers** ao entrar dá K.O. em um Personagem de custo base 4 ou menos. A remoção vem ao baixar, não
   do ataque **(leitura)**.
 
-## Counter e bloqueio
+## Defesa: Counter, bloqueio e Trigger
 
-Ataques ao Líder, por Vida de quem defende:
+**Defenda desde a primeira Vida.** Com 4 de Vida, os jogadores usaram Counter em 51 de 82 ataques e bloquearam 9.
+É o oposto do Law, que não usa Counter com a Vida cheia.
 
-| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
-|---|---|---|---|---|
-| 4 | 82 | 51 | 9 | 22 |
-| 3 | 83 | 49 | 17 | 17 |
-| 2 | 52 | 29 | 9 | 14 |
-| 1 | 45 | 23 | 12 | 10 |
-| 0 | 15 | 7 | 4 | 4 |
+> **Counter "ferozmente".** A revisão confirma que é do deck, não hábito dos jogadores:
+> **o deck deve usar Counter "ferozmente" sempre que o ataque pede uma carta só**.
 
-- **Defende desde a primeira Vida**: com 4 de Vida usou Counter em 51 de 82 ataques e bloqueou 9. É o oposto do
-  Law, que não usa Counter com a Vida cheia. A revisão confirma que é do deck, não hábito dos jogadores: **o deck
-  deve usar Counter "ferozmente" sempre que o ataque pede uma carta só**.
-- **Por margem pedida**: 1000 em 81% (56 de 69), 2000 em 80% (44 de 55), 3000 em 46% (26 de 56), 4000 em 52%
-  (17 de 33), 5000 em 33% (7 de 21), 6000 em 32% (8 de 25).
-- **Com qual carta**: Sleeptids 43 (31 delas com 4 ou 3 de Vida), Cerberus 36, Sommers 27, I'll Make the Call
-  23 (22 delas com 3 de Vida ou menos; dá +4000 com 10 ou mais cartas no lixo), Mamaragan 22 (12 com 4 de Vida),
-  Killingham OP18-064 18, Killingham OP18-083 11.
-- **Blockers**: Sleeptids 30, Gunko de 10 14, St. Topman Warcury 5, Yamato 4.
+- **Quanto pagar**: defenderam a grande maioria dos ataques que pediam 1000 ou 2000 (56 de 69 e 44 de 55), perto
+  da metade dos que pediam 3000 ou 4000 (26 de 56 e 17 de 33) e menos dos que pediam 5000 ou 6000 (7 de 21 e 8
+  de 25).
+- **Com qual carta**: Sleeptids (43, 31 delas com 4 ou 3 de Vida), Cerberus (36), Sommers (27), I'll Make the Call
+  (23) e Mamaragan (22, 12 com 4 de Vida) foram os Counters mais usados.
+- **I'll Make the Call** dá +4000 com 10 ou mais cartas no lixo: 22 dos 23 usos foram com 3 de Vida ou menos.
+- **Blockers usados**: Sleeptids (30), Gunko de 10 (14), St. Topman Warcury (5) e Yamato (4).
 - **Proteger Personagem**: 17 de 84 ataques a Personagens levaram Counter. O Sleeptids foi atacado 30 vezes e
   nunca protegido; protegeram Gunko de 10 (4 de 15), Gunko de 1 (4 de 9) e Shamrock (3 de 6).
+- **Trigger**: a lista média só tem [Trigger] no I'm Late (4). Na amostra, a pergunta da carta da Vida apareceu 65
+  vezes e a resposta foi "sim" em 2. O arquivo não registra qual carta saiu da Vida.
 
-## Trigger
+## Detalhes que decidem
 
-Cartas da lista média com [Trigger]: I'm Late (4). Na amostra, a pergunta da carta da Vida apareceu 65 vezes
-e a resposta foi "sim" em 2. O arquivo não registra qual carta saiu da Vida.
+- **Os dois descartes do Líder**: o automático (compra 2, descarta 1, a cada Personagem que volta do lixo) e o da
+  ativação (descarta 1). O arquivo mistura os dois descartes.
+- **O que descartaram ao ativar** (51 escolhas): Killingham OP18-064 (8), Killingham OP18-083 (7), Gunko de 1
+  (5), Abyss Pentagram, Shamrock e Gunko de 10 (4 cada).
+- **Quem volta depois do K.O.**: Shamrock, Sommers e Killingham OP18-083, ao sofrer K.O., voltam do lixo
+  descartando 1 ou 2 cartas (o Killingham OP18-064 volta pagando DON!! −1). A amostra não mede quantas vezes
+  voltaram.
+- **A ordem, em todos estes descartes** (revisão): a do destaque "O descarte certo", no meio de jogo.
 
-## Descarte
-
-- **Líder (compra 2, descarta 1, a cada Personagem que volta do lixo)** e **Líder ativado (descarta 1)**: ver
-  a seção do Líder. O arquivo mistura os dois descartes.
-- **Shamrock, Sommers e Killingham OP18-083**, ao sofrer K.O., voltam do lixo descartando 1 ou 2 cartas (o
-  Killingham OP18-064 volta pagando DON!! −1). Não medi quantas vezes voltaram.
-- **A ordem** (revisão): os Killingham de preferência; o Shamrock e o Gunko de 10 nunca, a não ser com muitas
-  cópias na mão.
-
-## Matchups
+## Confrontos
 
 Global, fila `LWS1BillionBounty` (vitórias deste Líder; entre parênteses, os jogos):
 
@@ -226,6 +228,58 @@ As notas abaixo são **(leitura)**: a revisão não as comentou.
 - **Law (49%)**: equilibrado no global, mas 0-2 na amostra.
 - **Spandam (56%)**: levemente favorável; 4-2 na amostra.
 - **Espelho**: 1030 jogos no global, o segundo confronto mais comum.
+
+## Os números da amostra
+
+As tabelas dos 25 jogos da amostra, para conferir o que o guia diz.
+
+### Mulligan
+
+As mãos mantidas tinham, em média, 1,1 carta de custo 2 ou menos e 1,8 de custo 5 ou mais; as trocadas, 0,5 e
+2,4.
+
+### Curva (por DON!! do turno)
+
+| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
+|---|---|---|---|---|
+| 2 | 2 | nada | 1,5 | 2 de 2 |
+| 3 | 13 | Abyss Pentagram (8), I'm Late (4), Gunko de 1 (3), Yamato (2) | 1,0 | 3 de 13 |
+| 4 | 12 | Gunko de 1 (2), Yamato (2), I'm Late (1), St. Topman Warcury (1) | 1,0 | 6 de 12 |
+| 5 | 11 | I'm Late (2), Yamato (1), Abyss Pentagram (1), Killingham OP18-083 (1) | 0,9 | 7 de 11 |
+| 6 | 13 | I'm Late (5), Gunko de 1 (5), Abyss Pentagram (3), Killingham OP18-083 (1) | 1,6 | 2 de 13 |
+| 7 | 12 | Shamrock (9), Cerberus (4), Killingham OP18-083 (1), Abyss Pentagram (1) | 1,8 | 0 de 12 |
+| 8 | 14 | Shamrock (11), Cerberus (7), Killingham OP18-083 (1), I'm Late (1) | 2,5 | 1 de 14 |
+| 9 | 9 | Gunko de 10 (3), Shamrock (3), Cerberus (3), Gunko de 1 (2) | 2,8 | 0 de 9 |
+| 10 | 56 | Cerberus (28), Shamrock (18), Gunko de 10 (13), I'm Late (4) | 3,5 | 5 de 56 |
+
+### Ataque por Vida do oponente
+
+| Vida do oponente | No Líder | Em Personagem |
+|---|---|---|
+| 6 | 2 | 0 |
+| 5 | 28 | 3 |
+| 4 | 63 | 28 |
+| 3 | 63 | 14 |
+| 2 | 60 | 12 |
+| 1 | 37 | 0 |
+| 0 | 27 | 0 |
+
+### Counter e bloqueio por Vida
+
+Ataques ao Líder, por Vida de quem defende:
+
+| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
+|---|---|---|---|---|
+| 4 | 82 | 51 | 9 | 22 |
+| 3 | 83 | 49 | 17 | 17 |
+| 2 | 52 | 29 | 9 | 14 |
+| 1 | 45 | 23 | 12 | 10 |
+| 0 | 15 | 7 | 4 | 4 |
+
+- **Por margem pedida**: 1000 em 81% (56 de 69), 2000 em 80% (44 de 55), 3000 em 46% (26 de 56), 4000 em 52%
+  (17 de 33), 5000 em 33% (7 de 21), 6000 em 32% (8 de 25).
+- **Com qual carta**: Sleeptids 43, Cerberus 36, Sommers 27, I'll Make the Call 23, Mamaragan 22, Killingham
+  OP18-064 18, Killingham OP18-083 11.
 
 ## Revisão
 
