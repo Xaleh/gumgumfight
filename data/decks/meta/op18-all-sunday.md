@@ -1,4 +1,9 @@
-# Ms. All Sunday Azul (OP18): guia do deck
+# Ms. All Sunday Azul (OP18): a lista e como jogar
+
+**O deck troca Personagens: quando um Baroque Works seu com 3000 de base ou mais sofre K.O., você compra 1 e o
+oponente descarta 1.** Buscadores e Personagens de custo baixo com DON!! pressionam cedo, o Mr.4 &
+Miss.MerryChristmas limpa as ameaças e o Mr.0 & Ms. All Sunday fecha ou estabiliza a mesa. É o deck desta rodada
+que mais bate em Personagem: 34% dos ataques.
 
 > **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do TORNEIO GUMGUM FIGHT: CAÇADA À RECOMPENSA
@@ -11,6 +16,18 @@
 > atacar Personagem, o mulligan, quem começa e os confrontos) foram conferidos na revisão (seção "Revisão", no
 > fim). Onde ainda está marcado **(leitura)**, é interpretação do rascunho que a revisão não comentou. A lista
 > (`op18-all-sunday.json`) e o perfil do bot (`op18-all-sunday.profile.json`) saíram deste guia.
+
+## Versão curta
+
+- Vá em segundo, por enquanto (revisão).
+- Segure a mão que tem uma carta-chave: Mr.0 & Ms. All Sunday, Mr.1 & Miss Doublefinger, Mr.2 de 5 ou Mr.4 &
+  Miss.MerryChristmas.
+- Deixe os corpos de custo 2 morrerem sem Counter e ofereça-os ao ataque: o K.O. deles rende a compra e o descarte
+  do Líder.
+- Pressione cedo com buscadores e corpos baratos com DON!!; do meio para o fim, limpe as ameaças com o Mr.4 &
+  Miss.MerryChristmas e feche ou estabilize com o Mr.0 & Ms. All Sunday.
+- Use Counter no Líder desde a Vida cheia, mas em menos da metade dos ataques.
+- Contra Buggy, Spandam, Xebec e Law, faça controle de mesa: o campo do oponente o menor possível.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -49,137 +66,128 @@ melhor colocação (Semanal NovaEraTCG #01 · #47 2-4).
 - **Onde a média foge da melhor lista**: 3 Mr.2 de 2 (OP16-055, que ela não usa), 4 Crocodile (ela usa 2), 3 Mr.3
   de 4 (ela usa 4) e 2 I Pray For Your Success (ela usa 4).
 
-## Plano de jogo
+## Começo de jogo: ir em segundo e buscar as cartas-chave
 
-Deck de **troca de Personagens**: o Líder (5000 de poder, 5 de Vida) não ativa nada. Quando um Personagem seu
-de Baroque Works com 3000 de base ou mais sofre K.O., você compra 1 e o oponente descarta 1.
+**Vá em segundo** (revisão), por enquanto: a ideia é ir juntando mais dados sobre o deck. Na amostra, começando,
+0-1; em segundo, 3-5. Quem ganhou a escolha começou 1 de 3 vezes. São 9 jogos, e o pacote não traz o global
+separado por quem começa.
 
-- **Os corpos de 5 e 6 trazem outros**: Mr.1 & Miss Doublefinger (6, [Rush]; joga um Baroque Works de custo 5 ou
-  menos) saiu em 4 dos 8 turnos de 6 DON!!; Mr.5 & Miss.Valentine (5; joga um de custo 3 ou menos); Mr.2 de 5
-  (busca e entrega 1 DON!! virado).
-- **Mr.3 & Miss.Goldenweek** (5, [Blocker]; um Personagem de custo 7 ou menos do oponente não ataca até o fim
-  do próximo turno dele) e **Crocodile** (4, [Blocker]) seguram o campo: 8 e 6 bloqueios.
-- **Crocodile** devolve um Personagem seu de custo 2 ou mais para a mão e joga um Impel Down de custo 2 ou
-  menos: nas 10 vezes, o escolhido foi o Mr.1 OP16-054 (que compra 1 ao entrar).
-- **O topo é Mr.0 & Ms. All Sunday** (9, 10000; compra 2 e entrega até 2 DON!! virados ao Líder e a cada
-  Personagem): 7 vezes nos 20 turnos de 10 DON!!.
-- **É o deck desta rodada que mais bate em Personagem**: 34% dos ataques (seção de ataque).
-- **A postura muda com a partida** (revisão): buscadores e Personagens de custo baixo com DON!! pressionam cedo;
-  do meio para o fim, o **Mr.4 & Miss.MerryChristmas** limpa as ameaças e o **Mr.0 & Ms. All Sunday** fecha ou
-  estabiliza a mesa. O deck alterna entre agressão, controle de mão e mesa, e defesa, conforme o andamento.
+> **A mão busca as cartas-chave.** São as quatro cartas abaixo (revisão). A resposta não diz quais mãos se trocam:
+> o deck do meta segura a mão com uma delas e, sem nenhuma, usa o critério padrão dos Personagens baratos.
 
-## Quem começa
+- **Mr.0 & Ms. All Sunday** (9) compra 2, entrega DON!! virado ao Líder e aos Personagens e, no turno do oponente,
+  descartando 1, deixa o Líder com 7000.
+- **Mr.1 & Miss Doublefinger** tem [Rush] e põe mais um Baroque Works em campo.
+- **Mr.2 de 5** busca no topo e entrega DON!!.
+- **Mr.4 & Miss.MerryChristmas** limpa Personagens de custo baixo e médio do oponente, e é bom contra quem evita ou
+  pune o K.O.
 
-**Ir em segundo** (revisão), por enquanto: a ideia é ir juntando mais dados sobre o deck.
+Na amostra, quem trocou a mão venceu 3 de 5 e quem manteve perdeu os 4. Com 9 jogos, e 5 deles contra Xebec e Law
+(0-5), isso não vira critério.
 
-Na amostra, começando, 0-1; em segundo, 3-5. Quem ganhou a escolha começou 1 de 3 vezes. São 9 jogos, e o pacote
-não traz o global separado por quem começa.
+Os primeiros turnos são dos corpos baratos:
 
-## Mulligan
+- **Crocodile** (4, [Blocker]) foi a jogada mais comum dos 8 turnos de 4 DON!! (3 vezes). Ele devolve um Personagem
+  seu de custo 2 ou mais para a mão e joga um Impel Down de custo 2 ou menos: nas 10 vezes, o escolhido foi o Mr.1
+  OP16-054, que compra 1 ao entrar.
+- **Mr.8 & Ms. Monday** (2 vezes), **Mr.2 de 2** (2) e Mr.1 OP16-054 (1) foram as outras jogadas de 4 DON!!.
 
-Trocaram a mão em 5 dos 9 jogos. Quem trocou venceu 3 de 5; quem manteve perdeu os 4.
+## Meio de jogo: o K.O. que compra carta e os corpos que trazem outros
 
-- As mãos mantidas eram leves (2,8 cartas de custo 2 ou menos, 0,8 de custo 5 ou mais); as trocadas eram pesadas
-  (1,0 e 2,6).
-- Com 9 jogos, e 5 deles contra Xebec e Law (0-5), isso não vira critério.
-- **A mão busca as cartas-chave** (revisão): **Mr.0 & Ms. All Sunday** (9; compra 2, entrega DON!! virado ao
-  Líder e aos Personagens e, no turno do oponente, descartando 1, deixa o Líder com 7000), **Mr.1 & Miss
-  Doublefinger** ([Rush] e mais um Baroque Works em campo), **Mr.2 de 5** (busca no topo e entrega DON!!) e **Mr.4 &
-  Miss.MerryChristmas** (limpa Personagens de custo baixo e médio do oponente, bom contra quem evita ou pune o K.O.).
-  A resposta não diz quais mãos se trocam: o deck do meta segura a mão com uma dessas cartas e, sem nenhuma, usa o
-  critério padrão dos Personagens baratos.
+A habilidade do Líder: "Quando um Personagem seu de tipo Baroque Works com 3000 de base ou mais sofre K.O., compre
+1 e o oponente descarta 1 carta da mão." O Líder (5000 de poder, 5 de Vida) não ativa nada. A habilidade é passiva:
+não há ativação para medir, e o arquivo não registra quantas vezes disparou.
 
-## Curva (por DON!! do turno)
+> **Ofereça os corpos de custo 2 ao ataque.** Deixe-os morrer sem Counter (revisão: "sim"): o K.O. deles rende a
+> compra e o descarte do Líder.
 
-| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
-|---|---|---|---|---|
-| 3 | 1 | Mr.8 & Ms. Monday (1) | 1,0 | 0 de 1 |
-| 4 | 8 | Crocodile (3), Mr.8 & Ms. Monday (2), Mr.2 de 2 (2), Mr.1 OP16-054 (1) | 1,3 | 0 de 8 |
-| 5 | 1 | Mr.3 de 4 (1) | 2,0 | 0 de 1 |
-| 6 | 8 | Mr.1 & Miss Doublefinger (4), Mr.3 & Miss.Goldenweek (2), Mr.2 de 5 (1), Crocodile (1) | 2,0 | 0 de 8 |
-| 7 | 1 | Mr.3 & Miss.Goldenweek (1), Mr.1 OP16-054 (1) | 1,0 | 0 de 1 |
-| 8 | 8 | Mr.3 & Miss.Goldenweek (3), Crocodile (2), Mr.5 & Miss.Valentine (1), Mr.8 & Ms. Monday (1) | 2,8 | 0 de 8 |
-| 9 | 1 | Crocodile (1), Mr.8 & Ms. Monday (1) | 1,0 | 0 de 1 |
-| 10 | 20 | Mr.0 & Ms. All Sunday (7), Mr.3 de 4 (3), Mr.1 & Miss Doublefinger (3), Mr.3 & Miss.Goldenweek (2) | 3,0 | 3 de 20 |
+- **Quem dispara** (tipo que inclui "Baroque Works" e 3000 de base ou mais, na lista média): Mr.1 OP18-047, Mr.4 &
+  Miss.MerryChristmas e Mr.8 & Ms. Monday (os três de custo 2 e 3000), e os de custo 4 a 9, menos a Boa Hancock,
+  que não é Baroque Works.
+- **Quem não dispara**: o Mr.1 OP16-054 (2000), o Mr.2 de 2 (1000) e o Mr.3 de 1 (2000).
 
-- Nenhum turno sem baixar carta até 9 DON!!, e sobra de DON!! praticamente zero.
-- DON!! anexado: 33 no Líder, 15 no Mr.1 OP16-054 (com 1 DON!! e 5 ou mais cartas na mão, ganha +3000 no seu
-  turno), 8 no Mr.8 & Ms. Monday, 7 no Mr.1 & Miss Doublefinger.
-- Os efeitos opcionais foram recusados muitas vezes: a pergunta de confirmação teve "sim" em 36 de 66.
+Os corpos de 5 e 6 trazem outros, e dois Blockers seguram o campo:
 
-## Habilidade do Líder
+- **Mr.1 & Miss Doublefinger** (6, [Rush]) joga um Baroque Works de custo 5 ou menos. Saiu em 4 dos 8 turnos de 6
+  DON!!.
+- **Mr.5 & Miss.Valentine** (5) joga um de custo 3 ou menos.
+- **Mr.2 de 5** busca e entrega 1 DON!! virado.
+- **Mr.3 & Miss.Goldenweek** (5, [Blocker]): um Personagem de custo 7 ou menos do oponente não ataca até o fim do
+  próximo turno dele.
+- **Mr.3 de 4** descarta a si mesmo para comprar 2, e um Personagem de custo 9 ou menos não ataca. Foram 5
+  ativações.
 
-"Quando um Personagem seu de tipo Baroque Works com 3000 de base ou mais sofre K.O., compre 1 e o oponente
-descarta 1 carta da mão."
+> **A postura muda com a partida.** Buscadores e Personagens de custo baixo com DON!! pressionam cedo; do meio para
+> o fim, o Mr.4 & Miss.MerryChristmas limpa as ameaças e o Mr.0 & Ms. All Sunday fecha ou estabiliza a mesa. O deck
+> alterna entre agressão, controle de mão e mesa, e defesa, conforme o andamento (revisão).
 
-- É passiva: não há ativação para medir, e o arquivo não registra quantas vezes disparou.
-- **Quem dispara** (tipo que inclui "Baroque Works" e 3000 de base ou mais, na lista média): Mr.1 OP18-047,
-  Mr.4 & Miss.MerryChristmas e Mr.8 & Ms. Monday (os três de custo 2 e 3000), e os de custo 4 a 9, menos a Boa
-  Hancock, que não é Baroque Works. O Mr.1 OP16-054 (2000), o Mr.2 de 2 (1000) e o Mr.3 de 1 (2000) não disparam.
-- **Quem os jogadores deixaram morrer**: de 42 ataques a Personagens, só 9 levaram Counter. Crocodile (0 de 7)
-  e Mr.8 & Ms. Monday (0 de 4) nunca foram protegidos; protegeram Mr.1 & Miss Doublefinger (4 de 6) e Mr.0 & Ms.
-  All Sunday (2 de 5).
-- **Deixar os corpos de custo 2 morrerem sem Counter e oferecê-los ao ataque** (revisão: "sim"): o K.O. deles
-  rende a compra e o descarte do Líder.
+Baixe carta em todo turno: não houve nenhum turno sem baixar carta até 9 DON!!, e a sobra de DON!! foi
+praticamente zero.
+
+## Fim de jogo: Mr.4 & Miss.MerryChristmas limpa, Mr.0 & Ms. All Sunday fecha
+
+As duas cartas do fim de jogo, uma para limpar a mesa e a outra para fechar ou estabilizar:
+
+- **Mr.4 & Miss.MerryChristmas**, virando 5 DON!!, manda para o fundo do deck um Personagem de custo 6 ou menos e
+  outro de 5 ou menos. Alvos na amostra: Charlotte Linlin de 5 (4), Newgate de 6 e Don Marlon.
+- **Mr.0 & Ms. All Sunday** (9, 10000) é o topo: compra 2 e entrega até 2 DON!! virados ao Líder e a cada
+  Personagem. Saiu 7 vezes nos 20 turnos de 10 DON!!.
+
+## Plano de turnos para treinar
+
+1. **3 DON!! (começando): Mr.8 & Ms. Monday.** Foi a jogada do único turno de 3 DON!! da amostra.
+2. **4 DON!!: Crocodile.** Devolva à mão um Personagem de custo 2 ou mais e jogue um Impel Down de custo 2 ou
+   menos; o escolhido da amostra foi sempre o Mr.1 OP16-054, que compra 1 ao entrar. Sem o Crocodile, Mr.8 & Ms.
+   Monday ou Mr.2 de 2.
+3. **6 DON!!: Mr.1 & Miss Doublefinger.** Com [Rush], ele joga junto um Baroque Works de custo 5 ou menos. Mr.3 &
+   Miss.Goldenweek e Mr.2 de 5 também saíram neste turno, que chega a 2,0 ataques.
+4. **8 DON!!: Mr.3 & Miss.Goldenweek.** O Blocker que trava um Personagem de custo 7 ou menos do oponente. Também
+   saíram Crocodile, Mr.5 & Miss.Valentine e Mr.8 & Ms. Monday; o turno chega a 2,8 ataques. Do meio para o fim,
+   o Mr.4 & Miss.MerryChristmas, virando 5 DON!!, limpa as ameaças.
+5. **10 DON!!: Mr.0 & Ms. All Sunday.** Compre 2 e entregue até 2 DON!! virados ao Líder e a cada Personagem. O
+   turno chega a 3,0 ataques.
 
 ## Ataque: Vida ou Personagens
 
-| Vida do oponente | No Líder | Em Personagem |
-|---|---|---|
-| 5 | 11 | 4 |
-| 4 | 18 | 19 |
-| 3 | 16 | 10 |
-| 2 | 10 | 4 |
-| 1 | 8 | 1 |
-| 0 | 11 | 0 |
+Foram 74 ataques no Líder e 38 em Personagens (34%). Com o oponente em 4 de Vida, o deck bateu mais em Personagem
+(19) do que no Líder (18); com 3, 10 contra 16.
 
-- No total: 74 ataques no Líder e 38 em Personagens (34% em Personagens).
-- Com o oponente em 4 de Vida, bateu mais em Personagem (19) do que no Líder (18); com 3, 10 contra 16.
-- **Alvos**: Captain John (13), Kyo (6), Bonney de 5 (5), Stussy de 3 (4). O Captain John virado obriga o
-  oponente a atacá-lo, e 3 dos 9 jogos foram contra o Xebec: **parte desses 34% é do confronto, não do deck
-  (leitura)**.
-- **Fora do Xebec** (revisão): pressionar cedo com buscadores e corpos baratos com DON!!; do meio para o fim,
-  limpar as ameaças com o Mr.4 & Miss.MerryChristmas e fechar ou estabilizar com o Mr.0 & Ms. All Sunday. A
-  resposta não diz em números quando bater em Personagem ou na Vida.
-- Atacantes: Líder 44, Mr.1 & Miss Doublefinger 16, Mr.8 & Ms. Monday 14, Mr.1 OP16-054 10.
-- **Mr.4 & Miss.MerryChristmas** (virando 5 DON!!: manda para o fundo do deck um Personagem de custo 6 ou menos
-  e outro de 5 ou menos): alvos Charlotte Linlin de 5 (4), Newgate de 6, Don Marlon.
-- **Mr.3 de 4** (descarta a si mesmo: compra 2 e um Personagem de custo 9 ou menos não ataca): 5 ativações.
+- **Alvos**: Captain John (13), Kyo (6), Bonney de 5 (5), Stussy de 3 (4). O Captain John virado obriga o oponente
+  a atacá-lo, e 3 dos 9 jogos foram contra o Xebec: **parte desses 34% é do confronto, não do deck (leitura)**.
+- **Fora do Xebec**, a revisão responde com a postura do deck (ver "Meio de jogo"): pressionar cedo e, do meio
+  para o fim, limpar as ameaças e fechar ou estabilizar. A resposta não diz em números quando bater em Personagem
+  ou na Vida.
+- **Quem ataca**: Líder 44, Mr.1 & Miss Doublefinger 16, Mr.8 & Ms. Monday 14, Mr.1 OP16-054 10.
+- **Onde vai o DON!!**: 33 no Líder, 15 no Mr.1 OP16-054, 8 no Mr.8 & Ms. Monday e 7 no Mr.1 & Miss Doublefinger.
+  O Mr.1 OP16-054, com 1 DON!! e 5 ou mais cartas na mão, ganha +3000 no seu turno.
 
-## Counter e bloqueio
+## Defesa: Counter, bloqueio e Trigger
 
-Ataques ao Líder, por Vida de quem defende:
+**Use Counter desde a Vida cheia, em menos da metade dos ataques**: 8 de 19 com 5 de Vida, 6 de 18 com 4, 8 de 20
+com 3. O uso passa da metade com 2 (12 de 21) e com 0 (7 de 10).
 
-| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
-|---|---|---|---|---|
-| 5 | 19 | 8 | 2 | 9 |
-| 4 | 18 | 6 | 3 | 9 |
-| 3 | 20 | 8 | 4 | 8 |
-| 2 | 21 | 12 | 2 | 7 |
-| 1 | 12 | 6 | 1 | 5 |
-| 0 | 10 | 7 | 0 | 3 |
+- **Quanto pagar**: defenderam 1000 em 61% das vezes (23 de 38), 2000 em 7 de 13, 3000 em 38% (12 de 32) e 4000 em
+  1 de 7.
+- **Com qual carta**: I Pray For Your Success (10; +3000 descartando 1; 5 delas com 0 de Vida) foi o Counter mais
+  usado; depois Mr.3 de 1 (7), Mr.5 & Miss.Valentine (6), Mr.1 OP18-047 (5) e Mr.8 & Ms. Monday (5).
+- **Blockers**: Mr.3 & Miss.Goldenweek (8 bloqueios) e Crocodile (6).
+- **Mr.0 & Ms. All Sunday** em campo, no ataque do oponente, descartando 1: a base do Líder Baroque Works vira 7000
+  no turno. Não medi o uso.
+- **Proteger Personagem**: de 42 ataques a Personagens, só 9 levaram Counter. Crocodile (0 de 7) e Mr.8 & Ms.
+  Monday (0 de 4) nunca foram protegidos; protegeram Mr.1 & Miss Doublefinger (4 de 6) e Mr.0 & Ms. All Sunday (2
+  de 5).
+- **Trigger**: nenhuma carta da lista média tem [Trigger]. Na amostra, a pergunta da carta da Vida apareceu 39
+  vezes e a resposta foi "sim" em 0. O arquivo não registra qual carta saiu da Vida.
 
-- **Usa Counter desde a Vida cheia, em menos da metade dos ataques**: 8 de 19 com 5 de Vida, 6 de 18 com 4, 8
-  de 20 com 3; passa da metade com 2 (12 de 21) e com 0 (7 de 10).
-- **Por margem pedida**: 1000 em 61% (23 de 38), 2000 em 7 de 13, 3000 em 38% (12 de 32), 4000 em 1 de 7.
-- **Com qual carta**: I Pray For Your Success 10 (+3000 descartando 1; 5 delas com 0 de Vida), Mr.3 de 1 7,
-  Mr.5 & Miss.Valentine 6, Mr.1 OP18-047 5, Mr.8 & Ms. Monday 5.
-- **Blockers**: Mr.3 & Miss.Goldenweek 8, Crocodile 6.
-- **Mr.0 & Ms. All Sunday** em campo, no ataque do oponente, descartando 1: a base do Líder Baroque Works vira
-  7000 no turno. Não medi o uso.
+## Detalhes que decidem
 
-## Trigger
+- **I Pray For Your Success**: como [Main], vira 1 DON!! e descarta 1 Baroque Works para comprar 2; como [Counter],
+  descarta 1 para +3000.
+- **Mr.8 & Ms. Monday** descarta 1 para um Baroque Works não sair do campo por efeito.
+- **Mr.0 & Ms. All Sunday** descarta 1 na defesa. O arquivo não registra o que foi descartado por nenhuma das três.
+- **Efeitos opcionais** foram recusados muitas vezes: a pergunta de confirmação teve "sim" em 36 de 66.
 
-Nenhuma carta da lista média tem [Trigger]. Na amostra, a pergunta da carta da Vida apareceu 39 vezes e a
-resposta foi "sim" em 0. O arquivo não registra qual carta saiu da Vida.
-
-## Descarte
-
-**I Pray For Your Success** (como [Main]: vira 1 DON!! e descarta 1 Baroque Works para comprar 2; como
-[Counter]: descarta 1 para +3000), **Mr.0 & Ms. All Sunday** (descarta 1 na defesa) e **Mr.8 & Ms. Monday**
-(descarta 1 para um Baroque Works não sair do campo por efeito). O arquivo não registra o que foi descartado.
-
-## Matchups
+## Confrontos
 
 Global, fila `LWS1BillionBounty` (vitórias deste Líder; entre parênteses, os jogos):
 
@@ -213,6 +221,64 @@ As notas abaixo são **(leitura)**: a revisão não as comentou.
 
 - **Franky (78%, 64 jogos) e Nico Robin (78%, 51 jogos)**: os dois confrontos favoráveis.
 - **Gunko, Luffy ST10-002, Sabo, Luffy & Ace, Luffy OP18-022**: perto de 50%.
+
+## Os números da amostra
+
+As tabelas dos 9 jogos da amostra, para conferir o que o guia diz.
+
+### Mulligan
+
+Trocaram a mão em 5 dos 9 jogos. Quem trocou venceu 3 de 5; quem manteve perdeu os 4.
+
+- As mãos mantidas eram leves (2,8 cartas de custo 2 ou menos, 0,8 de custo 5 ou mais); as trocadas eram pesadas
+  (1,0 e 2,6).
+- Com 9 jogos, e 5 deles contra Xebec e Law (0-5), isso não vira critério.
+
+### Curva (por DON!! do turno)
+
+| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
+|---|---|---|---|---|
+| 3 | 1 | Mr.8 & Ms. Monday (1) | 1,0 | 0 de 1 |
+| 4 | 8 | Crocodile (3), Mr.8 & Ms. Monday (2), Mr.2 de 2 (2), Mr.1 OP16-054 (1) | 1,3 | 0 de 8 |
+| 5 | 1 | Mr.3 de 4 (1) | 2,0 | 0 de 1 |
+| 6 | 8 | Mr.1 & Miss Doublefinger (4), Mr.3 & Miss.Goldenweek (2), Mr.2 de 5 (1), Crocodile (1) | 2,0 | 0 de 8 |
+| 7 | 1 | Mr.3 & Miss.Goldenweek (1), Mr.1 OP16-054 (1) | 1,0 | 0 de 1 |
+| 8 | 8 | Mr.3 & Miss.Goldenweek (3), Crocodile (2), Mr.5 & Miss.Valentine (1), Mr.8 & Ms. Monday (1) | 2,8 | 0 de 8 |
+| 9 | 1 | Crocodile (1), Mr.8 & Ms. Monday (1) | 1,0 | 0 de 1 |
+| 10 | 20 | Mr.0 & Ms. All Sunday (7), Mr.3 de 4 (3), Mr.1 & Miss Doublefinger (3), Mr.3 & Miss.Goldenweek (2) | 3,0 | 3 de 20 |
+
+- Nenhum turno sem baixar carta até 9 DON!!, e sobra de DON!! praticamente zero.
+
+### Ataque por Vida do oponente
+
+| Vida do oponente | No Líder | Em Personagem |
+|---|---|---|
+| 5 | 11 | 4 |
+| 4 | 18 | 19 |
+| 3 | 16 | 10 |
+| 2 | 10 | 4 |
+| 1 | 8 | 1 |
+| 0 | 11 | 0 |
+
+- No total: 74 ataques no Líder e 38 em Personagens (34% em Personagens).
+
+### Counter e bloqueio por Vida
+
+Ataques ao Líder, por Vida de quem defende:
+
+| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
+|---|---|---|---|---|
+| 5 | 19 | 8 | 2 | 9 |
+| 4 | 18 | 6 | 3 | 9 |
+| 3 | 20 | 8 | 4 | 8 |
+| 2 | 21 | 12 | 2 | 7 |
+| 1 | 12 | 6 | 1 | 5 |
+| 0 | 10 | 7 | 0 | 3 |
+
+- **Por margem pedida**: 1000 em 61% (23 de 38), 2000 em 7 de 13, 3000 em 38% (12 de 32), 4000 em 1 de 7.
+- **Com qual carta**: I Pray For Your Success 10 (+3000 descartando 1; 5 delas com 0 de Vida), Mr.3 de 1 7,
+  Mr.5 & Miss.Valentine 6, Mr.1 OP18-047 5, Mr.8 & Ms. Monday 5.
+- **Blockers**: Mr.3 & Miss.Goldenweek 8, Crocodile 6.
 
 ## Revisão
 

@@ -272,7 +272,7 @@ Respostas do dono do projeto em 04/12/2026 aos pontos deixados em aberto no rasc
 5. **Mulligan**: trocar só as mãos com Estágios e nada mais; o Franky de 6 ("franky verde") e o Iceburg seguram a
    mão.
 6. **Matchups**: com as listas atuais o Spandam é muito ruim; contra a "robin", atacar tudo antes dos 9 DON!! dela
-   (o guia lê como a Ms. All Sunday; ver Matchups). As outras notas não foram comentadas e seguem como leitura do
+   (o guia lê como a Ms. All Sunday; ver Confrontos). As outras notas não foram comentadas e seguem como leitura do
    rascunho.
 
 O que os dados ainda não medem: quais cartas estavam na mão no mulligan, qual carta saiu da Vida, e quantos
