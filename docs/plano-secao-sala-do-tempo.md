@@ -215,9 +215,12 @@ encerra o evento.
 - O guia visual tira a lista do deck (`data/decks/meta/<id>.json`) e os confrontos do capítulo de matchups do guia
   (ou, sem a tabela, do perfil); deck sem perfil nem tabela mostra só a lista e os capítulos. Os cartões dependem do
   formato da tabela e da lista "como jogar" (o do guia do Law, que os rascunhos da rotina seguem).
-- Todos os guias publicados estão no formato de artigo (reescritos em 10/12/2026, sem fato novo: a lista, os
-  confrontos, as tabelas e a revisão ficaram como estavam). Os rascunhos escritos antes disso abrem no desenho novo
-  com o texto antigo, e viram artigo ao serem publicados.
+- Todos os guias publicados estão no formato de artigo e em **voz de jogador** (10/12/2026): o texto que o Time lê
+  não fala de amostra, torneio, revisão nem bot, e não traz contagens; a versão com os números e a revisão de cada
+  guia fica em `data/decks/meta/fontes/`, que o app não mostra (ver o README da pasta). Os rascunhos, que só o Dev
+  vê, continuam com os números, e viram as duas versões ao serem publicados.
+- No guia público, "Sobre este guia", "Os números da amostra" e "Revisão" não aparecem (as seções não existem
+  nele); a tela continua sabendo mostrá-las, para um guia que as tenha.
 - A carta citada só é achada entre as cartas da lista e as citadas pelo número no guia: carta de fora sem número fica
   como texto comum, e um nome que também é o de um Líder adversário pode apontar para a carta do deck (no guia do
   Law, "Newgate" numa lista de oponentes abre o Newgate de 10 da lista).

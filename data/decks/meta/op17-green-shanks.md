@@ -4,9 +4,6 @@
 correr para a Vida dele.** A habilidade do Líder impede um Personagem virado de desvirar, e o Shanks de 10, com
 [Rush], vira o campo inteiro do oponente e fecha a partida. É um deck de **controle e tempo**.
 
-> Escrito a partir do guia mandado pelo Time e da lista do deck "G Shanks" (o deck do bot na partida #903).
-> Fontes citadas no guia: a página do deck no site oficial (deck_112) e vídeos de jogo do formato OP17.
-
 ## Versão curta
 
 - Fique com a mão que tem Limejuice, Perona ou o Evento de busca e mais um Personagem barato; troque a mão sem

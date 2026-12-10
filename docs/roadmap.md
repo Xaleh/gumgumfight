@@ -445,7 +445,10 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   toque; o texto do guia do Law foi reescrito nesse formato, como piloto, e o roteiro da rotina passou a pedir o
   formato novo. Falta o resto da fase 3 (os outros números do pacote do meta, o desempenho do Time por Líder
   adversário). No mesmo dia, os outros onze guias publicados foram reescritos no formato de artigo, sem fato novo (a
-  lista, os confrontos, as tabelas da amostra e a revisão de cada um ficaram como estavam).
+  lista, os confrontos, as tabelas da amostra e a revisão de cada um ficaram como estavam). Ainda em 10/12/2026, a pedido
+  do dono do projeto, o texto que o Time lê passou a ser escrito em voz de jogador, sem mostrar o processo (amostra,
+  torneio, revisão, bot, contagens); a versão com os números e a revisão de cada guia foi para
+  `data/decks/meta/fontes/`, que o app não mostra.
   *Feito em:* —
 
 - [ ] **D15. Revisão do rascunho dentro do guia visual**

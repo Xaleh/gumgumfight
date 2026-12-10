@@ -10,6 +10,7 @@ Por deck, três arquivos com o mesmo nome:
 |---|---|---|
 | `<id>.json` | A lista (`DeckList`: `id`, `name`, `leader`, `cards`), como os Starter Decks | o Time, a partir do guia |
 | `<id>.md` | O **guia** do deck, em formato de artigo (ver "O formato do guia"): versão curta, lista, começo, meio e fim de jogo, plano de turnos, confrontos | o Time |
+| `fontes/<id>.md` | A **versão interna** do guia: o mesmo texto com a origem, os números da amostra e a revisão do dono do projeto. O app não mostra | a rotina do meta, ao publicar |
 | `<id>.profile.json` | O **perfil** do deck que o bot lê (`DeckProfile`, `packages/engine/src/bot/profile.ts`): arquétipo, curva, mulligan, papéis das cartas, pesos e matchups | gerado do guia pelo agente (`npm run bot:agent -w @gumgum/server -- profile <id>`) e revisado pelo Time |
 
 Só o `.json` entra no banco pela semente; o guia e o perfil são lidos do disco pelo servidor (seção "Sala do Tempo" e o
@@ -31,29 +32,47 @@ vêm do TCG Matchmaking, e a **lista de referência é a média das listas** do 
 pesando pelas vitórias que fez. O dono do projeto revisa o guia antes de ele virar a lista e o perfil do bot. O que o
 guia pede e o perfil ainda não expressa fica anotado no campo `notes` do perfil (item D10 do roadmap).
 
+## Duas versões de cada guia: a que o jogador lê e a interna
+
+- **`<id>.md`, o guia público.** É o que a Sala do Tempo mostra. É escrito **em voz de jogador experiente
+  explicando o deck**, e não como relatório: não fala de amostra, torneio, colocação, replay, rascunho, revisão,
+  bot, perfil, rotina nem pacote, e não traz contagem ("9 de 10 vezes", "(14)", "83% dos turnos"). O que era
+  número de contagem vira conselho ou frequência em palavras, fiel ao tamanho do número ("quase sempre", "na maior
+  parte dos jogos", "pouco", "não há regra"). Ficam os números do jogo (custo, poder, DON!!, Vida, Counter, cópias)
+  e a taxa de vitória da tabela de confrontos. Não tem a citação do começo, "Os números da amostra" nem "Revisão".
+- **`fontes/<id>.md`, a versão interna.** O mesmo guia com tudo o que o sustenta: a citação do começo (de onde saiu
+  a amostra), a lista com a média e a melhor lista, cada afirmação com a contagem, as marcas **(leitura)**, as
+  tabelas em "Os números da amostra" e a seção "Revisão". É a base da rotina do meta e do perfil do bot, e é o
+  formato dos rascunhos (`drafts/`), que o dono do projeto revisa com os números na frente. O app não a mostra.
+
+Os dois têm os mesmos capítulos, os mesmos destaques e os mesmos passos do plano de turnos: o público é a versão
+interna dita de outro jeito. **Nenhum conselho do guia público pode faltar na versão interna**, e nenhuma
+frequência pode ser maior do que a contagem dela. O teste `apps/web/test/timeRoom.test.ts` barra as palavras de
+processo e as contagens no guia público.
+
 ## O formato do guia (artigo)
 
 O guia é escrito para ser **lido de cima a baixo por quem vai jogar o deck**: primeiro o que fazer, na ordem em que a
-partida acontece, e só no fim os números que sustentam o texto. A Sala do Tempo mostra o guia como um artigo (uma
-coluna de leitura, com a carta do Líder, a lista com as imagens e os confrontos em cartões), e cada parte abaixo tem
-um desenho próprio. As seções, nesta ordem:
+partida acontece. A Sala do Tempo mostra o guia como um artigo (uma coluna de leitura, com a carta do Líder, a
+lista com as imagens e os confrontos em cartões), e cada parte abaixo tem um desenho próprio. As seções, nesta
+ordem (a coluna "Só na interna" marca o que não vai para o guia público):
 
-| Parte do `.md` | O que é | Como aparece |
-|---|---|---|
-| `# Nome do deck: a lista e como jogar` | O título | (o cabeçalho usa o nome do deck) |
-| Um parágrafo antes de qualquer `##`, com a primeira frase em **negrito** | A ideia do deck em três ou quatro linhas | A abertura, em letra maior |
-| `> **Revisado ... / Rascunho ...**` (citação antes de qualquer `##`) | De onde saiu a amostra, a data, a fila dos confrontos | "Sobre este guia", no pé |
-| `## Versão curta` | De 4 a 6 itens: o que o jogador precisa lembrar na mesa | A caixa de destaque do topo, com as cartas que seguram a mão inicial (do perfil) |
-| `## Lista de referência (...)` | A tabela da lista e as notas (núcleo, onde o campeão foge da média, tech, o que ficou de fora) | As cartas com imagem, a curva e o Counter; a tabela fica recolhida em "Ver a lista em tabela" |
-| `## Começo de jogo: ...` | Quem começa, o mulligan, os primeiros turnos | Capítulo |
-| `## Meio de jogo: ...` | A habilidade do Líder e as cartas que fazem o deck andar | Capítulo |
-| `## Fim de jogo: ...` | Como o deck fecha | Capítulo |
-| `## Plano de turnos para treinar` | A sequência ideal, um passo por DON!! do turno | Passos numerados |
-| `## Ataque: ...` e `## Defesa: ...` | Vida ou Personagens; Counter, bloqueio e Trigger | Capítulos |
-| `## Detalhes que decidem` | Descarte, regras de carta, erros comuns (quando o deck tem) | Capítulo |
-| `## Confrontos` | A tabela "Confronto \| Vitórias \| Leitura" e a lista "Como jogar cada um" | Cartões por Líder adversário |
-| `## Os números da amostra` | As tabelas completas (mulligan, curva por DON!!, ataque e Counter por Vida) | Recolhido no fim |
-| `## Revisão` | O que o dono do projeto decidiu em cada ponto | Recolhido no fim |
+| Parte do `.md` | O que é | Como aparece | Só na interna |
+|---|---|---|---|
+| `# Nome do deck: a lista e como jogar` | O título | (o cabeçalho usa o nome do deck) | |
+| Um parágrafo antes de qualquer `##`, com a primeira frase em **negrito** | A ideia do deck em três ou quatro linhas | A abertura, em letra maior | |
+| `> **Revisado ... / Rascunho ...**` (citação antes de qualquer `##`) | De onde saiu a amostra, a data, a fila dos confrontos | "Sobre este guia", no pé | sim |
+| `## Versão curta` | De 4 a 6 itens: o que o jogador precisa lembrar na mesa | A caixa de destaque do topo, com as cartas que seguram a mão inicial (do perfil) | |
+| `## Lista de referência` | A tabela da lista (`Qtd \| Carta \| Número \| Custo \| Counter`) e as notas: núcleo, vagas de gosto, tech, outras opções. Na interna, o título diz o método entre parênteses e a tabela tem as colunas da média e da melhor lista | As cartas com imagem, a curva e o Counter; a tabela fica recolhida em "Ver a lista em tabela" | |
+| `## Começo de jogo: ...` | Quem começa, o mulligan, os primeiros turnos | Capítulo | |
+| `## Meio de jogo: ...` | A habilidade do Líder e as cartas que fazem o deck andar | Capítulo | |
+| `## Fim de jogo: ...` | Como o deck fecha | Capítulo | |
+| `## Plano de turnos para treinar` | A sequência ideal, um passo por DON!! do turno | Passos numerados | |
+| `## Ataque: ...` e `## Defesa: ...` | Vida ou Personagens; Counter, bloqueio e Trigger | Capítulos | |
+| `## Detalhes que decidem` | Descarte, regras de carta, erros comuns (quando o deck tem) | Capítulo | |
+| `## Confrontos` | A tabela "Confronto \| Vitórias \| Leitura" (igual nas duas versões) e a lista "Como jogar cada um" | Cartões por Líder adversário | |
+| `## Os números da amostra` | As tabelas completas (mulligan, curva por DON!!, ataque e Counter por Vida) | Recolhido no fim | sim |
+| `## Revisão` | O que o dono do projeto decidiu em cada ponto | Recolhido no fim | sim |
 
 Os títulos depois dos dois-pontos são do deck ("Começo de jogo: achar a Bonney de 5"). O guia no formato antigo
 (Plano de jogo, Quem começa, Mulligan, Curva...) continua abrindo, com os capítulos na ordem do texto.
@@ -72,8 +91,9 @@ Convenções do texto, que a tela reconhece:
   duas cartas, vale a que está na lista do deck. Por isso: carta **de fora da lista** (de um oponente, a que ficou
   de fora) leva o número na primeira vez que aparece (`Buggy de 5 (OP16-048)`), e duas versões da mesma carta na
   lista levam sempre o custo. Nome que serve para mais de uma carta fica como texto comum.
-- Os números ficam no texto só quando explicam a decisão ("9 de 10 vezes"); a tabela inteira vai para "Os números da
-  amostra". Interpretação continua levando **(leitura)**.
+- Na versão interna, os números ficam no texto só quando explicam a decisão ("9 de 10 vezes"), a tabela inteira
+  vai para "Os números da amostra" e a interpretação leva **(leitura)**. No guia público, nada disso aparece: a
+  decisão da revisão é a regra do guia, e a leitura vira recomendação mais suave ("costuma valer", "em geral").
 
 ## Rascunhos de guia (`drafts/`)
 
@@ -85,6 +105,6 @@ Um guia novo (ou a versão nova de um guia) entra primeiro como **rascunho**, na
 | `drafts/<id>.json` | `leader`, `name`, `round` (o dia do rascunho, `AAAA-MM-DD`), `pack` (o pacote do meta de origem, ou `null`) e `questions` (`[{ "id": "mulligan", "text": "…" }]`): os pontos que o dono do projeto precisa conferir |
 
 O dono do projeto (perfil Dev) responde os pontos e marca o guia como revisado na Oficina da seção "Sala do Tempo",
-bloco "Rotina do meta". **Publicar** é mover o texto, já com as respostas aplicadas, para `<id>.md` nesta pasta e apagar os dois
-arquivos de `drafts/`; a lista e o perfil do bot só são escritos depois dessa revisão. O fluxo inteiro está em
+bloco "Rotina do meta". **Publicar** é gravar o texto, já com as respostas aplicadas, em `fontes/<id>.md` (a versão
+interna), escrever a partir dele o guia público `<id>.md` em voz de jogador e apagar os dois arquivos de `drafts/`; a lista e o perfil do bot só são escritos depois dessa revisão. O fluxo inteiro está em
 [`docs/plano-rotina-do-meta.md`](../../../docs/plano-rotina-do-meta.md).

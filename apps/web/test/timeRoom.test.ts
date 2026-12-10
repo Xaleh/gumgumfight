@@ -1,6 +1,6 @@
 // Seção "Sala do Tempo": o markdown dos guias (blocos e capítulos), os números da lista de um deck e as regras do treino.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CardData } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
@@ -138,7 +138,8 @@ describe('Torneio expresso', () => {
 });
 
 describe('confrontos do guia em cartões', () => {
-  const chapter = (file: string) => splitGuide(readFileSync(join(__dirname, '../../../data/decks/meta', file), 'utf8')).sections.find((s) => sectionIcon(s.title) === 'chart')!.body;
+  // A versão interna de cada guia (`fontes/`), com as marcas de leitura: é o formato que os rascunhos da rotina usam.
+  const chapter = (file: string) => splitGuide(readFileSync(join(__dirname, '../../../data/decks/meta/fontes', file), 'utf8')).sections.find((s) => sectionIcon(s.title) === 'chart')!.body;
 
   it('dá o lado pelo texto da leitura e, sem ele, pela porcentagem', () => {
     expect(verdictOf('favorável', 40)).toBe('good');
@@ -329,7 +330,8 @@ describe('cartas citadas no texto do guia', () => {
 });
 
 describe('o guia em formato de artigo', () => {
-  const law = splitGuide(readFileSync(join(__dirname, '../../../data/decks/meta/op14-law.md'), 'utf8'));
+  // A versão interna do guia do Law (`fontes/`): tem a citação de origem, os números da amostra e a revisão, como um rascunho.
+  const law = splitGuide(readFileSync(join(__dirname, '../../../data/decks/meta/fontes/op14-law.md'), 'utf8'));
 
   it('separa a versão curta, a lista, os capítulos de leitura e o que fica recolhido no fim', () => {
     const layout = guideLayout(law);
@@ -374,15 +376,16 @@ describe('o guia em formato de artigo', () => {
       const titles = layout.chapters.map((c) => c.title);
       expect(layout.short?.title, file).toBe('Versão curta');
       expect(layout.lead, file).toMatch(/^\*\*/);
-      expect(layout.note, file).not.toBe('');
       for (const phase of [/^Começo de jogo: /, /^Meio de jogo: /, /^Fim de jogo: /, /^Plano de turnos para treinar$/, /^Ataque: /, /^Defesa: /]) expect(titles.some((t) => phase.test(t)), `${file}: ${phase}`).toBe(true);
       const plan = parseBlocks(layout.chapters.find((c) => c.title === 'Plano de turnos para treinar')!.body);
       expect(stepsOf(plan[0])?.length ?? 0, file).toBeGreaterThanOrEqual(3);
-      // Guia escrito de uma amostra: a lista em tabela, os confrontos lidos em cartões e os números e a revisão no fim.
-      if (!parts.sections.some((x) => x.title === 'Revisão')) continue;
-      expect(layout.list?.title, file).toMatch(/^Lista de referência/);
-      expect(layout.folded.map((c) => c.title), file).toEqual(['Os números da amostra', 'Revisão']);
+      // O guia que o jogador lê não traz a origem do texto, os números da amostra nem a revisão: isso fica em `fontes/`.
+      expect(layout.note, file).toBe('');
+      expect(layout.folded, file).toEqual([]);
+      if (!titles.includes('Confrontos')) continue;
+      expect(layout.list?.title, file).toBe('Lista de referência');
       expect(titles[titles.length - 1], file).toBe('Confrontos');
+      expect(existsSync(join(dir, 'fontes', file)), `fontes/${file}`).toBe(true);
       // Os pontos de uma revisão caem nas fases de jogo.
       const q = ['lista', 'quem-comeca', 'mulligan', 'lider', 'plano', 'counter', 'trigger', 'ataque', 'matchups'].map((id) => ({ id, text: 'x' }));
       const { bySection, rest } = placeQuestions(parts.sections, q);
@@ -397,6 +400,20 @@ describe('o guia em formato de artigo', () => {
       expect(where.trigger, file).toMatch(/^Defesa/);
       expect(where.ataque, file).toMatch(/^Ataque/);
       expect(where.matchups, file).toBe('Confrontos');
+    }
+  });
+
+  it('o guia que o jogador lê é escrito em voz de jogador: sem a amostra, a revisão, o bot nem as contagens', () => {
+    const dir = join(__dirname, '../../../data/decks/meta');
+    // As palavras que mostram de onde o texto saiu; a tabela dos confrontos (porcentagem e jogos) é a única contagem que fica.
+    const process = /amostra|rascunho|revis[ãa]o|revisad[oa]|\(leitura|\bbots?\b|rotina|\bpacote|torneio|campe[ãa]o|\bcolocad[oa]|semanal|replay|\bregistro|\barquivo|m[ée]dia das listas|m[ée]dia pesada|dono do projeto|\bperfil\b|matchmaking|\bfila\b/i;
+    const counted = /\b\d+ d[eo]s? \d+\b(?! DON)|\b\d+ vez(?:es)?\b|\(\d+(?:[.,]\d+)?\)|\d%/;
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md')) {
+      const lines = readFileSync(join(dir, file), 'utf8').split('\n').filter((l) => !l.startsWith('|'));
+      for (const line of lines) {
+        expect(line, file).not.toMatch(process);
+        expect(line, file).not.toMatch(counted);
+      }
     }
   });
 
