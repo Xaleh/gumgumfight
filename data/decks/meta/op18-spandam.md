@@ -1,4 +1,9 @@
-# Spandam Preto/Amarelo (OP18): guia do deck
+# Spandam Preto/Amarelo (OP18): a lista e como jogar
+
+**O Spandam controla o jogo pela Vida: o Líder (5000 de poder, 4 de Vida) troca o próprio ataque por Vida.** Quase
+toda carta do deck tem [Trigger] ou mexe na Vida, e tomar dano faz parte do plano. Os jogos são longos: 189 dos 366
+turnos gravados foram com 10 DON!!. O fim de jogo é o Teach de 8, o Rob Lucci de 8 e, só quando não há mais volta, o
+Buster Call.
 
 > **Revisado pelo dono do projeto em 04/12/2026** (rascunho de 04/12/2026). Escrito pela rotina do meta a partir do pacote `2026-12-04`
 > (torneios da semana). Este Líder entrou no pacote por: top 8 do Semanal NovaEraTCG #01 (#4); top 8 do
@@ -13,6 +18,19 @@
 > o [Trigger], o Buster Call, a lista, o mulligan e os confrontos ruins) foram conferidos na revisão (seção
 > "Revisão", no fim). Onde ainda está marcado **(leitura)**, é interpretação do rascunho que a revisão não
 > comentou. A lista (`op18-spandam.json`) e o perfil do bot (`op18-spandam.profile.json`) saíram deste guia.
+
+## Versão curta
+
+- Vá em segundo: as melhores jogadas do deck são de custo par e cabem com a habilidade do Líder no mesmo turno, e em
+  segundo o deck já faz uma Vida no primeiro turno.
+- No mulligan, a mão com a Pudding fica. Sem ela, depende do confronto, e o guia ainda não tem regra.
+- O Líder geralmente só ataca quando é para fechar o jogo; no resto do tempo, vira para ganhar Vida.
+- Tomar dano faz parte do plano: aceite o [Trigger] de quase tudo e recuse o das cartas de Counter +2000 e dos
+  buscadores.
+- O descarte do Líder depende do confronto: contra o Luffy verde a Kalifa não sai; contra os amarelos, o
+  Rob Lucci de 8 não sai.
+- Feche com o Teach de 8 e o Rob Lucci de 8. O Buster Call é só para quando não há mais volta contra o campo do
+  oponente.
 
 ## Lista de referência (média das listas, pesada pelos resultados)
 
@@ -61,152 +79,129 @@ melhor colocação (Semanal NovaEraTCG #01 · #4 5-1).
 - No dossiê, duas das 12 listas atribuídas a este Líder são de outros arquétipos (cartas de Rocks Pirates e de
   Supernovas). Elas não pesaram na média, mas o registro delas parece errado.
 
-## Plano de jogo
+## Começo de jogo: ir em segundo e abrir com a Pudding
 
-Deck de **controle pela Vida**: o Líder (5000 de poder, 4 de Vida) troca o próprio ataque por Vida, e quase
-toda carta do deck tem [Trigger] ou mexe na Vida. Os jogos são longos: 189 dos 366 turnos gravados foram com 10 DON!!.
+**Vá em segundo** (revisão). Não só porque as melhores jogadas do deck são de custo par, o que deixa fazer a jogada e
+a habilidade do Líder no mesmo turno, mas porque em segundo o deck já sai fazendo uma Vida no primeiro turno. A
+revisão não citou exceção por confronto. Na amostra, em segundo o deck fez 17-10; começando, 12-12. Quem ganhou a
+escolha foi em segundo em 16 de 25 vezes.
 
-- **A habilidade do Líder** (virar 2 DON!! e o Líder, descartar 1 carta de tipo "CP": põe a carta do topo do
-  deck no topo da Vida) foi ativada 177 vezes; o Líder atacou 182 vezes. **O Líder geralmente só ataca quando
-  é para fechar o jogo** (revisão); no resto do tempo, vira para ganhar Vida. A defesa chegou a ser registrada com 8
-  de Vida.
-- **Tomar dano faz parte do plano**: com 5 de Vida tomaram 64 de 82 ataques; com 4, 115 de 145; com 3, 128 de
-  176. A pergunta da carta da Vida apareceu 444 vezes, e aceitaram o [Trigger] em 279 (63%).
-- **Charlotte Pudding de 3** (descarta 1 carta com [Trigger]: compra 3) é a jogada dos primeiros turnos: 12 dos
-  24 turnos de 3 DON!! e 16 dos 27 de 4.
-- **Kalifa e Kaku** põem uma carta "CP" da mão na Vida, virada para cima; **Jabra**, ao sofrer K.O., põe 1 carta
-  do topo na sua Vida e descarta 1 da Vida do oponente; **Rob Lucci de 8** descarta 1 da Vida do oponente ao
-  entrar e ao sofrer K.O.
-- **O fim de jogo** é o Teach de 8 (10000; olha 3 e põe 1 na Vida), o Lucci, e o **Buster Call** (11 vezes na
-  amostra). O Buster Call é **só para quando não há mais volta contra o que o oponente tem em campo** (revisão).
+> **Tem Pudding, a mão fica.** A Charlotte Pudding segura a mão (revisão: "de um modo geral, tem Pudding, pode
+> ficar"). Sem a Pudding, depende do que é bom naquele confronto, e a revisão diz que ainda não sabe o suficiente para
+> opinar. O guia fica sem regra para esse caso.
 
-## Quem começa
+Na amostra, trocaram a mão em 27 dos 51 jogos; quem trocou venceu 17 de 27, quem manteve venceu 12 de 24. **Trocaram
+mão pesada sem carta de custo 3**: as mãos mantidas tinham, em média, 0,8 carta de custo 3 e 2,4 de custo 5 ou mais;
+as trocadas, 0,3 e 3,3.
 
-**Ir em segundo** (revisão). Não só porque as melhores jogadas do deck são de custo par, o que deixa fazer a
-jogada e a habilidade do Líder no mesmo turno, mas porque em segundo o deck já sai fazendo uma Vida no primeiro
-turno. A revisão não citou exceção por confronto.
+Os primeiros turnos:
 
-Na amostra, em segundo o deck fez 17-10; começando, 12-12. Quem ganhou a escolha foi em segundo em 16 de 25
-vezes.
+- **Pudding** (descarta 1 carta com [Trigger]: compra 3) é a jogada dos primeiros turnos: saiu em 12 dos 24
+  turnos de 3 DON!! e em 16 dos 27 de 4.
+- **Blueno** (olha 4, pega uma carta "CP") pegou Kalifa (19), Kaku (14), Jabra (13) e Spandam de 1 (12).
+- **Funkfreed** (descarta 1 "CP": compra 2; virado, dá +1000 a um Spandam) foi ativado 27 vezes, 26 no Líder.
+- **O turno de 5 DON!!** é o turno em que o DON!! vai para o Líder ou para a habilidade dele **(leitura)**: não
+  baixaram nada em 11 de 24 turnos, e o DON!! anexado médio sobe para 2,5.
 
-## Mulligan
+## Meio de jogo: a habilidade do Líder e as cartas que mexem na Vida
 
-Trocaram a mão em 27 dos 51 jogos; quem trocou venceu 17 de 27, quem manteve venceu 12 de 24.
+A habilidade do Líder: "[Activate: Main] Vire 2 DON!! e este Líder e descarte 1 carta de tipo "CP" da mão: ponha a
+carta do topo do deck no topo da Vida." **Ela custa o ataque do Líder**: ele vira para ativar.
 
-- As mãos mantidas tinham, em média, 0,8 carta de custo 3 e 2,4 de custo 5 ou mais; as trocadas, 0,3 e 3,3.
-  **Trocaram mão pesada sem carta de custo 3.**
-- **A Charlotte Pudding segura a mão** (revisão: "de um modo geral, tem Pudding, pode ficar").
-- **Sem a Pudding, depende do que é bom naquele confronto**, e a revisão diz que ainda não sabe o suficiente
-  para opinar. O guia fica sem regra para esse caso.
+> **O Líder só ataca para fechar.** O Líder geralmente só ataca quando está mais para fechar o jogo; no resto do
+> tempo, vira para ganhar Vida (revisão). É o contrário do que o rascunho leu nos números.
 
-## Curva (por DON!! do turno)
+Os números que o rascunho leu: na amostra, a habilidade foi ativada 177 vezes e o Líder atacou 182 vezes. Por turno do
+registro, a habilidade saiu em 21% a 42% dos turnos até o T10 e em 50% a 71% do T11 ao T17 (16 de 23 no T11, 14 de 25
+no T12). Ou seja: nestes jogos, no começo o Líder mais atacou do que ativou; no fim, mais ativou do que atacou. A
+defesa chegou a ser registrada com 8 de Vida.
 
-| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
-|---|---|---|---|---|
-| 3 | 24 | Pudding (12), Blueno (2) | 0,8 | 10 de 24 |
-| 4 | 27 | Pudding (16), Blueno (7), Funkfreed (4) | 0,7 | 7 de 27 |
-| 5 | 24 | Funkfreed (5), Blueno (4), Pudding (3), Kumadori (2) | 1,2 | 11 de 24 |
-| 6 | 27 | Kalifa (9), Jabra (8), Pudding (6), Ten Finger Pistol (1) | 0,8 | 2 de 27 |
-| 7 | 24 | Kalifa (12), Kaku (6), Funkfreed (2), Charlotte Oven (1) | 1,2 | 2 de 24 |
-| 8 | 27 | Rob Lucci de 8 (7), Kalifa (4), Pudding (4), Teach de 8 (3) | 1,4 | 0 de 27 |
-| 9 | 24 | Teach de 8 (6), Rob Lucci de 8 (5), Borsalino (4), Kaku (3) | 1,5 | 0 de 24 |
-| 10 | 189 | Teach de 8 (32), Borsalino (29), Rob Lucci de 8 (20), Kalifa (16) | 2,2 | 29 de 189 |
+As cartas que mexem na Vida:
 
-- No turno de 5 DON!! não baixaram nada em 11 de 24 turnos, e o DON!! anexado médio sobe para 2,5: é o turno
-  em que o DON!! vai para o Líder ou para a habilidade dele **(leitura)**.
-- Sobra de DON!!: abaixo de 1 por turno em todas as faixas.
-- DON!! anexado: 239 no Líder, 72 na Pudding, 36 no Blueno, 32 na Kalifa, 24 no Teach de 8.
-- **Blueno** (olha 4, pega uma carta "CP") pegou Kalifa (19), Kaku (14), Jabra (13), Spandam de 1 (12).
-- **Funkfreed** (descarta 1 "CP": compra 2; virado, dá +1000 a um Spandam): ativado 27 vezes, 26 no Líder.
+- **Kalifa** e **Kaku** põem uma carta "CP" da mão na Vida, virada para cima. A Kalifa foi a carta que mais saiu nos
+  turnos de 6 DON!! (9) e de 7 DON!! (12); o Kaku saiu 6 vezes no de 7.
+- **Jabra**, ao sofrer K.O., põe 1 carta do topo na sua Vida e descarta 1 da Vida do oponente. Saiu 8 vezes no
+  turno de 6 DON!!.
+- **Rob Lucci de 8** descarta 1 da Vida do oponente ao entrar e ao sofrer K.O. Foi a carta que mais saiu no
+  turno de 8 DON!! (7).
 
-## Habilidade do Líder
+## Fim de jogo: Teach de 8, Rob Lucci de 8 e o Buster Call
 
-"[Activate: Main] Vire 2 DON!! e este Líder e descarte 1 carta de tipo "CP" da mão: ponha a carta do topo do
-deck no topo da Vida."
+O fim de jogo é o Teach de 8, o Lucci e o Buster Call. No turno de 10 DON!!, o que mais jogaram foi Teach de 8 (32),
+Borsalino (29), Rob Lucci de 8 (20) e Kalifa (16), com 2,2 ataques por turno.
 
-- **Custa o ataque do Líder**: ele vira para ativar. Na amostra o Líder atacou 182 vezes e ativou 177.
-- **Por turno do registro**: de 21% a 42% dos turnos até o T10; de 50% a 71% do T11 ao T17 (16 de 23 no T11,
-  14 de 25 no T12). Ou seja: no começo o Líder mais ataca do que ativa; no fim, mais ativa do que ataca.
-- **O que descartaram** (173 escolhas depois de ativar): Kaku (37), Jabra (31), Rob Lucci de 8 (27), Kalifa
-  (13), Buster Call (11), Iron Body Empty Tree (11), Spandam de 1 (10), Blueno (9).
-- **Quando ativar em vez de atacar** (revisão): o contrário do que o rascunho leu nos números. O Líder
-  geralmente só ataca quando está mais para fechar o jogo; no resto, ativa.
-- **O que descartar depende do confronto** (revisão): contra o Luffy verde, a Kalifa é a peça mais importante (o
-  [Trigger] dela pode virar o Líder) e não sai; contra os amarelos, o Rob Lucci de 8 não sai (o [On Play] manda
-  uma carta da Vida do oponente para o lixo). A revisão não deu uma ordem geral.
+- **Teach de 8** (10000; olha 3 e põe 1 na Vida) já aparece no turno de 8 DON!! (3) e é a carta que mais saiu no de 9
+  (6).
+- **Buster Call** descarta a Vida inteira. Saiu 11 vezes na amostra, sempre com 10 DON!!; os Vice-Almirantes
+  escolhidos foram os cinco, quase sempre todos (de 8 a 10 escolhas de cada um). A amostra não mede com quanta Vida
+  ele foi jogado.
+
+> **Buster Call só quando não há mais volta.** O Buster Call é só para quando não há mais volta contra o que o
+> oponente tem em campo (revisão).
+
+## Plano de turnos para treinar
+
+1. **2 DON!! (em segundo): a primeira Vida.** Em segundo, o deck já sai fazendo uma Vida no primeiro turno: ative o
+   Líder, descartando 1 carta "CP", e ponha a carta do topo do deck no topo da Vida.
+2. **3 e 4 DON!!: Pudding.** Descarte 1 carta com [Trigger] e compre 3. Com 4 DON!!, o Blueno e o Funkfreed também
+   saíram.
+3. **5 DON!!: o turno do Líder.** Funkfreed, Blueno ou Pudding, se tiver; o DON!! vai para o Líder ou para a
+   habilidade dele **(leitura)**.
+4. **6 DON!!: Kalifa ou Jabra.** A Kalifa põe uma carta "CP" da mão na Vida, virada para cima.
+5. **7 DON!!: Kalifa ou Kaku.** Os dois põem uma carta "CP" da mão na Vida.
+6. **8 e 9 DON!!: Rob Lucci de 8 ou Teach de 8.** O Lucci descarta 1 da Vida do oponente ao entrar; o Teach olha 3 e
+   põe 1 na Vida.
+7. **10 DON!!: Teach de 8, Borsalino ou Rob Lucci de 8.** O Líder vira para ganhar Vida e só ataca para fechar o jogo.
+   O Buster Call fica para quando não há mais volta contra o campo do oponente.
 
 ## Ataque: Vida ou Personagens
 
-| Vida do oponente | No Líder | Em Personagem |
-|---|---|---|
-| 8 | 1 | 0 |
-| 7 | 4 | 4 |
-| 6 | 5 | 2 |
-| 5 | 48 | 17 |
-| 4 | 110 | 49 |
-| 3 | 112 | 44 |
-| 2 | 79 | 11 |
-| 1 | 52 | 8 |
-| 0 | 56 | 1 |
+A maior parte dos ataques vai no Líder do oponente: no total, 467 ataques no Líder e 136 em Personagens (23% em
+Personagens).
 
-- No total: 467 ataques no Líder e 136 em Personagens (23% em Personagens).
-- Bate em Personagem no meio do jogo: 93 dos 315 ataques com o oponente em 4 ou 3 de Vida (30%); cai para 9 de
-  117 com o oponente em 1 ou 0.
-- Alvos: Crocodile & Mihawk (10), Cavendish (8), Bonney de 5 (8), Stussy de 3 (7), Captain John (5), Koby (5).
-- Atacantes: Líder 182, Teach de 8 63, Pudding 56, Kalifa 52, Rob Lucci de 8 50, Jabra 33, Kaku 27, Blueno 22.
-- **Sweet 3 Generals** (nas listas que usam): −3000 em até 2 Personagens; alvos Kaido de 10, Shamrock,
-  Killingham, Crocodile & Mihawk.
+- **Personagem, no meio do jogo**: bate em Personagem com o oponente em 4 ou 3 de Vida (93 dos 315 ataques, 30%); cai
+  para 9 de 117 com o oponente em 1 ou 0.
+- **Alvos**: Crocodile & Mihawk (10), Cavendish (8), Bonney de 5 (8), Stussy de 3 (7), Captain John (5), Koby (5).
+- **Atacantes**: Líder 182, Teach de 8 63, Pudding 56, Kalifa 52, Rob Lucci de 8 50, Jabra 33, Kaku 27, Blueno 22.
+- **Sweet 3 Generals** (nas listas que usam): −3000 em até 2 Personagens; alvos Kaido de 10, Shamrock, Killingham,
+  Crocodile & Mihawk.
 
-## Counter e bloqueio
+## Defesa: Counter, bloqueio e Trigger
 
-Ataques ao Líder, por Vida de quem defende:
+**Tomar dano faz parte do plano**: com 5 de Vida tomaram 64 de 82 ataques; com 4, 115 de 145; com 3, 128 de 176. O
+deck quase não defende com a Vida alta; com 2 de Vida o Counter passa a 55 de 160 e aparecem os bloqueios (11).
 
-| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
-|---|---|---|---|---|
-| 8 | 1 | 0 | 0 | 1 |
-| 7 | 5 | 0 | 0 | 5 |
-| 6 | 14 | 2 | 0 | 12 |
-| 5 | 82 | 18 | 0 | 64 |
-| 4 | 145 | 29 | 1 | 115 |
-| 3 | 176 | 43 | 5 | 128 |
-| 2 | 160 | 55 | 11 | 94 |
-| 1 | 75 | 24 | 5 | 46 |
-| 0 | 47 | 29 | 7 | 11 |
-
-- **Quase não defende com a Vida alta**: Counter em 18 de 82 ataques com 5 de Vida, 29 de 145 com 4, 43 de 176
-  com 3. Com 2 passa a 55 de 160 e aparecem os bloqueios (11). Com 0, Counter em 29 de 47 e 7 bloqueios.
-- **Com 1 de Vida ainda tomaram 46 de 75 ataques**: o deck repõe Vida (Líder, Borsalino com 2 de Vida ou menos,
-  Jabra, Teach) e conta com o [Trigger] **(leitura)**.
-- **Por margem pedida**: 1000 em 41% (68 de 164), 2000 em 43% (50 de 117), 3000 em 20% (43 de 212), 4000 em
-  19% (10 de 54), 5000 em 28% (14 de 50), 6000 em 2 de 53.
-- **Com qual carta**: Spandam de 1 45 (13 delas com 0 de Vida), Fukurou 34 (11 com 0), Pudding 33, Iron Body
-  Empty Tree 29 (+3000 descartando 1), Yamakaji 16, Charlotte Daifuku 15, Kalifa 13.
+- **Com 1 de Vida ainda tomaram 46 de 75 ataques**: o deck repõe Vida (Líder, Borsalino com 2 de Vida ou menos, Jabra,
+  Teach) e conta com o [Trigger] **(leitura)**.
+- **Quanto pagar**: defenderam mais os ataques que pediam 1000 ou 2000 (68 de 164 e 50 de 117) do que os que pediam
+  3000 (43 de 212) ou 4000 (10 de 54).
+- **Com qual carta**: Spandam de 1 (45), Fukurou (34), Pudding (33) e Iron Body Empty Tree (29, +3000 descartando 1)
+  foram os Counters mais usados. Com 0 de Vida, saíram 13 Spandam de 1 e 11 Fukurou.
 - **Blockers**: Borsalino 31, Yamakaji 3.
-- **Proteger Personagem**: 44 de 179 ataques a Personagens levaram Counter. O mais protegido foi o Teach de 8
-  (11 de 20); Borsalino (5 de 36), Pudding (4 de 27) e Funkfreed (0 de 8) foram deixados morrer.
+- **Proteger Personagem**: o mais protegido foi o Teach de 8 (11 de 20). Borsalino, Pudding e Funkfreed foram deixados
+  morrer.
 
-## Trigger
+O [Trigger] é a parte mais importante deste deck e a que o arquivo menos mostra. Cartas da lista média com [Trigger]:
+Teach de 8 (3), Pudding (4), Kaku (4), Kalifa (4), Jabra (4), Spandam de 1 (4), Fukurou (4), Blueno (4),
+Rob Lucci de 8 (4), Iron Body Empty Tree (2). Na amostra, a pergunta da carta da Vida apareceu 444 vezes e a resposta
+foi "sim" em 279 (63%). O arquivo não registra qual carta saiu da Vida: recusaram o [Trigger] em 165 das 444 vezes, e
+não dá para saber quais.
 
-Cartas da lista média com [Trigger]: Teach de 8 (3), Pudding (4), Kaku (4), Kalifa (4), Jabra (4), Spandam
-de 1 (4), Fukurou (4), Blueno (4), Rob Lucci de 8 (4), Iron Body Empty Tree (2). Na amostra, a pergunta da
-carta da Vida apareceu 444 vezes e a resposta foi "sim" em 279. O arquivo não registra qual carta saiu da
-Vida. É a seção mais importante deste deck e a que o arquivo menos mostra: recusaram o [Trigger] em 165 das
-444 vezes, e não dá para saber quais.
+> **O que recusar na Vida.** Fora o [Trigger] das cartas de Counter +2000 e dos buscadores, geralmente se aceita todo
+> o resto (revisão). Outro caso, raro: no turno de 10 DON!! sem um Rob Lucci na mão, o [Trigger] de um Lucci sem alvo
+> bom se recusa, para ficar com ele e ter o que jogar.
 
-**Quais recusar** (revisão): fora o [Trigger] das cartas de Counter +2000 e dos buscadores, geralmente se aceita
-todo o resto. Outro caso, raro: no turno de 10 DON!! sem um Rob Lucci na mão, o [Trigger] de um Lucci sem alvo
-bom se recusa, para ficar com ele e ter o que jogar.
+## Detalhes que decidem
 
-## Descarte
+- **O descarte do Líder depende do confronto** (revisão): contra o Luffy verde, a Kalifa é a peça mais importante (o
+  [Trigger] dela pode virar o Líder) e não sai; contra os amarelos, o Rob Lucci de 8 não sai (o [On Play] manda uma
+  carta da Vida do oponente para o lixo). A revisão não deu uma ordem geral.
+- **O que o Líder descartou na amostra** (173 escolhas depois de ativar): Kaku (37), Jabra (31), Rob Lucci de 8 (27),
+  Kalifa (13), Buster Call (11), Iron Body Empty Tree (11), Spandam de 1 (10), Blueno (9).
+- **Os outros descartes**: Charlotte Pudding (1 carta com [Trigger] para comprar 3), Funkfreed (1 "CP" para comprar 2)
+  e Iron Body Empty Tree (1 carta para +3000). O arquivo não separa esses descartes.
 
-- **Líder** (1 carta "CP"): ver a seção do Líder.
-- **Charlotte Pudding** (1 carta com [Trigger] para comprar 3), **Funkfreed** (1 "CP" para comprar 2) e **Iron
-  Body Empty Tree** (1 carta para +3000): o arquivo não separa esses descartes.
-- **Buster Call** descarta a Vida inteira. Saiu 11 vezes, sempre com 10 DON!!; os Vice-Almirantes escolhidos
-  foram os cinco, quase sempre todos (de 8 a 10 escolhas de cada um). Não medi com quanta Vida foi jogado. A
-  revisão: só quando não há mais volta contra o campo do oponente.
-
-## Matchups
+## Confrontos
 
 Global, fila `LWS1BillionBounty` (vitórias deste Líder; entre parênteses, os jogos):
 
@@ -249,6 +244,65 @@ As notas abaixo são **(leitura)**: a revisão não as comentou.
   Vida contra este deck.
 - **Luffy & Ace (82%), Luffy OP13-001 (76%), Franky (69%), Ms. All Sunday (66%)**: favoráveis.
 - **Espelho**: 4-4 na amostra, o confronto mais jogado dela.
+
+## Os números da amostra
+
+As tabelas dos 51 jogos da amostra, para conferir o que o guia diz.
+
+### Curva (por DON!! do turno)
+
+| DON!! | Turnos | O que mais jogaram | Ataques por turno | Sem baixar nada |
+|---|---|---|---|---|
+| 3 | 24 | Pudding (12), Blueno (2) | 0,8 | 10 de 24 |
+| 4 | 27 | Pudding (16), Blueno (7), Funkfreed (4) | 0,7 | 7 de 27 |
+| 5 | 24 | Funkfreed (5), Blueno (4), Pudding (3), Kumadori (2) | 1,2 | 11 de 24 |
+| 6 | 27 | Kalifa (9), Jabra (8), Pudding (6), Ten Finger Pistol (1) | 0,8 | 2 de 27 |
+| 7 | 24 | Kalifa (12), Kaku (6), Funkfreed (2), Charlotte Oven (1) | 1,2 | 2 de 24 |
+| 8 | 27 | Rob Lucci de 8 (7), Kalifa (4), Pudding (4), Teach de 8 (3) | 1,4 | 0 de 27 |
+| 9 | 24 | Teach de 8 (6), Rob Lucci de 8 (5), Borsalino (4), Kaku (3) | 1,5 | 0 de 24 |
+| 10 | 189 | Teach de 8 (32), Borsalino (29), Rob Lucci de 8 (20), Kalifa (16) | 2,2 | 29 de 189 |
+
+- Sobra de DON!!: abaixo de 1 por turno em todas as faixas.
+- DON!! anexado: 239 no Líder, 72 na Pudding, 36 no Blueno, 32 na Kalifa, 24 no Teach de 8.
+
+### Ataque por Vida do oponente
+
+| Vida do oponente | No Líder | Em Personagem |
+|---|---|---|
+| 8 | 1 | 0 |
+| 7 | 4 | 4 |
+| 6 | 5 | 2 |
+| 5 | 48 | 17 |
+| 4 | 110 | 49 |
+| 3 | 112 | 44 |
+| 2 | 79 | 11 |
+| 1 | 52 | 8 |
+| 0 | 56 | 1 |
+
+### Counter e bloqueio por Vida
+
+Ataques ao Líder, por Vida de quem defende:
+
+| Vida | Ataques | Usou Counter | Bloqueou | Tomou |
+|---|---|---|---|---|
+| 8 | 1 | 0 | 0 | 1 |
+| 7 | 5 | 0 | 0 | 5 |
+| 6 | 14 | 2 | 0 | 12 |
+| 5 | 82 | 18 | 0 | 64 |
+| 4 | 145 | 29 | 1 | 115 |
+| 3 | 176 | 43 | 5 | 128 |
+| 2 | 160 | 55 | 11 | 94 |
+| 1 | 75 | 24 | 5 | 46 |
+| 0 | 47 | 29 | 7 | 11 |
+
+- **Quase não defende com a Vida alta**: Counter em 18 de 82 ataques com 5 de Vida, 29 de 145 com 4, 43 de 176 com 3.
+  Com 2 passa a 55 de 160 e aparecem os bloqueios (11). Com 0, Counter em 29 de 47 e 7 bloqueios.
+- **Por margem pedida**: 1000 em 41% (68 de 164), 2000 em 43% (50 de 117), 3000 em 20% (43 de 212), 4000 em 19%
+  (10 de 54), 5000 em 28% (14 de 50), 6000 em 2 de 53.
+- **Com qual carta**: Spandam de 1 45 (13 delas com 0 de Vida), Fukurou 34 (11 com 0), Pudding 33,
+  Iron Body Empty Tree 29 (+3000 descartando 1), Yamakaji 16, Charlotte Daifuku 15, Kalifa 13.
+- **Proteger Personagem**: 44 de 179 ataques a Personagens levaram Counter. O mais protegido foi o Teach de 8
+  (11 de 20); Borsalino (5 de 36), Pudding (4 de 27) e Funkfreed (0 de 8) foram deixados morrer.
 
 ## Revisão
 
