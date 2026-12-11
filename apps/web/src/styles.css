@@ -6768,14 +6768,19 @@ button.hint-pill::after,
   font-size: 18px;
   flex: 1;
 }
-/* Catálogo e deck meio a meio: o deck tem espaço para a lista em duas colunas. */
+/* Catálogo e deck meio a meio; no monitor largo (1500px+, mais abaixo) o deck fica com um pouco mais da metade. */
 .builder-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
-/* Painel do deck: topo fixo (nome, Líder, curva, formatos, modos), o conteúdo do modo rola e as ações ficam no pé. */
+/*
+ * Painel do deck, no jeito do visualizador (`.dk-viewer`): em cima o nome, o total e a barra do quanto falta; no
+ * meio, o resumo numa coluna (Líder grande, formatos, curva e os números) e, ao lado, os modos e as cartas; no pé,
+ * as ações. Só o resumo e o conteúdo do modo rolam, cada um por si. Na tela estreita (1100px ou menos) o resumo
+ * vira uma faixa em cima das cartas e a página rola inteira (regras junto de `.dk-modes`, mais abaixo).
+ */
 .builder-deck {
   display: flex;
   flex-direction: column;
@@ -6788,18 +6793,13 @@ button.hint-pill::after,
 .dk-deck-head {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px 10px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-  box-shadow: 0 8px 16px -12px rgba(var(--shadow-rgb), 0.5);
-  position: relative;
-  z-index: 1;
+  gap: 8px;
+  padding: 12px 16px 12px;
 }
 .dk-deck-title {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 .dk-deck-title .deck-name {
   flex: 1;
@@ -6809,14 +6809,53 @@ button.hint-pill::after,
   flex: none;
   white-space: nowrap;
 }
-.dk-deck-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: center;
+/* Quanto do deck já está montado: enche até o tamanho do formato, verde ao fechar e vermelha ao passar. */
+.dk-deck-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel2);
+  overflow: hidden;
 }
-.dk-deck-head .format-legality {
-  margin: 0;
+.dk-deck-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.dk-deck-progress.ok span {
+  background: var(--ok);
+}
+.dk-deck-progress.over span {
+  background: var(--danger);
+}
+.dk-deck-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(196px, 30%, 240px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 14px;
+  padding: 0 16px 14px;
+}
+.dk-deck-side {
+  align-self: start;
+  max-height: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.dk-deck-main {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 .dk-deck-body {
   flex: 1;
@@ -6824,8 +6863,9 @@ button.hint-pill::after,
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px 14px 14px;
+  gap: 12px;
+  /* Folga para o contorno das cartas e a sombra dos botões não cortarem na borda da área que rola. */
+  padding: 2px 4px 4px 2px;
 }
 /* Painel de detalhes no toque (sem hover): carta em cima, texto embaixo. */
 .builder-deck .detail {
@@ -7066,14 +7106,14 @@ button.hint-pill::after,
 }
 
 .deck-name {
-  background: var(--bg2);
+  background: var(--panel);
   color: var(--text);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: 12px;
+  padding: 8px 12px;
   font: inherit;
-  font-weight: 700;
-  font-size: 16px;
+  font-weight: 800;
+  font-size: 20px;
 }
 .notice {
   background: rgba(242, 193, 78, 0.12);
@@ -7082,12 +7122,15 @@ button.hint-pill::after,
   padding: 6px 9px;
   font-size: 12px;
 }
+/* O Líder do resumo: a carta grande, com o nome e os botões embaixo (ao lado, na tela estreita). */
 .leader-slot {
   display: flex;
-  gap: 12px;
+  flex-direction: column;
   align-items: center;
+  gap: 10px;
   min-width: 0;
-  --cw: 84px;
+  text-align: center;
+  --cw: 132px;
 }
 .leader-slot > .card {
   flex: none;
@@ -7096,29 +7139,39 @@ button.hint-pill::after,
   min-width: 0;
   line-height: 1.3;
 }
-.leader-slot .btn {
-  margin-top: 6px;
+.leader-info > b {
+  display: block;
+  font-size: 16px;
 }
-/* Sem Líder: uma moldura do tamanho da carta, com o aviso ao lado. */
+.leader-info .dk-label {
+  margin-bottom: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  font-size: 11px;
+}
+.leader-slot .leader-actions {
+  justify-content: center;
+  margin-top: 8px;
+}
+/* Sem Líder: uma moldura do tamanho da carta, com o aviso junto. */
 .leader-empty {
   flex: none;
   width: var(--cw);
   aspect-ratio: 600 / 838;
   border: 2px dashed var(--line);
-  border-radius: 8px;
-}
-.deck-stats {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  border-radius: calc(var(--cw) * 0.07);
+  display: grid;
+  place-items: center;
+  color: var(--line);
 }
 .deck-total {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--muted);
 }
 .deck-total b {
-  font-size: 24px;
+  font-size: 28px;
+  font-weight: 900;
   color: var(--danger);
 }
 .deck-total.ok b {
@@ -7133,10 +7186,15 @@ button.hint-pill::after,
 }
 .entry-group {
   grid-column: 1 / -1;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 8px 0 2px;
+  margin: 10px 0 4px;
+}
+.entry-group:first-child {
+  margin-top: 0;
 }
 .entry-group:first-child {
   margin-top: 0;
@@ -7281,32 +7339,20 @@ button.hint-pill::after,
 .issues .warning {
   color: var(--gold);
 }
-.format-legality {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0;
-}
-.format-chip {
-  font-size: 12px;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid currentColor;
-}
-.format-chip.ok {
-  color: var(--ok);
-}
-.format-chip.bad {
-  color: var(--danger);
-}
+/* Pé do painel do deck: o que mexe no deck de um lado; importar e exportar (lista e imagem) do outro. */
 .deck-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 14px;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
   background: var(--panel);
   border-top: 1px solid var(--line);
+}
+.deck-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 /* Importar / exportar lista: a caixa de texto grande e, ao importar, a prévia ao lado (embaixo no celular). */
 .modal-card.text-modal {
@@ -7491,19 +7537,6 @@ button.hint-pill::after,
   }
   .builder-tools .wide {
     display: none;
-  }
-}
-@media (max-width: 560px) {
-  /* Celular: Líder em cima, curva embaixo. */
-  .dk-deck-summary {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-  .dk-deck-head,
-  .dk-deck-body,
-  .deck-actions {
-    padding-left: 10px;
-    padding-right: 10px;
   }
 }
 
@@ -18365,17 +18398,41 @@ div.dk-tile-main {
   justify-content: center;
   gap: 4px;
 }
+/* A grade do deck por tipo de carta, com o título de cada grupo no jeito do visualizador. */
+.dk-deck-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dk-deck-group h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 .dk-deck-grid {
-  --cw: 84px;
+  --cw: 88px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--cw) + 6px), 1fr));
-  gap: 10px 6px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cw), 1fr));
+  gap: 12px 8px;
 }
 .dk-deck-cell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
+}
+/* A carta enche a coluna da grade (`--cw` é a largura mínima da coluna): sem sobra dos lados, do tamanho que couber. */
+@supports (width: 1cqi) {
+  .dk-deck-cell {
+    container-type: inline-size;
+  }
+  .dk-deck-cell > .card {
+    --cw: 100cqi;
+  }
 }
 .dk-deck-cell.bad .card {
   outline: 2px solid var(--danger);
@@ -18385,29 +18442,171 @@ div.dk-tile-main {
   display: flex;
   align-items: center;
   gap: 2px;
-  border-radius: 8px;
-  background: var(--panel2);
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.dk-qty b {
+  min-width: 20px;
+  text-align: center;
+  font-size: 15px;
 }
 .dk-qty button {
   width: 28px;
   height: 28px;
+  display: grid;
+  place-items: center;
   border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--text);
   font-weight: 900;
+  font-size: 16px;
+  line-height: 1;
   cursor: pointer;
+}
+.dk-qty button:hover:not(:disabled) {
+  background: var(--panel2);
 }
 .dk-qty button:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.dk-deck-curve {
+.dk-qty .dk-qty-art {
+  color: var(--muted);
+}
+.dk-qty .dk-qty-art.on {
+  color: var(--accent);
+}
+/* Os números do resumo: Personagens na linha de cima, depois Eventos e Stages, e os dois counters. */
+.dk-deck-stats .dk-stat:first-child {
+  grid-column: 1 / -1;
+}
+.dk-deck-stats .dk-stat {
+  padding: 6px 12px;
+}
+.dk-deck-stats .dk-stat b {
+  font-size: 17px;
+}
+.dk-deck-counters {
+  display: none;
+  margin-top: 4px;
+}
+.dk-deck-empty {
+  padding: 18px 14px;
+  border: 2px dashed var(--line);
+  border-radius: 14px;
+  text-align: center;
+}
+/* Modo "Curva" (só na tela estreita): a curva grande e os números em texto. */
+.dk-deck-curve-mode {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 8px;
   border-radius: 12px;
   background: var(--panel);
+}
+@media (min-width: 1500px) {
+  /* Monitor largo: o deck fica com um pouco mais da metade, o resumo alarga e o Líder e as cartas crescem. */
+  .builder-body {
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  }
+  .dk-deck-cols {
+    grid-template-columns: clamp(240px, 28%, 300px) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .leader-slot {
+    --cw: 176px;
+  }
+  .dk-deck-grid {
+    --cw: 116px;
+    gap: 14px 10px;
+  }
+  .dk-deck-stats .dk-stat {
+    padding: 10px 14px;
+  }
+  .dk-deck-stats .dk-stat b {
+    font-size: 20px;
+  }
+}
+@media (max-width: 1100px) {
+  /* Tela estreita: o resumo em cima das cartas, numa faixa (Líder ao lado da curva, formatos embaixo); a página rola inteira. */
+  .dk-deck-cols {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 14px 14px;
+  }
+  .dk-deck-side {
+    align-self: stretch;
+    max-height: none;
+    overflow: visible;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px 16px;
+    padding: 12px;
+  }
+  .leader-slot {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    gap: 12px;
+    text-align: left;
+    --cw: 96px;
+  }
+  .leader-slot .leader-actions {
+    justify-content: flex-start;
+  }
+  .dk-deck-curve {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .dk-deck-curve .dk-curve.tall {
+    height: 76px;
+  }
+  .dk-deck-side .dk-chips {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .dk-deck-side .dk-deck-stats {
+    display: none;
+  }
+  .dk-deck-counters {
+    display: block;
+  }
+  .dk-deck-body {
+    overflow: visible;
+    padding: 0;
+  }
+  .dk-deck-grid {
+    --cw: 92px;
+  }
+}
+@media (max-width: 560px) {
+  /* Celular: Líder em cima, curva embaixo. */
+  .dk-deck-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dk-deck-curve {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .dk-deck-side .dk-chips {
+    grid-row: 3;
+  }
+  .dk-deck-head,
+  .deck-actions {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .dk-deck-cols {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
 }
 .hand-test {
   display: flex;

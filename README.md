@@ -222,9 +222,14 @@ Na barra do topo (ou no menu ☰, no celular), **Montar decks** abre o construto
    exata), `n:luffy` (só no nome) e outros; o botão **?** ao lado da busca lista todos.
    Com o mouse sobre uma carta (no catálogo, no Líder ou na lista do deck), ela aparece ampliada ao lado, com
    o texto do efeito; no toque, segure o dedo na carta para abri-la ampliada.
-3. O painel à direita mostra o total, a curva de custo, os Counters e os problemas do deck. **Salvar** grava
+3. O painel à direita segue o jeito do visualizador de decks: em cima, o nome e o total (com a barra do quanto falta);
+   numa coluna, o resumo (o Líder grande, os formatos em que o deck vale, a curva de custo e os números: Personagens,
+   Eventos, Stages e Counters); ao lado, as cartas em **Grade** (o padrão com as imagens ligadas: por tipo de carta, com
+   −/+ e a escolha da arte em cada uma) ou em **Lista**, e os problemas do deck. No pé ficam **Importar lista**,
+   **Exportar lista** e **Exportar imagem** (a decklist desenhada, para baixar e compartilhar; a mesma do "Baixar
+   imagem" do visualizador). No celular o resumo vira uma faixa em cima das cartas. **Salvar** grava
    no banco. Decks incompletos ficam salvos como rascunho e aparecem desabilitados no menu.
-4. **Mão de teste** (o quarto modo do painel do deck, ao lado de Lista, Grade e Curva) sorteia a mão inicial do deck como
+4. **Mão de teste** (um dos modos do painel do deck, ao lado de Grade e Lista; no celular há também a Curva) sorteia a mão inicial do deck como
    ele está: **Nova mão**, **Mulligan** (devolve a mão, embaralha e compra 5 de novo, uma vez só) e **Comprar** (a compra
    de cada turno). Abaixo ficam as **chances exatas**, calculadas no motor (`packages/engine/src/handtest.ts`, distribuição
    hipergeométrica, sem sorteio), jogando em 1º ou em 2º (quem começa não compra no turno 1):

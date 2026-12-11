@@ -488,6 +488,8 @@ const ptBR = {
   'deck.delete': 'Apagar',
   'deck.exportList': 'Exportar lista',
   'deck.importList': 'Importar lista',
+  'deck.exportImage': 'Exportar imagem',
+  'deck.exportImageTitle': 'A decklist em imagem, para baixar e compartilhar',
   'deck.artsApply': 'Aplicar artes alternativas',
   'deck.artsRemove': 'Voltar às artes normais',
   'deck.artsApplyTitle': 'Usa a primeira arte alternativa em {n|# carta que tem|# cartas que têm} uma. Depois dá para trocar cada uma pelo ícone de paleta.',

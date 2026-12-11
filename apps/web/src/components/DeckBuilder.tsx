@@ -24,7 +24,7 @@ import {
   withArt,
   YONKO_DECK_SIZE,
 } from '@gumgum/engine';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type ApiCard, ApiError, canPlay, type DeckDuplicate, type DeckSummary, hasPerk, isAdmin, modeLabel, spoilerText, whyNotPlayable } from '../api';
 import { useAuth } from '../auth';
 import { matchesCardQuery, parseCardQuery } from '../cardSearch';
@@ -33,6 +33,8 @@ import type { DeckLink } from '../deeplink';
 import { useLongPress } from '../hooks/useLongPress';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { type MessageKey, type Translate, useT, useTryT } from '../i18n';
+import { savedDeckData } from '../recap/matchDeck';
+import { useSettings } from '../settings';
 import { CardHoverPreview, fillSlots, StaticCardZoom } from './CardInfo';
 import { CardFilterBar, cardRarities, type RarityFilter, SPOILER_SET as SPOILERS } from './CardFilterBar';
 import { StaticCard } from './CardView';
@@ -47,6 +49,9 @@ import { Icon } from './Icons';
 import { SupportModal } from './Support';
 import { PageMenu } from './AppShell';
 import { type PendingTour, setPendingDeck } from '../tourPending';
+
+// A decklist em imagem (o desenho do kit de divulgação): carregada só ao exportar.
+const MatchDeck = lazy(() => import('./MatchDeck'));
 
 interface Draft {
   id: string | null; // null = ainda não salvo
@@ -75,6 +80,8 @@ const COLORS: Array<{ id: Color; label: MessageKey }> = [
 ];
 
 const CATEGORY_ORDER = { leader: 0, character: 1, event: 2, stage: 3 };
+/** Os grupos do deck (grade e lista), na ordem em que aparecem. */
+const DECK_CATEGORIES = ['character', 'event', 'stage'] as const;
 const CATEGORY_LABEL: Record<CardData['category'], MessageKey> = {
   leader: 'deck.cat.leader',
   character: 'deck.cat.character',
@@ -127,8 +134,11 @@ export function DeckBuilder({
   const [future, setFuture] = useState<Snapshot[]>([]);
   /** Aviso rápido da última mudança, com "Desfazer". */
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
-  /** O deck atual em lista, grade ou curva. */
-  const [mode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions' | 'details'>('list');
+  const { showImages } = useSettings();
+  /** O modo que o jogador escolheu para ver o deck; `null` = ainda o padrão (ver `mode`, mais abaixo). */
+  const [pickedMode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions' | 'details' | null>(null);
+  /** "Exportar imagem": a decklist desenhada para baixar e compartilhar. */
+  const [imageOpen, setImageOpen] = useState(false);
   /** Tela estreita: catálogo ou deck (abas no pé da tela). */
   const [mobileTab, setMobileTab] = useState<'catalog' | 'deck'>('catalog');
   /** Deck salvo com a mesma lista (aviso antes de criar uma cópia sem mudança). */
@@ -210,10 +220,12 @@ export function DeckBuilder({
   const [limit, setLimit] = useState(PAGE);
 
   const byId = useMemo(() => new Map(allCards.map((c) => [c.id, c])), [allCards]);
-  // Versões só existem para deck salvo: um deck novo (ou a cópia de um pronto) volta para a lista.
-  useEffect(() => {
-    if ((mode === 'versions' || mode === 'details') && !draft.id) setMode('list');
-  }, [mode, draft.id]);
+  // O deck em grade (o padrão com as imagens das cartas ligadas; sem elas, a lista), lista, curva, mão de teste…
+  // Versões e detalhes só existem para deck salvo, e a curva só é um modo na tela estreita (na larga ela fica sempre à
+  // vista no resumo ao lado): fora disso vale o padrão.
+  const homeMode = showImages ? 'grid' : 'list';
+  const wantedMode = pickedMode ?? homeMode;
+  const mode = ((wantedMode === 'versions' || wantedMode === 'details') && !draft.id) || (wantedMode === 'curve' && !narrow) ? homeMode : wantedMode;
   const leader = draft.leader ? byId.get(draft.leader) : undefined;
   /** Prévia do Importar lista, refeita a cada tecla: o Líder, quantas cartas e as linhas que ficariam de fora. */
   const previewList = useCallback(
@@ -658,21 +670,15 @@ export function DeckBuilder({
     [draft.cards, byId],
   );
 
-  const curve = useMemo(() => {
-    const buckets = Array.from({ length: 11 }, () => 0);
-    for (const e of entries) if (e.card?.cost !== undefined) buckets[Math.min(e.card.cost, 10)] += e.count;
-    return buckets;
-  }, [entries]);
-
-  const counters = useMemo(() => {
-    let c1 = 0;
-    let c2 = 0;
-    for (const e of entries) {
-      if (e.card?.counter === 1000) c1 += e.count;
-      if (e.card?.counter === 2000) c2 += e.count;
-    }
-    return { c1, c2 };
-  }, [entries]);
+  /** A grade do deck por tipo de carta, como no visualizador. */
+  const groups = useMemo(
+    () =>
+      DECK_CATEGORIES.map((cat) => {
+        const list = entries.filter((e) => e.card?.category === cat);
+        return { cat, entries: list, count: list.reduce((n, e) => n + e.count, 0) };
+      }).filter((g) => g.entries.length),
+    [entries],
+  );
 
   const errorIds = new Set(report.issues.filter((i) => i.level === 'error' && i.cardId).map((i) => i.cardId));
   /** Montando para o All Blue: a carta do deck que não vale nele (SR, SEC ou sem raridade conhecida). */
@@ -889,302 +895,352 @@ export function DeckBuilder({
 
         {/* ------------------------------------------------ deck atual */}
         <aside className="builder-deck">
-          {/* Topo do painel (não rola): nome e total, Líder ao lado da curva, formatos e modos. */}
+          {/* Topo do painel (não rola): nome, total e o quanto falta para fechar o deck. */}
           <div className="dk-deck-head">
-          <div className="dk-deck-title">
-            <input
-              className="deck-name"
-              value={draft.name}
-              maxLength={60}
-              onChange={(e) => {
-                const name = e.target.value;
-                if (!renaming) return edit((d) => ({ ...d, name }), { record: false });
-                setDraft((d) => ({ ...d, name }));
-                setDirty(true);
-              }}
-              aria-label={t('deck.nameLabel')}
-            />
-            <div className={['deck-total', report.total === target ? 'ok' : ''].join(' ')}>
-              <b>{report.total}</b>/{target}
+            <div className="dk-deck-title">
+              <input
+                className="deck-name"
+                value={draft.name}
+                maxLength={60}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  if (!renaming) return edit((d) => ({ ...d, name }), { record: false });
+                  setDraft((d) => ({ ...d, name }));
+                  setDirty(true);
+                }}
+                aria-label={t('deck.nameLabel')}
+              />
+              <div className={['deck-total', report.total === target ? 'ok' : ''].join(' ')}>
+                <b>{report.total}</b>/{target}
+              </div>
             </div>
+            <div className={['dk-deck-progress', report.total === target ? 'ok' : report.total > target ? 'over' : ''].join(' ')} aria-hidden="true">
+              <span style={{ width: `${Math.min(100, (report.total / target) * 100)}%` }} />
+            </div>
+            {tour && <TourGoal tour={tour} check={tourCheck} onBack={onExit} />}
+            {notice && <div className="notice">{notice}</div>}
           </div>
-          {tour && <TourGoal tour={tour} check={tourCheck} onBack={onExit} />}
-          {notice && <div className="notice">{notice}</div>}
 
-          <div className="dk-deck-summary">
-          <div className="leader-slot">
-            {leader ? (
-              <>
-                <StaticCard card={shown(leader)} onHover={setHovered} onLongPress={setZoom} />
-                <div className="leader-info">
-                  <div className="muted small">{t('deck.leader')}</div>
-                  <b>{leader.name}</b>
-                  <div className="small">
-                    {t('deck.leaderLine', {
-                      colors: leader.colors
-                        .map((c) => {
-                          const label = COLORS.find((x) => x.id === c)?.label;
-                          return label ? t(label) : undefined;
-                        })
-                        .join(' / '),
-                      life: leader.life,
+          <div className="dk-deck-cols">
+            {/* Resumo do deck, no jeito do visualizador: Líder, formatos, curva e os números. Na tela larga é a coluna da esquerda. */}
+            <div className="dk-deck-side">
+              <div className="leader-slot">
+                {leader ? (
+                  <>
+                    <StaticCard card={shown(leader)} onHover={setHovered} onLongPress={setZoom} />
+                    <div className="leader-info">
+                      <div className="dk-label">{t('deck.leader')}</div>
+                      <b>{leader.name}</b>
+                      <div className="small muted">
+                        {t('deck.leaderLine', {
+                          colors: leader.colors
+                            .map((c) => {
+                              const label = COLORS.find((x) => x.id === c)?.label;
+                              return label ? t(label) : undefined;
+                            })
+                            .join(' / '),
+                          life: leader.life,
+                        })}
+                      </div>
+                      <div className="btn-row leader-actions">
+                        <button className="btn small" onClick={() => edit((d) => ({ ...d, leader: '' }), { label: t('decks.builder.leaderCleared') })}>
+                          {t('deck.changeLeader')}
+                        </button>
+                        {leader.arts?.length ? (
+                          <button className="btn small" onClick={() => openArtPicker(leader)} title={t('deck.artChooseTitle')}>
+                            <Icon name="palette" size={16} /> {t('deck.artChoose')}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="leader-empty" aria-hidden="true">
+                      <Icon name="crown" size={28} />
+                    </div>
+                    <div className="leader-info muted small">{t('deck.noLeader')}</div>
+                  </>
+                )}
+              </div>
+
+              {(draft.leader || entries.length > 0) && (
+                <div className="dk-chips">
+                  {yonko && (
+                    <span className={['dk-chip', report.valid ? 'ok' : 'bad'].join(' ')} title={report.valid ? t('deck.yonkoReady') : t('deck.yonkoNotReady')}>
+                      {report.valid ? '✓' : '🚫'} {t('yonko.title')}
+                    </span>
+                  )}
+                  {!yonko &&
+                    legality.map((f) => (
+                      <span key={f.id} className={['dk-chip', f.issues.length ? 'bad' : 'ok'].join(' ')} title={f.texts.join('\n') || t('deck.allowedIn', { format: f.label })}>
+                        {f.issues.length ? '🚫' : '✓'} {f.label}
+                      </span>
+                    ))}
+                  {!yonko && spoilers.length > 0 && (
+                    <span className="dk-chip bad" title={spoilerText(spoilers)}>
+                      🚫 {t('deck.rankedChip')}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="dk-deck-curve">
+                <div className="dk-label">{t('deck.costCurve')}</div>
+                <CostCurve curve={numbers.curve} tall />
+                {/* Na tela estreita os números viram esta linha (os quadros ficam só na larga). */}
+                <div className="small muted dk-deck-counters">{t('deck.counters', { c1: numbers.counter1000, c2: numbers.counter2000 })}</div>
+              </div>
+
+              <div className="dk-stat-grid dk-deck-stats">
+                {DECK_CATEGORIES.map((cat) => (
+                  <div key={cat} className="dk-stat">
+                    <span>{t(CATEGORY_LABEL[cat])}</span>
+                    <b>{numbers.byCategory[cat]}</b>
+                  </div>
+                ))}
+                <div className="dk-stat">
+                  <span>{t('decks.viewer.counter1000')}</span>
+                  <b>{numbers.counter1000}</b>
+                </div>
+                <div className="dk-stat">
+                  <span>{t('decks.viewer.counter2000')}</span>
+                  <b>{numbers.counter2000}</b>
+                </div>
+              </div>
+            </div>
+
+            <div className="dk-deck-main">
+              <div className="seg small dk-modes" role="group" aria-label={t('decks.builder.modeLabel')}>
+                {(['grid', 'list', ...(narrow ? (['curve'] as const) : []), 'hand', 'tips', ...(draft.id ? (['versions', 'details'] as const) : [])] as const).map((m) => (
+                  <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>
+                    <Icon name={m === 'list' ? 'list' : m === 'grid' ? 'grid' : m === 'curve' ? 'bars' : m === 'hand' ? 'flask' : m === 'tips' ? 'bulb' : m === 'details' ? 'chart' : 'history'} size={14} />{' '}
+                    {t(`decks.builder.mode.${m}`)}
+                  </button>
+                ))}
+              </div>
+
+              {/* Só o conteúdo do modo rola; o topo, o resumo e as ações ficam à vista. */}
+              <div className="dk-deck-body">
+                {mode === 'grid' && (
+                  <div className="dk-deck-groups">
+                    {entries.length === 0 && <div className="dk-deck-empty muted small">{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</div>}
+                    {groups.map((g) => (
+                      <section key={g.cat} className="dk-deck-group">
+                        <h4>
+                          {t(CATEGORY_LABEL[g.cat])} · {g.count}
+                        </h4>
+                        <div className="dk-deck-grid">
+                          {g.entries.map((e) =>
+                            e.card ? (
+                              <div key={e.id} className={['dk-deck-cell', errorIds.has(e.id) || notAllBlue(e.id) ? 'bad' : ''].join(' ')}>
+                                <StaticCard card={shown(e.card)} onHover={setHovered} onLongPress={setZoom} onContextMenu={() => remove(e.id)} />
+                                <div className="dk-qty">
+                                  <button type="button" onClick={() => remove(e.id)} aria-label={t('deck.removeOne')}>
+                                    −
+                                  </button>
+                                  <b>{e.count}</b>
+                                  <button type="button" onClick={() => e.card && add(e.card)} disabled={atMax(e.card, e.count)} aria-label={t('deck.addOne')}>
+                                    +
+                                  </button>
+                                  {e.card.arts?.length ? (
+                                    <button
+                                      type="button"
+                                      className={['dk-qty-art', draft.arts.has(e.id) ? 'on' : ''].join(' ')}
+                                      onClick={() => e.card && openArtPicker(e.card)}
+                                      title={t('deck.artChooseTitle')}
+                                      aria-label={t('deck.artChooseTitle')}
+                                    >
+                                      <Icon name="palette" size={15} />
+                                    </button>
+                                  ) : null}
+                                </div>
+                              </div>
+                            ) : null,
+                          )}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                )}
+
+                {mode === 'details' && draft.id && <DeckDetailsPanel deckId={draft.id} refreshKey={`${draft.id}:${dirty}`} byId={byId} />}
+
+                {mode === 'versions' && draft.id && (
+                  <DeckVersionsPanel
+                    deckId={draft.id}
+                    refreshKey={`${draft.id}:${dirty}`}
+                    byId={byId}
+                    dirty={dirty}
+                    onRestore={(v) =>
+                      edit(
+                        (d) => {
+                          const cards = new Map<string, number>();
+                          for (const c of v.cards) cards.set(c.id, (cards.get(c.id) ?? 0) + c.count);
+                          return { ...d, leader: v.leader, cards };
+                        },
+                        {
+                          label: t('decks.versions.restored', { n: v.number }),
+                        },
+                      )
+                    }
+                  />
+                )}
+
+                {mode === 'hand' && <HandTestPanel cards={deckList.cards} byId={byId} shown={shown} onHover={setHovered} onLongPress={setZoom} />}
+
+                {mode === 'tips' && (
+                  <DeckSuggestionsPanel
+                    leader={draft.leader || undefined}
+                    cards={deckList.cards}
+                    byId={byId}
+                    shown={shown}
+                    defaultFormat={legality.find((f) => f.id === 'standard')?.issues.length ? 'egb' : 'standard'}
+                    onHover={setHovered}
+                    onLongPress={setZoom}
+                    onAdd={add}
+                    onRemove={remove}
+                    canAdd={(card, current) => !atMax(card, current)}
+                  />
+                )}
+
+                {mode === 'curve' && (
+                  <div className="dk-deck-curve-mode">
+                    <CostCurve curve={numbers.curve} tall />
+                    <div className="small">{t('decks.builder.types', { c: numbers.byCategory.character, e: numbers.byCategory.event, s: numbers.byCategory.stage })}</div>
+                    <div className="small muted">{t('decks.counters', { c1: numbers.counter1000, c2: numbers.counter2000 })}</div>
+                  </div>
+                )}
+
+                {mode === 'list' && (
+                  <div
+                    className="deck-entries"
+                    {...entryPress.handlers}
+                    onClickCapture={(e) => {
+                      // O clique que o navegador manda depois do toque longo não mexe nas quantidades.
+                      if (entryPress.consume()) {
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }
+                    }}
+                  >
+                    {entries.length === 0 && <div className="dk-deck-empty muted small">{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</div>}
+                    {entries.map((e, i) => {
+                      const prev = entries[i - 1]?.card?.category;
+                      return (
+                        <Fragment key={e.id}>
+                          {e.card && e.card.category !== prev && (
+                            <div className="entry-group">
+                              {t(CATEGORY_LABEL[e.card.category])}
+                              {e.card.category !== 'leader' && ` · ${numbers.byCategory[e.card.category]}`}
+                            </div>
+                          )}
+                          <div
+                            className={['entry', errorIds.has(e.id) || (yonko ? false : allBlue ? notAllBlue(e.id) : cardLegality(e.id, 'egb') === 'banned') ? 'bad' : ''].join(' ')}
+                            data-card={e.id}
+                            onMouseEnter={(ev) => e.card && setHovered(shown(e.card), ev.currentTarget)}
+                            onMouseLeave={() => setHovered(null)}
+                          >
+                            <span className={`entry-cost c-${e.card?.colors[0] ?? 'red'}`}>{e.card?.cost ?? '?'}</span>
+                            <span className="entry-name">
+                              {e.card?.name ?? e.id}
+                              <small>
+                                {e.id}
+                                {e.card && needsManual(e.card) ? ` · ${t('deck.entryManual')}` : ''}
+                                {yonko ? '' : allBlue ? (notAllBlue(e.id) ? ` · ${t('deck.entryNotAllBlue')}` : '') : legalityNote(cardLegality(e.id, 'standard'), t)}
+                              </small>
+                            </span>
+                            {e.card?.arts?.length ? (
+                              <button
+                                className={['art-btn', draft.arts.has(e.id) ? 'on' : ''].join(' ')}
+                                onClick={() => e.card && openArtPicker(e.card)}
+                                title={t('deck.artChooseTitle')}
+                                aria-label={t('deck.artChooseTitle')}
+                              >
+                                <Icon name="palette" size={15} />
+                              </button>
+                            ) : null}
+                            <button className="qty" onClick={() => remove(e.id)} aria-label={t('deck.removeOne')}>
+                              −
+                            </button>
+                            <b className="entry-count">{e.count}</b>
+                            <button className="qty" onClick={() => e.card && add(e.card)} disabled={atMax(e.card, e.count)} aria-label={t('deck.addOne')}>
+                              +
+                            </button>
+                          </div>
+                        </Fragment>
+                      );
                     })}
                   </div>
-                  <div className="btn-row leader-actions">
-                    <button className="btn small" onClick={() => edit((d) => ({ ...d, leader: '' }), { label: t('decks.builder.leaderCleared') })}>
-                      {t('deck.changeLeader')}
-                    </button>
-                    {leader.arts?.length ? (
-                      <button className="btn small" onClick={() => openArtPicker(leader)} title={t('deck.artChooseTitle')}>
-                        <Icon name="palette" size={16} /> {t('deck.artChoose')}
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="leader-empty" aria-hidden="true" />
-                <div className="leader-info muted small">{t('deck.noLeader')}</div>
-              </>
-            )}
-          </div>
+                )}
 
-          <div className="deck-stats" title={t('deck.costCurve')}>
-            <CostCurve curve={curve} />
-            <div className="small muted">{t('deck.counters', { c1: counters.c1, c2: counters.c2 })}</div>
-          </div>
-          </div>
+                {formatProblems.length > 0 && (
+                  <ul className="issues">
+                    {formatProblems.map((m) => (
+                      <li key={m} className="warning">
+                        {m}
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
-          {(draft.leader || entries.length > 0) && (
-            <div className="format-legality">
-              {yonko && (
-                <span className={['format-chip', report.valid ? 'ok' : 'bad'].join(' ')} title={report.valid ? t('deck.yonkoReady') : t('deck.yonkoNotReady')}>
-                  {report.valid ? '✓' : '🚫'} {t('yonko.title')}
-                </span>
-              )}
-              {!yonko && legality.map((f) => (
-                <span
-                  key={f.id}
-                  className={['format-chip', f.issues.length ? 'bad' : 'ok'].join(' ')}
-                  title={f.texts.join('\n') || t('deck.allowedIn', { format: f.label })}
-                >
-                  {f.issues.length ? '🚫' : '✓'} {f.label}
-                </span>
-              ))}
-              {!yonko && spoilers.length > 0 && (
-                <span className="format-chip bad" title={spoilerText(spoilers)}>
-                  🚫 {t('deck.rankedChip')}
-                </span>
-              )}
+                {report.issues.length > 0 && (
+                  <ul className="issues">
+                    {report.issues.map((i, k) => (
+                      <li key={k} className={i.level}>
+                        {tryT(i.code, i.params) ?? i.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
-          )}
-
-          <div className="seg small dk-modes" role="group" aria-label={t('decks.builder.modeLabel')}>
-            {(['list', 'grid', 'curve', 'hand', 'tips', ...(draft.id ? (['versions', 'details'] as const) : [])] as const).map((m) => (
-              <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>
-                <Icon name={m === 'list' ? 'list' : m === 'grid' ? 'grid' : m === 'curve' ? 'bars' : m === 'hand' ? 'flask' : m === 'tips' ? 'bulb' : m === 'details' ? 'chart' : 'history'} size={14} />{' '}
-                {t(`decks.builder.mode.${m}`)}
-              </button>
-            ))}
-          </div>
           </div>
 
-          {/* Só o conteúdo do modo rola; o topo e as ações ficam à vista. */}
-          <div className="dk-deck-body">
-          {mode === 'grid' && (
-            <div className="dk-deck-grid">
-              {entries.length === 0 && <div className="muted small">{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</div>}
-              {entries.map((e) =>
-                e.card ? (
-                  <div key={e.id} className={['dk-deck-cell', errorIds.has(e.id) || notAllBlue(e.id) ? 'bad' : ''].join(' ')}>
-                    <StaticCard card={shown(e.card)} onHover={setHovered} onLongPress={setZoom} onContextMenu={() => remove(e.id)} />
-                    <div className="dk-qty">
-                      <button type="button" onClick={() => remove(e.id)} aria-label={t('deck.removeOne')}>
-                        −
-                      </button>
-                      <b>{e.count}</b>
-                      <button
-                        type="button"
-                        onClick={() => e.card && add(e.card)}
-                        disabled={atMax(e.card, e.count)}
-                        aria-label={t('deck.addOne')}
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                ) : null,
-              )}
-            </div>
-          )}
-
-          {mode === 'details' && draft.id && <DeckDetailsPanel deckId={draft.id} refreshKey={`${draft.id}:${dirty}`} byId={byId} />}
-
-          {mode === 'versions' && draft.id && (
-            <DeckVersionsPanel
-              deckId={draft.id}
-              refreshKey={`${draft.id}:${dirty}`}
-              byId={byId}
-              dirty={dirty}
-              onRestore={(v) =>
-                edit(
-                  (d) => {
-                    const cards = new Map<string, number>();
-                    for (const c of v.cards) cards.set(c.id, (cards.get(c.id) ?? 0) + c.count);
-                    return { ...d, leader: v.leader, cards };
-                  },
-                  {
-                    label: t('decks.versions.restored', { n: v.number }),
-                  },
-                )
-              }
-            />
-          )}
-
-          {mode === 'hand' && <HandTestPanel cards={deckList.cards} byId={byId} shown={shown} onHover={setHovered} onLongPress={setZoom} />}
-
-          {mode === 'tips' && (
-            <DeckSuggestionsPanel
-              leader={draft.leader || undefined}
-              cards={deckList.cards}
-              byId={byId}
-              shown={shown}
-              defaultFormat={legality.find((f) => f.id === 'standard')?.issues.length ? 'egb' : 'standard'}
-              onHover={setHovered}
-              onLongPress={setZoom}
-              onAdd={add}
-              onRemove={remove}
-              canAdd={(card, current) => !atMax(card, current)}
-            />
-          )}
-
-          {mode === 'curve' && (
-            <div className="dk-deck-curve">
-              <CostCurve curve={numbers.curve} tall />
-              <div className="small">{t('decks.builder.types', { c: numbers.byCategory.character, e: numbers.byCategory.event, s: numbers.byCategory.stage })}</div>
-              <div className="small muted">{t('decks.counters', { c1: numbers.counter1000, c2: numbers.counter2000 })}</div>
-            </div>
-          )}
-
-          {mode === 'list' && (
-          <div
-            className="deck-entries"
-            {...entryPress.handlers}
-            onClickCapture={(e) => {
-              // O clique que o navegador manda depois do toque longo não mexe nas quantidades.
-              if (entryPress.consume()) {
-                e.stopPropagation();
-                e.preventDefault();
-              }
-            }}
-          >
-            {entries.length === 0 && (
-              <div className="muted small">{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</div>
-            )}
-            {entries.map((e, i) => {
-              const prev = entries[i - 1]?.card?.category;
-              return (
-                <Fragment key={e.id}>
-                  {e.card && e.card.category !== prev && (
-                    <div className="entry-group">{t(CATEGORY_LABEL[e.card.category])}</div>
-                  )}
-                  <div
-                    className={['entry', errorIds.has(e.id) || (yonko ? false : allBlue ? notAllBlue(e.id) : cardLegality(e.id, 'egb') === 'banned') ? 'bad' : ''].join(' ')}
-                    data-card={e.id}
-                    onMouseEnter={(ev) => e.card && setHovered(shown(e.card), ev.currentTarget)}
-                    onMouseLeave={() => setHovered(null)}
-                  >
-                    <span className={`entry-cost c-${e.card?.colors[0] ?? 'red'}`}>{e.card?.cost ?? '?'}</span>
-                    <span className="entry-name">
-                      {e.card?.name ?? e.id}
-                      <small>
-                        {e.id}
-                        {e.card && needsManual(e.card) ? ` · ${t('deck.entryManual')}` : ''}
-                        {yonko ? '' : allBlue ? (notAllBlue(e.id) ? ` · ${t('deck.entryNotAllBlue')}` : '') : legalityNote(cardLegality(e.id, 'standard'), t)}
-                      </small>
-                    </span>
-                    {e.card?.arts?.length ? (
-                      <button
-                        className={['art-btn', draft.arts.has(e.id) ? 'on' : ''].join(' ')}
-                        onClick={() => e.card && openArtPicker(e.card)}
-                        title={t('deck.artChooseTitle')}
-                        aria-label={t('deck.artChooseTitle')}
-                      >
-                        <Icon name="palette" size={15} />
-                      </button>
-                    ) : null}
-                    <button className="qty" onClick={() => remove(e.id)} aria-label={t('deck.removeOne')}>
-                      −
-                    </button>
-                    <b className="entry-count">{e.count}</b>
-                    <button
-                      className="qty"
-                      onClick={() => e.card && add(e.card)}
-                      disabled={atMax(e.card, e.count)}
-                      aria-label={t('deck.addOne')}
-                    >
-                      +
-                    </button>
-                  </div>
-                </Fragment>
-              );
-            })}
-          </div>
-          )}
-
-          {formatProblems.length > 0 && (
-            <ul className="issues">
-              {formatProblems.map((m) => (
-                <li key={m} className="warning">
-                  {m}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {report.issues.length > 0 && (
-            <ul className="issues">
-              {report.issues.map((i, k) => (
-                <li key={k} className={i.level}>
-                  {tryT(i.code, i.params) ?? i.message}
-                </li>
-              ))}
-            </ul>
-          )}
-          </div>
-
+          {/* Pé do painel: de um lado o que mexe no deck, do outro o que entra e sai dele (lista em texto e imagem). */}
           <div className="deck-actions">
-            {draft.id && (
-              <button className="btn small" onClick={duplicate}>
-                {t('deck.duplicate')}
+            <div className="deck-actions-group">
+              {draft.id && (
+                <button className="btn small" onClick={duplicate}>
+                  {t('deck.duplicate')}
+                </button>
+              )}
+              {canDelete && (
+                <button className="btn small danger" onClick={del}>
+                  {t('deck.delete')}
+                </button>
+              )}
+              <button
+                className="btn small"
+                onClick={toggleArts}
+                disabled={artCards.length === 0 || renaming}
+                title={artCards.length ? t('deck.artsApplyTitle', { n: artCards.length }) : t('deck.artsNone')}
+              >
+                <Icon name="palette" size={16} /> {allArts ? t('deck.artsRemove') : t('deck.artsApply')}
               </button>
-            )}
-            {canDelete && (
-              <button className="btn small danger" onClick={del}>
-                {t('deck.delete')}
+            </div>
+            <div className="deck-actions-group">
+              <button className="btn small" onClick={() => setTextModal('import')}>
+                {t('deck.importList')}
               </button>
-            )}
-            <button
-              className="btn small"
-              onClick={toggleArts}
-              disabled={artCards.length === 0 || renaming}
-              title={artCards.length ? t('deck.artsApplyTitle', { n: artCards.length }) : t('deck.artsNone')}
-            >
-              <Icon name="palette" size={16} /> {allArts ? t('deck.artsRemove') : t('deck.artsApply')}
-            </button>
-            <button className="btn small" onClick={() => setTextModal('export')} disabled={!draft.leader && !entries.length}>
-              {t('deck.exportList')}
-            </button>
-            <button className="btn small" onClick={() => setTextModal('import')}>
-              {t('deck.importList')}
-            </button>
+              <button className="btn small" onClick={() => setTextModal('export')} disabled={!draft.leader && !entries.length}>
+                {t('deck.exportList')}
+              </button>
+              <button className="btn small" onClick={() => setImageOpen(true)} disabled={!draft.leader} title={draft.leader ? t('deck.exportImageTitle') : t('deck.noLeader')}>
+                <Icon name="camera" size={16} /> {t('deck.exportImage')}
+              </button>
+            </div>
           </div>
         </aside>
       </div>
 
       {canHover && hovered && !textModal && !zoom && !artPicker && <CardHoverPreview card={hovered.card} anchor={hovered.anchor} />}
       {zoom && <StaticCardZoom card={zoom} onClose={closeZoom} />}
+      {imageOpen && draft.leader && (
+        <Suspense fallback={null}>
+          <MatchDeck data={savedDeckData(deckList, byId, { images: showImages })} onClose={() => setImageOpen(false)} />
+        </Suspense>
+      )}
       {aaLocked && <AltArtLockedModal onClose={() => setAaLocked(false)} />}
       {artPicker && (
         <ArtPicker

@@ -487,6 +487,8 @@ export default {
   'deck.delete': 'Löschen',
   'deck.exportList': 'Liste exportieren',
   'deck.importList': 'Liste importieren',
+  'deck.exportImage': 'Bild exportieren',
+  'deck.exportImageTitle': 'Die Deckliste als Bild zum Herunterladen und Teilen',
   'deck.artsApply': 'Alternative Artworks anwenden',
   'deck.artsRemove': 'Zurück zu den normalen Artworks',
   'deck.artsApplyTitle': 'Verwendet das erste alternative Artwork für {n|die # Karte, die eins hat|die # Karten, die eins haben}. Danach kannst du jedes über das Paletten-Symbol ändern.',
