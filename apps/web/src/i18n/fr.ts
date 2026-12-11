@@ -487,6 +487,8 @@ export default {
   'deck.delete': 'Supprimer',
   'deck.exportList': 'Exporter la liste',
   'deck.importList': 'Importer une liste',
+  'deck.exportImage': 'Exporter l’image',
+  'deck.exportImageTitle': 'La decklist en image, à télécharger et partager',
   'deck.artsApply': 'Appliquer les illustrations alternatives',
   'deck.artsRemove': 'Revenir aux illustrations normales',
   'deck.artsApplyTitle': 'Utilise la première illustration alternative sur {n|la # carte qui en a une|les # cartes qui en ont une}. Vous pouvez ensuite changer chacune avec l’icône de palette.',

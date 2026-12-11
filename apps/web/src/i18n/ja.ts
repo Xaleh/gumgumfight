@@ -487,6 +487,8 @@ export default {
   'deck.delete': '削除',
   'deck.exportList': 'リストを書き出す',
   'deck.importList': 'リストを読み込む',
+  'deck.exportImage': '画像を書き出す',
+  'deck.exportImageTitle': 'デッキリストを画像にして保存・共有',
   'deck.artsApply': 'イラスト違いを適用',
   'deck.artsRemove': '通常のイラストに戻す',
   'deck.artsApplyTitle': 'イラスト違いがある{n|#枚}に、最初のイラスト違いを使います。あとでパレットのアイコンから1枚ずつ変更できます。',
