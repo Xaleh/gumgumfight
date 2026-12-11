@@ -181,7 +181,8 @@ export function CardView({ state, uid, fc, highlight, onClick, onDoubleClick, on
           ⚙
         </span>
       )}
-      <StatusMarkers statuses={statuses} spoiler={def} />
+      <StatusMarkers statuses={statuses} />
+      <SpoilerTag card={def} />
       {(highlight === 'counter1' || highlight === 'counter2') && (
         <span className={['counter-chip', highlight].join(' ')}>{signed(counterValue(state, uid))}</span>
       )}
@@ -212,31 +213,34 @@ export const statusText = (s: CardStatus, tryT: TryTranslate) => tryT(s.textKey,
 /** Até quando o estado vale, no idioma da interface. */
 export const statusUntil = (s: CardStatus, tryT: TryTranslate) => tryT(s.untilKey, s.untilParams) ?? s.until;
 
-/** Tags no topo direito da carta: os efeitos temporários e, por último, a de spoiler. */
-function StatusMarkers({ statuses, spoiler }: { statuses: CardStatus[]; spoiler?: CardData }) {
+/** Tags no topo direito da carta, abaixo do poder: os efeitos temporários da partida. */
+function StatusMarkers({ statuses }: { statuses: CardStatus[] }) {
   const t = useT();
-  if (!statuses.length && !spoiler?.spoiler) return null;
+  if (!statuses.length) return null;
   return (
-    <div className="card-status" aria-label={statuses.length ? t('card.activeEffects') : undefined}>
+    <div className="card-status" aria-label={t('card.activeEffects')}>
       {statuses.map((s, i) => (
         <StatusTag key={i} status={s} title />
       ))}
-      {spoiler && <SpoilerTag card={spoiler} />}
     </div>
   );
 }
 
 /**
- * Etiqueta das cartas anunciadas que ainda não saíram na API oficial, no estilo das tags de
- * efeito da partida e no mesmo lugar (topo direito, abaixo do poder), sem cobrir os números.
+ * Etiqueta das cartas anunciadas que ainda não saíram na API oficial. Fica na carta até o lançamento, então
+ * não vai na pilha das tags de efeito (que cobre a arte): é uma faixa fina na moldura do topo, ao lado do
+ * custo e da altura do poder impresso. No Líder, que traz o poder nesse canto, fica do outro lado.
  */
 export function SpoilerTag({ card }: { card: CardData }) {
   const t = useT();
   if (!card.spoiler) return null;
   return (
-    <span className="status-tag tag-spoiler" title={t('card.spoilerTitle', { source: card.spoiler.source })}>
+    <span
+      className={['status-tag', 'tag-spoiler', card.category === 'leader' ? 'on-leader' : ''].join(' ')}
+      title={t('card.spoilerTitle', { source: card.spoiler.source })}
+    >
       <span className="tag-icon">👁</span>
-      {t('card.spoilerBadge')}
+      <span className="tag-label">{t('card.spoilerBadge')}</span>
     </span>
   );
 }
@@ -375,7 +379,7 @@ export function StaticCard({
         />
       )}
       {(!withImage || !imageLoaded) && <CardFace def={def} power={def.power} delta={0} keywords={def.keywords} />}
-      <StatusMarkers statuses={[]} spoiler={card} />
+      <SpoilerTag card={card} />
       {badge}
     </div>
   );
