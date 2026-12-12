@@ -91,6 +91,32 @@ npm run bot:regua -w @gumgum/server -- --a <versão A> --b <versão B> --cards c
 A régua só entra em uso depois de passar em dois testes dela mesma: A contra A dá 50% dentro do intervalo, e o
 `normal` contra o `team` é reprovado.
 
+**Feita em 12/12/2026.** O comando existe (`apps/server/src/bot-regua-cli.ts` e `apps/server/src/regua/`), e o modo
+de usar está no [`bot-tempo.md`](bot-tempo.md), em "Como medir". O que ficou diferente do desenho acima, ou mais
+preciso:
+
+- **O quarteto prende os decks aos lugares.** O deck X fica no lugar 0 e o Y no lugar 1 nas quatro partidas, com o
+  mesmo embaralhamento; A e B é que trocam de lugar, e cada lugar começa uma vez. Assim as quatro partidas têm as
+  mesmas cartas na mesma ordem, e não só os mesmos decks.
+- **O teto de simulações é da busca do turno** (`maxSims` no planejador, padrão 800 na régua). É a única parte do bot
+  que olhava o relógio. Sem corte, metade dos turnos do `team` faz até 106 simulações e 90% até 833; o relógio de
+  600 ms cortava 11% dos turnos na máquina da medida, e o teto de 800 corta 10%.
+- **A parada antecipada são dois testes de um lado só**, um para cada versão ("empata" contra "ganha 55%", 5% de erro
+  de cada lado), olhados a cada quarteto a partir do 30º. Os vereditos: `A é melhor`, `B é melhor`, `nenhuma é 5
+  pontos melhor`, e `inconclusivo` quando a série chega ao teto com o empate e os 5 pontos dentro do intervalo.
+- **A contra A dá sempre 2 a 2 por quarteto**, porque as partidas se espelham. Isso prova que a régua não puxa para
+  um lado, mas não mede o ruído. Para o ruído, a versão ganhou o campo `salt`, que muda só o desempate aleatório: a
+  mesma versão com `salt` diferente tem a mesma força e joga partidas diferentes.
+
+Os dois testes da régua, nos 14 decks do meta, semente 100 ([registro](bot-regua-registro.md)):
+
+| Teste | Esperado | Resultado |
+|---|---|---|
+| `normal` (A) contra `team` (B) | B é melhor | A fez 34,2% dos pontos (26,2% a 42,1%) em 120 partidas: **B é melhor**, pelo teste sequencial, no primeiro quarteto em que ele podia decidir |
+| `team` com `salt` 1 (A) contra `team` (B) | 50% dentro do intervalo | em andamento ao fechar este commit; o resultado entra aqui e no registro |
+
+A mesma série com 1 e com 3 processos (`normal` contra `team`, 3 decks, 16 partidas) deu a mesma linha final.
+
 Os testes de posição (`packages/engine/test/bot-positions.test.ts`) continuam valendo como portão: a régua diz se a
 versão ganha mais, o teste de posição diz se ela não desaprendeu um caso conhecido.
 
