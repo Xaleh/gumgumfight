@@ -30165,22 +30165,85 @@ div.dk-tile-main {
   background: var(--mu);
   white-space: nowrap;
 }
+/* "Como jogar cada um": os Líderes lado a lado num trilho com rolagem na horizontal; o cartão escolhido abre embaixo
+   o banner nas cores do Líder e o texto do guia contra ele. */
 .tr-mu-howto {
-  list-style: none;
   margin: 10px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
+  min-width: 0;
 }
-.tr-mu-how {
+.tr-mu-rail {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--mu) 8%, var(--panel2));
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--mu);
+  gap: 10px;
+  overflow-x: auto;
+  padding: 6px 4px 12px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--tr-gold) 70%, var(--line)) color-mix(in srgb, var(--line) 55%, transparent);
+  overscroll-behavior-x: contain;
+}
+.tr-mu-rail::-webkit-scrollbar {
+  height: 8px;
+}
+.tr-mu-rail::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+}
+.tr-mu-rail::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tr-gold) 70%, var(--line));
+}
+.tr-mu-card {
+  flex: none;
+  width: 150px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 10px 12px;
+  border-radius: 16px;
+  font: inherit;
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+  scroll-snap-align: start;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mu) 18%, var(--panel2)), var(--panel2) 62%);
+  border: 1px solid color-mix(in srgb, var(--mu) 40%, var(--line));
+  box-shadow: inset 0 4px 0 var(--mu);
+}
+/* Vários Líderes num item: o cartão alarga para as fotos caberem. */
+.tr-mu-card:has(.leader-art + .leader-art + .leader-art) {
+  width: 190px;
+}
+.tr-mu-card:hover {
+  border-color: var(--mu);
+}
+.tr-mu-card:focus-visible {
+  outline: 3px solid var(--tr-gold);
+  outline-offset: 2px;
+}
+.tr-mu-card.on {
+  border-color: var(--mu);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mu) 34%, var(--panel2)), color-mix(in srgb, var(--mu) 12%, var(--panel2)));
+  box-shadow:
+    inset 0 4px 0 var(--mu),
+    0 0 0 2px var(--mu),
+    0 8px 18px rgba(var(--shadow-rgb), 0.22);
+}
+.tr-mu-card-name {
+  font-size: 15px;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tr-mu-card .tr-mu-chip {
+  white-space: normal;
+  line-height: 1.25;
+}
+.tr-mu-card-stats {
+  margin-top: auto;
 }
 .tr-mu-avatars {
   display: flex;
@@ -30189,22 +30252,144 @@ div.dk-tile-main {
 .tr-mu-avatars .leader-art + .leader-art {
   margin-left: -14px;
 }
-.tr-mu-how-body {
+.tr-mu-hint {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  text-align: center;
+}
+.tr-mu-open {
+  margin-top: 4px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mu) 7%, var(--panel2));
+  border: 1px solid color-mix(in srgb, var(--mu) 35%, var(--line));
+}
+.tr-mu-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 132px;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background: var(--banner);
+  border-bottom: 5px solid var(--mu);
+}
+/* O pontilhado de mangá por cima da cor, e a sombra à esquerda que segura o texto branco em qualquer cor. */
+.tr-mu-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.18) 55%, transparent),
+    radial-gradient(rgba(255, 255, 255, 0.16) 1.4px, transparent 1.6px) 0 0 / 11px 11px;
+}
+.tr-mu-banner-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(58%, 460px);
+  z-index: -2;
+  display: flex;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%);
+  mask-image: linear-gradient(90deg, transparent, #000 42%);
+}
+.tr-mu-banner-slice {
+  position: relative;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
-.tr-mu-how-head {
+.tr-mu-banner-slice + .tr-mu-banner-slice {
+  clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%);
+  margin-left: -4%;
+}
+/* A faixa do rosto da carta: a imagem nunca fica mais estreita que 220px, para a fatia não mostrar a carta inteira. */
+.tr-mu-banner-slice img {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: max(100%, 220px);
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -12%);
+}
+.tr-mu-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 68%;
+  padding: 16px 18px;
+}
+.tr-mu-banner-ids {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+.tr-mu-banner-name {
+  margin: 0;
+  font-family: Bangers, Impact, sans-serif;
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.tr-mu-banner-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 6px 10px;
+  margin-top: 4px;
 }
-.tr-mu-how-head b {
-  font-size: 16px;
+.tr-mu-banner .tr-mu-chip {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
 }
-.tr-mu-how p {
-  margin: 6px 0 0;
-  line-height: 1.5;
+.tr-mu-banner-stats {
+  font-weight: 700;
+  font-size: 14px;
+}
+.tr-mu-banner .tr-mu-reading {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.7);
+}
+.tr-mu-how-text {
+  margin: 0;
+  padding: 14px 18px 16px;
+  line-height: 1.55;
+  font-size: 15px;
+}
+@media (max-width: 560px) {
+  .tr-mu-card {
+    width: 132px;
+    min-height: 140px;
+    padding: 12px 8px 10px;
+  }
+  .tr-mu-card:has(.leader-art + .leader-art + .leader-art) {
+    width: 168px;
+  }
+  .tr-mu-card:has(.leader-art + .leader-art + .leader-art) .leader-art.small {
+    width: 40px;
+    height: 40px;
+  }
+  .tr-mu-banner {
+    min-height: 116px;
+  }
+  .tr-mu-banner-text {
+    max-width: 78%;
+    padding: 14px;
+  }
+  .tr-mu-banner-name {
+    font-size: 27px;
+  }
+  .tr-mu-how-text {
+    padding: 12px 14px 14px;
+  }
 }
 .tr-mu-reading {
   padding: 1px 8px;
@@ -31009,6 +31194,12 @@ div.dk-tile-main {
     transform: translateY(10px);
   }
 }
+@keyframes tr-mu-art {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
 @keyframes tr-sand {
   to {
     stroke-dashoffset: -22;
@@ -31064,6 +31255,23 @@ div.dk-tile-main {
 .timeroom:not(.anim-off) .tr-panel,
 .timeroom:not(.anim-off) .tr-guide {
   animation: tr-rise 0.24s ease-out backwards;
+}
+/* "Como jogar cada um": o banner do Líder escolhido sobe ao abrir e a arte entra pelo lado (uma vez por escolha); o
+   cartão do trilho levanta sob o mouse. Com as animações desligadas, nada disso se mexe. */
+.timeroom:not(.anim-off) .tr-mu-open {
+  animation: tr-rise 0.24s ease-out backwards;
+}
+.timeroom:not(.anim-off) .tr-mu-banner-art {
+  animation: tr-mu-art 0.42s ease-out backwards;
+}
+.timeroom:not(.anim-off) .tr-mu-card {
+  transition:
+    transform 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.timeroom:not(.anim-off) .tr-mu-card:hover {
+  transform: translateY(-2px);
 }
 /* As barras do campo crescem ao entrar (uma vez); o anel da rodada da vez pulsa só com as animações completas. */
 .timeroom:not(.anim-off) .tr-share-bar > span {

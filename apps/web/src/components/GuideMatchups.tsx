@@ -1,11 +1,13 @@
 // Os confrontos de um guia do meta, em cartões (docs/plano-secao-sala-do-tempo.md): a tabela "Confronto | Vitórias |
 // Leitura" do capítulo de matchups vira um cartão por Líder (a arte, a porcentagem e a cor do resultado, do verde do
-// favorável ao vermelho do desfavorável), e a lista "Como jogar cada um" ganha a foto do Líder na frente de cada item.
-// O texto do guia não muda: o que não for a tabela nem essa lista aparece como markdown.
+// favorável ao vermelho do desfavorável), e a lista "Como jogar cada um" vira um trilho de cartões lado a lado, um por
+// Líder, com rolagem na horizontal: o cartão escolhido abre embaixo o banner nas cores do Líder e o texto de como
+// jogar contra ele. O texto do guia não muda: o que não for a tabela nem essa lista aparece como markdown.
 
-import { type ReactNode, useContext } from 'react';
+import { type CSSProperties, type ReactNode, useContext, useId, useRef, useState } from 'react';
 import type { GuideLeader } from '../api';
 import { type MessageKey, useLocale, useT } from '../i18n';
+import { useSettings } from '../settings';
 import { LeaderArt } from './LeaderArt';
 import { type Block, type ListItem, Markdown, MentionContext, inline, parseBlocks } from './Markdown';
 
@@ -182,7 +184,122 @@ function Avatar({ row, leaders, fallback }: { row: MatchupRow | null; leaders: R
   return <LeaderArt name={info?.name ?? row?.name ?? fallback} image={info?.imageUrl} colors={info?.colors} size="small" />;
 }
 
-/** O capítulo de matchups desenhado: os cartões dos confrontos e a lista "como jogar" com a foto de cada Líder. */
+const cssColor = (c: string) => `var(--${c === 'blue' ? 'blue-card' : c})`;
+
+/**
+ * O fundo do banner: as cores dos Líderes do item, da esquerda para a direita (uma cor só escurece até o fim). Sem a
+ * cor do Líder (carta que o servidor não conhece), a cor do lado do confronto.
+ */
+function bannerBackground(colors: string[]): string {
+  const dark = (c: string, pct: number) => `color-mix(in srgb, ${c} ${pct}%, #000)`;
+  const cs = colors.map(cssColor);
+  const stops = cs.length === 0 ? [dark('var(--mu)', 62), dark('var(--mu)', 34)] : cs.length === 1 ? [dark(cs[0], 88), dark(cs[0], 52)] : cs.map((c) => dark(c, 82));
+  return `linear-gradient(115deg, ${stops.join(', ')})`;
+}
+
+/** A arte de um Líder no banner: a faixa do rosto da carta; sem imagens (ou se a imagem falha), nada. */
+function BannerArt({ image }: { image?: string }) {
+  const { showImages } = useSettings();
+  const [failed, setFailed] = useState(false);
+  if (!showImages || !image || failed) return null;
+  return (
+    <span className="tr-mu-banner-slice">
+      <img src={image} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    </span>
+  );
+}
+
+/**
+ * "Como jogar cada um": os Líderes lado a lado num trilho que rola na horizontal. O cartão escolhido abre embaixo o
+ * banner nas cores do Líder e o texto do guia contra ele; escolher de novo o mesmo cartão fecha.
+ */
+function HowToRail({ howTo, leaders }: { howTo: MatchupHowTo[]; leaders: Record<string, GuideLeader> }) {
+  const t = useT();
+  const locale = useLocale();
+  const mention = useContext(MentionContext);
+  const { animations } = useSettings();
+  const [open, setOpen] = useState<number | null>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const stats = (h: MatchupHowTo) =>
+    h.rows.length === 1 && h.rows[0].pct !== null
+      ? `${Math.round(h.rows[0].pct)}%${h.rows[0].games !== null ? ` · ${t('timeroom.guide.games', { n: h.rows[0].games.toLocaleString(locale) })}` : ''}`
+      : null;
+  const pick = (i: number, card: HTMLElement) => {
+    setOpen((cur) => (cur === i ? null : i));
+    // O cartão escolhido fica inteiro à vista no trilho (a página não rola junto).
+    const box = rail.current;
+    if (!box) return;
+    const left = card.offsetLeft - box.offsetLeft;
+    const target = left < box.scrollLeft ? left - 8 : left + card.offsetWidth > box.scrollLeft + box.clientWidth ? left + card.offsetWidth - box.clientWidth + 8 : null;
+    if (target !== null) box.scrollTo({ left: target, behavior: animations === 'off' ? 'auto' : 'smooth' });
+  };
+  const chosen = open !== null ? howTo[open] : null;
+  const chosenLeaders = chosen ? chosen.rows.map((r) => (r.id ? leaders[r.id] : undefined)) : [];
+  const chosenStats = chosen ? stats(chosen) : null;
+  // O número da carta desfaz a dúvida entre dois Líderes de mesmo nome; se o nome do item já o traz, não repete.
+  const ids = chosen ? [...new Set(chosen.rows.map((r) => r.id).filter((id): id is string => !!id && !chosen.name.includes(id)))] : [];
+  return (
+    <div className="tr-mu-howto">
+      <div className="tr-mu-rail" ref={rail}>
+        {howTo.map((h, i) => (
+          <button
+            key={i}
+            type="button"
+            className={`tr-mu-card v-${h.verdict ?? 'none'}${open === i ? ' on' : ''}`}
+            aria-expanded={open === i}
+            aria-controls={panelId}
+            onClick={(e) => pick(i, e.currentTarget)}
+          >
+            <span className="tr-mu-avatars">
+              {(h.rows.length ? h.rows : [null]).map((r, j) => (
+                <Avatar key={j} row={r} leaders={leaders} fallback={h.name} />
+              ))}
+            </span>
+            <b className="tr-mu-card-name">{h.name}</b>
+            {h.verdict && <span className="tr-mu-chip">{t(VERDICT_KEY[h.verdict])}</span>}
+            {stats(h) && <span className="tr-mu-card-stats muted small">{stats(h)}</span>}
+          </button>
+        ))}
+      </div>
+      <div id={panelId} className="tr-mu-panel">
+        {chosen ? (
+          <section key={open} className={`tr-mu-open v-${chosen.verdict ?? 'none'}`}>
+            <header
+              className="tr-mu-banner"
+              style={{ '--banner': bannerBackground([...new Set(chosenLeaders.flatMap((l) => l?.colors ?? []))]) } as CSSProperties}
+            >
+              <div className="tr-mu-banner-art" aria-hidden="true">
+                {chosenLeaders.slice(0, 4).map((l, j) => (
+                  <BannerArt key={j} image={l?.imageUrl} />
+                ))}
+              </div>
+              <div className="tr-mu-banner-text">
+                {ids.length > 0 && <span className="tr-mu-banner-ids">{ids.join(' · ')}</span>}
+                <h6 className="tr-mu-banner-name">{chosen.name}</h6>
+                <div className="tr-mu-banner-meta">
+                  {chosen.verdict && <span className="tr-mu-chip">{t(VERDICT_KEY[chosen.verdict])}</span>}
+                  {chosenStats && <span className="tr-mu-banner-stats">{chosenStats}</span>}
+                  {chosen.reading && (
+                    <span className="tr-mu-reading" title={t('timeroom.guide.readingHelp')}>
+                      {t('timeroom.guide.reading')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </header>
+            {chosen.text && <p className="tr-mu-how-text">{inline(capital(chosen.text), mention)}</p>}
+          </section>
+        ) : (
+          <p className="tr-mu-hint muted small">{t('timeroom.guide.pickLeader')}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** O capítulo de matchups desenhado: os cartões dos confrontos e o trilho "como jogar", um cartão por Líder. */
 export function GuideMatchups({ parsed, leaders }: { parsed: ParsedMatchups; leaders: Record<string, GuideLeader> }) {
   const t = useT();
   const locale = useLocale();
@@ -194,7 +311,6 @@ export function GuideMatchups({ parsed, leaders }: { parsed: ParsedMatchups; lea
   }));
   // O nome que o guia escreve ("Luffy", "Saint Gunko"); o número da carta embaixo desfaz a dúvida entre dois Luffy.
   const nameOf = (r: MatchupRow) => (r.mirror ? t('timeroom.guide.mirror') : r.name || (r.id && leaders[r.id]?.name) || '');
-  const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const parts: ReactNode[] = [];
   let text: string[] = [];
   const flush = () => {
@@ -252,36 +368,7 @@ export function GuideMatchups({ parsed, leaders }: { parsed: ParsedMatchups; lea
       );
     } else if (b.kind === 'howTo') {
       flush();
-      parts.push(
-        <ul key="howto" className="tr-mu-howto">
-          {howTo.map((h, i) => (
-            <li key={i} className={`tr-mu-how v-${h.verdict ?? 'none'}`}>
-              <div className="tr-mu-avatars">
-                {(h.rows.length ? h.rows : [null]).map((r, j) => (
-                  <Avatar key={j} row={r} leaders={leaders} fallback={h.name} />
-                ))}
-              </div>
-              <div className="tr-mu-how-body">
-                <div className="tr-mu-how-head">
-                  <b>{h.name}</b>
-                  {h.verdict && <span className="tr-mu-chip">{t(VERDICT_KEY[h.verdict])}</span>}
-                  {h.rows.length === 1 && h.rows[0].pct !== null && (
-                    <span className="muted small">
-                      {Math.round(h.rows[0].pct)}%{h.rows[0].games !== null && ` · ${t('timeroom.guide.games', { n: h.rows[0].games.toLocaleString(locale) })}`}
-                    </span>
-                  )}
-                  {h.reading && (
-                    <span className="tr-mu-reading" title={t('timeroom.guide.readingHelp')}>
-                      {t('timeroom.guide.reading')}
-                    </span>
-                  )}
-                </div>
-                {h.text && <p>{inline(capital(h.text), mention)}</p>}
-              </div>
-            </li>
-          ))}
-        </ul>,
-      );
+      parts.push(<HowToRail key="howto" howTo={howTo} leaders={leaders} />);
     } else text.push(blockText(b));
   });
   flush();

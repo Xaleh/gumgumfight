@@ -71,6 +71,7 @@ const timeroom: Record<keyof typeof timeroomPtBR, string> = {
   'timeroom.guide.winRate': 'Siegquote',
   'timeroom.guide.reading': 'Deutung',
   'timeroom.guide.readingHelp': 'Deutung der Stichprobe, in der Durchsicht noch nicht bestätigt',
+  'timeroom.guide.pickLeader': 'Wähle einen Leader, um zu sehen, wie du gegen ihn spielst.',
   'timeroom.review.open': 'Im Guide prüfen',
   'timeroom.review.kicker': 'Entwurf in Prüfung',
   'timeroom.review.help': 'Jeder Prüfpunkt steht im Kapitel, um das es geht. Antworte dort; Anmerkungen und die Markierung als geprüft stehen am Ende.',

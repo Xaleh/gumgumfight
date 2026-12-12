@@ -73,7 +73,7 @@ ordem (a coluna "Só na interna" marca o que não vai para o guia público):
 | `## Plano de turnos para treinar` | A sequência ideal, um passo por DON!! do turno | Passos numerados | |
 | `## Ataque: ...` e `## Defesa: ...` | Vida ou Personagens; Counter, bloqueio e Trigger | Capítulos | |
 | `## Detalhes que decidem` | Descarte, regras de carta, erros comuns (quando o deck tem) | Capítulo | |
-| `## Confrontos` | A tabela "Confronto \| Vitórias \| Leitura" (as mesmas linhas nas duas versões) e a lista "Como jogar cada um" | Cartões por Líder adversário | |
+| `## Confrontos` | A tabela "Confronto \| Vitórias \| Leitura" (as mesmas linhas nas duas versões) e a lista "Como jogar cada um" | Cartões por Líder adversário; a lista, um trilho de cartões que abre o banner do Líder escolhido | |
 | `## Os números da amostra` | As tabelas completas (mulligan, curva por DON!!, ataque e Counter por Vida) | Recolhido no fim | sim |
 | `## Revisão` | O que o dono do projeto decidiu em cada ponto | Recolhido no fim | sim |
 

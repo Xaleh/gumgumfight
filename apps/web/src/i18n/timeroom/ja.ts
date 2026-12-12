@@ -71,6 +71,7 @@ const timeroom: Record<keyof typeof timeroomPtBR, string> = {
   'timeroom.guide.winRate': '勝率',
   'timeroom.guide.reading': '推測',
   'timeroom.guide.readingHelp': 'サンプルからの推測で、レビューではまだ確認されていません',
+  'timeroom.guide.pickLeader': 'リーダーを選ぶと、その相手への戦い方が表示されます。',
   'timeroom.review.open': 'ガイドでレビュー',
   'timeroom.review.kicker': 'レビュー中の下書き',
   'timeroom.review.help': '確認ポイントはそれぞれ関係する章の中にあります。そこで回答してください。全体のメモとレビュー済みの印は最後にあります。',

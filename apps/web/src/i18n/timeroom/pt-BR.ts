@@ -71,6 +71,7 @@ const timeroomPtBR = {
   'timeroom.guide.winRate': 'Vitórias',
   'timeroom.guide.reading': 'leitura',
   'timeroom.guide.readingHelp': 'Interpretação da amostra, ainda não conferida na revisão',
+  'timeroom.guide.pickLeader': 'Escolha um Líder para ver como jogar contra ele.',
   'timeroom.review.open': 'Revisar no guia',
   'timeroom.review.kicker': 'Rascunho em revisão',
   'timeroom.review.help': 'Cada ponto a conferir está no capítulo de que fala. Responda ali; as observações e a marca de revisado ficam no fim.',

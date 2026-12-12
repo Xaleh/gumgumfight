@@ -448,7 +448,9 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   lista, os confrontos, as tabelas da amostra e a revisão de cada um ficaram como estavam). Ainda em 10/12/2026, a pedido
   do dono do projeto, o texto que o Time lê passou a ser escrito em voz de jogador, sem mostrar o processo (amostra,
   torneio, revisão, bot, contagens); a versão com os números e a revisão de cada guia foi para
-  `data/decks/meta/fontes/`, que o app não mostra.
+  `data/decks/meta/fontes/`, que o app não mostra. 12/12/2026: a lista "Como jogar cada um" virou um trilho de
+  cartões lado a lado, com rolagem na horizontal; o cartão escolhido abre o banner nas cores do Líder e o texto
+  contra ele.
   *Feito em:* —
 
 - [ ] **D15. Revisão do rascunho dentro do guia visual**
