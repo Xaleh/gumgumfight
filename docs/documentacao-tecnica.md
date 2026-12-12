@@ -725,7 +725,10 @@ cima do app (`.screen-turn`); onde a folha só descobre a tela nova não há có
 continua carregando por baixo. Um `<canvas>` não viria na cópia: as cinco telas de hoje não têm nenhum.
 
 **Sandbox de regras** (`components/Sandbox.tsx`, tela `sandbox`): editor da mesa; "Jogar" abre a tela `game` com
-`GameSetup.mode = 'sandbox'` e `setup.sandbox` (a mesa), e a volta da mesa leva de novo ao editor. No modo `sandbox`
+`GameSetup.mode = 'sandbox'` e `setup.sandbox` (a mesa). A mesa tem duas saídas: "Editar a mesa" (`back` da tela
+`game`: o editor, com a mesa jogada) e "Sair do Sandbox" (`leave`: a tela de antes do editor, o menu ou o Aprender,
+duas entradas atrás no histórico). O editor é uma tela só para o histórico (`sameScreen`), com qualquer mesa: a ida e
+a volta entre ele e a mesa não empilham entradas. No modo `sandbox`
 o `useGame` cria a partida com `createSandbox`, `human` é sempre quem tem de agir (`actingPlayer`), o desfazer volta
 uma ação de qualquer lado, e o `GameScreen` abre as duas mãos e não grava a partida, não oferece replay nem relato.
 "Mesa de um replay" (`components/SandboxReplay.tsx`) lê o mesmo .json de "Assistir replay" (`setupFromReplayText`),

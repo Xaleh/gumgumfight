@@ -44,6 +44,8 @@ const sandbox = {
   'sandbox.notice': 'サンドボックス：両方のプレイヤーを操作します。盤面は行動するプレイヤー側に切り替わります。',
   'sandbox.restart': '盤面をやり直す',
   'sandbox.backToEditor': '盤面を編集',
+  'sandbox.exit': 'サンドボックス終了',
+  'sandbox.exitArrow': '← サンドボックス終了',
   'sandbox.issue.turn': 'ターンは1から{max}までです。',
   'sandbox.issue.leader': '{side}：リーダーを選んでください。',
   'sandbox.issue.unknownCard': '{side}：カード{card}はデータベースにありません。',

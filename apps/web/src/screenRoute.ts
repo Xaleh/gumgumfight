@@ -59,8 +59,11 @@ export type Screen =
   | { name: 'watch'; target: WatchTarget; tournament?: string; lobby?: boolean; home?: boolean }
   /** `lobby`: abre direto o lobby do torneio (chamado de Judge na notificação). */
   | { name: 'tournaments'; id?: string; lobby?: boolean; /** Código do convite de um torneio privado (`&acesso=`). */ invite?: string }
-  /** `back`: tela para onde "Voltar" leva (replay aberto da página de um torneio ou da administração). */
-  | { name: 'game'; setup: GameSetup; key: number; back?: Screen }
+  /**
+   * `back`: tela para onde "Voltar" leva (replay aberto da página de um torneio ou da administração).
+   * `leave`: a mesa do Sandbox sai também para a tela de antes do editor ("Sair do Sandbox"), sem passar por ele.
+   */
+  | { name: 'game'; setup: GameSetup; key: number; back?: Screen; leave?: Screen }
   /** `sealed`: sala de Selado aberta pela tela do Selado (e volta para o deck dele). */
   | { name: 'online'; seat: OnlineSeat; tournament?: string; lobby?: boolean; sealed?: string; /** Treino aberto pela "Sala do Tempo" (e volta para ela; com `tournament`, a mesa de um torneio expresso). */ team?: boolean }
   /** Selado (Pré-release): abrir boosters, montar o deck de 40 e jogar. `pool`: abre direto esse deck. */
@@ -243,7 +246,12 @@ export function holdsBack(s: Screen): boolean {
   return (s.name === 'game' && s.setup.mode !== 'replay') || s.name === 'online' || s.name === 'yonko-game' || s.name === 'yonko-online';
 }
 
-/** A mesma tela de navegar (mesmo nome e mesmo endereço): voltar para ela é o Voltar do histórico. */
+/**
+ * A mesma tela de navegar (mesmo nome e mesmo endereço): voltar para ela é o Voltar do histórico.
+ * O editor do Sandbox é uma tela só, com qualquer mesa: a volta da partida ("Editar a mesa") traz a mesa jogada,
+ * que tem outro endereço, e ainda assim é a volta para o editor (e não mais uma entrada dele no histórico).
+ */
 export function sameScreen(a: Screen, b: Screen): boolean {
+  if (a.name === 'sandbox' && b.name === 'sandbox') return true;
   return a.name === b.name && !isTable(a) && screenSearch(a) === screenSearch(b);
 }

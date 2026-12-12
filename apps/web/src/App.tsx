@@ -147,6 +147,7 @@ function MainApp() {
    * entrada de antes de recarregar volta pelo endereço (`screenFromUrl`).
    * - Ir para a tela da entrada anterior (o "Voltar" da própria tela) é o Voltar do histórico.
    * - Sair de uma mesa troca a entrada dela (não se volta para uma partida que acabou).
+   * - "Sair do Sandbox" na mesa volta duas entradas: a da mesa e a do editor que a abriu.
    * - Numa mesa em que se joga, o Voltar do navegador não faz nada: sai-se pelos botões da mesa.
    */
   const nav = useRef({ idx: 0, entries: [] as (Screen | undefined)[], synced: null as Screen | null, fromPop: false, ignorePops: 0 });
@@ -169,11 +170,18 @@ function MainApp() {
       return;
     }
     const prev = n.entries[n.idx - 1];
+    // A tela de antes da que abriu a mesa (o menu ou o Aprender, com o editor do Sandbox no meio).
+    const leave = from.name === 'game' && from.leave ? n.entries[n.idx - 2] : undefined;
     if (n.idx > 0 && prev && sameScreen(prev, screen)) {
       n.idx -= 1;
       n.entries[n.idx] = screen;
       n.ignorePops += 1;
       history.back();
+    } else if (leave && sameScreen(leave, screen)) {
+      n.idx -= 2;
+      n.entries[n.idx] = screen;
+      n.ignorePops += 1;
+      history.go(-2);
     } else if (isTable(from) || (from.name === 'league' && screen.name === 'league')) {
       n.entries[n.idx] = screen;
       history.replaceState({ gg: n.idx }, '', screenHref(screen));
@@ -370,7 +378,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
       { key: 'friends', label: t('friends.nav'), icon: 'user', onClick: () => setScreen({ name: 'menu', friendLink: { open: true, at: Date.now() } }) },
     ],
     extra: [
-      { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', onClick: () => setScreen({ name: 'sandbox' }) },
+      { key: 'sandbox', label: t('sandbox.nav'), icon: 'grid', current: screen.name === 'sandbox', onClick: () => screen.name !== 'sandbox' && setScreen({ name: 'sandbox' }) },
       ...(isAdmin(role) ? [{ key: 'admin', label: t('menu.navAdmin'), icon: 'shield' as const, onClick: () => setScreen({ name: 'admin' }) }] : []),
       ...(isTeam(user) ? [{ key: 'teambot', label: t('menu.navTeamBot'), icon: 'hourglass' as const, current: screen.name === 'team', onClick: () => setScreen({ name: 'team' }) }] : []),
       ...(dev ? [{ key: 'coverage', label: t('menu.navCoverage'), icon: 'check' as const, onClick: () => setScreen({ name: 'coverage' }) }] : []),
@@ -407,7 +415,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
           initial={screen.spec}
           linkInvalid={screen.linkInvalid}
           onExit={() => setScreen(back)}
-          onPlay={(setup, spec) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sandbox', spec, from: screen.from } })}
+          onPlay={(setup, spec) => setScreen({ name: 'game', setup, key: Date.now(), back: { name: 'sandbox', spec, from: screen.from }, leave: back })}
         />
       );
     }
@@ -601,6 +609,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
           key={screen.key}
           setup={setup}
           onExit={() => setScreen(screen.back ?? { name: 'menu' })}
+          onLeave={screen.leave && (() => setScreen(screen.leave!))}
           onRematch={
             setup.mode === 'replay'
               ? undefined
@@ -609,6 +618,9 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
                     name: 'game',
                     key: Date.now(),
                     setup: next ?? { ...setup, notice: undefined, config: { ...setup.config, seed: Math.floor(Math.random() * 1_000_000) } },
+                    // A partida de novo sai para os mesmos lugares (no Sandbox, "Editar a mesa" e "Sair do Sandbox").
+                    ...(screen.back ? { back: screen.back } : {}),
+                    ...(screen.leave ? { leave: screen.leave } : {}),
                   })
           }
         />

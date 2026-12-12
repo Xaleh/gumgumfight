@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { holdsBack, isTable, sameScreen, type Screen, screenFromUrl, screenSearch } from '../src/screenRoute';
+import type { SandboxSpec } from '@gumgum/engine';
 import type { GameSetup } from '../src/game/useGame';
 
 const url = (search: string) => new URL(`https://gumgum.test/${search}`);
@@ -82,5 +83,12 @@ describe('histórico', () => {
     expect(sameScreen({ name: 'tournaments', id: 't-1' }, { name: 'tournaments' })).toBe(false);
     expect(sameScreen({ name: 'menu' }, { name: 'menu', friendLink: { at: 1 } })).toBe(true);
     expect(sameScreen(bot, bot)).toBe(false);
+  });
+
+  it('o editor do Sandbox é uma tela só, com qualquer mesa (a volta da partida não empilha outra entrada)', () => {
+    const spec: SandboxSpec = { turn: 2, active: 0, sides: [{ leader: { id: 'ST01-001' } }, { leader: { id: 'ST02-001' } }] };
+    expect(screenSearch({ name: 'sandbox', spec })).not.toBe(screenSearch({ name: 'sandbox' }));
+    expect(sameScreen({ name: 'sandbox' }, { name: 'sandbox', spec, from: 'learn' })).toBe(true);
+    expect(sameScreen({ name: 'sandbox' }, { name: 'learn' })).toBe(false);
   });
 });

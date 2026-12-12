@@ -9642,6 +9642,25 @@ html.queue-pill-open .push-intro {
   .top-center:where(.board-col:not([data-landscape]) *) {
     top: calc(100% + 4px);
   }
+  /*
+   * mesa em pé: os avisos (o do começo da partida fica 10 s) logo abaixo da faixa de cima. Em cima dela cobririam
+   * o ☰ do menu, que no celular é a única saída da mesa, e o nome do oponente. Com a saída de quem assiste ali,
+   * descem mais uma linha. O aviso some sozinho e não segura o toque: ele passa para o que estiver embaixo (uma
+   * carta, o "Voltar à pergunta"), em vez de só fechar o aviso. O de erro fica até ser tocado, e segura.
+   */
+  .toast:where(.board-col:not([data-landscape]) *) {
+    top: calc(var(--cw) * 0.5 + 52px);
+  }
+  .toast:where(.board-col:not([data-landscape]):has(.top-center) *) {
+    top: calc(var(--cw) * 0.5 + 90px);
+  }
+  .toast.notice:where(.board-col:not([data-landscape]) *) {
+    pointer-events: none;
+  }
+  /* com uma folha aberta (o menu da partida, o histórico), o aviso sai da frente: ficaria em cima do título dela */
+  .toast.notice:where(.board-col:not([data-landscape]):has(> .sheet-backdrop) *) {
+    display: none;
+  }
   /* painel do chat abaixo da faixa, a partir da borda esquerda */
   .emote-bar:where(.board-col:not([data-landscape]) *) {
     position: static;

@@ -21,6 +21,7 @@ export function TableMenu({
   spectator,
   online,
   onExit,
+  onLeave,
   onRematch,
   exitTo,
   streamer,
@@ -44,6 +45,8 @@ export function TableMenu({
   /** A sala online (quem assiste: "Ver mãos" e "Balões"). */
   online?: OnlineGame;
   onExit: () => void;
+  /** Sandbox: sair dele de vez (o `onExit` volta ao editor da mesa). */
+  onLeave?: () => void;
   /** Sandbox: recomeçar a situação. */
   onRematch?: () => void;
   exitTo: ExitTo;
@@ -167,6 +170,11 @@ export function TableMenu({
         <button className="btn" onClick={onExit}>
           {tutorial ? (tutorial.exitLabel ?? t('tutorial.exitLesson')) : sandbox ? t('sandbox.backToEditor') : toTournament ? t('game.exitToTournament') : exitTo === 'back' ? t('game.exitBack') : t('game.exitToMenu')}
         </button>
+        {sandbox && onLeave && (
+          <button className="btn" onClick={onLeave}>
+            {t('sandbox.exitArrow')}
+          </button>
+        )}
       </div>
       {/* Quem assiste: as opções que antes ficavam na barra de cima da mesa (a tela fica mais limpa). */}
       {spectator && online && (
