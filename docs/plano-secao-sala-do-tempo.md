@@ -78,7 +78,8 @@ mesmo desenho, com os capítulos na ordem do texto.
   embaixo o banner nas cores do Líder (a arte da carta, o nome, o lado e os jogos; sem a cor do Líder, a cor do lado)
   e o texto de como jogar contra ele; escolher de novo o mesmo cartão fecha, e nenhum abre sozinho. A marca
   **(leitura)** vira a etiqueta "leitura" no banner. A entrada do banner e o cartão que levanta sob o mouse seguem a
-  opção "Animações" (desligada, nada se mexe). O item acha o Líder pelo número da carta, pelo "espelho" ou
+  opção "Animações" (desligada, nada se mexe). O texto do guia que vem depois da lista ("Outros Líderes: ...") fica
+  afastado do painel, depois de uma linha tracejada. O item acha o Líder pelo número da carta, pelo "espelho" ou
   pela palavra do nome que só um Líder da tabela tem ("Xebec", "Law vermelho", "Teach"). O texto do guia não muda: o
   resto do capítulo segue como markdown. Guia sem a tabela (ou sem o capítulo) mostra o bloco antigo: um cartão por
   Líder do perfil com a nota dele, na cor do lado que a nota diz.

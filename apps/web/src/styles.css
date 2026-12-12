@@ -30190,6 +30190,13 @@ div.dk-tile-main {
   margin: 10px 0 0;
   min-width: 0;
 }
+/* O texto do guia que vem depois do trilho ("Outros Líderes: ...") não é do Líder escolhido: fica afastado do painel
+   aberto, depois de uma linha que fecha o bloco. */
+.tr-mu-howto + .md {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--line);
+}
 .tr-mu-rail {
   display: flex;
   gap: 10px;
