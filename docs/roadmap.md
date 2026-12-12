@@ -539,6 +539,41 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   despachante com a parte C. Falta a primeira noite com relatório.
   *Feito em:* —
 
+- [x] **D17. Régua do bot: medição que enxerga 5 pontos**
+  As séries de 80 partidas da rotina só enxergam diferenças de ±11 pontos, e desde a rodada 3 toda mudança do bot
+  saiu "dentro do ruído". Um comando `npm run bot:regua -w @gumgum/server` compara duas versões do bot (nível,
+  pesos, perfil e opções do planejador) nos decks do meta, em partidas pareadas (mesma semente, decks e quem começa
+  trocados), com intervalo de 95%, parada antecipada, teto de simulações por decisão em vez de relógio (para a série
+  repetir em qualquer máquina) e um processo por núcleo. O resultado vai para `docs/bot-regua-registro.md`
+  ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 4.1). Roda na máquina do dono do projeto.
+  *Pronto quando:* a mesma versão dos dois lados dá 50% dentro do intervalo, o `normal` contra o `team` é reprovado,
+  e uma série de 1.500 partidas sai com uma linha pronta para o PR.
+  *Progresso:* 12/12/2026: o comando, o teto de simulações na busca do turno (`maxSims`) e os dois testes da régua
+  nos 14 decks do meta: o `normal` contra o `team` reprovado em 120 partidas (34,2%, de 26,2% a 42,1%), e o `team`
+  contra ele mesmo com outros sorteios em 49,7% (46,0% a 53,5%, 380 partidas). Uma série até o teto, sem parada
+  antecipada, saiu com uma linha em 1h40: 49,3% (47,5% a 51,1%) em 1.500 partidas. Como usar:
+  [`bot-tempo.md`](bot-tempo.md), "Como medir"; as séries: [`bot-regua-registro.md`](bot-regua-registro.md).
+  *Feito em:* 12/12/2026 · [PR #358](https://github.com/Xaleh/gumgumfight/pull/358)
+
+- [ ] **D18. Placar do Bot do Time contra o Time**
+  O objetivo do bot é ganhar de gente, e isso não é medido. Na Oficina, só para o Dev: vitórias e derrotas do Bot do
+  Time contra os membros do Time nos últimos 30 dias, por deck do bot e por Líder do jogador, com a nota média dos
+  relatórios. A partida de treino passa a guardar o nível do bot de um jeito consultável
+  ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 4.2).
+  *Pronto quando:* o Dev abre o placar e vê a linha de base do bot atual, por deck.
+  *Feito em:* —
+
+- [ ] **D19. Busca de dois turnos no Bot do Time (protótipo e decisão)** 🧱
+  O bot só enxerga o próprio turno. Para as 4 a 6 melhores linhas da busca, sortear a mão do oponente pelo deck
+  provável do Líder dele (sem ler a mão real), simular o turno dele com o bot rápido e avaliar a posição no começo do
+  turno seguinte; vence a linha de melhor média. Só no nível `team`, com relógio de 2 a 3 s por turno. Os conceitos
+  do D10 que dependem do turno do oponente viram testes de posição daqui
+  ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 5).
+  *Pronto quando:* a busca nova foi medida na régua (D17) contra o Time atual e a decisão está registrada: adotada,
+  se venceu com o limite de baixo do intervalo acima de 50% e sem quebrar teste de posição; ou descartada, na tabela
+  "o que foi medido e não melhorou" do [`bot-tempo.md`](bot-tempo.md).
+  *Feito em:* —
+
 ## Fase E — Social e comunidade
 
 - [x] **E1. Perfil público do jogador**

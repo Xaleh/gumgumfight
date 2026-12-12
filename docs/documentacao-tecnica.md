@@ -169,6 +169,9 @@ gumgumfight/
 │   │                            (rascunhos de guia em data/decks/meta/drafts e a revisão do Dev, guide_reviews), routes.ts,
 │   │                            bench.ts (medição no auto-jogo); CLIs meta-pack-cli.ts e meta-bench-cli.ts (npm run
 │   │                            meta:pack, meta:bench)
+│   ├── src/regua/               régua do bot (D17): core.ts (versão do bot, quartetos pareados), stats.ts (intervalo e
+│   │                            teste sequencial), run.ts (a série e o resultado em texto); CLI bot-regua-cli.ts
+│   │                            (npm run bot:regua, um processo por núcleo)
 │   ├── src/online/              room.ts (uma partida + relógio + mesa atrasada), lobby.ts (salas, filas, presença), routes.ts (HTTP + SSE), hands-delay.ts (atraso de quem vê as mãos)
 │   ├── src/stats/               catalog.ts (tiers, Elo), derive.ts (refaz replay), store.ts (SQL), routes.ts,
 │   │                            global.ts e global-routes.ts (meta global: TCG Matchmaking pela OPTCG Logpose API)
@@ -2838,6 +2841,7 @@ npm run db:seed                            # reaplicar decks prontos / cartas pr
 npm run oauth:client -- add sweetapp "sweetapp" --redirect https://… [--scopes "…"] [--webhook https://…]  # cliente OAuth (parceiros)
 npm run meta:pack -w @gumgum/server -- --dry --out pacote.json   # pacote do meta (rotina semanal) sem gravar no banco
 npm run meta:bench -w @gumgum/server -- --deck op14-law --vs op17-xebec --games 80   # um deck do meta no auto-jogo (com --profile none: sem o perfil)
+npm run bot:regua -w @gumgum/server -- --a minha-versao.json --b team --cards cartas.json   # duas versões do bot frente a frente, com intervalo de 95%
 npm run translations:check -w @gumgum/server
 npm run cards:check-official -w @gumgum/server
 npm run simulate -w @gumgum/engine -- 500  # N partidas bot x bot (bot heurístico)

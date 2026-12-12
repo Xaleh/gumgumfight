@@ -1025,6 +1025,14 @@ a fazer esse caminho (rascunho em 02/12/2026, revisado em 03/12 e publicado pela
 [--profile none] [--games 80] [--ms 100] [--seed 100] [--cards cartas.json]`. Bot contra bot no nível Time, cada
 semente jogada com cada lado começando; a mesma série com e sem o perfil (`--profile none`) diz se o perfil ajudou.
 
+**Régua do bot** (D17, [`docs/plano-bot-competitivo.md`](docs/plano-bot-competitivo.md)): `npm run bot:regua -w
+@gumgum/server -- --a <versão> --b <versão> [--decks id,id] [--games 1500] [--seed 100] [--jobs N] [--cards
+cartas.json]`. Compara duas versões do bot (um nível, ou um json com nível, pesos, perfil e opções da busca) nos decks
+do meta, em quartetos de partidas pareadas, com intervalo de 95% e parada antecipada; a busca para por um teto de
+simulações, então a série repete em qualquer máquina. O resultado sai numa linha para o PR e em
+[`docs/bot-regua-registro.md`](docs/bot-regua-registro.md). Como usar: [`docs/bot-tempo.md`](docs/bot-tempo.md),
+"Como medir".
+
 **Sessões agendadas** (ligadas em 03/12/2026; no desenho atual desde 04/12/2026): toda noite, às 02h de Brasília, uma
 tarefa agendada acorda a sessão do **despachante**
 ([`docs/rotina-do-meta-despachante.md`](docs/rotina-do-meta-despachante.md)), que confere o que há para fazer e cria
