@@ -275,6 +275,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   diferença); o Buster Call entre os primeiros descartes; contra o Buggy, queimar Vida com o Rob Lucci (quem começa
   ficou sem resposta e segue em segundo, em aberto). Os outros guias seguem sem pesquisa externa: levar o passo
   para a parte A da rotina espera a decisão do dono do projeto.
+  12/12/2026 (rotina do meta, parte B): publicados a Nico Robin (`eb05-robin`, guia novo, rascunho do pacote de
+  09/12/2026), o Karoo (`op18-karoo`, guia novo, rascunho do pacote de 07/12/2026) e a versão nova do Franky
+  (`op18-franky`, rascunho do pacote de 09/12/2026), os três revisados pelo dono do projeto em 11/12/2026. Os três
+  rascunhos estavam no formato antigo e foram passados para o formato de artigo, nas duas versões. Na Robin, a lista
+  é a média do pacote, com o Luffy de 9 e a Nico Olvia EB05-056 como cartas sugeridas; no Karoo, a média do pacote
+  (a lista do 11º do Feriadão), e o guia diz que as listas variam (o dono do projeto prefere a construção com Pell,
+  Leo e Accelegator, mas como questão de gosto); no Franky, a lista publicada continua ("o deck não tem padrão"),
+  com 2 The Franky Family no lugar de 2 Shoot Down That Flag. (a revisão pediu "pelo menos 2"; de onde tirar é
+  leitura da rotina). Respostas lidas pela rotina: no Karoo, "um ataque de 500" lido como um ataque pequeno; na
+  Robin, o mulligan cita a Pudding e a Nico Robin de 6 e fala em "3 cartas" (a terceira lida como a Nami de 5); no
+  Franky, "Pode continuar" lido como "continua a lista publicada". Ficaram como leitura do rascunho as notas de
+  confronto que a revisão não comentou. O Spandam foi republicado à parte (entrada acima).
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -346,6 +358,20 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   condições: 50 a 30 contra o Law e 52 a 28 contra o Xebec (30 trocas em 80). No auto-jogo, a lista de Tóquio rende
   o mesmo que a média antiga: a troca é decisão da revisão, não ganho medido. Falta medir a concordância com as
   decisões dos torneios.
+  12/12/2026 (rotina do meta, parte B): listas e perfis da Nico Robin (`eb05-robin`, a lista média do pacote de
+  09/12/2026) e do Karoo (`op18-karoo`, a lista média do pacote de 07/12/2026), e a versão nova do Franky
+  (`op18-franky`: a lista publicada com 2 The Franky Family no lugar de 2 Shoot Down That Flag., a The Franky Family
+  como `removal` e os `counterCard`/`counterBig` do pacote de 09/12/2026). A Robin joga em segundo e só fica com a
+  mão que tem a Charlotte Pudding, a Nico Robin de 6 ou a Nami de 5 (`needKeep`); o Karoo joga em segundo e só fica
+  com a Vivi de 2 ou a Vivi de 1 (`needKeep`). Medição no auto-jogo (nível Time, 100 ms por decisão, 80 partidas por
+  série, sementes a partir de 100, adversários sem perfil: Law e Spandam, os dois primeiros com deck do meta no pacote
+  de 09/12/2026, para a Robin e o Franky; Buggy e Franky, os dois primeiros com deck do meta hoje no pacote de
+  07/12/2026, para o Karoo), com o perfil e sem: Robin contra o Law 42 a 38 e 33 a 47, contra o Spandam 47 a 33 e
+  44 a 36; Franky contra o Law 27 a 53 e 31 a 49, contra o Spandam 25 a 55 e 21 a 59; Karoo contra o Buggy 44 a 36 e
+  42 a 38, contra o Franky 50 a 30 e 55 a 25. Nenhum perfil perdeu por 10 partidas ou mais contra os dois
+  adversários, e os três foram publicados. O da Robin ganhou 9 contra o Law (perto do ruído de 80); as outras
+  diferenças vão de 2 a 5 partidas, dentro do ruído. O Franky perde muito com e sem perfil contra os dois.
+  Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
@@ -392,6 +418,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   atacante e o Líder desvira mais DON!!); o Evento de duas faces, [Main] quando dá o letal e Counter no resto (Let's
   Go!!); a postura de baixar o máximo de atacantes num turno e agredir no seguinte; e a preferência pela curva par
   (ir em segundo por causa dos DON!!).
+  Dos guias publicados em 12/12/2026: guardar o Counter até 3 de Vida e deixar os Personagens Wisdom sem [Blocker]
+  sofrerem K.O. para ganhar Vida pelo Líder, a não ser que o Personagem a mais faça diferença para o letal do turno
+  seguinte (Nico Robin); o desvirar do Líder usado para atacar de novo (Nico Robin: Nami de 5 ou Nico Robin de 6);
+  controlar o campo só contra deck de Personagens de poder baixo (Nico Robin); aceitar o [Trigger] só quando a
+  condição dele está cumprida e faz diferença (Nico Robin); a postura de segurar o jogo com Vida, [Blocker] e
+  remoção até o oponente ficar sem cartas, e só então atacar (Nico Robin contra os Luffy e o Sabo; Franky no geral,
+  fechando com o Thousand Sunny); quanto DON!! dar a um Personagem pelo que o campo do oponente pede (Karoo de 3:
+  [Rush], [Banish], [Unblockable]); preferir o bloqueio de um Blocker grande no turno do oponente ao Counter num
+  ataque pequeno, guardando o Counter para o ataque seguinte (Karoo, Vivi de 2); correr antes de o oponente montar o
+  campo (Karoo contra Buggy e Xebec); bater antes de desenvolver o campo por causa dos [Trigger] da Vida (Franky
+  contra o Spandam); e a carta que só faz efeito no turno em que entra, baixada, ativada e seguida do ataque no
+  mesmo turno (The Franky Family).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 

@@ -1,0 +1,43 @@
+{
+  "id": "op18-karoo",
+  "leader": "OP18-001",
+  "archetype": "aggro",
+  "summary": "Agressivo de Personagens com Rush: o Líder dá Rush e +1000 a todo Animal e Alabasta; a Vivi de 2 dá +1000 e vira Blocker de 6000 no turno do oponente, o Karoo de 3 sobe para Banish e Unblockable com DON!!, e a Vivi de 5 baixa um Karoo de 5 junto.",
+  "goFirst": false,
+  "plan": [
+    { "don": 2, "play": ["OP18-011", "OP13-012"], "note": "Vivi de 2 (+1000 nos Animal e Alabasta) ou Vivi de 1 para buscá-la" },
+    { "don": 4, "play": ["OP18-004", "OP18-011", "OP13-012", "OP18-009"], "note": "Karoo de 3 (com Rush pelo Líder), Vivi de 2 ou de 1, ou Super Spot-Billed Duck Troops" },
+    { "don": 6, "play": ["EB03-024", "EB02-001", "OP18-003"], "note": "Vivi de 5 (Blocker; baixa um Karoo de 5 ou outro Alabasta de custo 5 ou menos da mão), Karoo de 5 ou Sea Cat" },
+    { "don": 8, "play": ["EB03-024", "OP18-004", "OP13-012"], "note": "Vivi de 5 e Karoo de 3 com DON!!" },
+    { "don": 10, "play": ["OP18-008", "OP18-011", "OP18-004", "OP09-118"], "note": "Chaka (descarta um Personagem de 5000 ou menos: compra 2 e ganha Banish), Vivi de 2, Karoo de 3; Roger de 10 contra muitos Blockers" }
+  ],
+  "mulligan": { "keep": ["OP18-011", "OP13-012"], "needKeep": true },
+  "roles": {
+    "OP18-011": "engine",
+    "OP13-012": "engine",
+    "OP18-004": "engine",
+    "EB03-024": "blocker",
+    "EB02-001": "finisher",
+    "OP18-003": "finisher",
+    "OP09-118": "finisher",
+    "OP18-019": "defense",
+    "OP18-015": "defense",
+    "OP18-008": "tech",
+    "OP17-049": "tech"
+  },
+  "hold": { "OP09-118": { "untilDon": 10 } },
+  "matchups": {
+    "OP09-042": { "counterCard": 0.58, "counterBig": 0.42, "note": "Buggy, desfavorável (25%): bater o mais rápido possível, antes de ele montar o campo; o jogo longo é muito ruim (revisão)" },
+    "OP17-039": { "counterCard": 0.24, "counterBig": 0.68, "note": "Xebec, desfavorável (28%): bater o mais rápido possível, antes de ele montar o campo; o jogo longo é muito ruim (revisão)" },
+    "OP15-058": { "note": "Enel, desfavorável (39%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, favorável (57%)" },
+    "OP18-079": { "counterCard": 0.65, "counterBig": 0.45, "note": "Spandam, poucos jogos (58% em 19)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, poucos jogos (47% em 15)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.41, "note": "Nico Robin, poucos jogos (45% em 11)" },
+    "OP18-021": { "counterCard": 0.42, "counterBig": 0.21, "note": "Franky, poucos jogos (39% em 18)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10, poucos jogos (40% em 25)" },
+    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday, poucos jogos (43% em 7)" },
+    "OP18-022": { "counterCard": 0.66, "counterBig": 0.47, "note": "Luffy OP18, poucos jogos (54% em 13)" }
+  },
+  "notes": "Escrito a partir do guia op18-karoo.md (versão interna em fontes/), revisado pelo dono do projeto em 11/12/2026. goFirst: em segundo, sempre (revisão). Mulligan: a Vivi de 2 é a carta-chave; a mão fica com ela ou com a Vivi de 1, que a busca (revisão: 'cartas de compras e/ou buscadores'); com needKeep, 8 cópias em 50 cartas: cerca de 59% das mãos ficam. hold: o Roger de 10 vale mais na mão até 10 DON!!. matchups: counterCard e counterBig são os do pacote do meta de 07/12/2026; só Líderes com 3 listas ou mais. Os pesos são os do arquétipo aggro, sem ajuste. O perfil não diz: quanto DON!! dar ao Karoo de 3 (5000 Rush, 6000 Banish, 7000 Unblockable) depende do que o oponente tem em campo; preferir o bloqueio da Vivi de 2 (6000 no turno do oponente) ao Counter num ataque pequeno, e guardar o Counter para segurar o ataque seguinte na Vivi virada; bater em Personagem só quando for conveniente para não morrer; contra o Buggy e o Xebec, correr antes de eles montarem o campo."
+}

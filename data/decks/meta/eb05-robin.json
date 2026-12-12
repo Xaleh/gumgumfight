@@ -1,0 +1,24 @@
+{
+  "id": "eb05-robin",
+  "name": "Nico Robin Verde/Amarelo (EB05)",
+  "leader": "EB05-010",
+  "cards": [
+    { "id": "EB05-050", "count": 3 },
+    { "id": "OP09-106", "count": 4 },
+    { "id": "OP13-113", "count": 4 },
+    { "id": "EB05-057", "count": 3 },
+    { "id": "OP17-109", "count": 4 },
+    { "id": "EB04-018", "count": 2 },
+    { "id": "EB05-052", "count": 3 },
+    { "id": "OP12-112", "count": 3 },
+    { "id": "OP18-031", "count": 3 },
+    { "id": "EB04-058", "count": 2 },
+    { "id": "EB05-055", "count": 4 },
+    { "id": "EB05-016", "count": 3 },
+    { "id": "OP13-031", "count": 2 },
+    { "id": "OP17-114", "count": 3 },
+    { "id": "OP17-022", "count": 3 },
+    { "id": "OP17-112", "count": 1 },
+    { "id": "OP14-118", "count": 3 }
+  ]
+}
