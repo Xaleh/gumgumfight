@@ -138,7 +138,12 @@ Para cada guia:
    assunto: Plano de jogo, Quem começa, Mulligan...), passe o texto para o formato novo ao publicar, sem fato novo e
    sem perder nenhum (as tabelas vão para "Os números da amostra"); o teste `apps/web/test/timeRoom.test.ts`
    confere o formato de todo guia de `data/decks/meta/`. Ponto sem
-   resposta fica como estava, e a seção "Revisão" diz que ele não foi respondido. Grave a versão interna em
+   resposta fica como estava, e a seção "Revisão" diz que ele não foi respondido. Rascunho com pesquisa externa
+   (marcas **(externo: SIGLA)** e **(ponto a conferir)**, ver o README, "Duas versões de cada guia"): a resposta do
+   dono do projeto vira a regra e tira o **(ponto a conferir)** do trecho; o que ele não comentou troca a marca por
+   **(em aberto)**; as marcas **(externo: ...)** e a tabela "Fontes externas" ficam na versão interna e não entram no
+   guia público, que diz o conselho de fora como conselho de jogador, sem citar fonte. Se a revisão trocar a lista de
+   referência, o texto passa a tratar as cartas que saíram como variante. Grave a versão interna em
    `data/decks/meta/fontes/<id>.md`, o guia público em `data/decks/meta/<id>.md`, e apague `drafts/<id>.md` e
    `drafts/<id>.json`.
 2. **Lista** (`data/decks/meta/<id>.json`): a lista de referência da versão interna do guia (a média do pacote, com as trocas

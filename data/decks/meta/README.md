@@ -48,6 +48,15 @@ guia pede e o perfil ainda não expressa fica anotado no campo `notes` do perfil
   tabelas em "Os números da amostra" e a seção "Revisão". É a base da rotina do meta e do perfil do bot, e é o
   formato dos rascunhos (`drafts/`), que o dono do projeto revisa com os números na frente. O app não a mostra.
 
+A versão interna também pode trazer **pesquisa externa** (guias, vídeos, fóruns e sites de estatística de fora),
+como a do Spandam: cada ponto de fora leva **(externo: SIGLA)**, com a tabela das siglas em "Fontes externas", dentro
+de "Os números da amostra"; **(pelo texto da carta)** marca a dedução conferida no texto da carta; a decisão do dono
+do projeto leva **(revisão)** e continua sendo a regra; e a divergência que a revisão não comentou leva **(em
+aberto)**. Número de fora sempre leva a fonte e a amostra. No rascunho, o trecho em que uma fonte discorda da
+revisão leva **(ponto a conferir)** e, nos casos que mais mexem no texto, vira pergunta. No guia público nada disso
+aparece: nem marca, nem sigla, nem nome de fonte. As fichas e as notas de cada fonte ficam em
+`docs/pesquisa-externa/<id>/`.
+
 Os dois têm os mesmos capítulos, os mesmos destaques e os mesmos passos do plano de turnos: o público é a versão
 interna dita de outro jeito. **Nenhum conselho do guia público pode faltar na versão interna**, e nenhuma
 frequência pode ser maior do que a contagem dela. O teste `apps/web/test/timeRoom.test.ts` barra as palavras de

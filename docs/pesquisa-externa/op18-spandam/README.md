@@ -3,9 +3,10 @@
 Piloto de 10 a 12/12/2026. A pergunta: o que os guias, vídeos, fóruns e estatísticas publicados na internet
 acrescentam ao guia que a rotina do meta escreve a partir dos nossos torneios?
 
-O resultado está no rascunho `data/decks/meta/drafts/op18-spandam.md` (e nos pontos a conferir de
-`drafts/op18-spandam.json`), que o dono do projeto revisa na Oficina. Esta pasta guarda o material de onde o
-rascunho saiu, para quem quiser conferir uma afirmação ou repetir o método em outro deck.
+O resultado virou um rascunho com oito pontos a conferir, que o dono do projeto revisou na Oficina em 12/12/2026, e
+está publicado: a versão interna, com as marcas e a tabela de fontes, em `data/decks/meta/fontes/op18-spandam.md`, e
+o guia que o Time lê em `data/decks/meta/op18-spandam.md`. Esta pasta guarda o material de onde o texto saiu, para
+quem quiser conferir uma afirmação ou repetir o método em outro deck.
 
 ## O que tem aqui
 
@@ -40,6 +41,9 @@ rascunho saiu, para quem quiser conferir uma afirmação ou repetir o método em
   coluna "Credencial" das tabelas de fontes diz quanto pesar cada um.
 - **As seções pagas dos artigos japoneses não foram lidas**, e são justamente as que trazem o plano por confronto
   de alguns dos melhores jogadores (o campeão do Regional de Tóquio, o artigo do PROS sobre Buggy contra Spandam).
+- **A lista campeã do Regional de Tóquio**, que a revisão escolheu como a lista de referência, não foi lida na
+  imagem oficial (o endereço da imagem não abre daqui): ela vem de três transcrições que batem entre si carta a
+  carta (as notas `jp-a.md` e `jp-b.md`).
 - **A lista do Regional de Alicante foi reconstruída da legenda do vídeo**: 39 cartas certas e 11 deduzidas. Antes
   de publicar essa lista como referência, é preciso conferir na imagem do vídeo.
 - **A estatística do OPTCG Web Sim é de 8 a 22/11/2026**, antes do banimento de 27/11.

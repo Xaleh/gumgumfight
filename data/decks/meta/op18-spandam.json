@@ -4,22 +4,21 @@
   "leader": "OP18-079",
   "cards": [
     { "id": "OP18-105", "count": 4 },
-    { "id": "OP18-108", "count": 2 },
-    { "id": "OP18-110", "count": 4 },
     { "id": "OP17-109", "count": 4 },
-    { "id": "EB04-058", "count": 4 },
-    { "id": "OP18-109", "count": 4 },
+    { "id": "EB05-051", "count": 4 },
     { "id": "OP18-100", "count": 4 },
     { "id": "OP18-103", "count": 4 },
+    { "id": "OP17-114", "count": 4 },
     { "id": "OP18-098", "count": 1 },
     { "id": "OP18-099", "count": 4 },
     { "id": "OP18-104", "count": 1 },
     { "id": "OP18-106", "count": 1 },
     { "id": "OP18-111", "count": 1 },
     { "id": "OP18-112", "count": 1 },
-    { "id": "OP16-119", "count": 3 },
+    { "id": "OP16-119", "count": 4 },
     { "id": "OP18-113", "count": 4 },
-    { "id": "OP18-116", "count": 2 },
+    { "id": "OP17-112", "count": 3 },
+    { "id": "OP18-116", "count": 4 },
     { "id": "OP18-117", "count": 2 }
   ]
 }
