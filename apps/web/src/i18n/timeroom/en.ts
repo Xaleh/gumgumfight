@@ -71,6 +71,7 @@ const timeroom: Record<keyof typeof timeroomPtBR, string> = {
   'timeroom.guide.winRate': 'Win rate',
   'timeroom.guide.reading': 'reading',
   'timeroom.guide.readingHelp': 'Interpretation of the sample, not yet checked in the review',
+  'timeroom.guide.pickLeader': 'Pick a Leader to see how to play against it.',
   'timeroom.review.open': 'Review in the guide',
   'timeroom.review.kicker': 'Draft under review',
   'timeroom.review.help': 'Each point to check sits in the chapter it is about. Answer there; general notes and the reviewed mark are at the end.',

@@ -51,11 +51,24 @@ test.describe('Sala do Tempo', () => {
     const plan = page.locator('.tr-sec').filter({ has: page.getByRole('heading', { level: 3, name: 'Plano de turnos para treinar', exact: true }) });
     await expect(plan.locator('.md-steps > li')).toHaveCount(6);
     await expect(page.locator('.md-callout').first()).toBeVisible();
-    // Matchups: a tabela de confrontos vira cartões na cor do lado (verde favorável, vermelho desfavorável), e cada
-    // item de "como jogar" traz a foto do Líder na frente.
+    // Matchups: a tabela de confrontos vira cartões na cor do lado (verde favorável, vermelho desfavorável), e o
+    // "como jogar" é um trilho de cartões lado a lado: o cartão escolhido abre o banner do Líder e o texto contra ele.
     await expect(page.locator('.tr-mu-tile.v-good').first()).toBeVisible();
     await expect(page.locator('.tr-mu-tile.v-bad').first()).toContainText('%');
-    await expect(page.locator('.tr-mu-how').filter({ hasText: 'Xebec' }).locator('.leader-art')).toBeVisible();
+    const xebec = page.locator('.tr-mu-card').filter({ hasText: 'Xebec' });
+    await expect(xebec.locator('.leader-art')).toBeVisible();
+    await expect(page.getByText(label('timeroom.guide.pickLeader'), { exact: true })).toBeVisible();
+    await expect(page.locator('.tr-mu-open')).toHaveCount(0);
+    await xebec.click();
+    await expect(xebec).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.tr-mu-banner').getByRole('heading', { name: 'Xebec', exact: true })).toBeVisible();
+    await expect(page.locator('.tr-mu-how-text')).not.toBeEmpty();
+    // Os cartões ficam numa linha só, que rola de lado sem alargar a página.
+    expect(await page.locator('.tr-mu-rail').evaluate((el) => new Set([...el.children].map((c) => (c as HTMLElement).offsetTop)).size)).toBe(1);
+    // Escolher de novo o mesmo cartão fecha o banner.
+    await xebec.click();
+    await expect(page.locator('.tr-mu-open')).toHaveCount(0);
+    await xebec.click();
     // A página não passa da largura da tela (tabelas e índice do guia cabem no celular).
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 

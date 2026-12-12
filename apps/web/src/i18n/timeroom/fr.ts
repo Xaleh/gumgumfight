@@ -71,6 +71,7 @@ const timeroom: Record<keyof typeof timeroomPtBR, string> = {
   'timeroom.guide.winRate': 'Victoires',
   'timeroom.guide.reading': 'lecture',
   'timeroom.guide.readingHelp': 'Interprétation de l\'échantillon, pas encore vérifiée à la relecture',
+  'timeroom.guide.pickLeader': 'Choisissez un Leader pour voir comment jouer contre lui.',
   'timeroom.review.open': 'Relire dans le guide',
   'timeroom.review.kicker': 'Brouillon en relecture',
   'timeroom.review.help': 'Chaque point à vérifier se trouve dans le chapitre dont il parle. Répondez-y ; les remarques et la marque de relecture sont à la fin.',
