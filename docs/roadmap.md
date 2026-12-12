@@ -263,6 +263,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   no Luffy OP16, a resposta de quem começa ("a melhor curva desse deck é na curva par") foi lida como ir em
   segundo; no Buggy, a do mulligan ("Alvida, Mihawk e Crocodile") não diz qual Alvida nem quais mãos trocar. Na
   fila de `drafts/` só resta o rascunho do Karoo, que espera a revisão.
+  12/12/2026 (rotina do meta, parte B): publicados a Nico Robin (`eb05-robin`, guia novo, rascunho do pacote de
+  09/12/2026), o Karoo (`op18-karoo`, guia novo, rascunho do pacote de 07/12/2026) e a versão nova do Franky
+  (`op18-franky`, rascunho do pacote de 09/12/2026), os três revisados pelo dono do projeto em 11/12/2026. Os três
+  rascunhos estavam no formato antigo e foram passados para o formato de artigo, nas duas versões. Na Robin, a lista
+  é a média do pacote, com o Luffy de 9 e a Nico Olvia EB05-056 como cartas sugeridas; no Karoo, a média do pacote
+  (a lista do 11º do Feriadão), e o guia diz que as listas variam (o dono do projeto prefere a construção com Pell,
+  Leo e Accelegator, mas como questão de gosto); no Franky, a lista publicada continua ("o deck não tem padrão"),
+  com 2 The Franky Family no lugar de 2 Shoot Down That Flag. (a revisão pediu "pelo menos 2"; de onde tirar é
+  leitura da rotina). Respostas lidas pela rotina: no Karoo, "um ataque de 500" lido como um ataque pequeno; na
+  Robin, o mulligan cita a Pudding e a Nico Robin de 6 e fala em "3 cartas" (a terceira lida como a Nami de 5); no
+  Franky, "Pode continuar" lido como "continua a lista publicada". Ficaram como leitura do rascunho as notas de
+  confronto que a revisão não comentou. O rascunho do Spandam de 12/12/2026 tem PR próprio.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -366,6 +378,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   atacante e o Líder desvira mais DON!!); o Evento de duas faces, [Main] quando dá o letal e Counter no resto (Let's
   Go!!); a postura de baixar o máximo de atacantes num turno e agredir no seguinte; e a preferência pela curva par
   (ir em segundo por causa dos DON!!).
+  Dos guias publicados em 12/12/2026: guardar o Counter até 3 de Vida e deixar os Personagens Wisdom sem [Blocker]
+  sofrerem K.O. para ganhar Vida pelo Líder, a não ser que o Personagem a mais faça diferença para o letal do turno
+  seguinte (Nico Robin); o desvirar do Líder usado para atacar de novo (Nico Robin: Nami de 5 ou Nico Robin de 6);
+  controlar o campo só contra deck de Personagens de poder baixo (Nico Robin); aceitar o [Trigger] só quando a
+  condição dele está cumprida e faz diferença (Nico Robin); a postura de segurar o jogo com Vida, [Blocker] e
+  remoção até o oponente ficar sem cartas, e só então atacar (Nico Robin contra os Luffy e o Sabo; Franky no geral,
+  fechando com o Thousand Sunny); quanto DON!! dar a um Personagem pelo que o campo do oponente pede (Karoo de 3:
+  [Rush], [Banish], [Unblockable]); preferir o bloqueio de um Blocker grande no turno do oponente ao Counter num
+  ataque pequeno, guardando o Counter para o ataque seguinte (Karoo, Vivi de 2); correr antes de o oponente montar o
+  campo (Karoo contra Buggy e Xebec); bater antes de desenvolver o campo por causa dos [Trigger] da Vida (Franky
+  contra o Spandam); e a carta que só faz efeito no turno em que entra, baixada, ativada e seguida do ataque no
+  mesmo turno (The Franky Family).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 
