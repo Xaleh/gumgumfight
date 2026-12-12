@@ -113,9 +113,19 @@ Os dois testes da régua, nos 14 decks do meta, semente 100 ([registro](bot-regu
 | Teste | Esperado | Resultado |
 |---|---|---|
 | `normal` (A) contra `team` (B) | B é melhor | A fez 34,2% dos pontos (26,2% a 42,1%) em 120 partidas: **B é melhor**, pelo teste sequencial, no primeiro quarteto em que ele podia decidir |
-| `team` com `salt` 1 (A) contra `team` (B) | 50% dentro do intervalo | em andamento ao fechar este commit; o resultado entra aqui e no registro |
+| `team` com `salt` 1 (A) contra `team` (B) | 50% dentro do intervalo | A fez 49,7% dos pontos (46,0% a 53,5%) em 380 partidas: **nenhuma é 5 pontos melhor**, pelo teste sequencial |
 
 A mesma série com 1 e com 3 processos (`normal` contra `team`, 3 decks, 16 partidas) deu a mesma linha final.
+
+**O que a régua enxerga.** No teste de ruído, a nota dos quartetos variou com desvio de 0,19 (em partidas
+independentes seria 0,25: o pareamento tira um quarto do ruído). Com isso, o intervalo no teto de 1.500 partidas
+(375 quartetos) fica perto de ±1,9 ponto, melhor que os ±2,5 do desenho. Na prática a série quase nunca vai ao
+teto: uma diferença grande (o `normal` contra o `team`) se decide em 120 partidas, e duas versões de mesma força em
+cerca de 400.
+
+**Tempo.** O `team` contra o `team` levou 4,4 s por partida com 4 processos no contêiner da sessão (17 s de um
+núcleo por partida, mais que os 13 s medidos na seção 1 com um deck só). Dá perto de 8 minutos para uma diferença
+grande, 30 minutos para "nenhuma é 5 pontos melhor" e 1h50 para uma série até o teto; com 8 processos, cerca da metade.
 
 Os testes de posição (`packages/engine/test/bot-positions.test.ts`) continuam valendo como portão: a régua diz se a
 versão ganha mais, o teste de posição diz se ela não desaprendeu um caso conhecido.
@@ -251,9 +261,10 @@ dos 5% com folga. E a fase 3 (o professor rotulando posições) são dezenas de 
 sessão. Então:
 
 - **A simulação roda na máquina do dono do projeto**, com `npm run bot:regua`. Precisa de Node 22.13 ou mais novo,
-  `npm ci` e as cartas baixadas de `GET /api/cards`; não precisa do banco. Tempo estimado pela medida da seção 1:
-  1.500 partidas em cerca de 40 minutos com 8 núcleos, ou 1h20 com 4; a busca de dois turnos deve multiplicar isso
-  por até 3.
+  `npm ci` e as cartas baixadas de `GET /api/cards`; não precisa do banco. Tempo medido com a régua pronta (seção
+  4.1): com 4 processos, 8 minutos para uma diferença grande, 30 minutos para duas versões de mesma força e 1h50
+  para uma série até o teto de 1.500 partidas; com 8 processos, cerca da metade. A busca de dois turnos deve multiplicar
+  isso por até 3.
 - **A sessão noturna não roda simulação nova.** A rotina do meta continua como está (as séries de 80 partidas dos
   perfis), e uma medição avulsa em sessão, de vez em quando, cabe nos 5%.
 - O resultado entra no repositório pelo registro (`docs/bot-regua-registro.md`), que a sessão seguinte lê.

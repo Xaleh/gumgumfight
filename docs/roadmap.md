@@ -539,7 +539,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   despachante com a parte C. Falta a primeira noite com relatório.
   *Feito em:* —
 
-- [ ] **D17. Régua do bot: medição que enxerga 5 pontos**
+- [x] **D17. Régua do bot: medição que enxerga 5 pontos**
   As séries de 80 partidas da rotina só enxergam diferenças de ±11 pontos, e desde a rodada 3 toda mudança do bot
   saiu "dentro do ruído". Um comando `npm run bot:regua -w @gumgum/server` compara duas versões do bot (nível,
   pesos, perfil e opções do planejador) nos decks do meta, em partidas pareadas (mesma semente, decks e quem começa
@@ -548,7 +548,11 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 4.1). Roda na máquina do dono do projeto.
   *Pronto quando:* a mesma versão dos dois lados dá 50% dentro do intervalo, o `normal` contra o `team` é reprovado,
   e uma série de 1.500 partidas sai com uma linha pronta para o PR.
-  *Feito em:* —
+  *Progresso:* 12/12/2026: o comando, o teto de simulações na busca do turno (`maxSims`) e os dois testes da régua
+  nos 14 decks do meta: o `normal` contra o `team` reprovado em 120 partidas (34,2%, de 26,2% a 42,1%), e o `team`
+  contra ele mesmo com outros sorteios em 49,7% (46,0% a 53,5%, 380 partidas). Como usar:
+  [`bot-tempo.md`](bot-tempo.md), "Como medir"; as séries: [`bot-regua-registro.md`](bot-regua-registro.md).
+  *Feito em:* 12/12/2026 · [PR #358](https://github.com/Xaleh/gumgumfight/pull/358)
 
 - [ ] **D18. Placar do Bot do Time contra o Time**
   O objetivo do bot é ganhar de gente, e isso não é medido. Na Oficina, só para o Dev: vitórias e derrotas do Bot do
