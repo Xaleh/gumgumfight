@@ -91,6 +91,7 @@ export function Table({
   kind,
   online,
   onExit,
+  onLeave,
   exitTo: exitToProp,
   onRematch,
   rematchLabel,
@@ -109,6 +110,8 @@ export function Table({
   kind: TableKind;
   online?: OnlineGame;
   onExit: () => void;
+  /** Sandbox: "Sair do Sandbox" (o `onExit` dele volta ao editor da mesa). */
+  onLeave?: () => void;
   exitTo?: ExitTo;
   onRematch?: () => void;
   /** Texto do botão de revanche (ex.: próximo jogo da série do torneio). */
@@ -1186,6 +1189,7 @@ export function Table({
             spectator={spectator}
             online={online}
             onExit={onExit}
+            onLeave={onLeave}
             onRematch={onRematch}
             exitTo={exitTo}
             streamer={streamer}
@@ -1304,6 +1308,8 @@ export function Table({
             actions={game.actions()}
             onExit={bare ? undefined : onExit}
             exitLabel={sandbox ? t('sandbox.backToEditor') : toTournament ? t('game.backToTournament') : exitTo === 'back' ? t('common.back') : t('game.backToMenu')}
+            onLeave={sandbox && !bare ? onLeave : undefined}
+            leaveLabel={t('sandbox.exit')}
             onRematch={
               replay
                 ? () => {
@@ -1365,6 +1371,7 @@ export function Table({
         spectatorChat={spectatorChat}
         chatNew={chatNew}
         onExit={onExit}
+        onLeave={onLeave}
         exitTo={exitTo}
         bare={bare}
         callJudge={callJudge}

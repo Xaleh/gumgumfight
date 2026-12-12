@@ -28,6 +28,7 @@ import { sandboxUrl } from '../game/sandboxLink';
 import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
 import { useSettings } from '../settings';
+import { PageMenu } from './AppShell';
 import { useSearchAliases } from './CardFilterBar';
 import { StaticCard } from './CardView';
 import { Icon } from './Icons';
@@ -347,9 +348,10 @@ function SandboxHeader({ onExit }: { onExit: () => void }) {
   return (
     <header className="builder-header">
       <button className="btn small" onClick={onExit}>
-        {t('common.back')}
+        {t('sandbox.exitArrow')}
       </button>
       <h2>{t('sandbox.title')}</h2>
+      <PageMenu />
     </header>
   );
 }

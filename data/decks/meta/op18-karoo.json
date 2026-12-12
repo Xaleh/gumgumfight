@@ -1,0 +1,25 @@
+{
+  "id": "op18-karoo",
+  "name": "Karoo Vermelho/Azul (OP18)",
+  "leader": "OP18-001",
+  "cards": [
+    { "id": "OP18-015", "count": 2 },
+    { "id": "OP18-002", "count": 2 },
+    { "id": "OP13-012", "count": 4 },
+    { "id": "OP18-051", "count": 2 },
+    { "id": "OP18-011", "count": 4 },
+    { "id": "OP18-004", "count": 4 },
+    { "id": "OP18-006", "count": 2 },
+    { "id": "OP16-056", "count": 2 },
+    { "id": "OP18-009", "count": 4 },
+    { "id": "OP18-010", "count": 2 },
+    { "id": "OP18-008", "count": 2 },
+    { "id": "OP17-049", "count": 2 },
+    { "id": "EB02-001", "count": 4 },
+    { "id": "EB03-024", "count": 4 },
+    { "id": "OP18-003", "count": 4 },
+    { "id": "OP09-118", "count": 1 },
+    { "id": "OP18-019", "count": 4 },
+    { "id": "OP18-058", "count": 1 }
+  ]
+}

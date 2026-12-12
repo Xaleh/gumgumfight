@@ -1,0 +1,45 @@
+{
+  "id": "eb05-robin",
+  "leader": "EB05-010",
+  "archetype": "midrange",
+  "summary": "Vida e Trigger: a Pudding de 3 compra 3, a Nico Robin de 6 joga a Nami de 5 junto e a Nami põe carta na Vida; o Líder desvira um Wisdom para atacar de novo e ganha Vida quando um Wisdom sem Blocker sofre K.O.; o Shanks de 10 fecha.",
+  "goFirst": false,
+  "plan": [
+    { "don": 3, "play": ["OP17-109", "EB05-057"], "note": "Charlotte Pudding (descarta uma carta com Trigger: compra 3) ou Nojiko" },
+    { "don": 4, "play": ["OP17-109", "OP13-113", "EB05-050"], "note": "em segundo: Charlotte Pudding; sem ela, Lilith ou Atlas para buscar" },
+    { "don": 5, "play": ["EB05-055", "OP18-031", "EB05-052"], "note": "Nami de 5 (põe 1 na Vida), Nico Robin de 4 ou Gloriosa" },
+    { "don": 6, "play": ["EB05-016", "EB05-055"], "note": "Nico Robin de 6: joga da mão a Nami de 5 junto" },
+    { "don": 8, "play": ["OP17-114", "EB05-055", "OP13-031"], "note": "em segundo: Sweet 3 Generals, Nami de 5 ou Trafalgar Law (repete o ao entrar da Pudding ou da Nami)" },
+    { "don": 10, "play": ["OP17-022", "EB04-058", "OP17-112"], "note": "Shanks de 10 (Rush, vira o campo do oponente), Borsalino (Blocker) ou Charlotte Linlin" }
+  ],
+  "mulligan": { "keep": ["OP17-109", "EB05-016", "EB05-055"], "needKeep": true },
+  "roles": {
+    "OP17-109": "engine",
+    "EB05-016": "engine",
+    "EB05-055": "engine",
+    "OP13-113": "engine",
+    "OP17-022": "finisher",
+    "EB04-058": "blocker",
+    "OP17-114": "removal",
+    "OP13-031": "tech",
+    "OP14-118": "defense"
+  },
+  "hold": { "OP17-022": { "untilDon": 10 } },
+  "matchups": {
+    "OP18-041": { "counterCard": 0.73, "counterBig": 0.36, "note": "Ms. All Sunday, desfavorável (22%)" },
+    "ST10-002": { "counterCard": 0.71, "counterBig": 0.38, "note": "Luffy ST10, desfavorável (31%): corrida; segurar a agressão dele com Vida, Blocker e remoção até ele ficar sem cartas, e então atacar para fechar (revisão)" },
+    "OP13-001": { "note": "Luffy OP13, desfavorável (30%): corrida; segurar a agressão dele com Vida, Blocker e remoção até ele ficar sem cartas, e então atacar para fechar (revisão)" },
+    "OP13-004": { "note": "Sabo, desfavorável (25%): corrida; segurar a agressão dele com Vida, Blocker e remoção até ele ficar sem cartas, e então atacar para fechar (revisão)" },
+    "ST30-001": { "note": "Luffy & Ace, desfavorável (30%)" },
+    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko, levemente desfavorável (45%)" },
+    "EB05-010": { "counterCard": 0.74, "counterBig": 0.41, "note": "espelho (50%)" },
+    "OP18-022": { "counterCard": 0.67, "counterBig": 0.48, "note": "Luffy OP18, equilibrado (50%)" },
+    "OP17-039": { "counterCard": 0.24, "counterBig": 0.67, "note": "Xebec, equilibrado (52%)" },
+    "OP18-021": { "counterCard": 0.42, "counterBig": 0.21, "note": "Franky, levemente favorável (53%)" },
+    "OP18-079": { "counterCard": 0.65, "counterBig": 0.45, "note": "Spandam, levemente favorável (54%)" },
+    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law, levemente favorável (54%)" },
+    "OP09-042": { "counterCard": 0.58, "counterBig": 0.43, "note": "Buggy, favorável (57%)" },
+    "OP15-058": { "note": "Enel, favorável (63%)" }
+  },
+  "notes": "Escrito a partir do guia eb05-robin.md (versão interna em fontes/), revisado pelo dono do projeto em 11/12/2026. goFirst: em segundo (revisão). Mulligan: a Charlotte Pudding (compra), a Nico Robin de 6 (joga a Nami junto) e a Nami de 5 (Vida) seguram a mão, as três cartas da mecânica do deck (revisão); com needKeep, a mão sem nenhuma delas se troca (11 cópias em 50 cartas: cerca de 73% das mãos ficam). hold: o Shanks de 10 vale mais na mão até 10 DON!!. matchups: counterCard e counterBig são os do pacote do meta de 09/12/2026; só Líderes com 3 listas ou mais. Os pesos são os do arquétipo midrange, sem ajuste. O perfil não diz: com 4 de Vida ou mais, deixar passar os ataques e guardar o Counter até 3 de Vida, a não ser que o Personagem a mais faça diferença para achar o letal no turno seguinte; deixar os Personagens Wisdom sem Blocker sofrerem K.O. para ganhar Vida pelo Líder; o desvirar do Líder é quase sempre para atacar de novo (Nami de 5 ou Nico Robin de 6, tanto faz); bater em Personagem só contra deck de Personagens de poder baixo; aceitar o Trigger só quando a condição dele (Vida, carta na mão) está cumprida e faz diferença; contra os Luffy e o Sabo, segurar o jogo e só depois atacar."
+}

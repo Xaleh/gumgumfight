@@ -44,6 +44,8 @@ const sandbox = {
   'sandbox.notice': 'Sandbox: Du spielst beide Seiten. Der Tisch dreht sich zu dem, der handeln muss.',
   'sandbox.restart': 'Situation neu starten',
   'sandbox.backToEditor': 'Tisch bearbeiten',
+  'sandbox.exit': 'Sandbox verlassen',
+  'sandbox.exitArrow': '← Sandbox verlassen',
   'sandbox.issue.turn': 'Der Zug geht von 1 bis {max}.',
   'sandbox.issue.leader': '{side}: Wähle einen Leader.',
   'sandbox.issue.unknownCard': '{side}: Die Karte {card} ist nicht in der Datenbank.',

@@ -44,6 +44,8 @@ const sandboxPtBR = {
   'sandbox.notice': 'Sandbox: você joga os dois lados. A mesa vira para quem tem de agir.',
   'sandbox.restart': 'Recomeçar a situação',
   'sandbox.backToEditor': 'Editar a mesa',
+  'sandbox.exit': 'Sair do Sandbox',
+  'sandbox.exitArrow': '← Sair do Sandbox',
   'sandbox.issue.turn': 'O turno vai de 1 a {max}.',
   'sandbox.issue.leader': '{side}: escolha um Líder.',
   'sandbox.issue.unknownCard': '{side}: a carta {card} não está na base.',
