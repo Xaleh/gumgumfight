@@ -44,6 +44,8 @@ const sandbox = {
   'sandbox.notice': 'Bac à sable : vous jouez les deux camps. La table se tourne vers celui qui doit agir.',
   'sandbox.restart': 'Recommencer la situation',
   'sandbox.backToEditor': 'Modifier la table',
+  'sandbox.exit': 'Quitter le bac à sable',
+  'sandbox.exitArrow': '← Quitter le bac à sable',
   'sandbox.issue.turn': 'Le tour va de 1 à {max}.',
   'sandbox.issue.leader': '{side} : choisissez un Leader.',
   'sandbox.issue.unknownCard': '{side} : la carte {card} n’est pas dans la base.',

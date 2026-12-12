@@ -29,6 +29,7 @@ export function TableSidePanels({
   spectatorChat,
   chatNew,
   onExit,
+  onLeave,
   exitTo,
   bare,
   callJudge,
@@ -60,6 +61,8 @@ export function TableSidePanels({
   spectatorChat?: OnlineGame;
   chatNew: number;
   onExit: () => void;
+  /** Sandbox: sair dele de vez (o `onExit` volta ao editor da mesa). */
+  onLeave?: () => void;
   exitTo: ExitTo;
   /** Replay embutido sem os botões de sair e de baixar. */
   bare: boolean;
@@ -162,6 +165,11 @@ export function TableSidePanels({
           </div>
           {!bare && (
             <div className="panel-controls">
+              {sandbox && onLeave && (
+                <button className="btn small" onClick={onLeave} title={t('sandbox.exit')}>
+                  {t('sandbox.exitArrow')}
+                </button>
+              )}
               <button className="btn small" onClick={onExit}>
                 {sandbox ? t('sandbox.backToEditor') : toTournament ? t('game.sideTournament') : exitTo === 'back' ? t('game.sideBack') : t('game.sideMenu')}
               </button>
@@ -181,7 +189,8 @@ export function TableSidePanels({
                   {game.paused ? t('game.resume') : t('game.pause')}
                 </button>
               )}
-              {(over || replay) && (
+              {/* A mesa do Sandbox foi montada à mão: não há replay dela (como no menu e no resumo do fim). */}
+              {(over || replay) && !sandbox && (
                 <button className="btn small" onClick={game.downloadReplay} title={t('game.replayTitle')}>
                   {t('game.replayBtn')}
                 </button>

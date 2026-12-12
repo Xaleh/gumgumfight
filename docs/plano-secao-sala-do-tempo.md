@@ -73,8 +73,12 @@ mesmo desenho, com os capítulos na ordem do texto.
   Vitórias | Leitura" vira um cartão por Líder adversário: a arte, a porcentagem de vitórias com a barra e a marca dos
   50%, os jogos da amostra e a cor do lado (verde favorável, verde-amarelado levemente favorável, dourado equilibrado,
   laranja levemente desfavorável, vermelho desfavorável), com a contagem de cada lado no alto. A lista "Como jogar
-  cada um" ganha a foto do Líder na frente de cada item (dois Líderes num item, as duas fotos), a cor e a etiqueta do
-  lado, e a marca **(leitura)** vira a etiqueta "leitura". O item acha o Líder pelo número da carta, pelo "espelho" ou
+  cada um" vira um trilho de cartões lado a lado, um por item, com rolagem na horizontal: a foto do Líder (dois
+  Líderes num item, as duas fotos), o nome, a cor e a etiqueta do lado e a porcentagem. O cartão escolhido abre
+  embaixo o banner nas cores do Líder (a arte da carta, o nome, o lado e os jogos; sem a cor do Líder, a cor do lado)
+  e o texto de como jogar contra ele; escolher de novo o mesmo cartão fecha, e nenhum abre sozinho. A marca
+  **(leitura)** vira a etiqueta "leitura" no banner. A entrada do banner e o cartão que levanta sob o mouse seguem a
+  opção "Animações" (desligada, nada se mexe). O item acha o Líder pelo número da carta, pelo "espelho" ou
   pela palavra do nome que só um Líder da tabela tem ("Xebec", "Law vermelho", "Teach"). O texto do guia não muda: o
   resto do capítulo segue como markdown. Guia sem a tabela (ou sem o capítulo) mostra o bloco antigo: um cartão por
   Líder do perfil com a nota dele, na cor do lado que a nota diz.
