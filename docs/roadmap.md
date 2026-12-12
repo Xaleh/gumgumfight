@@ -332,6 +332,20 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   diferenças vão de 0 a 6 partidas, dentro do ruído de 80. O mulligan dos perfis troca menos (Buggy 30 em 80, contra
   56 sem o perfil; Luffy OP16 14, contra 32). O Luffy OP16 perde muito com e sem perfil contra os dois adversários.
   Falta medir a concordância com as decisões dos torneios.
+  12/12/2026 (rotina do meta, parte B): listas e perfis da Nico Robin (`eb05-robin`, a lista média do pacote de
+  09/12/2026) e do Karoo (`op18-karoo`, a lista média do pacote de 07/12/2026), e a versão nova do Franky
+  (`op18-franky`: a lista publicada com 2 The Franky Family no lugar de 2 Shoot Down That Flag., a The Franky Family
+  como `removal` e os `counterCard`/`counterBig` do pacote de 09/12/2026). A Robin joga em segundo e só fica com a
+  mão que tem a Charlotte Pudding, a Nico Robin de 6 ou a Nami de 5 (`needKeep`); o Karoo joga em segundo e só fica
+  com a Vivi de 2 ou a Vivi de 1 (`needKeep`). Medição no auto-jogo (nível Time, 100 ms por decisão, 80 partidas por
+  série, sementes a partir de 100, adversários sem perfil: Law e Spandam, os dois primeiros com deck do meta no pacote
+  de 09/12/2026, para a Robin e o Franky; Buggy e Franky, os dois primeiros com deck do meta hoje no pacote de
+  07/12/2026, para o Karoo), com o perfil e sem: Robin contra o Law 42 a 38 e 33 a 47, contra o Spandam 47 a 33 e
+  44 a 36; Franky contra o Law 27 a 53 e 31 a 49, contra o Spandam 25 a 55 e 21 a 59; Karoo contra o Buggy 44 a 36 e
+  42 a 38, contra o Franky 50 a 30 e 55 a 25. Nenhum perfil perdeu por 10 partidas ou mais contra os dois
+  adversários, e os três foram publicados. O da Robin ganhou 9 contra o Law (perto do ruído de 80); as outras
+  diferenças vão de 2 a 5 partidas, dentro do ruído. O Franky perde muito com e sem perfil contra os dois.
+  Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
