@@ -50,6 +50,13 @@ export interface PlannerOptions {
   random: () => number;
   /** Relógio (para os testes). */
   now: () => number;
+  /**
+   * Teto de simulações da busca do turno. Com ele o relógio não vale: a busca para pela conta, e a mesma posição com o
+   * mesmo sorteio dá a mesma jogada em qualquer máquina (a régua do bot, docs/plano-bot-competitivo.md, seção 4.1).
+   */
+  maxSims?: number;
+  /** Uma busca do turno terminou: quantas simulações fez e se o teto (ou o relógio) a cortou. */
+  onSearch?: (sims: number, cut: boolean) => void;
   /** Depuração: recebe cada candidata avaliada numa escolha pendente e a linha escolhida na fase principal. */
   onDecision?: (info: string, depth: number) => void;
   /** Perfil do próprio deck (Bot do Time): os pesos saem dele em `chooseBotAction`; o mulligan o lê aqui. */
@@ -832,8 +839,16 @@ function searchTurn(
   keepOffers: boolean,
   start: { depth: number; penalty: number; hits: number[] } = { depth: 0, penalty: 0, hits: [] },
 ): { best: Offer; offers: Offer[] } {
-  const t0 = opts.now();
-  const over = () => opts.now() - t0 > opts.timeBudgetMs;
+  // O orçamento da busca: o teto de simulações, se veio; senão o relógio.
+  const capped = opts.maxSims !== undefined;
+  const t0 = capped ? 0 : opts.now();
+  let sims = 0;
+  let cut = false;
+  const over = () => {
+    const out = capped ? sims >= opts.maxSims! : opts.now() - t0 > opts.timeBudgetMs;
+    if (out) cut = true;
+    return out;
+  };
   const noise = () => opts.random() * NOISE;
   const score = (s: GameState, penalty: number, depth: number) => evaluate(s, player, opts.weights) + penalty - depth * ACTION_COST + noise();
 
@@ -850,6 +865,7 @@ function searchTurn(
   /** Encerra o turno a partir de `node` e pontua a linha. `complete`: o nó foi expandido por inteiro. */
   const finish = (node: Node, complete: boolean) => {
     const end: Action = { type: 'endTurn', player };
+    sims++;
     const r = simulate(node.state, player, end, opts, 1);
     const value = r ? evaluate(r.state, player, opts.weights) + r.penalty : evaluate(node.state, player, opts.weights);
     offer({
@@ -874,6 +890,7 @@ function searchTurn(
       // no máximo `SIBLINGS` filhos por jogada, para o feixe manter alternativas de verdade.
       const groups = new Map<string, Node[]>();
       for (const { m: move, allOut } of moves) {
+        sims++;
         const r = simulateSeq(node.state, player, move, opts, 1, allOut, node.hits);
         if (!r) continue;
         const trace = [...node.trace, ...r.trace];
@@ -915,6 +932,7 @@ function searchTurn(
     }
   }
 
+  opts.onSearch?.(sims, cut);
   return { best: best!, offers };
 }
 

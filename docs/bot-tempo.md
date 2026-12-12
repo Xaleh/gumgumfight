@@ -686,6 +686,44 @@ GUESS=1 npx tsx packages/engine/scripts/vs-human.ts 200 hard
 npx tsx packages/engine/scripts/trace-human.ts 5 hard st02-kid st01-luffy
 ```
 
+### A régua: duas versões do bot frente a frente
+
+Os comandos acima servem para olhar; para **decidir** se uma mudança do bot entra, a medida é a régua
+([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 4.1). Ela compara duas versões do bot, A e B, nos decks
+do meta, e diz qual é melhor com intervalo de 95%:
+
+```bash
+curl -sS https://gumgumfight.app/api/cards -o cartas.json            # as cartas, uma vez (não precisa do banco)
+npm run bot:regua -w @gumgum/server -- --a minha-versao.json --b team --cards cartas.json
+```
+
+- **Versão**: um nível (`easy`, `normal`, `hard`, `team`), como o servidor o joga, ou um json. O json diz só o que
+  muda: `{ "level": "team", "name": "exposto-800", "weights": { "exposed": 800 }, "planner": { "beamWidth": 12 } }`.
+  Campos: `level`, `name`, `profile` (o perfil do deck; ligado no `team`), `handGuess` (o deck provável do oponente),
+  `maxSims`, `weights` (por cima dos pesos padrão; os do perfil entram por cima), `planner` (`beamWidth`, `maxDepth`,
+  `maxChoices`) e `salt`.
+- **Quarteto**: quatro partidas com a mesma semente e os mesmos dois decks nos mesmos lugares (o mesmo
+  embaralhamento nas quatro). A e B trocam de lugar, e cada lugar começa uma vez. O confronto dos decks, a compra e
+  a vantagem de quem começa se cancelam; sobra a diferença entre as versões. Cada rodada passa por todos os pares de
+  decks.
+- **Resultado**: a fração dos pontos de A (vitória 1, partida sem fim meia), com intervalo de 95% calculado sobre os
+  quartetos. O veredito é `A é melhor`, `B é melhor`, `nenhuma é 5 pontos melhor` ou `inconclusivo`.
+- **Parada antecipada**: um teste sequencial ("empata" contra "ganha 55%", 5% de erro para cada lado) olha a série a
+  cada quarteto, a partir do 30º, e para quando já decidiu. Sem decisão, a série vai até o teto (`--games`, padrão
+  1.500 partidas) e o veredito sai do intervalo. `--ate-o-teto` desliga a parada.
+- **Repete em qualquer máquina**: a busca do turno para por um teto de simulações (`maxSims`, padrão 800), não pelo
+  relógio, e o desempate aleatório sai da semente. A mesma série dá o mesmo placar com qualquer `--jobs` (um
+  processo por núcleo; o padrão são os núcleos menos um). O teto de 800 é onde o relógio de 600 ms do `team` corta a
+  busca na máquina em que foi medido: sem corte, metade dos turnos faz até 106 simulações e 90% até 833.
+- **Saída**: o placar de cada versão com cada deck, uma linha `FINAL RÉGUA ...` para colar no PR, e uma linha em
+  [`bot-regua-registro.md`](bot-regua-registro.md) (`--sem-registro` não grava).
+- **O ruído da régua**: a mesma versão dos dois lados dá sempre 2 a 2 por quarteto (as partidas se espelham). Para
+  ver o ruído de verdade, compare a versão com ela mesma com `"salt": 1` no json: a força é a mesma, as partidas são
+  outras, e o resultado tem de ficar em 50% dentro do intervalo.
+
+Os testes de posição continuam valendo como portão: a régua diz se a versão ganha mais; o teste de posição, se ela
+não desaprendeu um caso conhecido.
+
 Medições de referência (ST01 x ST02, 100 partidas, assento e quem começa alternados):
 
 | Confronto | Vitórias do primeiro | Antes desta rodada | Tempo por decisão do primeiro (p50 / p95) |

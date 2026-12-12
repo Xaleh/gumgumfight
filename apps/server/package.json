@@ -19,6 +19,7 @@
     "bot:agent": "tsx src/bot-agent-cli.ts",
     "meta:pack": "tsx src/meta-pack-cli.ts",
     "meta:bench": "tsx src/meta-bench-cli.ts",
+    "bot:regua": "tsx src/bot-regua-cli.ts",
     "daily:analyze": "tsx src/daily/analyze-cli.ts"
   },
   "dependencies": {
