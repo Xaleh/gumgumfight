@@ -332,6 +332,20 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   diferenças vão de 0 a 6 partidas, dentro do ruído de 80. O mulligan dos perfis troca menos (Buggy 30 em 80, contra
   56 sem o perfil; Luffy OP16 14, contra 32). O Luffy OP16 perde muito com e sem perfil contra os dois adversários.
   Falta medir a concordância com as decisões dos torneios.
+  12/12/2026 (sessão do piloto de pesquisa externa): lista e perfil novos do Spandam (`op18-spandam`), depois da
+  segunda revisão. A lista passou da média do pacote de 04/12/2026 para a campeã do Regional de Tóquio (entraram 4
+  Ahiru, 4 Sweet 3 Generals, 3 Charlotte Linlin, 1 Teach de 8 e 2 Iron Body Empty Tree; saíram 4 Blueno, 4 Borsalino,
+  4 Fukurou e 2 Funkfreed). O perfil ganhou a curva e os papéis da lista nova, segura a mão com Pudding, Kalifa ou
+  Kaku ou com 1 Personagem de custo 3 ou menos (`minCheap: 1`), e não guarda mais o Buster Call (a revisão o põe
+  entre os primeiros descartes). Medição no auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série,
+  sementes a partir de 100, adversários sem perfil), com o perfil e sem: contra o Law 51 a 29 e 45 a 35, contra o
+  Xebec 49 a 31 e 56 a 24. O perfil não perdeu por 10 partidas ou mais contra os dois adversários e foi publicado;
+  as diferenças (6 a favor e 7 contra) estão perto do ruído de 80. O mulligan do perfil não trocou mão em 80
+  (48 sem o perfil): cada semente joga duas partidas com a mesma mão, então são 40 mãos, e a regra do guia (trocar
+  só a mão pesada) troca perto de 1 em cada 15. Para comparar as listas, a antiga com o perfil antigo, nas mesmas
+  condições: 50 a 30 contra o Law e 52 a 28 contra o Xebec (30 trocas em 80). No auto-jogo, a lista de Tóquio rende
+  o mesmo que a média antiga: a troca é decisão da revisão, não ganho medido. Falta medir a concordância com as
+  decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
