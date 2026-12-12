@@ -263,6 +263,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   no Luffy OP16, a resposta de quem começa ("a melhor curva desse deck é na curva par") foi lida como ir em
   segundo; no Buggy, a do mulligan ("Alvida, Mihawk e Crocodile") não diz qual Alvida nem quais mãos trocar. Na
   fila de `drafts/` só resta o rascunho do Karoo, que espera a revisão.
+  12/12/2026 (sessão do piloto de pesquisa externa): o guia do Spandam (`op18-spandam`) foi republicado com a
+  pesquisa externa (32 fontes de fora: guias, vídeos, fóruns e sites de estatística, fichadas em
+  `docs/pesquisa-externa/op18-spandam/`) e a segunda revisão do dono do projeto, de 12/12/2026, com os oito pontos
+  respondidos. A lista de referência passou a ser a campeã do Regional de Tóquio (06/12/2026), e a média das nossas
+  listas ficou como variante, com as cartas que saíram (Blueno, Borsalino, Fukurou, Funkfreed) na tabela de tech por
+  confronto. A versão interna ganhou as marcas **(externo: SIGLA)**, **(pelo texto da carta)** e **(em aberto)** e a
+  tabela "Fontes externas" (ver o README do meta); o guia público não cita fonte. Entraram como a revisão escreveu:
+  ativar o Líder todo turno (a resposta manda seguir o campeão, e o texto aberto dele diz que contra deck em que é
+  preciso bater a habilidade não é de todo turno: o guia ficou com "todo turno" e a seção "Revisão" aponta a
+  diferença); o Buster Call entre os primeiros descartes; contra o Buggy, queimar Vida com o Rob Lucci (quem começa
+  ficou sem resposta e segue em segundo, em aberto). Os outros guias seguem sem pesquisa externa: levar o passo
+  para a parte A da rotina espera a decisão do dono do projeto.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
