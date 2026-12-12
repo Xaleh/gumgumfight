@@ -12,6 +12,9 @@ interface Props {
   onExit?: () => void;
   /** Texto do botão de saída (padrão "Voltar ao menu"). */
   exitLabel?: string;
+  /** Sandbox: a segunda saída ("Sair do Sandbox"; a primeira volta ao editor da mesa). */
+  onLeave?: () => void;
+  leaveLabel?: string;
   onRematch?: () => void;
   /** Texto do botão de revanche (online: "Pedir revanche"). */
   rematchLabel?: string;
@@ -33,7 +36,7 @@ interface Props {
 }
 
 /** Resumo do fim da partida: resultado, carta do jogo e números. */
-export function GameResult({ state, human, actions, onExit, exitLabel, onRematch, rematchLabel, onReplay, onLog, onClose, closeLabel, extra, onReport, onDeck, feedback }: Props) {
+export function GameResult({ state, human, actions, onExit, exitLabel, onLeave, leaveLabel, onRematch, rematchLabel, onReplay, onLog, onClose, closeLabel, extra, onReport, onDeck, feedback }: Props) {
   const t = useT();
   const tryT = useTryT();
   const me: PlayerId = human ?? state.winner ?? 0;
@@ -155,6 +158,11 @@ export function GameResult({ state, human, actions, onExit, exitLabel, onRematch
           {onExit && (
             <button className="btn big" onClick={onExit}>
               {exitLabel ?? t('result.exit')}
+            </button>
+          )}
+          {onLeave && (
+            <button className="btn big" onClick={onLeave}>
+              {leaveLabel ?? t('result.exit')}
             </button>
           )}
           {onClose && (

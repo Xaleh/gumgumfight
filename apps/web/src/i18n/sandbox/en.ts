@@ -44,6 +44,8 @@ const sandbox = {
   'sandbox.notice': 'Sandbox: you play both sides. The table turns to whoever has to act.',
   'sandbox.restart': 'Restart the situation',
   'sandbox.backToEditor': 'Edit the table',
+  'sandbox.exit': 'Leave the sandbox',
+  'sandbox.exitArrow': '← Leave the sandbox',
   'sandbox.issue.turn': 'The turn goes from 1 to {max}.',
   'sandbox.issue.leader': '{side}: pick a Leader.',
   'sandbox.issue.unknownCard': '{side}: card {card} is not in the database.',

@@ -64,11 +64,14 @@ export interface TableEmbed {
 export function GameScreen({
   setup,
   onExit,
+  onLeave,
   onRematch,
   embed,
 }: {
   setup: GameSetup;
   onExit: () => void;
+  /** Sandbox: sai dele de vez, sem voltar ao editor (`onExit` é "Editar a mesa"). */
+  onLeave?: () => void;
   /** Joga de novo (com `next`: outra partida montada aqui, com o deck trocado na confirmação). */
   onRematch?: (next?: GameSetup) => void;
   embed?: TableEmbed;
@@ -130,6 +133,7 @@ export function GameScreen({
         botDeckName={setup.config.players[1].deck.name}
         ownDeck={human !== null ? ownDeck : undefined}
         onExit={onExit}
+        onLeave={onLeave}
         onRematch={onRematch && (setup.mode === 'bot' && confirmDeck ? () => setConfirming(true) : () => onRematch())}
         startNotice={setup.notice}
         embed={embed}

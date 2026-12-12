@@ -1729,6 +1729,9 @@ Mesa livre para testar como duas cartas interagem sem jogar a partida inteira. F
   ficam abertas e o **Desfazer** volta uma ação de qualquer lado. No menu da mesa, **Recomeçar a situação** monta a
   mesa de novo e **Editar a mesa** volta para o editor. Nada é gravado: não conta para as estatísticas, não tem replay
   nem relato de partida.
+- **Sair:** **Sair do Sandbox** fica no cabeçalho do editor e, na mesa, no menu, no painel lateral e no resumo do fim
+  (ao lado de **Editar a mesa**). Leva para a tela de onde o Sandbox foi aberto (o menu ou o Aprender), e o Voltar do
+  navegador não devolve ao Sandbox quem saiu dele.
 - **Compartilhar:** **Copiar link** gera `/?sandbox=<mesa>` com a situação inteira. Quem abre vê o editor preenchido e
   decide se joga (um link ilegível abre a última mesa montada, com um aviso).
 

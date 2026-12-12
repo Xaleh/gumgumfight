@@ -44,6 +44,8 @@ const sandbox = {
   'sandbox.notice': 'Sandbox: juegas los dos lados. La mesa gira hacia quien tiene que actuar.',
   'sandbox.restart': 'Reiniciar la situación',
   'sandbox.backToEditor': 'Editar la mesa',
+  'sandbox.exit': 'Salir del Sandbox',
+  'sandbox.exitArrow': '← Salir del Sandbox',
   'sandbox.issue.turn': 'El turno va de 1 a {max}.',
   'sandbox.issue.leader': '{side}: elige un Líder.',
   'sandbox.issue.unknownCard': '{side}: la carta {card} no está en la base.',
