@@ -1,0 +1,40 @@
+{
+  "leader": "OP18-079",
+  "name": "Spandam Preto/Amarelo (OP18)",
+  "round": "2026-12-12",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "lider-ativar-ou-atacar",
+      "text": "Nos turnos de 4 e 6 DON!! em segundo, o Líder ativa a habilidade, como diz a revisão, ou ataca e deixa os DON!! para Pudding e Kalifa? O jogador do Regional de Alicante ativa em todo turno possível; o campeão do Regional de Tóquio diz que depende do confronto (contra deck em que é preciso bater, ativar equivale a dar 1 carta e jogar 2 DON!! atrás); na estatística do simulador OPTCG Web Sim, os melhores jogadores atacam em 64% e 66% desses turnos."
+    },
+    {
+      "id": "plano-buster-call",
+      "text": "O Buster Call fica \"só quando não há mais volta\", ou vira plano contra Xebec e Gunko quando você tem 1 ou 2 de Vida, não há carta de proteção no campo dele e o Counter para a volta está na mão (12000 contra a Gunko, 14000 contra o Xebec)? O jogador de Alicante e um jogador japonês com títulos de Flagship usam como plano; no simulador, 374 dos 430 usos foram com 1 ou 2 de Vida."
+    },
+    {
+      "id": "trigger-spandam-de-1",
+      "text": "A revisão manda recusar o [Trigger] das cartas de Counter +2000. Isso vale também para o Spandam de 1 quando há Jabra, Kaku ou Rob Lucci de 8 na mão e alvo em campo? As fontes de fora tratam esse [Trigger] como peça central do deck (a carta revelada volta para a mão). E o do Fukurou, com alvo de custo 6 ou menos em campo, você aceita?"
+    },
+    {
+      "id": "mulligan-sem-pudding",
+      "text": "A regra sem a Pudding ficou em aberto na revisão. Pode ser esta, que três fontes repetem: fica a mão com uma carta \"CP\" para o Líder e a Kalifa (em segundo) ou o Kaku (começando); troca a mão só de cartas de custo 7 ou mais, Vice-Almirantes e Buster Call?"
+    },
+    {
+      "id": "descarte-ordem",
+      "text": "Fora os dois casos da revisão (a Kalifa não sai contra o Luffy verde; o Rob Lucci de 8 não sai contra os amarelos), existe uma ordem geral para o descarte do Líder? As fontes descartam primeiro a cópia repetida de Jabra, Kaku e Rob Lucci de 8, depois a carta que não serve no confronto (inclusive o Buster Call), e nunca a Kalifa do próximo turno. Na nossa amostra a Kalifa foi a mais descartada (13 vezes)."
+    },
+    {
+      "id": "lista-tech",
+      "text": "O guia ganhou uma tabela de cartas de tech com o confronto de cada uma. Sweet 3 Generals e Ahiru entram como tech recomendada? O campeão do Regional de Tóquio (12-0) jogou sem Blueno, Borsalino, Fukurou e Funkfreed, com 4 Ahiru, 4 Sweet 3 Generals e 3 Linlin: o guia mostra essa versão ao lado da lista média, ou só cita?"
+    },
+    {
+      "id": "matchups-buggy",
+      "text": "Contra o Buggy (21% de 237 jogos; 22% de 249 no simulador), vale começar em vez de ir em segundo? Dois jogadores preferem começar e a estatística não decide (24% ganhando o sorteio, 19% perdendo). E o plano: queimar a Vida dele cedo com os Rob Lucci de 8, ou só pressionar campo e mão e guardar Counter para o Líder dele?"
+    },
+    {
+      "id": "matchups-sabo",
+      "text": "Contra o Sabo (16% de 69 jogos aqui; 40% de 98 no simulador, o único confronto em que os números de fora destoam), você também joga sem bater na Vida até ter o campo, curando todo turno? E com o Zoro dele em campo: aceita os [Trigger] de remoção para esvaziar o lixo dele, ou guarda até o Zoro sair?"
+    }
+  ]
+}
