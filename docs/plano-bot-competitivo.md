@@ -118,14 +118,20 @@ Os dois testes da régua, nos 14 decks do meta, semente 100 ([registro](bot-regu
 A mesma série com 1 e com 3 processos (`normal` contra `team`, 3 decks, 16 partidas) deu a mesma linha final.
 
 **O que a régua enxerga.** No teste de ruído, a nota dos quartetos variou com desvio de 0,19 (em partidas
-independentes seria 0,25: o pareamento tira um quarto do ruído). Com isso, o intervalo no teto de 1.500 partidas
-(375 quartetos) fica perto de ±1,9 ponto, melhor que os ±2,5 do desenho. Na prática a série quase nunca vai ao
-teto: uma diferença grande (o `normal` contra o `team`) se decide em 120 partidas, e duas versões de mesma força em
-cerca de 400.
+independentes seria 0,25: o pareamento tira um quarto do ruído). Uma série até o teto, sem parada antecipada
+(`team` com `salt` 1 contra `team`, semente 200), confirmou: A fez 49,3% dos pontos (47,5% a 51,1%) em 1.500
+partidas e 375 quartetos, um intervalo de ±1,8 ponto, melhor que os ±2,5 do desenho. Na prática a série quase nunca
+vai ao teto: uma diferença grande (o `normal` contra o `team`) se decide em 120 partidas, e duas versões de mesma
+força em cerca de 400.
+
+A tabela por deck que o comando imprime não serve para decidir: cada deck entra em perto de 108 partidas de cada
+versão, e nessa série de duas versões de mesma força um deck (op17-xebec) mostrou 66% contra 81%. O veredito é o da
+linha final.
 
 **Tempo.** O `team` contra o `team` levou 4,4 s por partida com 4 processos no contêiner da sessão (17 s de um
 núcleo por partida, mais que os 13 s medidos na seção 1 com um deck só). Dá perto de 8 minutos para uma diferença
-grande, 30 minutos para "nenhuma é 5 pontos melhor" e 1h50 para uma série até o teto; com 8 processos, cerca da metade.
+grande e 30 minutos para "nenhuma é 5 pontos melhor"; a série até o teto levou 1h40 (4,0 s por partida). Com 8
+processos, cerca da metade.
 
 Os testes de posição (`packages/engine/test/bot-positions.test.ts`) continuam valendo como portão: a régua diz se a
 versão ganha mais, o teste de posição diz se ela não desaprendeu um caso conhecido.
@@ -262,7 +268,7 @@ sessão. Então:
 
 - **A simulação roda na máquina do dono do projeto**, com `npm run bot:regua`. Precisa de Node 22.13 ou mais novo,
   `npm ci` e as cartas baixadas de `GET /api/cards`; não precisa do banco. Tempo medido com a régua pronta (seção
-  4.1): com 4 processos, 8 minutos para uma diferença grande, 30 minutos para duas versões de mesma força e 1h50
+  4.1): com 4 processos, 8 minutos para uma diferença grande, 30 minutos para duas versões de mesma força e 1h40
   para uma série até o teto de 1.500 partidas; com 8 processos, cerca da metade. A busca de dois turnos deve multiplicar
   isso por até 3.
 - **A sessão noturna não roda simulação nova.** A rotina do meta continua como está (as séries de 80 partidas dos

@@ -550,7 +550,8 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   e uma série de 1.500 partidas sai com uma linha pronta para o PR.
   *Progresso:* 12/12/2026: o comando, o teto de simulações na busca do turno (`maxSims`) e os dois testes da régua
   nos 14 decks do meta: o `normal` contra o `team` reprovado em 120 partidas (34,2%, de 26,2% a 42,1%), e o `team`
-  contra ele mesmo com outros sorteios em 49,7% (46,0% a 53,5%, 380 partidas). Como usar:
+  contra ele mesmo com outros sorteios em 49,7% (46,0% a 53,5%, 380 partidas). Uma série até o teto, sem parada
+  antecipada, saiu com uma linha em 1h40: 49,3% (47,5% a 51,1%) em 1.500 partidas. Como usar:
   [`bot-tempo.md`](bot-tempo.md), "Como medir"; as séries: [`bot-regua-registro.md`](bot-regua-registro.md).
   *Feito em:* 12/12/2026 · [PR #358](https://github.com/Xaleh/gumgumfight/pull/358)
 

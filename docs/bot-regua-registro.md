@@ -8,3 +8,4 @@ partidas que A ganhou (partida sem fim vale meia).
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-12 | normal | team | 14 | 120 | 34,2% | 26,2% a 42,1% | B é melhor (teste sequencial) | 100 |
 | 2026-12-12 | team (salt 1) | team | 14 | 380 | 49,7% | 46,0% a 53,5% | nenhuma é 5 pontos melhor (teste sequencial) | 100 |
+| 2026-12-12 | team (salt 1) | team | 14 | 1.500 | 49,3% | 47,5% a 51,1% | nenhuma é 5 pontos melhor (até o teto) | 200 |
