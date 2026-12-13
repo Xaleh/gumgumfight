@@ -586,7 +586,7 @@ const ptBR = {
   'deck.hintPickLeaderMouse': 'Escolha o Líder do deck: clique em um Líder.',
   'deck.hintPickLeaderTouch': 'Toque em um Líder para escolhê-lo · segure: lê o efeito.',
   'deck.hintCatalogMouse': 'Clique para adicionar · botão direito para remover · passe o mouse para ler o efeito.',
-  'deck.hintCatalogTouch': 'Toque: adiciona · segure: lê o efeito.',
+  'deck.hintCatalogTouch': 'Toque: adiciona · −: tira do deck · segure: lê o efeito.',
   'deck.cardsCount': '{n|# carta|# cartas}.',
   'deck.manualTitle': 'Efeito ainda não automatizado',
   'deck.showMore': 'Mostrar mais ({n})',
