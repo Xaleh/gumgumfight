@@ -24,7 +24,7 @@ import {
   withArt,
   YONKO_DECK_SIZE,
 } from '@gumgum/engine';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type ApiCard, ApiError, canPlay, type DeckDuplicate, type DeckSummary, hasPerk, isAdmin, modeLabel, spoilerText, whyNotPlayable } from '../api';
 import { useAuth } from '../auth';
 import { matchesCardQuery, parseCardQuery } from '../cardSearch';
@@ -133,14 +133,19 @@ export function DeckBuilder({
   const [past, setPast] = useState<Snapshot[]>([]);
   const [future, setFuture] = useState<Snapshot[]>([]);
   /** Aviso rápido da última mudança, com "Desfazer". */
-  const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
-  const { showImages } = useSettings();
+  const [toast, setToast] = useState<{ text: string; key: number; plain?: boolean } | null>(null);
+  const { showImages, animations } = useSettings();
   /** O modo que o jogador escolheu para ver o deck; `null` = ainda o padrão (ver `mode`, mais abaixo). */
   const [pickedMode, setMode] = useState<'list' | 'grid' | 'curve' | 'hand' | 'tips' | 'versions' | 'details' | null>(null);
   /** "Exportar imagem": a decklist desenhada para baixar e compartilhar. */
   const [imageOpen, setImageOpen] = useState(false);
   /** Tela estreita: catálogo ou deck (abas no pé da tela). */
   const [mobileTab, setMobileTab] = useState<'catalog' | 'deck'>('catalog');
+  /** Até onde cada aba estava rolada: voltar ao catálogo cai na mesma carta, e não no topo da grade. */
+  const tabScroll = useRef({ catalog: 0, deck: 0 });
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** Cresce a cada carta que entra ou sai pela mão do jogador: refaz o pulso da contagem na aba "Deck". */
+  const [totalTick, setTotalTick] = useState(0);
   /** Deck salvo com a mesma lista (aviso antes de criar uma cópia sem mudança). */
   const [dupe, setDupe] = useState<DeckDuplicate | null>(null);
   /** Visualizador aberto: o rascunho (`draft`) ou um deck da biblioteca (id). */
@@ -175,6 +180,11 @@ export function DeckBuilder({
   const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
   /** Tela estreita: os filtros ficam escondidos atrás do botão "Filtros" para sobrar espaço para as cartas. */
   const narrow = useMediaQuery('(max-width: 1100px)');
+  /**
+   * O "−" na carta do catálogo que já está no deck: no toque não há botão direito, e na tela estreita o deck (com
+   * o − e o + dele) fica na outra aba.
+   */
+  const quickRemove = narrow || !canHover;
   // Toque longo numa linha do deck atual: abre a carta dela (um só handler para a lista toda).
   const entryPress = useLongPress<HTMLDivElement>((e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('.entry')?.dataset.card;
@@ -443,14 +453,34 @@ export function DeckBuilder({
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const switchTab = (tab: 'catalog' | 'deck') => {
+    if (tab === mobileTab) return;
+    tabScroll.current[mobileTab] = pageScroller(rootRef.current).scrollTop;
+    setMobileTab(tab);
+  };
+  // Cada aba volta para onde estava rolada (o deck abre no topo na primeira vez).
+  useLayoutEffect(() => {
+    if (view === 'editor' && narrow) pageScroller(rootRef.current).scrollTop = tabScroll.current[mobileTab];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobileTab]);
+  // Outro deck no editor: as duas abas começam do topo.
+  useEffect(() => {
+    tabScroll.current = { catalog: 0, deck: 0 };
+  }, [view]);
+
   const add = (card: CardData) => {
     if (card.category === 'leader') {
       edit((d) => ({ ...d, leader: card.id }), { label: t('decks.builder.leaderSet', { name: card.name }) });
+      // O convite do deck novo ("Escolha um Líder para começar") já foi atendido.
+      if (notice === t('deck.pickLeaderToStart')) setNotice(null);
       return;
     }
     const current = draft.cards.get(card.id) ?? 0;
     if (atMax(card, current)) {
-      setNotice(t('deck.maxCopies', { n: copiesMax, name: card.name }));
+      const text = t('deck.maxCopies', { n: copiesMax, name: card.name });
+      setNotice(text);
+      // Na tela estreita o aviso do deck está na outra aba: quem tocou na carta vê por que nada entrou.
+      if (narrow) setToast({ text, key: Date.now(), plain: true });
       return;
     }
     edit(
@@ -460,6 +490,7 @@ export function DeckBuilder({
       },
       { label: t('decks.builder.added', { name: card.name }) },
     );
+    setTotalTick((n) => n + 1);
   };
 
   const remove = (id: string) => {
@@ -473,6 +504,7 @@ export function DeckBuilder({
       },
       { label: t('decks.builder.removed', { name: byId.get(id)?.name ?? id }) },
     );
+    setTotalTick((n) => n + 1);
   };
 
   /** Abre um deck salvo no editor; `copy`: já como cópia minha, não salva (o "Duplicar" da biblioteca). */
@@ -706,6 +738,18 @@ export function DeckBuilder({
 
   // ------------------------------------------------------------------ render
 
+  /** Deck sem cartas: o convite para o catálogo (na tela estreita ele está na outra aba, e o botão leva até lá). */
+  const deckEmpty = (
+    <div className="dk-deck-empty muted small">
+      <span>{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</span>
+      {narrow && (
+        <button type="button" className="btn small" onClick={() => switchTab('catalog')}>
+          <Icon name="grid" size={16} /> {t('decks.builder.tabCatalog')}
+        </button>
+      )}
+    </div>
+  );
+
   if (view === 'library') {
     return (
       <div className="builder library">
@@ -733,7 +777,7 @@ export function DeckBuilder({
   }
 
   return (
-    <div className={['builder', narrow ? `tab-${mobileTab}` : ''].join(' ')}>
+    <div ref={rootRef} className={['builder', `anim-${animations}`, narrow ? `tab-${mobileTab}` : ''].join(' ')}>
       <header className="builder-header">
         <button className="btn small" onClick={toLibrary}>
           {t('decks.builder.back')}
@@ -858,6 +902,11 @@ export function DeckBuilder({
               const incompatible = leader && c.category !== 'leader' && (!isColorCompatible(leader, c) || !leaderAllows(leader, c));
               return (
                 <div key={c.id} className="grid-cell">
+                  {quickRemove && n > 0 && (
+                    <button type="button" className="dk-cell-remove" onClick={() => remove(c.id)} aria-label={t('deck.removeOne')} title={t('deck.removeOne')}>
+                      −
+                    </button>
+                  )}
                   <StaticCard
                     card={c}
                     highlight={c.id === draft.leader ? 'selected' : n > 0 ? 'playable' : null}
@@ -1024,7 +1073,7 @@ export function DeckBuilder({
               <div className="dk-deck-body">
                 {mode === 'grid' && (
                   <div className="dk-deck-groups">
-                    {entries.length === 0 && <div className="dk-deck-empty muted small">{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</div>}
+                    {entries.length === 0 && deckEmpty}
                     {groups.map((g) => (
                       <section key={g.cat} className="dk-deck-group">
                         <h4>
@@ -1124,7 +1173,7 @@ export function DeckBuilder({
                       }
                     }}
                   >
-                    {entries.length === 0 && <div className="dk-deck-empty muted small">{canHover ? t('deck.emptyMouse') : t('deck.emptyTouch')}</div>}
+                    {entries.length === 0 && deckEmpty}
                     {entries.map((e, i) => {
                       const prev = entries[i - 1]?.card?.category;
                       return (
@@ -1277,9 +1326,9 @@ export function DeckBuilder({
       )}
 
       {toast && (
-        <div className="dk-toast" role="status" key={toast.key}>
+        <div className={['dk-toast', toast.plain ? 'plain' : ''].join(' ')} role="status" key={toast.key}>
           <span>{toast.text}</span>
-          {past.length > 0 && (
+          {!toast.plain && past.length > 0 && (
             <button type="button" onClick={undo}>
               {t('decks.builder.undo')}
             </button>
@@ -1289,15 +1338,17 @@ export function DeckBuilder({
 
       {narrow && (
         <nav className="dk-builder-tabs" aria-label={t('decks.builder.sections')}>
-          <button type="button" className={mobileTab === 'catalog' ? 'on' : ''} aria-current={mobileTab === 'catalog' ? 'page' : undefined} onClick={() => setMobileTab('catalog')}>
-            <Icon name="grid" size={20} />
+          <button type="button" className={mobileTab === 'catalog' ? 'on' : ''} aria-current={mobileTab === 'catalog' ? 'page' : undefined} onClick={() => switchTab('catalog')}>
+            <Icon name="grid" size={18} />
             {t('decks.builder.tabCatalog')}
           </button>
-          <button type="button" className={mobileTab === 'deck' ? 'on' : ''} aria-current={mobileTab === 'deck' ? 'page' : undefined} onClick={() => setMobileTab('deck')}>
-            <b className={report.total === target ? 'ok' : ''}>
+          <button type="button" className={mobileTab === 'deck' ? 'on' : ''} aria-current={mobileTab === 'deck' ? 'page' : undefined} onClick={() => switchTab('deck')}>
+            <Icon name="cards" size={18} />
+            {t('decks.builder.tabDeck')}
+            {/* A contagem troca de `key` a cada carta que entra ou sai: é o que refaz o pulso (ver styles.css). */}
+            <b key={totalTick} className={[report.total === target ? 'ok' : report.total > target ? 'over' : '', totalTick ? 'bump' : ''].join(' ')}>
               {report.total}/{target}
             </b>
-            {t('decks.builder.tabDeck')}
           </button>
         </nav>
       )}
@@ -1311,6 +1362,15 @@ export function DeckBuilder({
       {viewing && viewing !== 'draft' && viewerOf(viewing)}
     </div>
   );
+}
+
+/** Quem rola a tela do construtor na tela estreita: o ancestral com rolagem própria ou, sem um, a página. */
+function pageScroller(from: HTMLElement | null): Element {
+  for (let el = from?.parentElement; el; el = el.parentElement) {
+    const overflow = getComputedStyle(el).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && el.scrollHeight > el.clientHeight) return el;
+  }
+  return document.scrollingElement ?? document.documentElement;
 }
 
 /** Nota na linha do deck atual para carta rotacionada ou banida (no Standard). */

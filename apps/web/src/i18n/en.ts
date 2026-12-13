@@ -585,7 +585,7 @@ export default {
   'deck.hintPickLeaderMouse': "Choose the deck's Leader: click a Leader.",
   'deck.hintPickLeaderTouch': 'Tap a Leader to choose it · hold: read the effect.',
   'deck.hintCatalogMouse': 'Click to add · right-click to remove · hover to read the effect.',
-  'deck.hintCatalogTouch': 'Tap: add · hold: read the effect.',
+  'deck.hintCatalogTouch': 'Tap: add · −: remove from the deck · hold: read the effect.',
   'deck.cardsCount': '{n|# card|# cards}.',
   'deck.manualTitle': 'Effect not automated yet',
   'deck.showMore': 'Show more ({n})',

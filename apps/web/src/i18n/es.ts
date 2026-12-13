@@ -585,7 +585,7 @@ export default {
   'deck.hintPickLeaderMouse': 'Elige el Líder del mazo: haz clic en un Líder.',
   'deck.hintPickLeaderTouch': 'Toca un Líder para elegirlo · mantén pulsado: leer el efecto.',
   'deck.hintCatalogMouse': 'Clic para añadir · clic derecho para quitar · pasa el ratón para leer el efecto.',
-  'deck.hintCatalogTouch': 'Toca: añadir · mantén pulsado: leer el efecto.',
+  'deck.hintCatalogTouch': 'Toca: añadir · −: quitar del mazo · mantén pulsado: leer el efecto.',
   'deck.cardsCount': '{n|# carta|# cartas}.',
   'deck.manualTitle': 'Efecto aún no automatizado',
   'deck.showMore': 'Mostrar más ({n})',
