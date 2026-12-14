@@ -1263,7 +1263,7 @@ const CLAUSES: ClauseRule[] = [
     new RegExp(`^(.+?) gains \\+(\\d+) power ${DUR} per 1 cost on the revealed card$`, 'i'),
     (m) => withTarget(m[1], (target) => ({ do: 'powerPerRevealedCost', target, amount: Number(m[2]), duration: durationOf(m[3]) })),
   ],
-  [/^reveal up to 1 card from the top of your Life cards$/i, () => [{ do: 'revealLifeTop' }]],
+  [/^reveal up to 1 card from the top of your Life cards$/i, () => [{ do: 'revealLifeTop', upTo: true }]],
   [
     /^trash (\d+) cards? from the top of each of your and your opponent's Life cards$/i,
     (m) => [

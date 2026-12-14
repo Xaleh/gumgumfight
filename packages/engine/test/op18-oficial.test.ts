@@ -45,6 +45,8 @@ const extra: CardData[] = [
     text: "[Your Turn] [Once Per Turn] When 2 or more DON!! cards on your field are returned to your DON!! deck, add up to 1 DON!! card from your DON!! deck and set it as active.\n[On Play] If the number of DON!! cards on your field is equal to or less than the number on your opponent's field, draw 1 card.",
   }),
   char('SPO-301', 'Alabasta 1', { colors: ['red'], types: ['Alabasta'] }),
+  // St. Marcus Mars (OP13-091, custo 6) para a Abyss Pentagram (OP18-097).
+  char('OP13-091', 'St. Marcus Mars', { cost: 6, power: 5000, types: ['Celestial Dragons', 'Five Elders'] }),
   char('SPO-302', 'Fora de Alabasta', { colors: ['red'], types: ['Navy'] }),
 ];
 const cards = [...baseCards, ...fixture.cards.map(fixCard), ...extra];
@@ -664,5 +666,19 @@ describe('"add up to 1 DON!! card": o jogador escolhe 1 ou 0 (Estágios de custo
     expect(r.players[0].donDeck).toBe(10 - 3);
     // Um roteiro de hoje (com a resposta gravada) passa igual pela conversão.
     expect(upgradeReplayActions(config, upgraded)).toEqual(upgraded);
+  });
+  it('Abyss Pentagram (OP18-097): com Líder Saint Gunko, Mars (custo 6) sai por 5 DON!!, também com o [On Play] na mesma linha (texto do site)', () => {
+    for (const text of [official('OP18-097').text, official('OP18-097').text.replace('\n', ' ')]) {
+      let s = toTurn(game(['OP18-060', 'ST02-001']), 5);
+      const abyss = take(s, 0, 'OP18-097');
+      s.defs['OP18-097'] = buildCardDef(fixCard({ ...official('OP18-097'), text }));
+      s.players[0].stage = { uid: abyss, rested: false, don: 0, playedOnTurn: 0 };
+      const mars = hand(s, 0, 'OP13-091');
+      expect(s.players[0].donActive).toBe(5);
+      expect(getCost(s, mars)).toBe(6);
+      s = applyAction(s, { type: 'playCard', player: 0, uid: mars });
+      expect(s.players[0].characters.map((c) => c.uid)).toContain(mars);
+      expect(s.players[0].donActive).toBe(0);
+    }
   });
 });

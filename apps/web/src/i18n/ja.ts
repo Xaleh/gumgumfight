@@ -2517,6 +2517,7 @@ export default {
   'engine.arrangeTopOrder': '{source}: デッキの上に置く順番にカードをタップしてください（最初のカードが一番上になります。選ばなかったカードは今の順番のままです）。',
   'engine.arrangeBottomOrder': '{source}: デッキの下に置く順番にカードをタップしてください（最後のカードが一番下になります。選ばなかったカードは今の順番のままです）。',
   'engine.revealedTopOrBottom': '{source}: {card}をデッキの上に残しますか、それとも下に置きますか？',
+  'engine.revealLifeTopQ': '{source}: ライフの上から1枚を公開しますか？',
   'engine.deckTopOrBottom': '{source}: デッキの上と下、どちらに置きますか？',
   'engine.opponentDeckTopIs': '{source}: 相手のデッキの一番上のカードは{card}です。',
   'engine.deckTopOfIs': '{source}: {opponent}のデッキの一番上のカードは{card}です。',

@@ -11,6 +11,7 @@ import {
   getCost,
   getPower,
   locate,
+  playCost,
 } from '@gumgum/engine';
 import type { ReactNode } from 'react';
 import { abilityCostLabel, abilityText, abilityTitle } from '../../game/abilityText';
@@ -151,7 +152,7 @@ export function CardZoom(props: {
             )}
             {play && !eventPlay && (
               <button className="btn primary big" data-hotkey="confirm" onClick={() => props.onDispatch(play)}>
-                {t('game.play')} <span className="cost-chip">{def.cost}</span>
+                {t('game.play')} <span className="cost-chip">{playCost(state, uid)}</span>
               </button>
             )}
             {canAttack && (

@@ -2519,6 +2519,7 @@ export default {
   'engine.arrangeTopOrder': '{source}: toca las cartas en el orden en que quedarán arriba (la primera va encima; las que no elijas mantienen su orden).',
   'engine.arrangeBottomOrder': '{source}: toca las cartas en el orden en que irán al fondo (la última queda debajo de todo; las que no elijas mantienen su orden).',
   'engine.revealedTopOrBottom': '{source}: ¿dejar {card} arriba o ponerla en el fondo del mazo?',
+  'engine.revealLifeTopQ': '{source}: ¿revelar la carta superior de tu Vida?',
   'engine.deckTopOrBottom': '{source}: ¿ponerlas arriba o en el fondo del mazo?',
   'engine.opponentDeckTopIs': '{source}: la carta superior del mazo de tu rival es {card}.',
   'engine.deckTopOfIs': '{source}: la carta superior del mazo de {opponent} es {card}.',

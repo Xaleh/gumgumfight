@@ -653,7 +653,8 @@ type EffectStepBody =
   | { do: 'revealedToHand'; filter?: CardFilter; /** "add up to 1": adicionar é opcional. */ upTo?: true }
   | { do: 'lookOpponentTop' }
   | { do: 'activateEventFromHand'; filter: CardFilter }
-  | { do: 'revealLifeTop' }
+  /** "Reveal (up to) 1 card from the top of your Life cards"; com `upTo`, revelar é opcional (pergunta antes). */
+  | { do: 'revealLifeTop'; upTo?: true }
   | { do: 'koSelf' }
   /** "Give up to 2 total of your currently given DON!! cards to 1 of your Characters" */
   | { do: 'moveGivenDon'; count: number; target: TargetRef }
