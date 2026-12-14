@@ -1,0 +1,36 @@
+{
+  "leader": "OP18-060",
+  "name": "Saint Gunko Roxo/Preto (OP18)",
+  "round": "2026-12-14",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "lista-gamma-knife",
+      "text": "A Gamma Knife entrou com 1 cópia na vaga que sobrou (escolha da rotina, não sua). Os jogadores com torneio jogam 3 ou 4, com 1 ou 2 Sugar: o campeão do Regional de Peoria (presencial, 06/12) 3 e 1, um campeão regional europeu 4 e 2, o provável vencedor de uma copa online 3 e 2. Sobe para 3? E sai o quê: 1 Sommers, 1 Mamaragan ou o Yamato?"
+    },
+    {
+      "id": "lista-yamato",
+      "text": "O campeão de Peoria jogou 4 Yamato OP17-074 e nenhum I'm Late (o Yamato põe 1 DON!! a mais e adianta o Shamrock em um turno); a receita oficial usa 4 Yamato e 3 I'm Late; as outras listas lidas não têm Yamato. A nossa fica com 1 Yamato e 4 I'm Late, ou a lista de Peoria entra só como variante?"
+    },
+    {
+      "id": "lista-mars",
+      "text": "Quatro listas de fora (Peoria, oficial, a 6-0 de uma copa online, um guia de simulador) jogam 1 St. Marcus Mars (OP13-091): o Gunko de 10 o traz do lixo e ele dá K.O. na Linlin de 5 do Xebec, na Sanji & Pudding do Franky e na Bonney do Law. Um campeão regional europeu diz que só vale com mais de um Gunko de 10. Entra 1 Mars, já que a lista tem 2 Gunko de 10?"
+    },
+    {
+      "id": "lider-ativar-sem-8000",
+      "text": "Três fontes ativam o Líder sem ter corpo de 8000 só para descartar um Killingham preso na mão (não ganha DON!!) e trazê-lo pelo Gunko de 1 por 4 DON!!. Na amostra, a ativação quase não aparece antes do Shamrock (6 em 50 turnos do T3 ao T6). O guia passa a mandar fazer isso nos turnos de 4 e 5 DON!!?"
+    },
+    {
+      "id": "plano-cerberus-antes",
+      "text": "Duas fontes baixam o Cerberus um turno antes do Shamrock (no turno de 5 ou 6 DON!!) para economizar 1 DON!! no turno dele: uma contra o Buggy, a outra contra qualquer deck sem remoção de corpo pequeno. Entra no plano de turnos, e para quais confrontos?"
+    },
+    {
+      "id": "matchups-buggy",
+      "text": "As fontes confirmam a sua regra contra o Buggy (começar, atacar o Líder, Gamma Knife no corpo de 7000) e acrescentam duas: nunca baixar o Gunko de 10 (vira negação ou fundo de deck de graça para ele) e guardar a Gamma Knife para o turno do Shamrock, no Mihawk que bloqueia ou na Alvida que ataca, em vez de usá-la cedo. As duas entram no guia?"
+    },
+    {
+      "id": "matchups-luffy-rp",
+      "text": "Contra o Luffy ST10-002 (35%, 647 jogos), a revisão diz começar e atacar muito o Líder. As três fontes que o jogam também começam, mas seguram com Blockers (Killingham preto com Sleeptids, os dois Gunko de 10), ficam em 6 DON!! para a Robin dele não funcionar depois do turno extra e só atacam com o Shamrock; com 5 DON!! começando, nem atacam. O plano do guia muda para esse, ou continua o de atacar?"
+    }
+  ]
+}
