@@ -1,0 +1,40 @@
+{
+  "leader": "OP18-022",
+  "name": "Monkey.D.Luffy Verde (OP18)",
+  "round": "2026-12-14",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "lider-segundo-ataque",
+      "text": "A revisão diz \"desvire o Líder sempre que possível\". Cinco fontes acrescentam uma condição: antes do segundo ataque, confira se algo desvira o Líder no fim do turno; sem isso, use o efeito e não ataque de novo (o Líder fica ativo para o turno seguinte, Q&A oficial Q1514) ou nem use. Um guia faz isso também para ficar com os 7000 do Zoro & Sogeking. Do outro lado, um vídeo manda não atacar com os 3 DON!! cedo e montar o campo, e no simulador 29% dos jogos começando já fazem o ataque duplo no segundo turno. A regra passa a ser \"sempre que possível, desde que algo desvire o Líder no fim do turno\"?"
+    },
+    {
+      "id": "lista-eventos",
+      "text": "A revisão confirmou a lista do 5-1 inteira. A lista do 5º lugar da ChinoizeCup #139 (online, 105 jogadores) tem as mesmas 42 cartas e muda só os Eventos: Twin Jet 3 (nós 2), Giant Axe 4 (nós 3), Demon Aura 2 (nós 3), Because the Side of Justice 1 (nós 2). No onepiece.gg (27 listas), Giant Axe 4 em todas e Twin Jet 3 em 89%; no simulador, Mihawk e Because the Side quase não aparecem. Dois vídeos acham o Giant Axe discutível. A lista fica como está, ou passa a 3 Twin Jet e 4 Giant Axe?"
+    },
+    {
+      "id": "lista-variantes",
+      "text": "O guia mostra duas variantes de fora: a da Flagship japonesa de 02/12 (42 jogadores, 2º lugar com 5-0), sem Luffy de 9, Sanji, Zoro de 4 e Mihawk, com 4 Camie, 4 OP07-036 e 3 OP17-038; e a mais usada do simulador (52% em 136 jogos), com 4 Kokoro no lugar de Zoro de 4, Mihawk e Because the Side. Alguma delas entra no guia como variante recomendada, ou só como registro? A Kokoro entra como tech contra deck rápido?"
+    },
+    {
+      "id": "mulligan-so-zoro-sogeking",
+      "text": "A revisão põe a Robin e o Zoro & Sogeking no mesmo nível no mulligan. As fontes põem a Robin acima: \"a única coisa que você precisa ver\", trocam a mão sem ela, e os melhores do simulador ficaram com 86% das mãos com Robin. Nenhuma fala da mão só com o Zoro & Sogeking (sem Robin nem buscador). Essa mão fica ou se troca?"
+    },
+    {
+      "id": "counter-quais-agressivos",
+      "text": "A revisão diz: no geral, receba o primeiro dano; defenda desde a Vida cheia só contra deck agressivo, sem dizer quais. O simulador segue a revisão (0,12 Counter por turno do oponente com 5 de Vida). As fontes só dão dois casos, ambos vistos em partida: Luffy & Ace (\"devia ter defendido aquele 6000\") e os ataques de 7000 do Gunko. Quais confrontos são os \"agressivos\" do guia?"
+    },
+    {
+      "id": "plano-terceiro-ataque",
+      "text": "Seis fontes usam Gonbe e Chimney como terceiro ataque do Líder: a Chimney o desvira no seu turno, depois dos dois ataques, e a Gonbe ainda o desvira no fim. Com 10 DON!!, são três ataques de 12000 (ou de 11000 com Twin Jet); um vídeo guarda a segunda Chimney para quando o oponente gasta Counter. Na amostra, a Chimney foi ativada só 2 vezes. O passo de 10 DON!! do plano de turnos ganha esse letal?"
+    },
+    {
+      "id": "matchups-spandam",
+      "text": "Contra o Spandam (25% de 63; 25% de 179 no simulador), a revisão manda tirar proveito do Twin Jet. Um guia escrito diz para não usá-lo cedo, com muita Vida do Spandam, e sim quando ele tiver 2, e para não gastar a mão toda numa ofensiva que um [Trigger] interrompe. Pelo texto da carta, a proteção da Robin não vale contra os [Trigger] dele (resolvem no seu turno) e a do Sanji vale. O guia passa a dizer a hora do Twin Jet e que contra ele quem protege é o Sanji?"
+    },
+    {
+      "id": "matchups-xebec",
+      "text": "Contra o Xebec (45% de 194, o confronto mais jogado; 44% de 357 no simulador), o guia não tem plano. As fontes dão: Robin o quanto antes (a Gloriosa manda custo 5 ou menos para o fundo do deck, e a Robin ativa vira no lugar); tirar Vida antes dos grandes; Zoro & Sogeking travando a Linlin de 5 ou o Newgate de 6, Luffy de 9 no Shiki; Twin Jet para forçar 4 ou 5 Counters mesmo sem fechar. Esse plano entra no guia?"
+    }
+  ]
+}
