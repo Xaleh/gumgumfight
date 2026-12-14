@@ -1,0 +1,40 @@
+{
+  "leader": "ST10-002",
+  "name": "Monkey.D.Luffy Vermelho/Roxo (ST10)",
+  "round": "2026-12-14",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "plano-luffy-apos-lider",
+      "text": "A revisão diz para não usar \"caso já tenha usado a habilidade do Líder\", sem dizer se o que espera é o Luffy de 10 ou a Robin. Pelo texto das cartas, depois do DON!! −10 com o Líder já usado não sobra DON!! nem para a habilidade do Luffy (vira 1) nem para a Robin (custo 1), e quatro fontes de fora dizem o mesmo: espera o Luffy de 10. É isso? E há exceção, como chegar a 10 sem o Líder (com o Zoro-Juurou) ou o turno extra fechar o jogo mesmo sem a Robin?"
+    },
+    {
+      "id": "quem-comeca-buggy-sabo",
+      "text": "A revisão manda ir em segundo, menos contra Law e Enel. No simulador (19.110 jogos, sem os jogos por lado), começar também rende mais contra o Buggy (68% contra 60%, em 1.608 jogos) e o Sabo (71% contra 61%, em 331), e o fórum diz que o Buggy sempre começa contra nós. Contra Buggy e Sabo vale começar?"
+    },
+    {
+      "id": "mulligan-buscador",
+      "text": "A revisão diz que Yamato e Mr.2 seguram a mão. As fontes concordam que eles valem mais porque nenhum buscador os acha, mas querem busca e rampa juntas: um jogador de simulador trocou uma mão com Yamato e sem buscador nem Luffy de 10 ou Robin. A mão com Yamato ou Mr.2 e sem Nami, Bonney ou Thousand Sunny fica?"
+    },
+    {
+      "id": "lista-garp",
+      "text": "A revisão tirou o Garp OP13-016. A lista do top 4 do Victory Road (1.536 jogadores, 29/11) e a nº 1 do simulador (51,0% em 2.110 jogos) trocam 1 Bonney e 1 Zoro-Juurou por 2 Garp, que acha Yamato, Mr.2 e Roger (os buscadores não acham); os dois vídeos com jogos ficam com a Bonney porque o Garp não acha a Robin e pode mandá-la ao fundo. O guia mostra a versão com Garp como variante, ou só cita?"
+    },
+    {
+      "id": "lista-roger-sanji",
+      "text": "Três listas vencedoras no Japão (Flagship Battle EX e Extra Grand Battle de 28/11, uma loja de 23/11) jogam com 4 Roger ou 4 Sanji, 2 Uso-Hachi e nenhum Zoro-Juurou; nenhuma fonte explica, e no simulador a vitória por carta fica entre 51% e 56%. A média (2 Zoro-Juurou, 2 Roger, 2 Sanji, 4 Uso-Hachi) continua, ou o guia mostra essa versão como variante?"
+    },
+    {
+      "id": "descarte-luffy-de-10",
+      "text": "A revisão manda descartar primeiro as cartas altas repetidas. Um jogador de simulador diz que errou duas vezes ao guardar um Luffy de 10 que não dava para baixar logo e descartar uma Bonney (+1000) ou um Zoro de 7: \"todo +1000 de Counter conta\". Sem DON!! para o Luffy de 10 nos próximos turnos, ele sai antes de um Counter de +1000, mesmo sendo o único?"
+    },
+    {
+      "id": "matchups-law",
+      "text": "A revisão diz que contra o Law não há plano: começar e torcer. As fontes propõem um: tirar a Bonney de 5 (EB05-001, −1000 no nosso Líder todo turno) a qualquer custo, virar um Blocker com o Mamaragan e segurar o Líder em 8000 alternando Zoro de 7 e Roger até o turno extra (uma vitória gravada no simulador; o confronto fica em 18,8% de 1.256 jogos lá). Esse vira o plano do guia?"
+    },
+    {
+      "id": "matchups-enel",
+      "text": "A revisão manda esperar a Robin para o Luffy de 10, mas contra o Enel OP15-058 ela nunca funciona depois do Luffy: o deck de DON!! dele tem 6 cartas, e a Robin pede 6 DON!! a menos que o oponente. As fontes mandam tirar Vida e mão antes do Luffy de 10, contando o DON!! sem a Robin, e usar o Gum-Gum Giant para repor a mão. Contra o Enel, o Luffy de 10 sai sem esperar a Robin, e esse vira o plano?"
+    }
+  ]
+}
