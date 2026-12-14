@@ -566,7 +566,7 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   notas, das marcações e dos relatórios. O placar fica na Oficina: total, por deck do bot e por Líder de quem jogou,
   com a taxa do bot, o intervalo de 95% e a nota média. A linha de base em número sai da produção, depois do deploy;
   a meta de cada fase é do dono do projeto.
-  *Feito em:* 14/12/2026
+  *Feito em:* 14/12/2026 · [PR #362](https://github.com/Xaleh/gumgumfight/pull/362)
 
 - [ ] **D19. Busca de dois turnos no Bot do Time (protótipo e decisão)** 🧱
   O bot só enxerga o próprio turno. Para as 4 a 6 melhores linhas da busca, sortear a mão do oponente pelo deck
