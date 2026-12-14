@@ -1,7 +1,7 @@
 // SQL das estatísticas: jogadores, gravação das partidas e consultas agregadas.
 
 import { randomBytes } from 'node:crypto';
-import type { DeckList, PlayerId } from '@gumgum/engine';
+import type { BotLevel, DeckList, PlayerId } from '@gumgum/engine';
 import { dataVersion } from '../cache';
 import { type DB, transaction } from '../db';
 import { bountyDelta, type Controller, type FormatId, type PlayFormat, type QueueId, START_BOUNTY, tierFor } from './catalog';
@@ -60,6 +60,8 @@ export interface MatchInput {
   listed?: boolean;
   replay: ReplayInput;
   seats: [SeatInput, SeatInput];
+  /** Nível do bot da partida (`matches.bot_level`), quando um dos lados é o bot. */
+  botLevel?: BotLevel | null;
 }
 
 /**
@@ -74,8 +76,8 @@ export function recordMatch(db: DB, m: MatchInput, facts: MatchFacts): number {
     const matchId = Number(
       db
         .prepare(
-          `INSERT INTO matches (seed, mode, deck0, deck1, winner, turns, reason, format, queue, first_player, replay)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO matches (seed, mode, deck0, deck1, winner, turns, reason, format, queue, first_player, replay, bot_level)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           replay.seed,
@@ -91,6 +93,7 @@ export function recordMatch(db: DB, m: MatchInput, facts: MatchFacts): number {
           // O replay guarda também o vencedor e o motivo: quem baixa o arquivo (parceiros) sabe
           // o resultado sem rodar o motor.
           JSON.stringify({ ...replay, winner: facts.winner, reasonKey: facts.reasonKey }),
+          m.seats.some((s) => s.controller === 'bot') ? (m.botLevel ?? null) : null,
         ).lastInsertRowid,
     );
     const playedAt = (db.prepare('SELECT created_at FROM matches WHERE id = ?').get(matchId) as { created_at: string }).created_at;

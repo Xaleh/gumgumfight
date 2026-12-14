@@ -977,8 +977,13 @@ gravadas em torneios e revisado).
 - **Na seção "Sala do Tempo"** (menu, para o Time): a porta **Guias** mostra o guia de cada deck do meta; a porta
   **Relatórios** tem os **relatórios das partidas**: ver, copiar, baixar o pacote de um relatório ou de vários
   selecionados (o guia e o perfil de cada deck vão uma vez só) e marcar como usado (Dev); e a **Oficina** (só o Dev)
-  tem a tabela dos decks do meta com o editor de guia e perfil (salvo no banco, por cima dos arquivos, e copiado para
-  o repositório quando estiver pronto).
+  tem o **placar do Bot do Time contra o Time** e a tabela dos decks do meta com o editor de guia e perfil (salvo no
+  banco, por cima dos arquivos, e copiado para o repositório quando estiver pronto).
+- **Placar contra o Time** (D18, na Oficina): vitórias e derrotas do Bot do Time contra quem é do Time nos últimos
+  30 dias, no total, por deck do bot e por Líder de quem jogou, com a taxa do bot (sobre as partidas com vencedor, com
+  o intervalo de 95%) e a nota média que o Time deu às partidas. Entram as partidas contra o Bot do Time no servidor,
+  no navegador e nos torneios da Sala do Tempo. É a linha de base para medir o bot contra gente; a régua (D17) mede
+  bot contra bot. Linhas com menos de 20 partidas decididas ficam apagadas: ali a taxa é só um indício.
 - **Agente fora da partida** (`BOT_AGENT_API_KEY`): escreve o rascunho do perfil a partir do guia e compara as jogadas
   do bot numa partida com o guia (discrepâncias e o conceito genérico que falta). Na tela, os botões "Gerar perfil" e
   "Revisar a partida"; no terminal, `npm run bot:agent -w @gumgum/server -- profile <deck> | review <matchId>`. Sem a chave,
@@ -1060,8 +1065,8 @@ vista, com as portas da seção:
   curva de custo e a composição de Counter, os confrontos com a arte de cada Líder adversário e os capítulos do guia
   com índice, e o botão "Treinar contra este deck".
 - **Relatórios**: as partidas em que o Time marcou jogadas do bot, com o pacote para análise.
-- **Oficina** (só o Dev): a [rotina do meta](#rotina-do-meta) (pacote, agenda, rascunhos para revisar) e o editor de
-  guia e perfil de cada deck.
+- **Oficina** (só o Dev): o placar do Bot do Time contra o Time, a [rotina do meta](#rotina-do-meta) (pacote, agenda,
+  rascunhos para revisar) e o editor de guia e perfil de cada deck.
 
 Só o Dev atualiza a seção; o Time lê, joga e marca as jogadas do bot. A seção segue o tema claro ou escuro do app e a
 opção "Animações". O desenho e a fase que falta (os guias mais ricos) estão em

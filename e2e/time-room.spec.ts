@@ -1,7 +1,7 @@
 // Seção "Sala do Tempo" (roadmap D14, fases 1 e 2): quem tem a marca Time entra pelo menu e encontra o saguão com as
 // portas (treino, torneio simulado, torneio expresso, guias e relatórios); o guia de um deck abre com a lista e os
 // capítulos; o torneio simulado é aberto daqui; o torneio expresso é jogado do começo ao fim. A Oficina é só do Dev, e
-// quem não é do Time (nem o admin) não tem a entrada.
+// quem não é do Time (nem o admin) não tem a entrada. Na Oficina fica o placar do Bot do Time contra o Time (D18).
 
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
@@ -147,6 +147,10 @@ test.describe('Sala do Tempo', () => {
     await openTimeRoomDoor(page, 'workshop');
     await expect(page.getByRole('heading', { name: label('teambot.routine'), exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: label('teambot.decks'), exact: true })).toBeVisible();
+    // O placar do Bot do Time contra o Time (D18): a tabela ou, sem partida do Time nos 30 dias, o aviso.
+    const score = page.locator('.team-scoreboard');
+    await expect(score.getByRole('heading', { name: label('teambot.score'), exact: true })).toBeVisible();
+    await expect(score.getByText(label('teambot.scoreEmpty', { n: 30 }), { exact: true }).or(score.locator('.team-score-table').first())).toBeVisible();
 
     for (const [name, role] of [
       ['Jogador de Fora', undefined],

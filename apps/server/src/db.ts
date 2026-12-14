@@ -183,9 +183,34 @@ function migrate(db: DB) {
   migrateDecks(db);
   migrateGlobalStats(db);
   migrateTeam(db);
+  // Depois das estatísticas e do Bot do Time: as partidas antigas recuperam o nível do bot das notas e relatórios.
+  migrateBotLevel(db);
   // Bandos e liga por pontos (roadmap E5): depois das contas, dos torneios e das estatísticas, que eles referenciam.
   migrateCrews(db);
   migrateLeagues(db);
+}
+
+/**
+ * O nível do bot da partida (`matches.bot_level`: easy, normal, hard ou team; vazio nas partidas sem bot), para o
+ * placar do Bot do Time contra o Time (D18). Antes dele o nível só ficava nas notas e nos relatórios da partida.
+ * Ao criar a coluna, as partidas antigas recebem o nível de onde ele dá para saber sem adivinhar: as partidas de
+ * torneio com bot (a Sala do Tempo, que sempre joga com o `team`) e as que receberam nota, marcação ou relatório
+ * com o nível.
+ */
+function migrateBotLevel(db: DB) {
+  const cols = (db.prepare('PRAGMA table_info(matches)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
+  if (!cols.includes('bot_level')) {
+    db.exec(`
+      ALTER TABLE matches ADD COLUMN bot_level TEXT;
+      UPDATE matches SET bot_level = 'team'
+        WHERE queue = 'tournament' AND EXISTS (SELECT 1 FROM match_seats s WHERE s.match_id = matches.id AND s.controller = 'bot');
+      UPDATE matches SET bot_level = COALESCE(
+          (SELECT bot_level FROM bot_feedback f WHERE f.match_id = matches.id AND f.bot_level IS NOT NULL ORDER BY f.id DESC LIMIT 1),
+          (SELECT bot_level FROM bot_reports r WHERE r.match_id = matches.id AND r.bot_level IS NOT NULL ORDER BY r.id DESC LIMIT 1))
+        WHERE bot_level IS NULL AND id IN (SELECT match_id FROM bot_feedback UNION SELECT match_id FROM bot_reports);
+    `);
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS matches_bot_level ON matches(bot_level, created_at)');
 }
 
 /**

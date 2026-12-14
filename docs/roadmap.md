@@ -555,13 +555,18 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   [`bot-tempo.md`](bot-tempo.md), "Como medir"; as séries: [`bot-regua-registro.md`](bot-regua-registro.md).
   *Feito em:* 12/12/2026 · [PR #358](https://github.com/Xaleh/gumgumfight/pull/358)
 
-- [ ] **D18. Placar do Bot do Time contra o Time**
+- [x] **D18. Placar do Bot do Time contra o Time**
   O objetivo do bot é ganhar de gente, e isso não é medido. Na Oficina, só para o Dev: vitórias e derrotas do Bot do
   Time contra os membros do Time nos últimos 30 dias, por deck do bot e por Líder do jogador, com a nota média dos
   relatórios. A partida de treino passa a guardar o nível do bot de um jeito consultável
   ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 4.2).
   *Pronto quando:* o Dev abre o placar e vê a linha de base do bot atual, por deck.
-  *Feito em:* —
+  *Progresso:* 14/12/2026: a partida guarda o nível do bot (`matches.bot_level`), da sala do servidor, do treino do
+  navegador (o `team` só de quem é do Time) e dos torneios da Sala do Tempo; as partidas antigas receberam o nível das
+  notas, das marcações e dos relatórios. O placar fica na Oficina: total, por deck do bot e por Líder de quem jogou,
+  com a taxa do bot, o intervalo de 95% e a nota média. A linha de base em número sai da produção, depois do deploy;
+  a meta de cada fase é do dono do projeto.
+  *Feito em:* 14/12/2026
 
 - [ ] **D19. Busca de dois turnos no Bot do Time (protótipo e decisão)** 🧱
   O bot só enxerga o próprio turno. Para as 4 a 6 melhores linhas da busca, sortear a mão do oponente pelo deck
