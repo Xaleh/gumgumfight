@@ -1,0 +1,40 @@
+{
+  "leader": "OP18-021",
+  "name": "Franky Verde/Roxo (OP18)",
+  "round": "2026-12-14",
+  "pack": "2026-12-09",
+  "questions": [
+    {
+      "id": "lider-troca-de-estagio",
+      "text": "A revisão de 04/12 diz: um Estágio em campo por vez, e um novo só quando não há nenhum. As fontes trocam de Estágio de propósito no turno do lethal: Mini-Merry e depois Thousand Sunny (um vídeo de análise da lista de Alicante), duas Thousand Sunny seguidas (um jogador com 16-2 em torneios de loja; o campeão do Tokyo CS fez isso na final), e um Estágio pelo Franky de 6 mais outro pelo Líder (final de Alicante). Sempre usando o efeito do Estágio antes de trocá-lo. A regra passa a ser \"um Estágio por vez, e troca só no turno de fechar o jogo\", ou fica como está?"
+    },
+    {
+      "id": "lider-ordem-mini-merry",
+      "text": "A revisão põe a Mini-Merry por último na ordem dos Estágios. As fontes a usam no meio do jogo (depois do Franky de 6 e antes de atacar; começando, já no turno de 3 DON!!), e no simulador ela foi o segundo Estágio mais jogado pelo Líder (3.522 vezes, contra 2.209 do Thousand Sunny, em 4.060 jogos). A Mini-Merry continua por último, ou vem depois do Shark e antes do Thousand Sunny?"
+    },
+    {
+      "id": "mulligan-sem-estagio",
+      "text": "A revisão troca só a mão com Estágios e nada mais, e segura a mão com Franky de 6 ou Iceburg. E a mão sem Estágio e sem buscador (sem Nami, Iceburg nem Shoot Down That Flag.)? Um guia japonês manda trocá-la e diz que um Estágio só já segura a mão. E o Franky de 6 sozinho segura? No simulador, os melhores mantiveram 88% das 149 mãos com Iceburg, mas só 60% das 163 com Franky de 6."
+    },
+    {
+      "id": "quem-comeca-buggy",
+      "text": "Ir em segundo (revisão de 04/12) tem apoio dos números de fora (cerca de 51% em segundo contra 42% começando, em 11.523 e 43.659 jogos). Contra o Buggy as fontes se dividem: o top 4 de Área (3-0 contra Buggy) prefere começar; outro jogador com resultado e dois vídeos vão em segundo para o Luffy de 4 desligar o Líder do Buggy no turno de 4 DON!!; no simulador, 77% começaram e o resultado não muda (53% de 81 contra 56% de 75). Contra o Buggy: começar ou ir em segundo?"
+    },
+    {
+      "id": "counter-vida-alta",
+      "text": "O guia diz \"use Counter desde a primeira Vida\" (nossa amostra: Counter em 8 de 20 ataques com 4 de Vida). As fontes fazem o contrário: com a Vida alta, só o +1000 do Shark, e os Estágios, o Gum-Gum Giant e o Mamaragan guardados para o turno de maior dano do oponente; foi assim na final do Tokyo CS. No simulador, 0,21 Counter por turno com 4 de Vida e 2,87 com 0 (4.058 jogos). A regra muda para \"com 4 e 3 de Vida, Shark e nada da mão\", ou fica?"
+    },
+    {
+      "id": "plano-primeiro-turno",
+      "text": "O plano de turnos começava no turno de 3 e 4 DON!! com o Iceburg. As fontes jogam o primeiro Estágio pelo Líder já no primeiro turno (68% dos jogos em segundo e 46% começando, no simulador): em segundo, Iceburg e Shark com 2 DON!!; começando, Nami e o Shark pagos com o mesmo DON!!, que volta virado pelo Líder. O plano ganha esse passo de 1 e 2 DON!!?"
+    },
+    {
+      "id": "lista-variante-tokyo",
+      "text": "A lista campeã do Tokyo CS (05/12) é a nossa com 14 Estágios: +3 White Hobby Horse 1 e +2 Nico Robin OP18-031; −2 Luffy de 6, −1 Luffy de 4, −1 Sanji & Pudding, −1 Mini-Merry. No dia seguinte, os 4 Franky do top 8 jogaram 14 Estágios. O guia mostra essa lista como variante ao lado da de referência (como está no rascunho), ou ela passa a ser a de referência?"
+    },
+    {
+      "id": "matchups-spandam-tech",
+      "text": "Contra o Spandam, o plano da revisão (bater primeiro, desenvolver depois) fica. As fontes acrescentam tech: o Tony Tony.Chopper de 9 (OP18-029), fora do alcance dos [Trigger], dá três ataques de 7000 com o Thousand Sunny no turno de 10 DON!! (um jogador que diz estar perto de 50% no confronto); a Nola (OP15-069) protege os Personagens de 7000 de base ou menos por 1 DON!!, e o top 4 de Área a tirou por ser específica demais. Alguma delas entra como tech, ou o guia só cita?"
+    }
+  ]
+}
