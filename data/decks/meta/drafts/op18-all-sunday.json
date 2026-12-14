@@ -1,0 +1,40 @@
+{
+  "leader": "OP18-041",
+  "name": "Ms. All Sunday Azul (OP18)",
+  "round": "2026-12-14",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "mulligan-buscadores",
+      "text": "A revisão segura a mão com uma carta-chave (Mr.0, Doublefinger, Mr.2 de 5, Mr.4) e não diz qual trocar. Seis fontes seguram a mão pelos buscadores e pela compra baratos (Mr.3 de 1, Mr.1 OP16-054, Mr.2 de 2, mais o Crocodile) e trocam a mão que só tem o Mr.0 sem nada pequeno; no simulador, os mais bem avaliados ficaram com 79% das mãos com o Mr.1 OP16-054 e 76% com o Mr.3 de 1, e o Mr.1 OP16-054 na mão inicial fez 53% de 824 jogos contra 48% sem ele. A regra passa a ser essa, com as cartas-chave como segunda peça?"
+    },
+    {
+      "id": "counter-vida-cheia",
+      "text": "O guia diz \"use Counter desde a Vida cheia, em menos da metade dos ataques\" (8 de 19 com 5 de Vida, nos 9 jogos; a revisão não comentou). No simulador o deck quase não usa Counter com 5 de Vida: 0,15 carta por turno do oponente em 6.022 turnos, contra 1,93 com 2. Um jogador do deck quer estar com 2 de Vida quando joga o Mr.0. Fica a regra do guia, ou vira \"guarde o Counter até 3 ou 2 de Vida\"?"
+    },
+    {
+      "id": "plano-turno-de-8",
+      "text": "No plano de turnos, o de 8 DON!! (em segundo) é a Mr.3 & Miss.Goldenweek, como na amostra (3 de 8 turnos). Lá fora, este turno é da cadeia Doublefinger → Valentine → Mr.8, que enche a mesa para o Mr.0 do turno seguinte (guia escrito e vídeo de lista; no simulador, Doublefinger em 24% e Mr.4 em 23% desses turnos), ou da Boa com o Crocodile contra Rocks e Buggy. Troca o passo, ou ficam as duas opções?"
+    },
+    {
+      "id": "plano-mr0-mesa-antes",
+      "text": "Começando, o Mr.0 sai no primeiro turno com 9 DON!! \"o mais rápido que puder\" (no simulador, no turno 5 em 78% dos jogos em que saiu), ou só depois de encher a mesa (quatro espaços, dizem duas fontes) e nunca com vários Personagens travados pelo oponente? O guia hoje põe o Mr.0 no turno de 10 e não diz o que fazer se a mesa está vazia ou travada."
+    },
+    {
+      "id": "lista-variante-mr7",
+      "text": "A média deixou o Mr.7 & Miss.Father'sDay de fora (0,8). Ele está em 71% das 30 listas mais jogadas do simulador, e a lista mais jogada lá (46% em 391 jogos), que é a do 4º de 121 numa copa online (16/11, antes do banimento), troca 1 Mr.2 de 2 e 1 Mr.4 por 2 Mr.7. A lista vencedora de loja mais recente (Osaka, 05/12) joga 4 Leo. O guia mostra essas variantes ao lado da média, como está no rascunho, ou alguma vira a lista de referência?"
+    },
+    {
+      "id": "matchups-leituras",
+      "text": "Nos números do simulador (antes do banimento), três confrontos mudam de lado em relação à nossa tabela: Gunko 55% de 464 (nós 49%; cinco fontes dizem favorável), Sabo 36% de 91 (nós 50% de 40) e Luffy & Ace 36% de 83 (nós 49% de 43), estes dois tratados lá fora como aggro rápido desfavorável. A coluna \"Leitura\" fica pelos nossos números, ou muda nesses três?"
+    },
+    {
+      "id": "matchups-buggy",
+      "text": "Contra o Buggy a revisão manda controle de mesa. Duas fontes dizem que o controle por custo pega pouco (os grandes dele passam do custo do Mr.4 e das travas, e o Crocodile & Mihawk protege) e propõem outro plano: Boa Hancock, Mr.4 só como Counter, atacar os Personagens de custo 5 ou mais de que o Buggy de 10 precisa e fechar com o Líder sem bloqueio pelo Mr.1 OP18-047. O plano do guia passa a ser esse?"
+    },
+    {
+      "id": "quem-comeca",
+      "text": "A revisão manda ir em segundo por enquanto, para juntar dados. Os de fora não decidem: no simulador, 52% de 1.183 jogos ganhando o sorteio e 48% de 1.267 perdendo, sem efeito claro no assento; duas fontes vão em segundo, duas dizem que tanto faz, uma loja manda começar. Só a Nico Robin destoa (86% de 57 ganhando o sorteio, 60% de 50 perdendo). Fica \"em segundo\" sem exceção?"
+    }
+  ]
+}
