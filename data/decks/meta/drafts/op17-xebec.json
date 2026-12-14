@@ -1,0 +1,40 @@
+{
+  "leader": "OP17-039",
+  "name": "Rocks.D.Xebec Azul (OP17)",
+  "round": "2026-12-14",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "quem-comeca-enel-luffy",
+      "text": "A revisão manda começar contra o Buggy e o Law vermelho. Entram também o Enel OP15-058 (dois guias do formato anterior: começar para tirar a curva do Enel de 6) e o Luffy OP13-001 (o campeão do Regional de Pomona começava, mas contra a versão com a Bonney, banida em 27/11)? Nenhuma fonte de fora fala do Buggy nem do Law vermelho."
+    },
+    {
+      "id": "mulligan-por-confronto",
+      "text": "A revisão disse que em alguns confrontos o mulligan é atrás de uma carta específica, sem dizer quais. As fontes dizem: Gloriosa contra quem tem um custo 5 importante e Kyo contra quem tem muita remoção por efeito (um guia de loja japonês e um guia de site). Vale como regra? Contra quais Líderes da tabela?"
+    },
+    {
+      "id": "curva-linlin-ou-newgate",
+      "text": "Em segundo, com 6 DON!!, a revisão e a amostra dão o Newgate (6 de 17). O campeão do Regional de Pomona prefere a Linlin quase sempre (valor na hora, +1000 de defesa, e o Newgate virado vira o alvo do oponente), sobretudo contra o Luffy OP13-001 e no espelho; os guias de site dão o Newgate como a peça mais forte do meio. O guia fica com o Newgate, ou a Linlin passa a ser a jogada preferida em algum confronto?"
+    },
+    {
+      "id": "descarte-economia",
+      "text": "O guia ganha a regra \"não descarte só porque pode\" com o Newgate, o Shiki e a Linlin? O campeão de Pomona chama de \"o maior erro\" descartar de graça (o Newgate por 8000 no ataque do Líder sem precisar); um autor japonês calcula umas 23 chances de descarte por jogo para umas 10 cartas sem Counter. A revisão só fala de não descartar com o Newgate quando o Líder falha."
+    },
+    {
+      "id": "plano-xebec-de-10",
+      "text": "Com 10 DON!!, o Xebec de 10 sai sempre (revisão; 28 vezes na amostra), fora o caso do Law vermelho? Dois guias leves dizem para não baixá-lo só porque chegou a 10 DON!!: com a mesa já forte, guardar como Counter de +2000 ou usar a Stussy ativada. O campeão de Pomona, no espelho: \"custe o que custar\"."
+    },
+    {
+      "id": "lista-kaido",
+      "text": "As listas de fora usam 3 Kaido (3 cópias em 96% de 160 decks de torneio; 3 nas quatro listas vencedoras de OP18 lidas; 4 na campeã de Pomona, que diz que o Kaido é mais impactante que o John). A nossa média tem 2. Vale subir para 3? Se sim, sai um Captain John, um Buckin ou um Streusen?"
+    },
+    {
+      "id": "lista-nao-rocks",
+      "text": "No limite de 1 \"não Rocks\", as listas vencedoras de OP18 escolhem coisas diferentes: só Rocks (2º lugar em Alicante, 1.536 jogadores), 1 Jinbe OP14-049 (1º em Utrecht, 1.024), 1 Mr.3 (Galdino) OP16-056 (1º com 10-0 no Japão) ou 1 Boa (1º no CS de Miyagi). A Boa continua sendo a vaga do guia, ou a lista só de Rocks, agora com resultado, entra como variante recomendada?"
+    },
+    {
+      "id": "matchups-franky",
+      "text": "O nosso global dá 58% contra o Franky (398 jogos), mas o campeão do Regional de Alicante ganhou do Xebec 2-0 e 2-1 no top cut, os cups online dão 45% (11 jogos) e o torneio deu 1-2. O guia continua chamando o confronto de favorável? Há um plano para o Luffy PRB02-005 dele (você vira 1 DON!! no começo da Main e a Linlin não sai com 5 DON!!) e para o Zoro & Sogeking, que trava um Personagem de custo 6 ou menos?"
+    }
+  ]
+}
