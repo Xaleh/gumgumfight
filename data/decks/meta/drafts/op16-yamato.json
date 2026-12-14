@@ -1,0 +1,36 @@
+{
+  "leader": "OP16-079",
+  "name": "Yamato Preto (OP16)",
+  "round": "2026-12-14",
+  "pack": "2026-12-14",
+  "questions": [
+    {
+      "id": "lista",
+      "text": "A média troca 2 Roronoa Zoro (OP17-095) por 2 Shinobu de 4 (EB05-042); a melhor lista (4-1 na Grande Frota) joga 4 Zoro e nenhuma Shinobu de 4. Qual das duas é a lista de referência? Há só 3 listas deste Líder."
+    },
+    {
+      "id": "quem-comeca",
+      "text": "O jogador escolheu começar só 1 vez em 3 e foi 3-1 começando e 4-1 em segundo. O guia recomenda ir em segundo, começar, ou depende do confronto?"
+    },
+    {
+      "id": "mulligan",
+      "text": "A faixa de custo não separa as mãos trocadas das mantidas (9 jogos). Quais cartas seguram a mão: Nami, Nico Robin, Kin'emon, um Yamato de 8 para a Nico Robin descartar?"
+    },
+    {
+      "id": "plano-ciclo",
+      "text": "O plano lido é: encher o descarte com um Yamato de 8, Yamato de 6 se descarta e traz o Yamato de 8 com Rush, o Yamato OP16-097 devolve o Yamato de 6 para a mão. É isso? Qual Yamato de 8 trazer primeiro (OP16-096, que não pode ser bloqueado, ou OP16-097, que repõe o ciclo)?"
+    },
+    {
+      "id": "curva-chains",
+      "text": "O I've Come Here... To Cut Those Chains!!! saiu no [Main] 12 vezes, de 7 a 10 DON!!, e como Counter de +3000 (5 vezes). Quando guardar para a defesa e quando gastar os 6 DON!! para jogar do descarte?"
+    },
+    {
+      "id": "ataque-personagens",
+      "text": "Com o oponente em 3 de Vida, 21 de 47 ataques foram em Personagem (Pudding, Kid & Killer, Lilith, Kaku). Em quais bater, e até quando?"
+    },
+    {
+      "id": "matchups",
+      "text": "Nenhum confronto tem mais de 5 jogos no global. Como o Yamato joga contra os mais comuns: Law, Rocks.D.Xebec, Spandam, Buggy e Luffy ST10-002?"
+    }
+  ]
+}

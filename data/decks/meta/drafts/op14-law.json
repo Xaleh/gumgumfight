@@ -1,0 +1,32 @@
+{
+  "leader": "OP14-001",
+  "name": "Trafalgar Law Vermelho (OP14)",
+  "round": "2026-12-14",
+  "pack": "2026-12-14",
+  "questions": [
+    {
+      "id": "lista",
+      "text": "A média nova tem 4 Bartolomeo e 4 Koby no lugar de 1 Hawkins, 1 Stussy, 1 Lucky.Roux e 1 Newgate (4 cópias de diferença da lista publicada). Pela regra de 03/12 (seguir a média), essa vira a lista de referência?"
+    },
+    {
+      "id": "lista-vivi",
+      "text": "A Nefeltari Vivi (OP18-011, [Blocker] de 6000 no turno do oponente) ficou logo fora da média (0,98), mas está nas listas do #2 (3 cópias) e do campeão do Maroto (4). Ela entra na lista, e no lugar de quê?"
+    },
+    {
+      "id": "ataque-personagens",
+      "text": "Os ataques em Personagem subiram de 17% para 30%: com o oponente em 3 de Vida, 51 de 112. O guia passa a mandar bater em Personagem no meio do jogo? Em quais (a Bonney do espelho, os Luffy e Yamato de 8 que voltam do descarte)?"
+    },
+    {
+      "id": "counter-vida-alta",
+      "text": "Com 5 de Vida, o Counter subiu de 0 de 20 para 5 de 28 ataques. A regra continua 'com 5 de Vida, tome os ataques e guarde a mão' (e, com 4, usar pouco)?"
+    },
+    {
+      "id": "matchups-xebec-franky",
+      "text": "Nesta amostra o Law foi 4-0 contra o Xebec (38% no global) e 0-2 contra o Franky (55% no global). A nota do Xebec continua? O que muda contra o Franky?"
+    },
+    {
+      "id": "matchups-yamato",
+      "text": "Confronto novo: Yamato OP16-079 (1-1 nesta amostra, poucos jogos no global), que revive os Yamato de 8 do descarte com Rush. Como o Law joga contra ele?"
+    }
+  ]
+}
