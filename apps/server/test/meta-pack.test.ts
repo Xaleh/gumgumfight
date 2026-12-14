@@ -345,11 +345,9 @@ describe('revisão dos guias', () => {
     expect(parseDraft({ ...draft(), questions: [...draft().questions, { id: 'lista', text: 'de novo' }] })).toBe('ponto repetido: lista');
   });
 
-  it('os rascunhos do repositório são válidos; o do Xebec foi publicado e saiu da pasta', () => {
+  it('os rascunhos do repositório são válidos', () => {
     const db = openDb(':memory:');
     const drafts = new GuideDrafts(db).list();
-    // O guia do Xebec foi revisado e publicado (data/decks/meta/op17-xebec.md): os dois arquivos do rascunho saíram.
-    expect(drafts.find((g) => g.id === 'op17-xebec')).toBeUndefined();
     const dir = join(DATA_DIR, 'decks', 'meta', 'drafts');
     const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')) : [];
     // Todo par de arquivos da pasta é um rascunho válido, sem respostas e com 3 a 8 pontos a conferir.

@@ -1,0 +1,32 @@
+{
+  "leader": "OP09-022",
+  "name": "Lim Verde/Roxo (OP09)",
+  "round": "2026-12-14",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "mulligan-lim-de-1",
+      "text": "A revisão diz que a Lim de 3 segura a mão. Seis fontes de fora (todas do formato anterior) põem a Lim de 1 na frente: sem ela, o oponente ataca os Personagens virados e você paga Counter sem ganhar carta de Vida. O campeão de um Flagship fica com a mão que tem Lim de 1 ou Lim de 3, mais Doflamingo ou Sabo, e troca só a mão sem nenhum custo 5. A regra pode ser essa?"
+    },
+    {
+      "id": "lista-enel-yasopp",
+      "text": "Você preferiu o Newgate ao Enel (OP10-025), pelos Blockers pequenos. Quase todas as listas de fora (nove fontes, formato anterior) jogam os dois juntos, quase sempre com 4 Enel. Na nossa lista, a vaga seria a dos 2 Yasopp, que nenhuma fonte usa e que não é ODYSSEY (o Líder não o joga, a Lim de 3 não o busca). O Enel entra no lugar do Yasopp, ou a lista fica?"
+    },
+    {
+      "id": "lista-robin",
+      "text": "Na revisão, a entrada da Nico Robin OP18-031 ficou para agora. Pelo texto, na Lim ela protege um Personagem da remoção virando-se e, no fim do turno, desvira ela mesma ou o Luffy de 9 (os dois são Water Seven) e 1 DON!!. Ela entra na lista, e no lugar de quê (Nola, Kikunojo, Yasopp)? Uma fonte de 2025 usava, para a mesma função, 2 Nico Robin de 4 (OP09-033), que só seguram K.O. por efeito."
+    },
+    {
+      "id": "lista-soul-franky",
+      "text": "O Soul Franky Swing Arm Boxing Solid (OP09-041, Evento ODYSSEY de Counter +2000 que desvira 2 Personagens com 2 virados) é a jogada de defesa mais citada fora: o Doflamingo bloqueia, o Evento o desvira e ele bloqueia de novo (quatro fontes, formato anterior). Estava com 4 cópias na outra lista da nossa amostra e ficou de fora da média (1,5). Entra como tech, no lugar de algum Evento de Counter, ou só cita?"
+    },
+    {
+      "id": "counter-don-de-pe",
+      "text": "Três fontes de fora (formato anterior) deixam 1 ou 2 DON!! de pé no turno do oponente para o Evento de Counter (Demon Aura e I Know You're Strong custam 1; o Slow-Slow Beam Sword, 2) e fazem a conta do ataque final dele com isso. Isso disputa DON!! com a habilidade do Líder, que vira 3. O guia ensina a guardar DON!! para o Evento de Counter? Sempre, ou só com a Vida baixa?"
+    },
+    {
+      "id": "lider-lim-de-1-desvira",
+      "text": "Um jogador com resultado em CS (formato anterior) dá a regra de qual Personagem a Lim de 1 desvira no fim do turno: com 3 ou mais Personagens além dela, desvire outro, não ela (ela, de 0 de poder, é a que sai quando o campo enche). Contra deck sem remoção e sem Personagens de menos de 5000, deixe a Lim de 1 virada para atrair o ataque e desvire o de 6000. Pode ser a regra do guia?"
+    }
+  ]
+}

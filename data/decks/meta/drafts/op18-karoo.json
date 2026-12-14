@@ -1,0 +1,32 @@
+{
+  "leader": "OP18-001",
+  "name": "Karoo Vermelho/Azul (OP18)",
+  "round": "2026-12-14",
+  "pack": "2026-12-07",
+  "questions": [
+    {
+      "id": "lista-construcao",
+      "text": "A revisão manteve a média (com Koza, Mr.3, Linlin, Roger, Quack!!! e This Kingdom is Doomed) e chamou a construção com Pell, Leo, Accelegator e 4 Chopper de questão de gosto. As três listas vencedoras de fora (torneios de loja nos EUA em 21/11 e no Japão em 22/11 e 05/12) não têm nenhuma daquelas cinco cartas e todas têm Accelegator, 4 Chopper e Pell. A lista de referência continua a média, ou passa a ser a construção com Accelegator?"
+    },
+    {
+      "id": "lista-nami-ou-leo",
+      "text": "Nas listas com Accelegator, a vaga de proteção é do Leo (OP15-052; a lista vencedora dos EUA e um jogador de simulador: a Nami custa 3 e atrasa o Karoo de 3) ou da Nami (EB05-061; as duas vencedoras japonesas, a lista oficial e três autores japoneses: baixa a Vivi de 2 e anula o Gravity Blade e o Buggy de 10)? Pelo texto, o Leo só protege de efeito mas cobre o Karoo de 5; a Nami paga 1 de Vida e não cobre o Karoo de 5."
+    },
+    {
+      "id": "mulligan-regra",
+      "text": "A revisão disse que a mão precisa da Vivi de 2 ou de compra e buscadores para achá-la, sem dizer quais mãos trocar. Pode ser esta, que três fontes repetem: fica a mão com a Vivi de 2, a Vivi de 1 ou o Igaram (ou a Nami, se a lista tiver); troca a que não tem nenhuma delas? Uma fonte também guarda a mão só com a Vivi de 5; outra põe o Karoo de 3 ao lado da Vivi de 2. Na amostra, 3 das 4 mãos trocadas não tinham carta de custo 2 ou menos."
+    },
+    {
+      "id": "ataque-ordem",
+      "text": "O guia ganha uma regra de ordem dos ataques? Dois jogadores de simulador atacam primeiro com o menor para tirar uma carta da mão antes do grande (\"5, depois 7\"; \"5, 8, 8\" em vez de um 7000 isolado) e com os Personagens antes do Líder; contra quem tem [Trigger] de remoção (Spandam), um deles ataca primeiro com o maior, para não perdê-lo. A nossa amostra não mede a ordem."
+    },
+    {
+      "id": "matchups-spandam",
+      "text": "Contra o Spandam (nós 58% em 19 jogos; 54% de 1.751 no simulador japonês), vale a regra de um jogador de simulador que venceu: não bater na Vida sem [Banish] (Karoo de 3 com 6000 ou mais, Chaka), porque a cura dele vira o jogo? Uma loja diz desfavorável e outro jogador, antes do lançamento, perdeu para a cura de todo turno; a amostra fez 1-2."
+    },
+    {
+      "id": "matchups-gunko",
+      "text": "Contra a Gunko (nós 57% em 42 jogos, o único favorável), as fontes de fora ficam abaixo: 48% de 1.923 jogos no simulador japonês e \"desfavorável\" para uma loja. O plano delas: proteger a Vivi de 2 do Saint Killingham, concentrar o dano nos turnos em que dá para atacar e tirar cedo com o Pell o Saint Gunko de 1. Vale como plano? E o Mr.4 no Killingham (fundo do deck, sem K.O., ele não volta) entra no texto?"
+    }
+  ]
+}

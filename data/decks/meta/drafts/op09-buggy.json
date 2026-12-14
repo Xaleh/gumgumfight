@@ -1,0 +1,40 @@
+{
+  "leader": "OP09-042",
+  "name": "Buggy Azul (OP09)",
+  "round": "2026-12-14",
+  "pack": "2026-12-04",
+  "questions": [
+    {
+      "id": "lista-borsalino",
+      "text": "O Borsalino de 6 da revisão é o Borsalino ST33-004 (o único de custo 6 na nossa base: [Blocker] de 6000, Counter +2000, 3 mais barato no turno de um descarte por efeito)? Ele entra no lugar do Buggy de 6, como você disse, ou da Alvida de 4, como propõe o único vídeo que fala dele? Ele está em três listas de torneio: com 4 cópias na campeã de uma ChinoizeCup e na vencedora de uma loja no Japão, e numa campeã de Flagship (sem a contagem)."
+    },
+    {
+      "id": "lista-buggy-de-4",
+      "text": "O pacote do Buggy de 4 (ST25-004, com 4 cópias e 2 Mohji & Cabaji OP16-051) está na campeã do BCGFest Japan (12-1), num top 8 de Alicante, na campeã de uma ChinoizeCup e com quem venceu a final do CS de Osaka; com 4 DON!! ele joga um Mihawk de 6 ou um 7000, o que ajuda em segundo e no espelho. Na nossa média ficou de fora (0,68). O guia o mostra como variante, como tech para quem vai em segundo, ou só cita?"
+    },
+    {
+      "id": "quem-comeca-franky",
+      "text": "A revisão manda começar sempre. Contra o Franky, dois relatos vão em segundo: o Luffy PRB02-005 dele faz você virar 1 DON!! no turno de 5 DON!! de quem começa, e o Líder não ativa. No simulador, 44% em segundo e 33% começando (sem amostra); na final do CS de Tóquio o Buggy foi em segundo e perdeu. Contra o Franky vale ir em segundo?"
+    },
+    {
+      "id": "mulligan-sem-alvida",
+      "text": "A revisão diz para procurar Alvida, Mihawk e Crocodile, sem dizer quais mãos se trocam. As fontes pesam a Alvida de 9 acima das outras e trocam assim: fica a mão com a Alvida de 9, ou com 2 buscadores (Mr.3 de 1 ou Evento Cross Guild) e um corpo para ela baixar; sai a mão com 1 buscador e nenhuma Alvida, e a mão com 2 Buggy de 10 sem Alvida. Pode ser essa a regra?"
+    },
+    {
+      "id": "lider-alvo-da-alvida",
+      "text": "Com o Mihawk de 6 e o Crocodile & Mihawk na mão, a revisão baixa o Mihawk de 6 com a Alvida de 9. Três fontes trocam para o Crocodile & Mihawk contra deck de remoção (Spandam, Gunko, Xebec por causa da Stussy, espelho), pela proteção. Contra esses decks, o Crocodile & Mihawk vem primeiro?"
+    },
+    {
+      "id": "ataque-mesa-em-pe",
+      "text": "Várias fontes não atacam com os Personagens nos turnos de 5 e 7 DON!!: deixados em pé, eles não viram alvo e seguram o Buggy de 10 no turno de 9 ou 10, e só então a mesa ataca toda; contra o Xebec, é para o Shiki não ter alvo virado. Na nossa amostra, o turno de 7 DON!! teve 2,1 ataques. O guia ensina a deixar a mesa em pé, sempre ou só contra alguns decks?"
+    },
+    {
+      "id": "plano-buggy-de-10-emergencia",
+      "text": "A revisão diz que não vale baixar o Buggy de 10 só pela remoção. Três fontes abrem uma exceção: em emergência, baixá-lo sem os 5 Personagens só para tirar uma peça, sabendo que ele volta para o fundo, decidindo pela mão. Existe essa exceção? Se existe, em que situação?"
+    },
+    {
+      "id": "descarte-emptee-bluffs",
+      "text": "Você escolheu o Emptee Bluffs Island por filtrar as cartas sem Counter. Um vídeo faz o contrário no começo do jogo: manda para o fundo os Counters (para reencontrá-los depois) e deixa os descartes do Líder e dos efeitos para as cartas travadas. No começo do jogo, o Estágio manda para o fundo as cartas sem Counter ou os Counters?"
+    }
+  ]
+}
