@@ -10,12 +10,12 @@ import {
   eventCounterPower,
   type FieldCard,
   type GameState,
-  costInHand,
   getCost,
   getPower,
   HIDDEN_CARD,
   hasKeyword,
   type Keyword,
+  playCost,
 } from '@gumgum/engine';
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { useLongPress } from '../hooks/useLongPress';
@@ -105,12 +105,14 @@ export function CardView({ state, uid, fc, highlight, onClick, onDoubleClick, on
   const power = fc ? getPower(state, uid) : def.power;
   const delta = fc && def.power !== undefined && power !== undefined ? power - def.power : 0;
   // Custo atual em campo ("gains +12 cost", auras de custo): a carta mostra o valor que vale para os efeitos.
-  // Na mão, o custo que a carta tem agora ("give this card in your hand −3 cost"): é o que vale para jogá-la e para
-  // efeitos "play … with a cost of N or less".
+  // Na mão, o que custa jogá-la agora: o custo na mão ("give this card in your hand −3 cost", Abyss Pentagram)
+  // mais as reduções da próxima jogada ("the next … you play costs 1 less"), o mesmo que o botão Jogar cobra.
   const inHand = !fc && state.cards[uid] !== undefined && state.players[state.cards[uid].owner]?.hand.includes(uid);
   const cost =
-    def.cost !== undefined && def.category !== 'leader' ? (fc ? getCost(state, uid) : inHand ? costInHand(state, uid) : def.cost) : def.cost;
+    def.cost !== undefined && def.category !== 'leader' ? (fc ? getCost(state, uid) : inHand ? playCost(state, uid) : def.cost) : def.cost;
   const costDelta = (fc || inHand) && def.cost !== undefined && cost !== undefined ? cost - def.cost : 0;
+  // Na mão, custo menor é vantagem (verde) e maior é desvantagem (vermelho); em campo fica como o poder: subiu verde, desceu vermelho.
+  const costTone = costDelta === 0 ? '' : inHand ? (costDelta < 0 ? 'cheaper' : 'pricier') : costDelta > 0 ? 'up' : 'down';
   const keywords = (Object.keys(KEYWORD_LABEL) as Keyword[]).filter((k) =>
     fc ? hasKeyword(state, uid, k) : def.keywords.includes(k),
   );
@@ -165,7 +167,7 @@ export function CardView({ state, uid, fc, highlight, onClick, onDoubleClick, on
             <span className={['img-power', delta > 0 ? 'up' : 'down'].join(' ')}>{power}</span>
           )}
           {costDelta !== 0 && cost !== undefined && (
-            <span className={['img-cost', costDelta > 0 ? 'up' : 'down'].join(' ')} title={t('card.costNowTitle', { n: cost, printed: def.cost })}>
+            <span className={['img-cost', costTone].join(' ')} title={t('card.costNowTitle', { n: cost, printed: def.cost })}>
               {cost}
             </span>
           )}
@@ -174,7 +176,7 @@ export function CardView({ state, uid, fc, highlight, onClick, onDoubleClick, on
       )}
       {/* Enquanto a imagem carrega, a face desenhada fica por baixo. */}
       {(!withImage || !imageLoaded) && (
-        <CardFace def={def} power={power} delta={delta} cost={cost} costDelta={costDelta} keywords={keywords} fc={withImage || hideDon ? undefined : fc} />
+        <CardFace def={def} power={power} delta={delta} cost={cost} costDelta={costDelta} costTone={costTone} keywords={keywords} fc={withImage || hideDon ? undefined : fc} />
       )}
       {def.manual && (
         <span className="manual-badge" title={t('card.manualTitle')}>
@@ -251,15 +253,18 @@ function CardFace({
   delta,
   cost,
   costDelta = 0,
+  costTone = '',
   keywords,
   fc,
 }: {
   def: CardDef;
   power: number | undefined;
   delta: number;
-  /** Custo atual (em campo) ou impresso. */
+  /** Custo atual (em campo), o de jogar (na mão) ou impresso. */
   cost?: number;
   costDelta?: number;
+  /** Cor do custo: 'up'/'down' em campo, 'cheaper'/'pricier' na mão. */
+  costTone?: string;
   keywords: Keyword[];
   fc?: FieldCard;
 }) {
@@ -273,7 +278,7 @@ function CardFace({
           </span>
         ) : (
           <span
-            className={['badge', 'cost-badge', costDelta > 0 ? 'up' : costDelta < 0 ? 'down' : ''].join(' ')}
+            className={['badge', 'cost-badge', costTone].join(' ')}
             title={costDelta !== 0 ? t('card.costNowTitle', { n: cost, printed: def.cost }) : t('card.cost')}
           >
             {cost ?? def.cost}

@@ -4368,6 +4368,23 @@ button.hint-pill.undo-pill {
   color: #ff9a9a;
   border-color: #ff9a9a;
 }
+/* na mão: custa menos para jogar (vantagem) ou mais (desvantagem) */
+.img-cost.cheaper {
+  color: #7dffb2;
+  border-color: #7dffb2;
+}
+.img-cost.pricier {
+  color: #ff9a9a;
+  border-color: #ff9a9a;
+}
+.cost-badge.cheaper {
+  color: #7dffb2;
+  border-color: #7dffb2;
+}
+.cost-badge.pricier {
+  color: #ff9a9a;
+  border-color: #ff9a9a;
+}
 
 /* destaques (brilho azul do Pocket) */
 /* Brilho fixo: animar box-shadow/filter repinta a carta a cada quadro e esquenta o celular. */
