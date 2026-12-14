@@ -287,6 +287,16 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Robin, o mulligan cita a Pudding e a Nico Robin de 6 e fala em "3 cartas" (a terceira lida como a Nami de 5); no
   Franky, "Pode continuar" lido como "continua a lista publicada". Ficaram como leitura do rascunho as notas de
   confronto que a revisão não comentou. O Spandam foi republicado à parte (entrada acima).
+  14/12/2026 (sessão de pesquisa externa em lote, a pedido do dono do projeto): o método do piloto do Spandam foi
+  aplicado aos outros 12 guias publicados (Nico Robin, Xebec, Buggy, Saint Gunko, Franky, Karoo, Lim, Luffy ST10,
+  Ms. All Sunday, Luffy OP16, Luffy OP18 e Shanks Verde) e aos rascunhos do Law e do Yamato. Cada deck ganhou a pasta
+  `docs/pesquisa-externa/<id>/` (notas, síntese, README) e um rascunho novo em `drafts/` (`round` 2026-12-14),
+  com as marcas do piloto e de 6 a 8 perguntas, que esperam a revisão na Oficina. Os rascunhos do Law e do Yamato,
+  que a parte A tinha escrito no mesmo dia, foram reescritos no lugar, com a mesma rodada. Nada mudou em lista,
+  perfil, guia publicado ou `fontes/`. Enquanto os rascunhos esperam, a parte A pula esses decks. Achado
+  repetido: o dossiê conta como "pegou" as cartas que o buscador manda para o fundo (a ordem do fundo também é
+  uma escolha de alvo). Por isso os guias do Buggy, Franky, Luffy ST10 e Luffy OP18 dão buscas que o texto da carta
+  não permite. Os rascunhos marcam isso como ponto a conferir, e a correção do dossiê ficou como tarefa à parte.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
