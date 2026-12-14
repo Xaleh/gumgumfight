@@ -30,6 +30,7 @@ import { LeaderArt } from './LeaderArt';
 import { DraftReviewPage } from './GuideDraftReview';
 import { MetaRoutine } from './MetaRoutine';
 import { BotReports, MetaDecksPanel } from './TeamBot';
+import { TeamScoreboard } from './TeamScoreboard';
 import { Express } from './TimeRoomExpress';
 import { BackButton, PanelHead, TimeRoomGuide } from './TimeRoomGuide';
 import { firstLine, LAST_DECK, readLocal, rememberedDecks, writeLocal } from './timeRoomShared';
@@ -302,6 +303,7 @@ export function TimeRoom({
             <section className="tr-panel">
               <BackButton onBack={hall} />
               <PanelHead icon="sliders" title={t('timeroom.door.workshop')} help={t('timeroom.workshop.help')} />
+              <TeamScoreboard />
               <MetaRoutine onReview={(id) => setArea({ name: 'review', id })} />
               <MetaDecksPanel admin />
             </section>

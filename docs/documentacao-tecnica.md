@@ -817,7 +817,7 @@ que pensa enquanto as cartas voam; a jogada sai depois do atraso ou quando a con
 para parecer humano, undo com até 400 estados, replay `.json`. Ao começar (fora do `easy`), o menu busca o deck provável
 do Líder de quem joga (`GET /api/bot/hand-guess`, `GameSetup.botHandGuess`) e o entrega ao worker: o bot deduz a mão da
 pessoa por ele (seção 4, "Bot"); sem rede, joga com o modelo fixo. No fim, `POST /api/matches` envia `{mode, format,
-seed, firstPlayer, chooseFirst, deckIds, decks, actions}`; o servidor refaz e grava (seção 9).
+seed, firstPlayer, chooseFirst, deckIds, decks, actions, botLevel}`; o servidor refaz e grava (seção 9).
 
 Com login, a opção **Transmitir esta partida** troca o navegador pelo servidor: `POST /api/online/bot {deckId,
 botDeckId, format, first}` abre uma sala `bot` (seção 11) e a mesa vira a de uma partida online. Se o servidor
@@ -1050,7 +1050,7 @@ baixadas quando tocam) + `public/`.
 | `player_profiles` | `player_id` (FK `players`, `ON DELETE CASCADE`) | Perfil público: `visible`, `leaders`, `matches`, `replays` (0/1), `decks` (JSON com até 6 ids de decks do próprio jogador), `updated_at`. Sem linha = os padrões (visível, com Líderes e partidas, sem replays e sem decks) | `PUT /api/players/me/profile` |
 | `deck_lists` | `hash` (16 hex) | `leader`, `cards` (JSON) — lista **exata** e imutável usada numa partida ou salva como versão de um deck | gravação de partida, `upsertDeck` |
 | `deck_versions` | `(deck_id, hash)` `WITHOUT ROWID` (FK `decks`, `ON DELETE CASCADE`; `hash` → `deck_lists`) | Versões do deck (C2): cada lista que o deck já teve, `seq` (ordem das gravações) e `saved_at` (última vez que a lista passou a ser a do deck). Na criação, a lista atual de cada deck entra como versão | `upsertDeck` (só quando a lista muda: renomear não cria versão) |
-| `matches` | `id` autoincrement | `seed`, `mode`, `deck0`, `deck1`, `winner`, `turns`, `reason`, `format`, `queue`, `first_player`, **`replay` (JSON; nas online, com os `engineTexts` do começo da partida, para refazê-la depois com as mesmas regras)**, `created_at` | gravação de partida |
+| `matches` | `id` autoincrement | `seed`, `mode`, `deck0`, `deck1`, `winner`, `turns`, `reason`, `format`, `queue`, `first_player`, `bot_level` (nível do bot: `easy`, `normal`, `hard` ou `team`; vazio sem bot), **`replay` (JSON; nas online, com os `engineTexts` do começo da partida, para refazê-la depois com as mesmas regras)**, `created_at` | gravação de partida |
 | `match_seats` | `(match_id, seat)` | tabela de **fatos** das estatísticas (uma linha por lado): `controller`, `player_id`, `deck_id`, `deck_hash`, `leader`, `opp_leader`, `opp_controller`, `tier`, `bounty_before/after`, `went_first`, `won`, `mulligan`, `format`, `queue`, `played_at`, `listed` (0 = fora das estatísticas: Livre ou spoilers). Índices `seats_dims`, `seats_matchup`, `seats_player`. | gravação de partida |
 | `match_cards` | `(match_id, seat, card_id)` `WITHOUT ROWID` | `copies`, `opening`, `drawn`, `played` por carta do deck. Índice `match_cards_card`. | gravação de partida |
 | `live_matches` | `id` (sala) | **`data` (JSON `RoomData`)**: tudo para refazer uma sala online após reinício (inclui `engineTexts`, os textos para o motor do começo da partida, para refazer e derivar as estatísticas com as mesmas regras) | lobby (a cada ação) |
@@ -1281,7 +1281,15 @@ Nunca se grava `timeout` vindo do navegador (400), nem partidas que não chegara
 
 Colunas: `seed`, `mode`, `deck0`/`deck1` (id do deck salvo ou, se não houver, o hash da lista), `winner` (0/1/null),
 `turns`, `reason` (texto, ex. "O líder de B recebeu dano sem cartas de Vida."), `format`, `queue`, `first_player`,
-`created_at`. Com `replay` + `cards` dá para **recalcular qualquer estatística** do zero.
+`bot_level`, `created_at`. Com `replay` + `cards` dá para **recalcular qualquer estatística** do zero.
+
+`bot_level` (D18) é o nível do bot quando um dos lados é o bot: a sala do servidor grava o dela (sem nível, `hard`);
+o treino do navegador manda `botLevel` em `POST /api/matches`, e o `team` só vale de quem é do Time (de outra conta
+fica vazio). Uma nota ou marcação com o nível (`POST /api/bot/feedback`) completa a partida que ficou sem ele. Ao
+criar a coluna, a migração (`migrateBotLevel`) deu o nível às partidas antigas onde ele era sabido: as de torneio com
+bot (a Sala do Tempo joga sempre com o `team`) e as que tinham nota, marcação ou relatório com o nível. Índice
+`matches_bot_level(bot_level, created_at)`: o placar do Bot do Time contra o Time (`GET /api/bot/scoreboard`) lê
+por ele.
 
 ### `match_seats` — fatos para as estatísticas (uma linha por lado)
 
@@ -2677,6 +2685,7 @@ Quem chama, na coluna da direita:
 | PUT | `/api/meta-guides/:id` | Grava as respostas (`answers`: por id do ponto; vazia apaga), as observações (`notes`) e/ou a marca de revisado (`reviewed`); devolve o rascunho como o GET (com `leaders`); 404 `guideNotFound`, 400 `invalidReview` | Dev |
 | GET | `/api/meta-reports` | Parte C da rotina: os relatórios do Bot do Time que a rotina não tratou (`data/rotina-do-meta/relatorios-tratados.json`) e o Dev não marcou como usados, até 10, do mais antigo (`reports[]`: id, partida, deck e Líder do bot, Líder do oponente, nota, marcações, o relatório sem o nome de quem jogou e o traço do lado do bot) | Dev ou senha do pacote |
 | GET | `/api/bot/feedback?status=` · `/summary` · `/:id` | Caixa de correções; resumo por deck do bot; uma correção com a posição | Time |
+| GET | `/api/bot/scoreboard?days=30` | Placar do Bot do Time contra o Time (D18): as partidas com `bot_level = 'team'` contra quem é do Time hoje (marca `team` ou o Dev), nos últimos `days` dias (1 a 365): `total`, `byDeck` (deck do bot) e `byLeader` (Líder de quem jogou), cada um com `games`, `botWins`, `botLosses`, `draws`, `winRate` e o intervalo de Wilson de 95% (`low`, `high`, sobre as partidas com vencedor), `rated` e `avgRating` (a média das notas de cada partida, 1 a 5); `players`, `since` e `leaders` (nome e cores) | Dev |
 | PUT | `/api/bot/feedback/:id` | Estado e resposta (`{ status, note }`) | Dev |
 | GET | `/api/admin/tutorial?days=` | Funil anônimo das lições do tutorial | Admin |
 | POST | `/api/monitor/errors` | Relato de erro do navegador (`{kind: window\|promise\|render\|test, message, stack?, url?, release?}`, até 16 KB; 20 por IP a cada 10 min, 429 acima) → 204 | Pública |
@@ -2701,7 +2710,7 @@ Quem chama, na coluna da direita:
 | GET · POST | `/api/oauth/consent` | O que a tela mostra / a decisão (`decision: allow \| deny` → `{ redirect }`) | Pública (GET); Sessão (POST) |
 | POST | `/api/oauth/token` | Troca `authorization_code` (+ `code_verifier`) ou `refresh_token` por tokens (10/min por cliente) | Cliente OAuth |
 | POST | `/api/oauth/revoke` | Revoga um token do app (`{ token }`); 200 sempre | Cliente OAuth |
-| POST | `/api/matches` | Envia o replay de uma partida contra o bot (o servidor refaz a partida antes de gravar) | Navegador |
+| POST | `/api/matches` | Envia o replay de uma partida contra o bot (o servidor refaz a partida antes de gravar); `botLevel` fica em `matches.bot_level` (o `team` só de quem é do Time) | Navegador |
 | GET | `/api/matches` | Últimas 20 partidas (resumo sem jogadores) | Pública |
 | GET | `/api/matches/:id` | Resumo de uma partida com as cartas de cada lado (`seats`; o oponente vem `null` fora de torneio encerrado) | Jogou, Judge, Admin; Token (`matches:read`) |
 | GET | `/api/matches/:id/replay` | Arquivo de replay para a mesa | Jogou, Judge, Admin; Token (`matches:read`) |

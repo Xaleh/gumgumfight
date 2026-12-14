@@ -1,8 +1,8 @@
 // Rotas de partidas, perfil e estatísticas.
 
-import { type Action, type CardData, countsInStats, type DeckList, formatLabel, type LeaderNumbers, parseArts, type PlayerId, REPLAY_VERSION, SUGGESTION_MIN_GAMES, validateDeck } from '@gumgum/engine';
+import { type Action, type CardData, countsInStats, type DeckList, formatLabel, isBotLevel, type LeaderNumbers, parseArts, type PlayerId, REPLAY_VERSION, SUGGESTION_MIN_GAMES, validateDeck } from '@gumgum/engine';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { seesProStats, type User } from '../auth/store';
+import { isTeam, seesProStats, type User } from '../auth/store';
 import { ResponseCache } from '../cache';
 import type { GlobalStatsOptions } from '../config';
 import { type DB, getCards } from '../db';
@@ -69,6 +69,8 @@ export interface MatchBody {
   deckIds?: unknown;
   decks?: unknown;
   actions?: unknown;
+  /** Nível do bot do navegador (o `team` só vale de quem é do Time). */
+  botLevel?: unknown;
 }
 
 type Query = Record<string, string | undefined>;
@@ -153,7 +155,9 @@ export function registerStatsRoutes(app: FastifyInstance, { db, viewerHash, user
     };
     // Só Standard e EGB puros entram nas estatísticas (sem Livre e sem spoilers).
     const listed = countsInStats(format, { spoilerMode: b.spoilers === true, spoilerCards: cards.some((c) => c.spoiler) });
-    const id = recordMatch(db, { mode, format, queue: 'casual', listed, replay, seats: [seat(0), seat(1)] }, facts);
+    // O nível que o navegador diz ter jogado; o do Bot do Time só conta de quem é do Time (o placar do D18 lê este campo).
+    const botLevel = mode === 'bot' && isBotLevel(b.botLevel) && (b.botLevel !== 'team' || isTeam(user(req))) ? b.botLevel : null;
+    const id = recordMatch(db, { mode, format, queue: 'casual', listed, replay, seats: [seat(0), seat(1)], botLevel }, facts);
     onMatch?.(id);
     return { id, winner: facts.winner, turns: facts.turns };
   });

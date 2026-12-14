@@ -12,6 +12,7 @@
 //   GET  /api/bot/reports/package?ids=  pacote para o Claude: relatórios + guia + perfil + replay (markdown)
 //   GET  /api/bot/feedback?status=    a caixa de correções (o Time lê; admin trata)
 //   GET  /api/bot/feedback/summary    resumo por deck do bot (partidas avaliadas, nota média, marcações)
+//   GET  /api/bot/scoreboard?days=30  placar do Bot do Time contra o Time: por deck do bot e por Líder (só o Dev)
 //   GET  /api/bot/feedback/:id        uma correção com a posição (a visão do bot) para virar teste
 //   PUT  /api/bot/feedback/:id        estado e resposta (só admin)
 //
@@ -30,7 +31,7 @@ import type { MetaProfiles } from './profiles';
 import { matchTrace } from './trace';
 import { buildPackage, packageName } from './package';
 import { matchReplay } from '../reports/store';
-import { createFeedback, feedbackByDeck, type FeedbackInput, getFeedback, getReports, isFeedbackStatus, listFeedback, listReports, saveReport, setFeedbackStatus, setReportUsed } from './store';
+import { createFeedback, feedbackByDeck, type FeedbackInput, getFeedback, getReports, isFeedbackStatus, listFeedback, listReports, saveReport, setFeedbackStatus, setReportUsed, teamScoreboard } from './store';
 import { type HandledReport, withHandled } from '../meta/botReports';
 
 interface Deps {
@@ -146,6 +147,8 @@ export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, c
       inputs.push({ ...base, kind: 'rating', actionIndex: null, turn: null, botAction: null, expected: null, position: null, rating, comment });
     }
     const ids = inputs.map((f) => createFeedback(db, f));
+    // A partida gravada antes de guardar o nível (ou pelo navegador sem ele) aprende o nível com a correção.
+    if (level !== null) db.prepare('UPDATE matches SET bot_level = ? WHERE id = ? AND bot_level IS NULL').run(level, matchId);
     const reportId = report
       ? saveReport(db, { matchId, userId: me.id, botLevel: level, botDeck: base.botDeck, leader: base.leader, oppLeader: base.oppLeader, rating, marks: marks.length, report })
       : null;
@@ -308,6 +311,18 @@ export function registerTeamRoutes(app: FastifyInstance, { db, user, profiles, c
   app.get('/api/bot/feedback/summary', async (req, reply) => {
     if (!member(req, reply)) return reply;
     return { decks: feedbackByDeck(db) };
+  });
+
+  /** Placar do Bot do Time contra o Time (D18): a linha de base que mede se o bot ganha de gente. */
+  app.get<{ Querystring: { days?: string } }>('/api/bot/scoreboard', async (req, reply) => {
+    if (!admin(req, reply)) return reply;
+    const days = req.query.days === undefined ? 30 : Number(req.query.days);
+    if (!Number.isInteger(days) || days < 1 || days > 365) return reply.code(400).send(fail('invalidDays', 'Período inválido: de 1 a 365 dias.'));
+    const board = teamScoreboard(db, days);
+    const ids = [...new Set([...board.byDeck.map((d) => d.leader), ...board.byLeader.map((l) => l.leader)])];
+    const leaders: Record<string, { name: string; colors: string[] }> = {};
+    for (const c of present(getCards(db, ids) as ApiCard[])) leaders[c.id] = { name: c.name, colors: c.colors };
+    return { ...board, leaders };
   });
 
   app.get<{ Params: { id: string } }>('/api/bot/feedback/:id', async (req, reply) => {

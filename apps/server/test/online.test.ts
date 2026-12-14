@@ -1557,6 +1557,14 @@ describe('modo espectador', () => {
     expect((await open({ 'x-deck-owner': 'carol-0123456789abcdef', cookie: admin.cookie }, 'team')).statusCode).toBe(403);
     const dev = login(db, 'robin', 'dev');
     expect((await open({ 'x-deck-owner': 'carol-0123456789abcdef', cookie: dev.cookie }, 'team')).statusCode).toBe(201);
+    // A partida terminada guarda o nível na tabela de partidas (o placar do D18 lê dele).
+    const { roomId, token } = team.json();
+    const me = client(0);
+    getRoom(app, roomId).attach(me.conn);
+    const done = await act(app, roomId, token, me.view!.actionCount, { type: 'concede', player: 0 });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(db.prepare('SELECT mode, bot_level, winner FROM matches').get()).toEqual({ mode: 'bot', bot_level: 'team', winner: 1 });
+    getRoom(app, roomId).detach(me.conn);
   });
 
   it('estilo do bot na sala (D3): fica na sala e na informação dela; estilo inválido recusado; o Bot do Time não tem', async () => {
@@ -1654,7 +1662,7 @@ describe('modo espectador', () => {
     expect(watcher.view!.phase).toBe('gameover');
     const seats = db.prepare('SELECT controller FROM match_seats ORDER BY seat').all();
     expect(seats).toEqual([{ controller: 'human' }, { controller: 'bot' }]);
-    expect((db.prepare('SELECT mode FROM matches').get() as { mode: string }).mode).toBe('bot');
+    expect(db.prepare('SELECT mode, bot_level FROM matches').get()).toEqual({ mode: 'bot', bot_level: 'hard' });
     // Depois do fim, o espectador também baixa o replay.
     expect((await app.inject(`/api/online/rooms/${roomId}/replay`)).statusCode).toBe(200);
   }, 120_000);

@@ -147,6 +147,20 @@ A régua mede bot contra bot. O objetivo é bot contra gente, e isso precisa de 
 - A meta de cada fase sai daqui. Primeiro a linha de base; a meta em número é do dono do projeto, depois de ver a
   linha de base.
 
+**Feito em 14/12/2026.** O que ficou decidido na construção:
+
+- **O nível fica na partida** (`matches.bot_level`). A sala do servidor grava o dela; o treino do navegador manda o
+  nível, e o `team` só vale de quem é do Time; os torneios da Sala do Tempo (simulado e expresso) entram como `team`,
+  porque é o único nível que eles usam.
+- **As partidas antigas** receberam o nível só onde ele era sabido: as de torneio com bot e as que tinham nota,
+  marcação ou relatório com o nível. Um treino antigo sem nenhuma delas fica de fora, porque o mesmo deck do meta
+  podia estar no difícil. Por isso a linha de base enche nos 30 dias depois do deploy.
+- **Quem conta** é quem é do Time hoje (a marca ou o Dev), não quem era na data da partida.
+- **A taxa** é a do bot sobre as partidas com vencedor, com o intervalo de 95% de Wilson; os empates aparecem à
+  parte. Abaixo de 20 partidas decididas a linha fica apagada: o intervalo ali passa de ±20 pontos.
+- **A nota** de uma partida é a média das notas dadas a ela (1 a 5; a nota enviada com o relatório entra junto), e a
+  do placar é a média das partidas com nota.
+
 O auto-jogo tem um ponto cego conhecido: o bot pode ganhar de si mesmo e continuar perdendo para gente por um padrão
 que só uma pessoa explora. O placar é o que pega isso.
 

@@ -879,6 +879,27 @@ export interface BotReportItem {
   usedAt: string | null;
   createdAt: string;
 }
+/** Uma linha do placar do Bot do Time contra o Time (D18). Taxa e intervalo de 0 a 1, sobre as partidas com vencedor. */
+export interface ScoreLine {
+  games: number;
+  botWins: number;
+  botLosses: number;
+  draws: number;
+  winRate: number | null;
+  low: number | null;
+  high: number | null;
+  rated: number;
+  avgRating: number | null;
+}
+export interface BotScoreboard {
+  days: number;
+  since: string;
+  players: number;
+  total: ScoreLine;
+  byDeck: Array<ScoreLine & { deckId: string | null; deckName: string | null; leader: string }>;
+  byLeader: Array<ScoreLine & { leader: string }>;
+  leaders: Record<string, { name: string; colors: string[] }>;
+}
 export interface FeedbackDeckSummary {
   botDeck: string | null;
   leader: string | null;
@@ -1658,6 +1679,8 @@ export const api = {
     /** O pacote para o Claude: os relatórios, o guia e o perfil dos decks e os replays (markdown). */
     reportPackage: (ids: number[]) => get<{ filename: string; content: string }>(`/api/bot/reports/package?ids=${ids.join(',')}`),
     feedbackSummary: () => get<{ decks: FeedbackDeckSummary[] }>('/api/bot/feedback/summary'),
+    /** Placar do Bot do Time contra o Time nos últimos `days` dias (D18). Só o Dev. */
+    scoreboard: (days = 30) => get<BotScoreboard>(`/api/bot/scoreboard?days=${days}`),
   },
   /** Rotina do meta (só o Dev): o pacote semanal e a revisão dos rascunhos de guia. */
   meta: {
@@ -3110,6 +3133,8 @@ export interface MatchUpload {
   deckIds: [string, string];
   decks: [DeckList, DeckList];
   actions: Action[];
+  /** O nível do bot (o placar do Bot do Time lê da partida gravada). */
+  botLevel?: BotLevel;
 }
 
 export interface PlayerProfile {

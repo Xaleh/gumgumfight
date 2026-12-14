@@ -101,6 +101,7 @@ export function GameScreen({
       deckIds: setup.deckIds,
       decks: [setup.config.players[0].deck, setup.config.players[1].deck],
       actions: game.actions(),
+      botLevel: setup.botLevel ?? 'hard',
       })
       .then((r) => r && setMatchId(r.id));
   }, [game.state, setup, game.actions]);

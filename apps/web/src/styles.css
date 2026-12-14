@@ -20847,6 +20847,18 @@ div.dk-tile-main {
 .teambot-select input {
   margin: 0;
 }
+/* Placar do Bot do Time contra o Time (só o Dev, D18): as linhas com pouca partida decidida ficam apagadas. */
+.team-scoreboard h4 {
+  margin: 16px 0 2px;
+}
+.team-score-table td:not(:first-child),
+.team-score-table th:not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+.team-score-few {
+  opacity: 0.6;
+}
 /* Rotina do meta (só o Dev): o pacote semanal e os rascunhos de guia para revisar. */
 .meta-routine h4 {
   margin: 16px 0 2px;

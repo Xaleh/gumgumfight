@@ -269,7 +269,9 @@ function finishMatch(db: DB, room: Room, onTournamentGame: Deps['onTournamentGam
   const spoilerMode = room.data.spoilers ?? (t ? Boolean(getTournament(db, t.id)?.spoilers) : false);
   // As partidas de um torneio privado ficam fora das estatísticas (como as do Livre e as com spoilers).
   const listed = !t?.private && countsInStats(room.data.format, { spoilerMode, spoilerCards: cards.some((c) => c.spoiler) });
-  const matchId = recordMatch(db, { mode, format: room.data.format, queue, listed, replay, seats: [seat(0), seat(1)] }, facts);
+  // O nível do bot fica na partida (o placar do Bot do Time contra o Time, D18); a sala sem nível joga no difícil.
+  const botLevel = room.data.seats.some((s) => s.bot) ? (room.data.botLevel ?? 'hard') : null;
+  const matchId = recordMatch(db, { mode, format: room.data.format, queue, listed, replay, seats: [seat(0), seat(1)], botLevel }, facts);
   onMatch?.(matchId);
   // Selado: o placar de cada deck conta as partidas entre pessoas (salas privadas), não os treinos.
   const sealedWinner = room.state?.winner ?? null;
