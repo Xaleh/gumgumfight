@@ -6,31 +6,35 @@
   "questions": [
     {
       "id": "lista",
-      "text": "A média troca 2 Roronoa Zoro (OP17-095) por 2 Shinobu de 4 (EB05-042); a melhor lista (4-1 na Grande Frota) joga 4 Zoro e nenhuma Shinobu de 4. Qual das duas é a lista de referência? Há só 3 listas deste Líder."
+      "text": "A média troca 2 Roronoa Zoro (OP17-095) por 2 Shinobu de 4 (EB05-042); a melhor lista (4-1 na Grande Frota) joga 4 Zoro e nenhuma Shinobu de 4. Qual das duas é a lista de referência? Há só 3 listas deste Líder. As duas listas vencedoras de fora no OP18 (1º num torneio não oficial no Japão em 13/12 e 1º numa loja japonesa em 26/11) não têm Zoro; uma tem 4 Shinobu de 4 e 4 Yamato de 4, a outra nenhum dos dois. No fórum, um jogador chama o Zoro de obrigatório contra deck de remoção."
+    },
+    {
+      "id": "lista-ground-death",
+      "text": "A nossa lista não tem Ground Death (OP14-096), que está em quase toda lista de fora: 4 na vencedora de 13/12, 2 nos dois vídeos do OP18, média de 1,88 em 8 listas de torneio do OP16, 3 a 3,5 nas listas premiadas do OP17. A outra vencedora do OP18 não tem. O [Main] anula um [Blocker] de custo 5 ou menos por 3 DON!!, e o [Counter] dá +4000 com 10 no descarte, também em Personagem. Entra na lista? Quantas e no lugar de quê?"
     },
     {
       "id": "quem-comeca",
-      "text": "O jogador escolheu começar só 1 vez em 3 e foi 3-1 começando e 4-1 em segundo. O guia recomenda ir em segundo, começar, ou depende do confronto?"
+      "text": "O jogador escolheu começar só 1 vez em 3 e foi 3-1 começando e 4-1 em segundo. Quase todas as fontes de fora vão em segundo (Kin'emon liga no Yamato de 6 e sobra 1 carta), e a ranqueada online do OP18 dá 47,5% em segundo (2.841 jogos) contra 40,0% começando (2.420). As exceções citadas: começar contra o Enel OP15-058 (duas fontes do OP16) e contra deck agressivo (uma loja). O guia manda ir em segundo? Com alguma exceção?"
     },
     {
       "id": "mulligan",
-      "text": "A faixa de custo não separa as mãos trocadas das mantidas (9 jogos). Quais cartas seguram a mão: Nami, Nico Robin, Kin'emon, um Yamato de 8 para a Nico Robin descartar?"
+      "text": "A faixa de custo não separa as mãos trocadas das mantidas (9 jogos). As fontes mantêm Nami, Kin'emon, Nico Robin e o Yamato de 6, e não precisam da Shinobu de 2 nem do Momonosuke de 5 na mão inicial. Elas discordam no Yamato de 8: um guia manda devolvê-lo (com o Momonosuke de 9); duas fontes ficam com ele quando há Nico Robin para descartá-lo. Qual é a regra?"
     },
     {
       "id": "plano-ciclo",
-      "text": "O plano lido é: encher o descarte com um Yamato de 8, Yamato de 6 se descarta e traz o Yamato de 8 com Rush, o Yamato OP16-097 devolve o Yamato de 6 para a mão. É isso? Qual Yamato de 8 trazer primeiro (OP16-096, que não pode ser bloqueado, ou OP16-097, que repõe o ciclo)?"
+      "text": "O jogador da amostra trouxe mais o Yamato OP16-097 (21 contra 12), e o rascunho leu que ele devolve, em geral, o Yamato de 6. As fontes de fora puxam para o OP16-096 (Unblockable, volta com o Yamato de 6 se sofrer K.O.) e só trazem o OP16-097 quando falta peça do próximo combo, devolvendo o Momonosuke de 5 ou a Shinobu de 2 antes do Yamato de 6. Qual Yamato de 8 trazer primeiro, e o que o OP16-097 devolve?"
     },
     {
       "id": "curva-chains",
-      "text": "O I've Come Here... To Cut Those Chains!!! saiu no [Main] 12 vezes, de 7 a 10 DON!!, e como Counter de +3000 (5 vezes). Quando guardar para a defesa e quando gastar os 6 DON!! para jogar do descarte?"
+      "text": "O I've Come Here... To Cut Those Chains!!! saiu no [Main] 12 vezes, de 7 a 10 DON!!, e como Counter de +3000 (5 vezes). Uma loja dá a regra: mão grande e DON!! sobrando, [Main]; mão pequena e Vida em perigo, Counter. Contra Líder que ganha poder (Franky), um jogador o guarda para defender, e vários deixam 1 ou 2 DON!! em pé para ele ou o Ground Death no fim de jogo. Essa é a regra?"
     },
     {
       "id": "ataque-personagens",
-      "text": "Com o oponente em 3 de Vida, 21 de 47 ataques foram em Personagem (Pudding, Kid & Killer, Lilith, Kaku). Em quais bater, e até quando?"
+      "text": "Com o oponente em 3 de Vida, 21 de 47 ataques foram em Personagem (Pudding, Kid & Killer, Lilith, Kaku). As fontes batem no Líder como regra (com tantos Counter de 2000 o deck seca a mão do oponente) e só vão na mesa contra muitos custo baixo ou num [Blocker] virado. Em quais Personagens bater, e até quando? E vale a regra de fora de atacar com a mesa antes de começar o combo?"
     },
     {
       "id": "matchups",
-      "text": "Nenhum confronto tem mais de 5 jogos no global. Como o Yamato joga contra os mais comuns: Law, Rocks.D.Xebec, Spandam, Buggy e Luffy ST10-002?"
+      "text": "Nenhum confronto tem mais de 5 jogos no global, e nenhuma fonte de fora tem número por confronto no OP18. O que elas dizem: Rocks, dividido no OP17 (uma loja levemente favorável; um jogador com colocação em Flagship passou a desfavorável); Luffy ST10-002, ruim por ser Líder de 6000; Spandam, atacar com a mesa antes do combo e trazer o OP16-096; Luffy OP17-079 e Sabo, difíceis pelos custo 2 que secam a mão. Como o Yamato joga contra Law, Rocks, Spandam, Buggy e Luffy ST10-002?"
     }
   ]
 }

@@ -1,0 +1,36 @@
+{
+  "leader": "EB05-010",
+  "name": "Nico Robin Verde/Amarelo (EB05)",
+  "round": "2026-12-14",
+  "pack": "2026-12-09",
+  "questions": [
+    {
+      "id": "lista-quatro-copias",
+      "text": "A lista sobe para 4 Nico Robin de 6 (e talvez 4 You'll Frighten Me... ♡ e 4 Nojiko)? Lá fora a Robin de 6 tem 4 cópias em 100% das 68 listas de torneio do onepiece.gg, média 4,0 nas cinco listas de top japonesas e 4 nas três listas presenciais depois do banimento (top 8 em Montreal, 1º de 39 numa Flagship japonesa, top 4 em Singapura); essas três também jogam 4 You'll Frighten Me... ♡ e 4 Nojiko. A nossa média tem 3 de cada. Se sobe, o que sai: Megalo, Baby 5 ou Law?"
+    },
+    {
+      "id": "lista-law",
+      "text": "O Trafalgar Law (2 na nossa média) fica? Nenhuma das três listas presenciais pós-banimento o joga, e o jogador de top 16 em Knoxville o tirou por deixar cartas travadas, porque o Borsalino já faz o papel e tem Counter. A favor: um jogador 8-0 em dois torneios de loja joga 4 (\"oito cópias de Robin\"), e ele está em 80% das listas de top japonesas, com média 1,8. Se sai, o passo de 8 DON!! do plano de turnos perde a opção do Law."
+    },
+    {
+      "id": "quem-comeca-buggy",
+      "text": "Contra o Buggy, vale começar em vez de ir em segundo? O jogador de top 16 em Knoxville (ganhou duas vezes do Buggy) diz que \"você quer começar se ganhar no dado\", e a wiki japonesa diz que indo primeiro e saindo na frente o confronto empata ou fica melhor. A revisão diz ir em segundo sem exceção; o nosso global é 57% em 236 jogos e o de fora, 58% em 371, sem separar quem começa."
+    },
+    {
+      "id": "mulligan-buscador",
+      "text": "A mão que só tem buscador (Atlas ou Lilith), sem Pudding, Robin de 6 nem Nami, fica? Quatro fontes (a wiki japonesa, um artigo com estatística, o jogador 8-0 e um jogador de simulador) põem o buscador acima de tudo e devolvem só a mão sem nenhuma busca ou só com cartas grandes. O guia leu da revisão que a mão sem nenhuma das três cartas da mecânica se troca."
+    },
+    {
+      "id": "lider-desvirar-defensivo",
+      "text": "Além de atacar de novo, o desvirar do Líder serve para defender? Dois jogadores de simulador desviram um de dois corpos virados para que o oponente não mate os dois no mesmo turno, já que a cura do Líder é uma por turno (e os guias do Franky ensinam a matar dois Wisdom de uma vez). A revisão diz que, na maior parte das vezes, é para atacar de novo."
+    },
+    {
+      "id": "counter-descer-a-2-de-vida",
+      "text": "Com 3 de Vida, você já defende, como diz a revisão, ou deixa passar até 2 de propósito para ligar o Borsalino, o [Trigger] da Nami de 5 e da Nojiko e o Counter do You'll Frighten Me... ♡, que pedem 2 ou menos? O jogador 8-0 diz que \"3 ou 2 de Vida é o ponto ideal\", um artigo manda \"ficar em 3 de propósito\", a Bandai e a wiki japonesa dizem que, com 3 ou menos, aceitar o ataque para ligar os [Trigger] é válido, e um jogador de simulador \"sempre toma até 2\". Na nossa amostra, com 3 de Vida defenderam 23 de 45 ataques."
+    },
+    {
+      "id": "matchups-gunko",
+      "text": "Contra a Saint Gunko (45% em 312 jogos aqui; 5-15 lá fora em torneios online antes de as cartas do OP18 serem legais), o plano é correr para fechar antes de a reanimação girar, sem gastar o turno de 8 DON!! com Sweet 3 Generals (ela revive o que morre)? É o que dizem o jogador de top 16 em Knoxville, em teste, e dois jogadores de simulador que venceram; a wiki japonesa dá o confronto como desfavorável e manda fechar cedo. A revisão não comentou este confronto."
+    }
+  ]
+}
