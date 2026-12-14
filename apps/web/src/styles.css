@@ -18563,7 +18563,16 @@ div.dk-tile-main {
   display: none;
   margin-top: 4px;
 }
+.dk-deck-empty .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .dk-deck-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   padding: 18px 14px;
   border: 2px dashed var(--line);
   border-radius: 14px;
@@ -18913,6 +18922,10 @@ div.dk-tile-main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Aviso sem o "Desfazer" (o limite de cópias): as duas pontas com a mesma folga. */
+.dk-toast.plain {
+  padding-right: 16px;
+}
 .dk-toast button {
   flex: none;
   min-height: 32px;
@@ -18927,6 +18940,42 @@ div.dk-tile-main {
 .dk-builder-tabs {
   display: none;
 }
+/*
+ * O "−" na carta do catálogo que já está no deck (tela estreita ou toque: ver `quickRemove` no DeckBuilder). Fica
+ * no canto de baixo da carta, do lado oposto ao selo "2/4"; a área de toque passa da bolinha (`::after`).
+ */
+.builder-catalog .grid-cell {
+  position: relative;
+}
+.dk-cell-remove {
+  position: absolute;
+  z-index: 2;
+  left: calc(50% - var(--cw) / 2 - 6px);
+  bottom: 12px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 900;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(var(--shadow2-rgb), 0.35);
+  -webkit-tap-highlight-color: transparent;
+}
+.dk-cell-remove::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.dk-cell-remove:active {
+  background: var(--accent);
+}
 @media (max-width: 1100px) {
   /* Abas no pé da tela: só o catálogo ou só o deck. */
   .builder.tab-catalog .builder-deck,
@@ -18938,8 +18987,12 @@ div.dk-tile-main {
   }
   .builder.tab-catalog,
   .builder.tab-deck {
-    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
   }
+  /*
+   * As duas abas têm cara de botão (pílula com contorno e sombra, como os `.btn` da tela): a aberta fica cheia, em
+   * azul-marinho, e a outra continua um botão claro, para ninguém ler o rodapé como um contador parado.
+   */
   .dk-builder-tabs {
     position: fixed;
     z-index: 30;
@@ -18948,36 +19001,106 @@ div.dk-tile-main {
     bottom: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 8px;
     background: var(--panel);
     border-top: 1px solid var(--line);
-    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    padding: 8px max(10px, calc(50% - 300px)) calc(8px + env(safe-area-inset-bottom));
     box-shadow: 0 -6px 18px rgba(var(--shadow-rgb), 0.12);
   }
   .dk-builder-tabs button {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    min-height: 54px;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
+    gap: 8px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--text);
     font-weight: 800;
-    font-size: 12px;
+    font-size: 15px;
     cursor: pointer;
+    box-shadow: 0 2px 0 rgba(var(--shadow-rgb), 0.08), 0 4px 12px rgba(var(--shadow-rgb), 0.08);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dk-builder-tabs button:active:not(.on) {
+    background: var(--panel2);
   }
   .dk-builder-tabs button.on {
-    color: var(--text);
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+    box-shadow: none;
+    cursor: default;
   }
+  /* No tema escuro o azul-marinho some no painel: a aba aberta fica no azul claro, como a das abas da biblioteca. */
+  :root[data-theme='dark'] .dk-builder-tabs button.on {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #0b1726;
+  }
+  :root[data-theme='dark'] .dk-builder-tabs button.on b {
+    background: rgba(11, 23, 38, 0.16);
+  }
+  /* A contagem do deck: um selo dentro da aba, verde com o deck fechado e vermelho com carta sobrando. */
   .dk-builder-tabs button b {
-    font-size: 16px;
+    flex: none;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
   }
-  .dk-builder-tabs button b.ok {
-    color: var(--ok);
+  .dk-builder-tabs button.on b {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: transparent;
+  }
+  .dk-builder-tabs button b.ok,
+  .dk-builder-tabs button.on b.ok {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+  }
+  .dk-builder-tabs button b.over,
+  .dk-builder-tabs button.on b.over {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+  /*
+   * A carta posta ou tirada no catálogo mexe na contagem da outra aba: o selo pulsa uma vez para o olho achar onde
+   * o deck está. Segue a opção "Animações": o pulso em `anim-full`, só um clarão em `anim-soft`, nada em `anim-off`.
+   */
+  .builder.anim-full .dk-builder-tabs button b.bump {
+    animation: dk-tab-bump 0.32s ease-out;
+  }
+  .builder.anim-soft .dk-builder-tabs button b.bump {
+    animation: dk-tab-flash 0.32s ease-out;
   }
   .dk-toast {
-    bottom: calc(78px + env(safe-area-inset-bottom));
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+@keyframes dk-tab-bump {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes dk-tab-flash {
+  0% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 1;
   }
 }
 

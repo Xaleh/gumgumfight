@@ -585,7 +585,7 @@ export default {
   'deck.hintPickLeaderMouse': 'Wähle den Leader des Decks: Klicke auf einen Leader.',
   'deck.hintPickLeaderTouch': 'Tippe auf einen Leader, um ihn zu wählen · halten: Effekt lesen.',
   'deck.hintCatalogMouse': 'Klicken: hinzufügen · Rechtsklick: entfernen · Maus darüber: Effekt lesen.',
-  'deck.hintCatalogTouch': 'Tippen: hinzufügen · halten: Effekt lesen.',
+  'deck.hintCatalogTouch': 'Tippen: hinzufügen · −: aus dem Deck nehmen · halten: Effekt lesen.',
   'deck.cardsCount': '{n|# Karte|# Karten}.',
   'deck.manualTitle': 'Effekt noch nicht automatisiert',
   'deck.showMore': 'Mehr anzeigen ({n})',

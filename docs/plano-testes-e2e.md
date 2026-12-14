@@ -181,6 +181,14 @@ tentativa de 4 jobs seguidos (e nas duas num deles, que ficou vermelho).
   duplica o primeiro desafio e vai para a mesa gravar. O painel de "Gravar jogando" começa recolhido, com a mesa
   abaixo dele; aberto, mostra os botões de gravar; **Tentar de novo** devolve a barra.
 
+### Depois do A1 — o construtor de decks no celular
+
+- `deck-builder.spec.ts` (`@iphone`, pulado no `desktop`, onde o catálogo e o deck ficam lado a lado): deck novo,
+  Líder escolhido, duas cópias de uma carta. A contagem da aba **Deck** do rodapé acompanha; a carta ganha um "−" no
+  próprio catálogo, que tira uma cópia por toque e some com a última; a aba **Deck** abre o deck, o convite do deck
+  vazio leva de volta ao catálogo, e o "−" do deck vale igual. Entrou em 13/12/2026, com o relato de um jogador que
+  não viu que o rodapé era clicável e não achou como tirar cartas.
+
 ### Depois do A1 — a mesa do Yonko
 
 - `yonko.spec.ts` (`@iphone`): a mesa local do Yonko, da tela inicial ao primeiro turno de quem joga. A preparação

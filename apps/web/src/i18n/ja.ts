@@ -585,7 +585,7 @@ export default {
   'deck.hintPickLeaderMouse': 'デッキのリーダーを選んでください：リーダーをクリック。',
   'deck.hintPickLeaderTouch': 'タップでリーダーを選択 · 長押しで効果を表示。',
   'deck.hintCatalogMouse': 'クリックで追加 · 右クリックで削除 · カーソルを合わせて効果を表示。',
-  'deck.hintCatalogTouch': 'タップで追加 · 長押しで効果を表示。',
+  'deck.hintCatalogTouch': 'タップで追加 · −でデッキから外す · 長押しで効果を表示。',
   'deck.cardsCount': '{n|#枚}。',
   'deck.manualTitle': 'この効果はまだ自動処理されません',
   'deck.showMore': 'もっと見る（{n}）',
