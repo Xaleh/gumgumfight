@@ -2519,6 +2519,7 @@ export default {
   'engine.arrangeTopOrder': '{source}: touchez les cartes dans l’ordre où elles resteront sur le dessus (la première va tout en haut ; celles que vous ne choisissez pas gardent leur ordre).',
   'engine.arrangeBottomOrder': '{source}: touchez les cartes dans l’ordre où elles iront sous le deck (la dernière finit tout en bas ; celles que vous ne choisissez pas gardent leur ordre).',
   'engine.revealedTopOrBottom': '{source}: garder {card} sur le dessus ou la placer sous le deck ?',
+  'engine.revealLifeTopQ': '{source}: révéler la carte du dessus de votre Vie ?',
   'engine.deckTopOrBottom': '{source}: les placer sur le dessus ou sous le deck ?',
   'engine.opponentDeckTopIs': '{source}: la carte du dessus du deck adverse est {card}.',
   'engine.deckTopOfIs': '{source}: la carte du dessus du deck de {opponent} est {card}.',

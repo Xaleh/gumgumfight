@@ -10,6 +10,7 @@ import { discardable, restricted } from '../options';
 import { askCards, askOption, resolveTargets, upToCount } from '../effects';
 import { removalBlocked, removeFromField } from '../removal';
 import { faceDownLife, lifeEnds, lifeRemoved, lifeToHandCard, lifeTop, removeFrom, takeLife } from '../zones';
+import { askPay } from '../costs';
 
 /** Os passos desta família (`execStep`, em ../exec-step.ts, manda cada um para cá). */
 export type LifeStep = Extract<EffectStep, {
@@ -187,6 +188,17 @@ export function execLifeStep(state: GameState, frame: EffectFrame, step: LifeSte
     }
     case 'revealLifeTop': {
       const card = ps.life[ps.life.length - 1];
+      // "Reveal up to 1": o jogador pode não revelar (e aí não há carta para contar o custo).
+      if (card && step.upTo) {
+        if (!frame.choice) {
+          askPay(state, frame.controller, frame.source, undefined, pr('revealLifeTopQ', `${srcName}: revelar a carta do topo da sua Vida?`, { source: srcName }));
+          return false;
+        }
+        if (!frame.choice.length) {
+          frame.last = [];
+          return true;
+        }
+      }
       frame.last = card ? [card] : [];
       if (card) log(state, frame.controller, lg('revealsLifeTop', `${ps.name} revela ${cardDef(state, card).name} do topo da Vida.`, { player: ps.name, card: cardDef(state, card).name }), { uids: [card] });
       return true;

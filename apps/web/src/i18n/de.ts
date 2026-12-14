@@ -2519,6 +2519,7 @@ export default {
   'engine.arrangeTopOrder': '{source}: Tippe die Karten in der Reihenfolge an, in der sie oben liegen sollen (die erste kommt ganz nach oben; nicht gewählte behalten ihre Reihenfolge).',
   'engine.arrangeBottomOrder': '{source}: Tippe die Karten in der Reihenfolge an, in der sie unter das Deck kommen (die letzte liegt ganz unten; nicht gewählte behalten ihre Reihenfolge).',
   'engine.revealedTopOrBottom': '{source}: {card} oben lassen oder unter das Deck legen?',
+  'engine.revealLifeTopQ': '{source}: die oberste Karte deines Lebens aufdecken?',
   'engine.deckTopOrBottom': '{source}: Oben aufs Deck oder unter das Deck legen?',
   'engine.opponentDeckTopIs': '{source}: Die oberste Karte im Deck deines Gegners ist {card}.',
   'engine.deckTopOfIs': '{source}: Die oberste Karte im Deck von {opponent} ist {card}.',

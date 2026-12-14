@@ -2523,6 +2523,7 @@ const ptBR = {
   'engine.arrangeTopOrder': '{source}: toque nas cartas na ordem em que ficarão no topo (a primeira fica por cima; as que não escolher mantêm a ordem).',
   'engine.arrangeBottomOrder': '{source}: toque nas cartas na ordem em que irão para o fundo (a última escolhida fica por baixo de tudo; as que não escolher mantêm a ordem).',
   'engine.revealedTopOrBottom': '{source}: {card} fica no topo ou vai para o fundo do deck?',
+  'engine.revealLifeTopQ': '{source}: revelar a carta do topo da sua Vida?',
   'engine.deckTopOrBottom': '{source}: colocar no topo ou no fundo do deck?',
   'engine.opponentDeckTopIs': '{source}: a carta do topo do deck do oponente é {card}.',
   'engine.deckTopOfIs': '{source}: a carta do topo do deck de {opponent} é {card}.',

@@ -1153,7 +1153,7 @@ function step(s: EffectStep, ctx: Ctx): string {
     case 'setPowerZero':
       return `Deixe o poder ${de(target(s.target, ctx))} em 0 ${dur(s.duration)}.`;
     case 'revealLifeTop':
-      return 'Revele a carta do topo da sua Vida.';
+      return s.upTo ? 'Revele até 1 carta do topo da sua Vida.' : 'Revele a carta do topo da sua Vida.';
     case 'activateEventFromHand':
       return `Ative até 1 ${filter(s.filter, 1, false).replace(/^1 /, '')} da sua mão.`;
     case 'trashAnyForPower': {

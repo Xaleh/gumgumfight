@@ -2519,6 +2519,7 @@ export default {
   'engine.arrangeTopOrder': '{source}: tap the cards in the order they will stay on top (the first one goes on top; the ones you skip keep their order).',
   'engine.arrangeBottomOrder': '{source}: tap the cards in the order they go to the bottom (the last one ends up at the very bottom; the ones you skip keep their order).',
   'engine.revealedTopOrBottom': '{source}: keep {card} on top or place it at the bottom of the deck?',
+  'engine.revealLifeTopQ': '{source}: reveal the top card of your Life?',
   'engine.deckTopOrBottom': '{source}: place them at the top or bottom of the deck?',
   'engine.opponentDeckTopIs': "{source}: the top card of your opponent's deck is {card}.",
   'engine.deckTopOfIs': "{source}: the top card of {opponent}'s deck is {card}.",
