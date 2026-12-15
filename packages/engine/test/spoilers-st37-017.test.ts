@@ -37,7 +37,9 @@ describe('ST37-017 I\'m Gonna Defeat You!: o [Trigger] com o número da carta im
   it('o efeito do [Trigger] escolhe no máximo 1 alvo', () => {
     const parsed = parseCard(card);
     expect(parsed.unparsed).toEqual([]);
-    expect(JSON.stringify(parsed.trigger ?? parsed.abilities)).toContain('"upTo":1');
-    expect(JSON.stringify(parsed.trigger ?? parsed.abilities)).not.toContain('"upTo":3');
+    expect(parsed.abilities.find((a) => a.timing === 'trigger')).toEqual({
+      timing: 'trigger',
+      steps: [{ do: 'power', target: { side: 'opponent', kinds: ['leader', 'character'], upTo: 1 }, amount: -3000, duration: 'turn' }],
+    });
   });
 });
