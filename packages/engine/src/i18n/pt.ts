@@ -353,6 +353,12 @@ const SENTENCES: Rule[] = [
     /^Give (.+?) [−-]?(\d+) (power|cost)(?: (during this turn|during this battle))?\.?$/i,
     (_, who, n, what, dur) => `Dê −${n} de ${what.toLowerCase() === 'power' ? 'poder' : 'custo'} a ${who}${dur ? ` ${dur}` : ''}.`,
   ],
+  // Bônus com "Give" (as cartas oficiais escrevem "gains +N power", mas promos e spoilers trazem esta forma).
+  [
+    /^Give (.+?) \+(\d+) (power|cost)(?: (during this turn|during this battle|for this turn))?\.?$/i,
+    (_, who, n, what, dur) =>
+      `Dê +${n} de ${what.toLowerCase() === 'power' ? 'poder' : 'custo'} a ${who}${dur ? ` ${dur.toLowerCase() === 'for this turn' ? 'during this turn' : dur}` : ''}.`,
+  ],
   [
     /^Your opponent chooses (\d+) cards? from their hand and trashes (?:it|them)\.?$/i,
     (_, n) => `Seu oponente escolhe ${n} ${plural(n, 'carta', 'cartas')} da própria mão e ${plural(n, 'a descarta', 'as descarta')}.`,
@@ -520,12 +526,12 @@ const PHRASES: Rule[] = [
   [/If your Leader is \[([^\]]+)\],\s*/gi, (_, n) => `Se o seu Líder for [${n}], `],
   [/You may rest this (Character|Stage|Leader)/gi, (_, w) => `Você pode virar ${w === 'Stage' ? 'este Stage' : w === 'Leader' ? 'este Líder' : 'este Personagem'}`],
   [/You may trash (\d+) cards? from your hand/gi, (_, n) => `Você pode descartar ${n} ${plural(n, 'carta', 'cartas')} da sua mão`],
-  [/up to (\d+) of your Leader or Character cards/gi, (_, n) => `até ${n} ${plural(n, 'dos seus Líderes ou Personagens', 'dos seus Líderes ou Personagens')}`],
-  [/up to (\d+) (\{[^}]+\}) type Leader or Character cards?/gi, (_, n, t) => `até ${n} Líder ou Personagem do tipo ${t}`],
-  [/up to (\d+) of your (\{[^}]+\}) type Leader or Character cards/gi, (_, n, t) => `até ${n} dos seus Líderes ou Personagens do tipo ${t}`],
+  [/up to (\d+) of your Leader or Character(?: cards|s)/gi, (_, n) => `até ${n} ${plural(n, 'dos seus Líderes ou Personagens', 'dos seus Líderes ou Personagens')}`],
+  [/up to (\d+) (\{[^}]+\}) type Leader or Character(?: cards?|s)/gi, (_, n, t) => `até ${n} Líder ou Personagem do tipo ${t}`],
+  [/up to (\d+) of your (\{[^}]+\}) type Leader or Character(?: cards|s)/gi, (_, n, t) => `até ${n} dos seus Líderes ou Personagens do tipo ${t}`],
   [/up to (\d+) of your opponent's rested Characters/gi, (_, n) => `até ${n} ${plural(n, 'Personagem virado', 'Personagens virados')} do oponente`],
   [/up to (\d+) of your opponent's Characters/gi, (_, n) => `até ${n} ${plural(n, 'Personagem', 'Personagens')} do oponente`],
-  [/up to (\d+) of your opponent's Leader or Character cards/gi, (_, n) => `até ${n} ${plural(n, 'Líder ou Personagem', 'Líderes ou Personagens')} do oponente`],
+  [/up to (\d+) of your opponent's Leader or Character(?: cards|s)/gi, (_, n) => `até ${n} ${plural(n, 'Líder ou Personagem', 'Líderes ou Personagens')} do oponente`],
   [
     /up to (\d+) of your ((?:\{[^}]+\})(?:\s*(?:,|or|and)\s*\{[^}]+\})*) type Character cards/gi,
     (_, n, t) => `até ${n} dos seus Personagens do tipo ${typeList(t)}`,
@@ -761,6 +767,8 @@ function translateLine(line: string): string {
   return (tags ? `${tags} ` : '') + translateBody(body);
 }
 
+const NUMBER_WORDS: Readonly<Record<string, string>> = { one: '1', two: '2', three: '3', four: '4', five: '5' };
+
 export function translateToPt(text: string): Translation {
   if (!text.trim()) return { text, complete: true };
   // Protege os lembretes (entre parênteses) já traduzidos.
@@ -772,6 +780,10 @@ export function translateToPt(text: string): Translation {
     .replace(/\bYou can (?=trash|rest|place|return|add)/g, 'You may ')
     .replace(/\{Supernova\}/g, '{Supernovas}')
     .replace(/\bPiratess\b/g, 'Pirates')
+    // Promos de fonte não oficial escrevem o número por extenso ("up to one of your Characters").
+    .replace(/\b(up to) (one|two|three|four|five)\b/gi, (_, upTo: string, n: string) => `${upTo} ${NUMBER_WORDS[n.toLowerCase()]}`)
+    // ... e o filtro de poder base em outra redação ("with an original power of 6000"): vira a das cartas.
+    .replace(/\bwith (?:an original|a base) power of (\d+)\b/gi, 'with $1 base power')
     .replace(/DON!! (\d+)(?=\s*[:(])/g, 'DON!! -$1');
   for (const [re, rep] of REMINDERS) {
     src = src.replace(re, () => {
