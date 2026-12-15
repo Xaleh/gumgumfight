@@ -24,6 +24,29 @@ describe('tradução automática para português', () => {
     );
   });
 
+  it('traduz "Leader or Characters" (redação das cartas novas) como "Leader or Character cards"', () => {
+    const cases: Array<[string, string]> = [
+      [
+        "Give up to 1 of your opponent's Leader or Characters −3000 power during this turn.",
+        'Dê −3000 de poder a até 1 Líder ou Personagem do oponente durante este turno.',
+      ],
+      [
+        "Give up to 2 of your opponent's Leader or Characters −1000 power during this turn.",
+        'Dê −1000 de poder a até 2 Líderes ou Personagens do oponente durante este turno.',
+      ],
+      [
+        'Up to 1 of your Leader or Characters gains +4000 power during this battle.',
+        'Até 1 dos seus Líderes ou Personagens recebe +4000 de poder durante esta batalha.',
+      ],
+      [
+        'Up to 1 of your {Alabasta} type Leader or Characters gains +2000 power during this turn.',
+        'Até 1 dos seus Líderes ou Personagens do tipo {Alabasta} recebe +2000 de poder durante este turno.',
+      ],
+      ["Rest up to 1 of your opponent's Leader or Characters.", 'Vire até 1 Líder ou Personagem do oponente.'],
+    ];
+    for (const [en, pt] of cases) expect(translateToPt(en)).toEqual({ text: pt, complete: true });
+  });
+
   it('marca como parcial quando sobra inglês', () => {
     const r = translateToPt('[On Play] Swap the positions of all Characters on the field.');
     expect(r.complete).toBe(false);
