@@ -767,6 +767,8 @@ function translateLine(line: string): string {
   return (tags ? `${tags} ` : '') + translateBody(body);
 }
 
+const NUMBER_WORDS: Readonly<Record<string, string>> = { one: '1', two: '2', three: '3', four: '4', five: '5' };
+
 export function translateToPt(text: string): Translation {
   if (!text.trim()) return { text, complete: true };
   // Protege os lembretes (entre parênteses) já traduzidos.
@@ -778,6 +780,10 @@ export function translateToPt(text: string): Translation {
     .replace(/\bYou can (?=trash|rest|place|return|add)/g, 'You may ')
     .replace(/\{Supernova\}/g, '{Supernovas}')
     .replace(/\bPiratess\b/g, 'Pirates')
+    // Promos de fonte não oficial escrevem o número por extenso ("up to one of your Characters").
+    .replace(/\b(up to) (one|two|three|four|five)\b/gi, (_, upTo: string, n: string) => `${upTo} ${NUMBER_WORDS[n.toLowerCase()]}`)
+    // ... e o filtro de poder base em outra redação ("with an original power of 6000"): vira a das cartas.
+    .replace(/\bwith (?:an original|a base) power of (\d+)\b/gi, 'with $1 base power')
     .replace(/DON!! (\d+)(?=\s*[:(])/g, 'DON!! -$1');
   for (const [re, rep] of REMINDERS) {
     src = src.replace(re, () => {
