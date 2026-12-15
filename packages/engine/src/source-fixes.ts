@@ -192,6 +192,9 @@ export const SOURCE_TEXT_FIXES: Readonly<Record<string, ReadonlyArray<readonly [
   'EB05-048': [['with a cost of O cannot', 'with a cost of 0 cannot']], // Hedgehog Stinger
   'EB05-056': [['trash 1 card with a Trigger from your hand', 'trash 1 card with a [Trigger] from your hand']], // Nico Olvia: "[Trigger]" sem colchetes
   'EB05-057': [['If your have 2 or less Life cards', 'If you have 2 or less Life cards']], // Nojiko: "your have" (no [Trigger])
+  // I'm Gonna Defeat You!: o Cardkaizoku traz "up to 3" no [Trigger]; a imagem da carta diz "Give up to 1 of your
+  // opponent's Leader or Characters −3000 power during this turn." (conferido na imagem em 15/12/2026).
+  'ST37-017': [["Give up to 3 of your opponent's Leader or Character cards", "Give up to 1 of your opponent's Leader or Character cards"]],
   // Zoro & Sogeking: o optcgleaks traduz "will not become active"; o Cardkaizoku e a Señor Pink OP18-068 (mesmo efeito) trazem "cannot be rested".
   'OP18-027': [["will not become active at the end of your opponent's next End Phase", "cannot be rested until the end of your opponent's next turn"]],
   // OP18 no optcgleaks (tradução do site, fora do padrão das cartas): o trecho vira o da carta impressa
