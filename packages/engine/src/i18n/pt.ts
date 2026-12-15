@@ -353,6 +353,12 @@ const SENTENCES: Rule[] = [
     /^Give (.+?) [−-]?(\d+) (power|cost)(?: (during this turn|during this battle))?\.?$/i,
     (_, who, n, what, dur) => `Dê −${n} de ${what.toLowerCase() === 'power' ? 'poder' : 'custo'} a ${who}${dur ? ` ${dur}` : ''}.`,
   ],
+  // Bônus com "Give" (as cartas oficiais escrevem "gains +N power", mas promos e spoilers trazem esta forma).
+  [
+    /^Give (.+?) \+(\d+) (power|cost)(?: (during this turn|during this battle|for this turn))?\.?$/i,
+    (_, who, n, what, dur) =>
+      `Dê +${n} de ${what.toLowerCase() === 'power' ? 'poder' : 'custo'} a ${who}${dur ? ` ${dur.toLowerCase() === 'for this turn' ? 'during this turn' : dur}` : ''}.`,
+  ],
   [
     /^Your opponent chooses (\d+) cards? from their hand and trashes (?:it|them)\.?$/i,
     (_, n) => `Seu oponente escolhe ${n} ${plural(n, 'carta', 'cartas')} da própria mão e ${plural(n, 'a descarta', 'as descarta')}.`,

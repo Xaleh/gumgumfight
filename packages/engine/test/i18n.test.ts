@@ -47,6 +47,25 @@ describe('tradução automática para português', () => {
     for (const [en, pt] of cases) expect(translateToPt(en)).toEqual({ text: pt, complete: true });
   });
 
+  it('traduz o bônus com "Give … +N power" (redação de promos e spoilers)', () => {
+    const cases: Array<[string, string]> = [
+      [
+        '[On Play] Give up to 1 of your Characters +2000 power during this turn.',
+        '[Ao Jogar] Dê +2000 de poder a até 1 dos seus Personagens durante este turno.',
+      ],
+      [
+        'Give up to 1 of your Leader or Characters +1000 power during this battle.',
+        'Dê +1000 de poder a até 1 dos seus Líderes ou Personagens durante esta batalha.',
+      ],
+      [
+        'Give up to 2 of your {Alabasta} type Characters +1000 power during this turn.',
+        'Dê +1000 de poder a até 2 dos seus Personagens do tipo {Alabasta} durante este turno.',
+      ],
+      ['Give up to 1 Character +3000 power for this turn.', 'Dê +3000 de poder a até 1 Personagem durante este turno.'],
+    ];
+    for (const [en, pt] of cases) expect(translateToPt(en)).toEqual({ text: pt, complete: true });
+  });
+
   it('marca como parcial quando sobra inglês', () => {
     const r = translateToPt('[On Play] Swap the positions of all Characters on the field.');
     expect(r.complete).toBe(false);
