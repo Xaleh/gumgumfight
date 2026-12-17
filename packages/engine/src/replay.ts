@@ -4,7 +4,7 @@ import { applyAction, createGame } from './engine';
 import type { Action, GameConfig, GameState } from './types';
 
 /** Versão atual dos replays (`ReplayFile.version`). */
-export const REPLAY_VERSION = 16;
+export const REPLAY_VERSION = 17;
 
 /**
  * Configuração para refazer um replay da versão `version`: até a versão 8, a preparação antiga
@@ -77,7 +77,15 @@ export function replayConfig<T extends GameConfig>(config: T, version: number | 
  * ordem do campo, sem perguntar; as perguntas novas ("dar o máximo a todas ou escolher?" e "quantos a esta carta?")
  * são respondidas com a primeira opção, que é isso. Até a versão 15, "add up to N DON!! cards from your DON!! deck"
  * adicionava N sem perguntar (os Estágios de custo 5 do OP18, Kaido OP01-061, Brachio Bomber ST04-015); a pergunta
- * "quantos?" é respondida com a quantidade máxima. Uma jogada que o motor de hoje recusa encerra a conversão: dali em
+ * "quantos?" é respondida com a quantidade máxima. Até a versão 16, "K.O. up to 1 … and up to 1 …" (e os iguais com
+ * "return … to the owner's hand" e "place … at the bottom of the owner's deck": King OP01-096, Kaido OP04-044, Mr.4 &
+ * Miss.MerryChristmas OP18-051) tirava o 1º alvo do campo antes de o 2º ser escolhido, com uma pergunta de substituição
+ * ("… instead") para cada um; hoje os dois alvos são escolhidos e saem juntos, com uma pergunta só. Sem substituição o
+ * roteiro é o mesmo. A resposta gravada depois do 1º alvo é descartada (a pergunta não aparece mais ali) e a gravada
+ * depois do 2º responde à pergunta única: as recusas dão no mesmo; um replay antigo que pagou pelo 1º alvo pode tomar
+ * outro rumo (a escolha do pagamento não serve como 2º alvo, o que encerra a conversão). Também sem decisão nova: a
+ * condição da carta ("If the number of your Characters is at least 2 less…", Liberation OP10-098) deixou de ser
+ * conferida de novo depois do 1º K.O. Uma jogada que o motor de hoje recusa encerra a conversão: dali em
  * diante o roteiro fica como estava, e quem o refaz para nela (o replay abre até ali).
  */
 export function upgradeReplayActions(config: GameConfig, actions: Action[]): Action[] {

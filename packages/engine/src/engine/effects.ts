@@ -157,6 +157,8 @@ export function resolveTargets(
   ref: TargetRef,
   intent: 'harm' | 'help',
   prompt: Prompt,
+  /** Cartas que não podem ser escolhidas (os alvos da 1ª metade de "up to 1 … and up to 1 …"). */
+  exclude: string[] = [],
 ): string[] | null {
   if (ref === 'self') return (frame.last = locate(state, frame.source) ? [frame.source] : []);
   if (ref === 'ownLeader') return (frame.last = [state.players[frame.controller].leader.uid]);
@@ -165,7 +167,7 @@ export function resolveTargets(
   }
   if (ref === 'chosen') return (frame.last ?? []).filter((u) => locate(state, u));
   const last = frame.last ?? [];
-  const options = targetCandidates(state, frame.controller, frame.source, ref).filter((u) => !ref.notLast || !last.includes(u));
+  const options = targetCandidates(state, frame.controller, frame.source, ref).filter((u) => (!ref.notLast || !last.includes(u)) && !exclude.includes(u));
   if (ref.all) return (frame.last = options);
   if (frame.choice) {
     let chosen = frame.choice.filter((u) => options.includes(u));

@@ -626,7 +626,12 @@ export type GameEvent =
 
 type EffectStepBody =
   | { do: 'power'; target: TargetRef; amount: number; duration: Duration; per?: TargetSpec }
-  | { do: 'ko'; target: TargetRef }
+  /**
+   * `andNext` (também em `returnToHand` e `toDeckBottom`): "K.O. up to 1 … and up to 1 …" é um efeito só. Este
+   * passo só escolhe os alvos; eles saem do campo junto com os do passo seguinte (a mesma remoção: cada
+   * substituição é perguntada uma vez para todos, 8-1-3-4).
+   */
+  | { do: 'ko'; target: TargetRef; andNext?: true }
   | { do: 'rest'; target: TargetRef }
   | { do: 'setActive'; target: TargetRef }
   /**
@@ -639,7 +644,7 @@ type EffectStepBody =
   | { do: 'draw'; count: number; upTo?: true }
   | { do: 'addDonFromDeck'; count: number; rested?: boolean; /** "Add up to N": quem ativa escolhe quantos, de N a 0. */ upTo?: true }
   | { do: 'restOpponentDon'; count: number }
-  | { do: 'returnToHand'; target: TargetRef }
+  | { do: 'returnToHand'; target: TargetRef; andNext?: true }
   /** A batalha atual não permite [Blocker] (opcionalmente só de quem tem >= minPower). */
   | { do: 'noBlockerThisBattle'; minPower?: number; maxPower?: number; maxCost?: number }
   /** Se o alvo atacar neste turno, o oponente não pode usar [Blocker]. */
@@ -865,7 +870,7 @@ type EffectStepBody =
   /** Resolve os passos do efeito [Counter] da própria carta (usado por [Trigger]). */
   | { do: 'useCounterEffect' }
   /** "Place … at the bottom of the owner's deck." */
-  | { do: 'toDeckBottom'; target: TargetRef }
+  | { do: 'toDeckBottom'; target: TargetRef; andNext?: true }
   /** "Add up to N … from your trash to your hand." */
   | { do: 'fromTrashToHand'; upTo: number; filter: CardFilter }
   /** "Play up to N … from your deck/hand/trash" (sem pagar custo). */
@@ -1423,6 +1428,8 @@ export type Frame =
       trashed?: string[];
       /** Personagens que o último passo de K.O. tentou nocautear (para "If you do" depois do K.O.). */
       koTargets?: string[];
+      /** Alvos já escolhidos por um passo `andNext`, à espera dos do passo seguinte para saírem do campo juntos. */
+      held?: string[];
       /** Cartas que a última busca no deck pegou ("If you did not add a card to your hand"). */
       searched?: number;
       /** O último passo com condição da carta ("If X, …") não a cumpriu (para o "Then" seguinte, CR 4-10-2). */

@@ -270,6 +270,7 @@ function sanitizeFrame(state: GameState, f: Frame, viewer: PlayerId | null, ref:
           revealed: refs(f.revealed),
           trashed: refs(f.trashed),
           koTargets: refs(f.koTargets),
+          held: refs(f.held),
           ...(f.lastOf ? { lastOf: { cards: Object.fromEntries(Object.entries(f.lastOf.cards).map(([k, v]) => [k, v.map(ref)])), tail: f.lastOf.tail.map(ref) } } : {}),
         };
       }
