@@ -235,6 +235,7 @@ const lawCards: CardData[] = [
   {"id": "OP14-009", "name": "Trafalgar Law", "category": "character", "colors": ["red"], "cost": 9, "power": 10000, "counter": 0, "types": ["Supernovas", "Heart Pirates"], "text": "[Rush] [On Your Opponent's Attack] [Once Per Turn] You may trash 2 cards from your hand: Select your Leader and 1 Character. Swap the base power of the selected cards with each other during this battle."},
   {"id": "OP17-005", "name": "Edward.Newgate", "category": "character", "colors": ["red"], "cost": 10, "power": 12000, "counter": 0, "types": ["The Four Emperors", "Whitebeard Pirates"], "text": "If your opponent has a Character with 10000 power or more, give this card in your hand -4 cost. [On Play] Your monocolored Leader's base power becomes 8000 until the end of your opponent's next End Phase."},
   {"id": "OP14-019", "name": "I Have a Plan to Take Down One of the Four Emperors!!", "category": "event", "colors": ["red"], "cost": 1, "types": ["The Seven Warlords of the Sea", "Supernovas", "Heart Pirates"], "text": "[Main] Look at 4 cards from the top of your deck; reveal up to 1 {Supernovas} or {Straw Hat Crew} type Character card and add it to your hand. Then, place the rest at the bottom of your deck in any order.", "trigger": "Draw 1 card."},
+  {"id": "OP18-011", "name": "Nefeltari Vivi", "category": "character", "colors": ["red"], "cost": 2, "power": 0, "counter": 1000, "types": ["Alabasta"], "text": "All of your Characters with both the {Animal} and {Alabasta} types gain +1000 power. [Opponent's Turn] This Character gains [Blocker] and +6000 power."},
 ];
 const lawDeck: DeckList = JSON.parse(readFileSync(join(import.meta.dirname, '../../../data/decks/meta/op14-law.json'), 'utf8'));
 const lawProfile = validateProfile(JSON.parse(readFileSync(join(import.meta.dirname, '../../../data/decks/meta/op14-law.profile.json'), 'utf8'))) as DeckProfile;
@@ -284,8 +285,8 @@ describe('perfil do Law (data/decks/meta/op14-law): o guia revisado no bot', () 
 
   it('mulligan: a Bonney de 5 ou um buscador dela segura a mão; ganhou a escolha, começa', () => {
     const defs = (s: GameState) => (uid: string) => cardDef(s, uid);
-    // Curva boa sem a Bonney e sem buscador (Hawkins, Cavendish, Urouge, Kid, Law): a regra padrão segura, o guia troca.
-    const without = lawTurn4(['OP14-010', 'OP14-004', 'OP14-002', 'OP14-014', 'OP14-009']);
+    // Curva boa sem a Bonney e sem buscador (Hawkins, Cavendish, Urouge, Vivi, Law): a regra padrão segura, o guia troca.
+    const without = lawTurn4(['OP14-010', 'OP14-004', 'OP14-002', 'OP18-011', 'OP14-009']);
     expect(keepHand(without, 0, undefined, defs(without))).toBe(true);
     expect(keepHand(without, 0, lawProfile, defs(without))).toBe(false);
     // O buscador (Luffy de 1, ou o evento I Have a Plan) com cartas caras: a regra padrão troca, o guia segura.
