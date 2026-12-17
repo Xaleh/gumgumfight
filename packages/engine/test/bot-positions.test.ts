@@ -1,10 +1,12 @@
 // Testes de posição do bot com busca (docs/bot-tempo.md): tabuleiro montado → jogada esperada.
-// O bot decide pela visão (como no servidor); o oponente não bloqueia nem usa Counter.
+// O bot decide pela visão (como no servidor); o oponente não bloqueia nem usa Counter. As posições da fase principal
+// valem também para o nível do Time com a busca de dois turnos (roadmap D19): ela não pode desfazer nenhuma delas.
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { actingPlayer, legalActions } from '../src/actions';
 import { DEFAULT_WEIGHTS, evaluate, incomingThreat } from '../src/bot/evaluate';
-import { planAction, plannerOptions, resetPlanner } from '../src/bot/planner';
+import { deckGuessFrom } from '../src/bot/handguess';
+import { planAction, type PlannerOptions, plannerOptions, resetPlanner } from '../src/bot/planner';
 import { chooseBotAction as simpleBot } from '../src/bot/simple';
 import { applyAction, cardDef, createGame } from '../src/engine';
 import type { Action, GameState, PlayerId } from '../src/types';
@@ -76,10 +78,25 @@ const cards = [...baseCards, ...extraCards];
 /** Busca determinística e sem teto de tempo (os testes não podem depender da máquina). */
 const OPTS = plannerOptions('hard', { random: () => 0.5, timeBudgetMs: 60_000 });
 
+/**
+ * O nível do Time com a busca de dois turnos: o deck provável do oponente é a lista pronta do Líder dele (com as
+ * definições das cartas, para os mundos sorteados).
+ */
+const TEAM_LOOKAHEAD = plannerOptions('team', { random: () => 0.5, timeBudgetMs: 60_000, lookahead: { lines: 6, worlds: 6 } });
+const lists = [kid, luffy];
+const guessFor = (leader: string) => {
+  const list = lists.find((d) => d.leader === leader);
+  return list ? deckGuessFrom(list.leader, list.cards, new Map(cards.map((c) => [c.id, c])), 'teste', true) : undefined;
+};
+
+/** As opções da busca nos testes em curso (a fase principal roda nos dois modos). */
+let current: PlannerOptions = OPTS;
+
 /** Jogada do bot pela visão dele, traduzida de volta para o estado completo. */
 function botAction(s: GameState, p: PlayerId): Action {
   const aliases = identityAliases(s);
-  const a = actionFromView(s, aliases, planAction(viewFor(s, p, aliases), p, OPTS));
+  const guess = current.lookahead ? guessFor(s.cards[s.players[p === 0 ? 1 : 0].leader.uid].cardId) : undefined;
+  const a = actionFromView(s, aliases, planAction(viewFor(s, p, aliases), p, guess ? { ...current, handGuess: guess } : current));
   if (typeof a === 'string') throw new Error(a);
   return a;
 }
@@ -150,7 +167,17 @@ function inject(s: GameState, player: PlayerId, cardId: string, where: 'field' |
   return uid;
 }
 
-describe('bot com busca: fase principal', () => {
+describe.each([
+  { mode: 'difícil', opts: OPTS },
+  { mode: 'Time com dois turnos', opts: TEAM_LOOKAHEAD },
+])('bot com busca: fase principal ($mode)', ({ opts }) => {
+  beforeAll(() => {
+    current = opts;
+  });
+  afterAll(() => {
+    current = OPTS;
+  });
+
   it('vira o Personagem e o ataca', () => {
     // Kid x Luffy, turno 5 (5 DON!!): Straw Sword vira o Vito do oponente; o Líder (5000 + DON!!) o nocauteia.
     const s = position([kid, luffy], 5);

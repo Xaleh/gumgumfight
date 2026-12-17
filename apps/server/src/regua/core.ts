@@ -28,6 +28,7 @@ import {
   type GameState,
   identityAliases,
   isBotLevel,
+  type LookaheadOptions,
   type PlannerOptions,
   type PlayerId,
   resetPlanner,
@@ -54,6 +55,8 @@ export interface BotVersion {
   /** Pesos por cima dos padrões (os do perfil entram por cima destes). */
   weights?: Partial<BotWeights>;
   planner?: Partial<Pick<PlannerOptions, PlannerKey>>;
+  /** Busca de dois turnos (D19): quantas linhas passam pela simulação do turno do oponente e em quantos mundos. */
+  lookahead?: LookaheadOptions;
   /**
    * Muda só o desempate aleatório do bot. Duas versões iguais com `salt` diferente têm a mesma força e jogam
    * partidas diferentes: é o teste do ruído da régua (sem ele, versões iguais dão 2 a 2 em todo quarteto).
@@ -76,7 +79,7 @@ export function versionOfLevel(level: BotLevel): BotVersion {
 export function parseVersion(raw: unknown, fallbackName: string): BotVersion | string {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'a versão precisa ser um objeto json';
   const r = raw as Record<string, unknown>;
-  const known = ['name', 'level', 'profile', 'handGuess', 'maxSims', 'weights', 'planner', 'salt'];
+  const known = ['name', 'level', 'profile', 'handGuess', 'maxSims', 'weights', 'planner', 'salt', 'lookahead'];
   const extra = Object.keys(r).filter((k) => !known.includes(k));
   if (extra.length) return `campo desconhecido: ${extra.join(', ')} (valem: ${known.join(', ')})`;
   if (!isBotLevel(r.level)) return `"level" precisa ser um de: ${BOT_LEVELS.join(', ')}`;
@@ -114,6 +117,15 @@ export function parseVersion(raw: unknown, fallbackName: string): BotVersion | s
     }
     v.planner = r.planner as BotVersion['planner'];
   }
+  if (r.lookahead !== undefined) {
+    const la = r.lookahead as Record<string, unknown> | null;
+    if (!la || typeof la !== 'object' || Array.isArray(la)) return '"lookahead" precisa ser um objeto { lines, worlds }';
+    const extra = Object.keys(la).find((k) => k !== 'lines' && k !== 'worlds');
+    if (extra) return `opção desconhecida em "lookahead": ${extra} (valem: lines, worlds)`;
+    if (!positiveInt(la.lines) || !positiveInt(la.worlds)) return '"lookahead.lines" e "lookahead.worlds" precisam ser inteiros positivos';
+    if (!v.handGuess) return '"lookahead" precisa do deck provável do oponente ("handGuess": true)';
+    v.lookahead = { lines: la.lines as number, worlds: la.worlds as number };
+  }
   return v;
 }
 
@@ -140,7 +152,8 @@ export function cardsOf(all: CardData[], lists: DeckList[]): { cards: CardData[]
 
 export function reguaDeck(id: string, list: DeckList, profile: DeckProfile | null, cards: CardData[]): ReguaDeck {
   const byId = new Map(cards.map((c) => [c.id, c]));
-  const guess = deckGuessFrom(list.leader, list.cards, byId, `meta:${id}`);
+  // Com as definições: a busca de dois turnos (D19) sorteia a mão do oponente com cartas de verdade.
+  const guess = deckGuessFrom(list.leader, list.cards, byId, `meta:${id}`, true);
   return { id, list, profile, guess: guess.cards.length ? guess : null };
 }
 
@@ -189,11 +202,18 @@ export interface GameResult {
   turns: number;
 }
 
-/** O que uma versão fez nas partidas: as buscas do turno e quantas o teto cortou. */
+/**
+ * O que uma versão fez nas partidas: as buscas do turno e quantas o teto cortou; com a busca de dois turnos, quantas
+ * vezes ela comparou linhas e quantas trocou a melhor linha do turno por outra.
+ */
 export interface SearchCount {
   searches: number;
   cut: number;
+  lookahead: number;
+  switched: number;
 }
+
+export const emptyCount = (): SearchCount => ({ searches: 0, cut: 0, lookahead: 0, switched: 0 });
 
 export interface QuartetResult {
   q: number;
@@ -227,9 +247,14 @@ function botOptions(v: BotVersion, own: ReguaDeck, opp: ReguaDeck, random: () =>
     ...(v.weights ? { weights: { ...BOT_WEIGHTS, ...v.weights } } : {}),
     ...(v.profile && own.profile ? { profile: own.profile } : {}),
     ...(v.handGuess && opp.guess ? { handGuess: opp.guess } : {}),
+    ...(v.lookahead ? { lookahead: v.lookahead } : {}),
     onSearch: (_sims, cut) => {
       count.searches++;
       if (cut) count.cut++;
+    },
+    onLookahead: (pick) => {
+      count.lookahead++;
+      if (pick > 0) count.switched++;
     },
   };
 }
@@ -269,7 +294,7 @@ function playGame(ctx: ReguaContext, spec: QuartetSpec, aSeat: PlayerId, first: 
 
 export function playQuartet(ctx: ReguaContext, q: number): QuartetResult {
   const spec = quartetSpec(q, ctx.decks.length, ctx.seed);
-  const counts = { a: { searches: 0, cut: 0 }, b: { searches: 0, cut: 0 } };
+  const counts = { a: emptyCount(), b: emptyCount() };
   const games: GameResult[] = [];
   for (const aSeat of [0, 1] as const) for (const first of [0, 1] as const) games.push(playGame(ctx, spec, aSeat, first, counts));
   const points = games.reduce((n, g) => n + (g.winner === 'A' ? 1 : g.winner === null ? 0.5 : 0), 0);

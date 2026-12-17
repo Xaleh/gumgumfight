@@ -35,6 +35,11 @@ export interface DeckGuess {
   /** De onde veio (`stats`, `meta:<id>`, `deck:<arquivo>`), para a explicação e os testes. */
   source: string;
   cards: GuessCard[];
+  /**
+   * As definições das cartas do deck provável, para a busca de dois turnos (`lookahead.ts`) simular o turno do
+   * oponente com cartas de verdade. Só quem monta o deck no servidor (ou na régua) as põe; não vão para o navegador.
+   */
+  defs?: Record<string, CardDef>;
 }
 
 /** O que o bot deduz da mão escondida do oponente numa posição. */
@@ -73,16 +78,25 @@ export function guessCardOf(def: CardDef, count: number): GuessCard {
  * Monta o deck provável de uma lista (cartas e cópias, sem o Líder) com a base de cartas. Cartas fora da base
  * ficam de fora; o Líder, se vier na lista, também.
  */
-export function deckGuessFrom(leader: string, list: Array<{ id: string; count: number }>, cards: Map<string, CardData> | ((id: string) => CardData | undefined), source: string): DeckGuess {
+export function deckGuessFrom(
+  leader: string,
+  list: Array<{ id: string; count: number }>,
+  cards: Map<string, CardData> | ((id: string) => CardData | undefined),
+  source: string,
+  withDefs = false,
+): DeckGuess {
   const get = typeof cards === 'function' ? cards : (id: string) => cards.get(id);
   const out: GuessCard[] = [];
+  const defs: Record<string, CardDef> = {};
   for (const { id, count } of list) {
     if (id === leader || !(count > 0)) continue;
     const data = get(id);
     if (!data || data.category === 'leader') continue;
-    out.push(guessCardOf(buildCardDef(data), Math.min(4, count)));
+    const def = buildCardDef(data);
+    out.push(guessCardOf(def, Math.min(4, count)));
+    if (withDefs) defs[def.id] = def;
   }
-  return { leader, source, cards: out };
+  return { leader, source, cards: out, ...(withDefs ? { defs } : {}) };
 }
 
 /** Confere um deck provável vindo de fora (rota, worker); devolve o deck limpo ou null. */

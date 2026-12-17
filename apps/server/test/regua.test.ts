@@ -102,6 +102,13 @@ describe('versão do bot', () => {
     expect(parseVersion({ level: 'team', planner: { timeBudgetMs: 50 } }, 'x')).toMatch(/timeBudgetMs/);
     expect(parseVersion({ level: 'team', relogio: 1 }, 'x')).toMatch(/relogio/);
     expect(parseVersion({ level: 'team', salt: -1 }, 'x')).toMatch(/salt/);
+    expect(parseVersion({ level: 'team', lookahead: { lines: 0, worlds: 6 } }, 'x')).toMatch(/lookahead/);
+    expect(parseVersion({ level: 'team', lookahead: { lines: 6, worlds: 6, depth: 2 } }, 'x')).toMatch(/depth/);
+    expect(parseVersion({ level: 'team', handGuess: false, lookahead: { lines: 6, worlds: 6 } }, 'x')).toMatch(/handGuess/);
+  });
+
+  it('a busca de dois turnos entra com o deck provável do oponente', () => {
+    expect(parseVersion({ level: 'team', lookahead: { lines: 6, worlds: 4 } }, 'x')).toMatchObject({ lookahead: { lines: 6, worlds: 4 }, handGuess: true });
   });
 });
 
@@ -110,7 +117,7 @@ function fake(q: number, score: number): QuartetResult {
   const wins = Math.round(score * 4);
   const games = ([0, 1] as const).flatMap((aSeat) => ([0, 1] as const).map((first) => ({ aSeat, first, winner: null as 'A' | 'B' | null, turns: 10 })));
   games.forEach((g, i) => (g.winner = i < wins ? 'A' : 'B'));
-  return { q, seed: 100 + q, decks: ['x', 'y'], score: wins / 4, games, a: { searches: 10, cut: 1 }, b: { searches: 10, cut: 2 } };
+  return { q, seed: 100 + q, decks: ['x', 'y'], score: wins / 4, games, a: { searches: 10, cut: 1, lookahead: 4, switched: 1 }, b: { searches: 10, cut: 2, lookahead: 0, switched: 0 } };
 }
 
 /** Uma série de mentira: a nota de cada quarteto sai do número dele; os quartetos terminam fora de ordem. */
@@ -169,7 +176,7 @@ describe('série da régua', () => {
     const r = tally([fake(0, 0.75), fake(1, 0.5), fake(2, 0.75), fake(3, 0.5)], 'A', 'teste');
     expect(r.games).toBe(16);
     expect(r.first.games).toBe(8);
-    expect(r.a).toEqual({ searches: 40, cut: 4 });
+    expect(r.a).toEqual({ searches: 40, cut: 4, lookahead: 16, switched: 4 });
     // Em cada partida A joga com um deck e B com o outro: 8 partidas de cada versão com cada deck. A fez 10 pontos
     // em 16 (8 com o deck x, do lugar 0, e 2 com o y), e B os outros 6 (todos com o x).
     expect(r.byDeck).toEqual([
@@ -182,6 +189,9 @@ describe('série da régua', () => {
     expect(line).toContain('em 16 partidas, 4 quartetos, 14 decks');
     expect(line).toContain('veredito: A é melhor (teste sequencial)');
     expect(line).toContain('buscas cortadas pelo teto: A 10%, B 20%');
+    // Só A usou a busca de dois turnos: B fica de fora da conta.
+    expect(line).toContain('dois turnos: A trocou a linha em 25% de 16');
+    expect(line).not.toContain('B trocou');
     expect(registryRow(r, labels, '2026-12-12')).toMatch(/^\| 2026-12-12 \| nova \| team \| 14 \| 16 \| 62,5% \| .* \| A é melhor \(teste sequencial\) \| 100 \|$/);
   });
 });
@@ -198,6 +208,8 @@ describe('um quarteto de verdade', () => {
     expect(missing).toEqual([]);
     expect(decks[0].guess?.leader).toBe(lists[0].leader);
     expect(decks[0].guess?.source).toBe('meta:st01-luffy');
+    // Com as definições das cartas: a busca de dois turnos sorteia mundos com elas.
+    expect(Object.keys(decks[0].guess?.defs ?? {}).length).toBe(decks[0].guess?.cards.length);
   });
 
   const v = versionOfLevel('normal');

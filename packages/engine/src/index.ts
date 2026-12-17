@@ -41,6 +41,7 @@ export {
   validateProfile,
 } from './bot/profile';
 export { counterChance, type DeckGuess, deckGuessFrom, type GuessCard, handModel, type HandModel, validateDeckGuess } from './bot/handguess';
+export { applyWorld, type LookaheadOptions, lookaheadSamples, lookaheadValues, pickLine, playOpponentTurn, sampleWorld, SWITCH_Z, type World } from './bot/lookahead';
 export {
   automationStatus,
   buildCardDef,

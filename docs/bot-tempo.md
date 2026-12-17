@@ -701,7 +701,8 @@ npm run bot:regua -w @gumgum/server -- --a minha-versao.json --b team --cards ca
   muda: `{ "level": "team", "name": "exposto-800", "weights": { "exposed": 800 }, "planner": { "beamWidth": 12 } }`.
   Campos: `level`, `name`, `profile` (o perfil do deck; ligado no `team`), `handGuess` (o deck provável do oponente),
   `maxSims`, `weights` (por cima dos pesos padrão; os do perfil entram por cima), `planner` (`beamWidth`, `maxDepth`,
-  `maxChoices`) e `salt`.
+  `maxChoices`), `lookahead` (a busca de dois turnos do D19: `{ "lines": 6, "worlds": 6 }`, precisa do `handGuess`)
+  e `salt`.
 - **Quarteto**: quatro partidas com a mesma semente e os mesmos dois decks nos mesmos lugares (o mesmo
   embaralhamento nas quatro). A e B trocam de lugar, e cada lugar começa uma vez. O confronto dos decks, a compra e
   a vantagem de quem começa se cancelam; sobra a diferença entre as versões. Cada rodada passa por todos os pares de
@@ -715,7 +716,8 @@ npm run bot:regua -w @gumgum/server -- --a minha-versao.json --b team --cards ca
   relógio, e o desempate aleatório sai da semente. A mesma série dá o mesmo placar com qualquer `--jobs` (um
   processo por núcleo; o padrão são os núcleos menos um). O teto de 800 é onde o relógio de 600 ms do `team` corta a
   busca na máquina em que foi medido: sem corte, metade dos turnos faz até 106 simulações e 90% até 833.
-- **Saída**: o placar de cada versão com cada deck, uma linha `FINAL RÉGUA ...` para colar no PR, e uma linha em
+- **Saída**: o placar de cada versão com cada deck, uma linha `FINAL RÉGUA ...` para colar no PR (com a busca de dois
+  turnos, ela diz também em quantas decisões a versão trocou a melhor linha do turno por outra), e uma linha em
   [`bot-regua-registro.md`](bot-regua-registro.md) (`--sem-registro` não grava).
 - **O ruído da régua**: a mesma versão dos dois lados dá sempre 2 a 2 por quarteto (as partidas se espelham). Para
   ver o ruído de verdade, compare a versão com ela mesma com `"salt": 1` no json: a força é a mesma, as partidas são

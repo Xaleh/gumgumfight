@@ -27,6 +27,7 @@ import type { Action, GameState, Pending, PlayerId } from '../types';
 import { HIDDEN_CARD } from '../view';
 import { DEFAULT_WEIGHTS, evaluate, evaluateTerms, handCardValue, hasDiscardOutlet, type Weights } from './evaluate';
 import { counterChance, counterEventPowerOf, type DeckGuess, handModel } from './handguess';
+import { type LookaheadOptions, lookaheadSamples, pickLine } from './lookahead';
 import { type BotPersonality, personalityWeights, SIMPLE_STYLES } from './personality';
 import { type DeckProfile, keepHand, opponentLeader, profileWeights } from './profile';
 import { chooseBotAction as simpleBot } from './simple';
@@ -57,6 +58,8 @@ export interface PlannerOptions {
   maxSims?: number;
   /** Uma busca do turno terminou: quantas simulações fez e se o teto (ou o relógio) a cortou. */
   onSearch?: (sims: number, cut: boolean) => void;
+  /** A busca de dois turnos decidiu: a linha escolhida (0 = a melhor do turno) entre `lines` comparadas. */
+  onLookahead?: (pick: number, lines: number) => void;
   /** Depuração: recebe cada candidata avaliada numa escolha pendente e a linha escolhida na fase principal. */
   onDecision?: (info: string, depth: number) => void;
   /** Perfil do próprio deck (Bot do Time): os pesos saem dele em `chooseBotAction`; o mulligan o lê aqui. */
@@ -73,6 +76,11 @@ export interface PlannerOptions {
   personality?: BotPersonality;
   /** Painel do treinador: recebe a explicação de cada decisão de verdade (a linha ou a resposta escolhida, a nota e os termos). */
   explain?: (e: BotExplanation) => void;
+  /**
+   * Busca de dois turnos (`lookahead.ts`, D19): as melhores linhas do turno passam pela simulação do turno do oponente
+   * em mundos sorteados do deck provável dele. Só vale com `handGuess` com as definições das cartas (`defs`).
+   */
+  lookahead?: LookaheadOptions;
 }
 
 /** A explicação de uma decisão do bot, para o painel do treinador (as ações estão nos uids da visão). */
@@ -936,9 +944,43 @@ function searchTurn(
   return { best: best!, offers };
 }
 
+/**
+ * Busca de dois turnos: das linhas oferecidas, as `lookahead.lines` melhores (diferentes, terminadas na vez do
+ * oponente ou na partida decidida) passam pela simulação do turno dele, e vence a de maior média. Sem deck provável
+ * com as definições, ou com menos de duas linhas para comparar, fica a melhor linha da busca do turno.
+ */
+function lookaheadPick(best: Offer, offers: Offer[], player: PlayerId, opts: PlannerOptions): Offer {
+  const la = opts.lookahead;
+  const guess = opts.handGuess;
+  if (!la || !guess?.defs || la.lines < 2) return best;
+  const eligible = (o: Offer) => o.end.phase === 'gameover' || (o.end.activePlayer !== player && o.end.pending?.player !== player);
+  if (!eligible(best)) return best;
+  const key = (o: Offer) => o.trace.map((st) => JSON.stringify(st.action)).join('>');
+  const seen = new Set<string>();
+  const top: Offer[] = [];
+  for (const o of [best, ...offers.sort((a, b) => b.score - a.score)]) {
+    if (!eligible(o) || seen.has(key(o))) continue;
+    seen.add(key(o));
+    top.push(o);
+    if (top.length >= la.lines) break;
+  }
+  if (top.length < 2) return best;
+  const lines = top.map((o) => ({ end: o.end, adjust: o.score - evaluate(o.end, player, opts.weights) }));
+  const samples = lookaheadSamples(lines, player, guess, opts.weights, la, opts.random);
+  const values = samples.map((xs) => xs.reduce((s, x) => s + x, 0) / xs.length);
+  const pick = pickLine(samples);
+  values.forEach((v, i) => {
+    opts.onDecision?.(`dois turnos (${v.toFixed(0)}; no fim do turno ${top[i].score.toFixed(0)}): ${top[i].trace.map((st) => JSON.stringify(st.action)).join(' → ')}`, 1);
+  });
+  opts.onDecision?.(`dois turnos: linha ${pick + 1} de ${top.length}`, 0);
+  opts.onLookahead?.(pick, top.length);
+  // A nota continua a do fim do turno: o painel do treinador compara a linha escolhida com as alternativas nela.
+  return top[pick];
+}
+
 function planTurn(state: GameState, player: PlayerId, opts: PlannerOptions): Action {
-  const { best, offers } = searchTurn(state, player, opts, Boolean(opts.explain));
-  const chosen = best;
+  const { best, offers } = searchTurn(state, player, opts, Boolean(opts.explain) || Boolean(opts.lookahead));
+  const chosen = lookaheadPick(best, offers, player, opts);
   const steps = chosen.trace;
   opts.onDecision?.(`linha escolhida (${chosen.score.toFixed(0)}): ${steps.map((st) => JSON.stringify(st.action)).join(' → ')}`, 0);
   if (opts.explain) {

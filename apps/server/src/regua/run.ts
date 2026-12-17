@@ -2,7 +2,7 @@
 // resultado. Os quartetos entram na conta na ordem do número deles, não na ordem em que terminam: a série para no
 // mesmo quarteto, com o mesmo placar, seja qual for o número de processos.
 
-import type { QuartetResult, SearchCount } from './core';
+import { emptyCount, type QuartetResult, type SearchCount } from './core';
 import { byInterval, sequential, summarize, type Summary, type Verdict } from './stats';
 
 export interface SeriesOptions {
@@ -59,8 +59,8 @@ export function tally(quartets: QuartetResult[], verdict: Verdict, stopped: Seri
     first: { games: 0, points: 0 },
     second: { games: 0, points: 0 },
     byDeck: [],
-    a: { searches: 0, cut: 0 },
-    b: { searches: 0, cut: 0 },
+    a: emptyCount(),
+    b: emptyCount(),
   };
   const decks = new Map<string, DeckLine>();
   for (const x of quartets) {
@@ -84,6 +84,8 @@ export function tally(quartets: QuartetResult[], verdict: Verdict, stopped: Seri
     for (const k of ['a', 'b'] as const) {
       res[k].searches += x[k].searches;
       res[k].cut += x[k].cut;
+      res[k].lookahead += x[k].lookahead;
+      res[k].switched += x[k].switched;
     }
   }
   res.byDeck = [...decks.values()].sort((m, n) => m.deck.localeCompare(n.deck));
@@ -168,13 +170,16 @@ export const intervalText = (s: Summary) => `${pct(s.low)} a ${pct(s.high)}`;
 
 /** Uma linha com o resultado, para o PR. */
 export function seriesLine(r: SeriesResult, l: SeriesLabels): string {
-  const cut = (c: { searches: number; cut: number }) => (c.searches ? pct(c.cut / c.searches, 0) : '—');
+  const cut = (c: SearchCount) => (c.searches ? pct(c.cut / c.searches, 0) : '—');
+  const twoTurns = (name: string, c: SearchCount) => (c.lookahead ? `${name} trocou a linha em ${pct(c.switched / c.lookahead, 0)} de ${thousands(c.lookahead)}` : '');
+  const lookahead = [twoTurns('A', r.a), twoTurns('B', r.b)].filter(Boolean).join(', ');
   return (
     `RÉGUA A (${l.a}) x B (${l.b}): A fez ${pct(r.summary.mean)} dos pontos (intervalo de 95%: ${intervalText(r.summary)}) ` +
     `em ${thousands(r.games)} partidas, ${thousands(r.quartets.length)} quartetos, ${l.decks} decks${r.unfinished ? ` (${r.unfinished} sem fim)` : ''} | ` +
     `A começando ${share(r.first.points, r.first.games)}, em segundo ${share(r.second.points, r.second.games)} | ` +
     `veredito: ${VERDICTS[r.verdict]} (${r.stopped === 'teste' ? 'teste sequencial' : 'série até o teto'}) | ` +
-    `semente ${l.seed} | buscas cortadas pelo teto: A ${cut(r.a)}, B ${cut(r.b)}`
+    `semente ${l.seed} | buscas cortadas pelo teto: A ${cut(r.a)}, B ${cut(r.b)}` +
+    (lookahead ? ` | dois turnos: ${lookahead}` : '')
   );
 }
 
