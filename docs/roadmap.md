@@ -297,6 +297,19 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   repetido: o dossiê conta como "pegou" as cartas que o buscador manda para o fundo (a ordem do fundo também é
   uma escolha de alvo). Por isso os guias do Buggy, Franky, Luffy ST10 e Luffy OP18 dão buscas que o texto da carta
   não permite. Os rascunhos marcam isso como ponto a conferir, e a correção do dossiê ficou como tarefa à parte.
+  17/12/2026 (rotina do meta, parte B): publicadas as versões com pesquisa externa de quatro guias, revisados pelo
+  dono do projeto em 16/12/2026: Nico Robin (`eb05-robin`), Lim (`op09-lim`), Law (`op14-law`) e Luffy OP16
+  (`op16-luffy`). As respostas entraram no texto, os (ponto a conferir) respondidos viraram regra e os outros,
+  (em aberto); cada versão interna fecha com a seção "Revisão" das duas rodadas. Mudanças de plano: a Robin começa
+  contra o Buggy, fica com a mão só de buscador e deixa a Vida descer a 2 antes de defender; o Law abre o turno com
+  o Líder e escolhe Vida ou Personagem pela resposta do oponente, e passa a tirar o campo contra Buggy, Xebec,
+  Franky e Spandam (corrida na Vida contra o Yamato); o Luffy OP16 passa a começar e a defender cedo; a Lim aceita a
+  Lim de 1 no mulligan. Respostas lidas pela rotina: na Robin, a segunda vaga do Law ("Tira Law pra colocar Robin")
+  foi para o 4º You'll Frighten Me... ♡; na Lim, "Entra como tech" pôs 2 Soul Franky no lugar dos 2 Slow-Slow Beam
+  Sword, e o Yasopp ("gera muito valor") saiu para a Nico Robin OP18-031 e ficou como opção; no Law, "Ganha esa
+  exceção" foi lido como a exceção do Luffy ST10-002 (a do Newgate no campo ficou em aberto) e "Kid" como 3 Vivi;
+  no Luffy OP16, "a Demon Aura e ou Gravity Blade" foi lido como as duas fora, com 2 Gum-Gum Rain. Na fila de
+  `drafts/` ficam os outros revisados (Shanks Verde e Karoo) para a noite seguinte e os que esperam a revisão.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -382,6 +395,22 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   adversários, e os três foram publicados. O da Robin ganhou 9 contra o Law (perto do ruído de 80); as outras
   diferenças vão de 2 a 5 partidas, dentro do ruído. O Franky perde muito com e sem perfil contra os dois.
   Falta medir a concordância com as decisões dos torneios.
+  17/12/2026 (rotina do meta, parte B): listas e perfis novos da Nico Robin (`eb05-robin`: sai o Law, Nico Robin de
+  6 e You'll Frighten Me... ♡ vão a 4; `keep` com Atlas e Lilith), da Lim (`op09-lim`: 2 Nico Robin OP18-031 no
+  lugar dos 2 Yasopp e 2 Soul Franky no lugar dos 2 Slow-Slow Beam Sword; `keep` com Lim de 1 e Lim de 3), do Law
+  (`op14-law`: a média do pacote de 14/12/2026 com 3 Vivi OP18-011 no lugar dos 3 Kid, ou seja +3 Bartolomeo, +1
+  Koby, +3 Vivi, −1 Hawkins, −1 Stussy, −1 Lucky.Roux, −1 Newgate, −3 Kid; `counterCard`/`counterBig` do pacote de
+  14/12 e o Yamato OP16-079 nos matchups) e do Luffy OP16 (`op16-luffy`: +1 Hancock de 7, +2 Gum-Gum Rain, −1 Mr.3
+  de 2, −1 Demon Aura, −1 Gravity Blade; `goFirst: true` e `minCheap: 1`). Medição no auto-jogo (nível Time, 100 ms
+  por decisão, 80 partidas por série, sementes a partir de 100, adversários sem perfil: os dois primeiros Líderes
+  com deck do meta no pacote de cada guia; o Law adversário com a lista da `main` de antes desta publicação), com o
+  perfil e sem: Robin contra o Law 41 a 39 e 43 a 37, contra o Spandam 34 a 46 e 36 a 44; Lim contra o Law 20 a 60
+  e 29 a 51, contra o Xebec 14 a 66 e 13 a 67; Law contra o Franky 40 a 40 e 43 a 37, contra o Buggy 37 a 43 e 28 a
+  52; Luffy OP16 contra o Spandam 22 a 58 e 21 a 59, contra o Law 30 a 50 e 28 a 52. Nenhum perfil perdeu por 10
+  partidas ou mais contra os dois adversários, e os quatro foram publicados. O da Lim perdeu 9 contra o Law (com 1 a
+  mais contra o Xebec), perto do limite: é o primeiro a rever; o do Law ganhou 9 contra o Buggy. As outras diferenças
+  vão de 1 a 3 partidas, dentro do ruído de 80. O auto-jogo joga cada semente com os dois lados começando, então o
+  `goFirst` não pesa na medida. Falta medir a concordância com as decisões dos torneios.
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
@@ -440,6 +469,19 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   campo (Karoo contra Buggy e Xebec); bater antes de desenvolver o campo por causa dos [Trigger] da Vida (Franky
   contra o Spandam); e a carta que só faz efeito no turno em que entra, baixada, ativada e seguida do ataque no
   mesmo turno (The Franky Family).
+  Dos guias publicados em 17/12/2026: quem começa por confronto (Nico Robin: em segundo, mas começa contra o Buggy);
+  deixar a Vida descer até 2 antes de começar a defender (Nico Robin) e o contrário, defender cedo para ficar em 2 ou
+  3 de Vida com a mão boa (Luffy OP16); o desvirar do Líder para não perder dois Personagens no mesmo turno, já que
+  a cura é uma por turno (Nico Robin); não gastar o turno de 8 DON!! com uma carta que o oponente desfaz (Sweet 3
+  Generals contra a Saint Gunko); abrir o turno com o Líder e escolher Vida ou Personagem pela resposta do oponente
+  (Law: se toma, Vida; se defende, Bonney de 5 e os Personagens dele); a preferência de alvo por confronto (Law:
+  campo contra Xebec, Buggy, Franky e Spandam; Vida contra o Yamato); o descarte defensivo do Law de 9 com exceção
+  por confronto (sempre contra o Luffy ST10-002); defender a carta que segura o plano (o Koby contra o Spandam); o
+  mulligan que pede um Personagem de custo 5 junto da carta que segura a mão (Lim); qual Personagem a Lim de 1
+  desvira; deixar DON!! de pé para o Evento de Counter só com a Vida baixa, disputando com a habilidade do Líder
+  (Lim); quando os Personagens de 2 atacam cedo (Luffy OP16: para ganhar tempo ou quando vão ser trocados); parar de
+  atacar para o oponente encher a mão antes da Hancock de 4 (Luffy OP16 contra Xebec e Buggy); e descartar no
+  Counter a carta sem Counter (Gum-Gum Rain).
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 

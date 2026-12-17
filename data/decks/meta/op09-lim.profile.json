@@ -2,16 +2,70 @@
   "id": "op09-lim",
   "leader": "OP09-022",
   "archetype": "midrange",
-  "summary": "Campo virado: o Líder vira 3 DON!! para baixar um ODYSSEY de custo 5 ou menos da mão (Sabo, Doflamingo, Mihawk); as Lim e o Doflamingo desviram no fim do turno; o Luffy de 9 fecha.",
+  "summary": "Campo virado: o Líder vira 3 DON!! para baixar um ODYSSEY de custo 5 ou menos da mão (Sabo, Doflamingo, Mihawk); as Lim, o Doflamingo e a Nico Robin OP18-031 desviram no fim do turno; o Luffy de 9 fecha.",
   "goFirst": true,
   "plan": [
-    { "don": 3, "play": ["OP10-037", "OP15-069", "OP14-023"], "note": "começando, a Nola no turno 1 (protege contra remoção); Lim de 1 ou Kikunojo" },
-    { "don": 4, "play": ["OP09-027", "OP09-031", "OP10-029"], "note": "pelo Líder: Sabo (no turno seguinte, com 3 Personagens virados, compra ao atacar) ou Doflamingo (defesa); o Mihawk também cedo, pelos dois ataques de 7000" },
-    { "don": 6, "play": ["OP09-037", "OP10-033", "OP09-027", "OP09-031", "OP10-029"], "note": "Lim de 3 (busca) pelo custo e o Líder baixa outro ODYSSEY" },
-    { "don": 9, "play": ["OP18-118"], "note": "Luffy de 9 (desvira 3 DON!!; um Personagem do oponente não vira)" },
-    { "don": 10, "play": ["OP18-118", "OP09-037", "OP08-036"], "note": "Luffy de 9, Lim de 3, ou o Electrical Luna para travar o oponente" }
+    {
+      "don": 3,
+      "play": [
+        "OP10-037",
+        "OP15-069",
+        "OP14-023"
+      ],
+      "note": "começando, a Lim de 1 no turno 1 (ou a Nola, contra amarelo e azul, ou o Kikunojo); o Líder baixa Doflamingo ou Sabo"
+    },
+    {
+      "don": 4,
+      "play": [
+        "OP09-031",
+        "OP09-027",
+        "OP10-029"
+      ],
+      "note": "pelo Líder: Doflamingo (defesa, antes do Sabo quando dá para escolher) ou Sabo (no turno seguinte, com 3 Personagens virados, compra ao atacar); o Mihawk também cedo, pelos dois ataques de 7000"
+    },
+    {
+      "don": 6,
+      "play": [
+        "OP09-037",
+        "OP10-033",
+        "OP09-027",
+        "OP09-031",
+        "OP10-029"
+      ],
+      "note": "Lim de 3 (busca) pelo custo e o Líder baixa outro ODYSSEY (Mihawk), ou o Mihawk pelo Líder com 3 ataques de 7000"
+    },
+    {
+      "don": 7,
+      "play": [
+        "OP18-031",
+        "OP10-029",
+        "OP09-031"
+      ],
+      "note": "Nico Robin OP18-031 pelo custo (não é ODYSSEY) e um ODYSSEY pelo Líder"
+    },
+    {
+      "don": 9,
+      "play": [
+        "OP18-118"
+      ],
+      "note": "Luffy de 9 (desvira 3 DON!!; um Personagem do oponente não vira); os 3 DON!! pagam o Electrical Luna"
+    },
+    {
+      "don": 10,
+      "play": [
+        "OP18-118",
+        "OP09-037",
+        "OP08-036"
+      ],
+      "note": "Luffy de 9, Lim de 3, ou o Electrical Luna para travar o oponente"
+    }
   ],
-  "mulligan": { "keep": ["OP09-037"] },
+  "mulligan": {
+    "keep": [
+      "OP09-037",
+      "OP10-037"
+    ]
+  },
   "roles": {
     "OP09-037": "engine",
     "OP10-037": "engine",
@@ -23,21 +77,65 @@
     "OP13-040": "defense",
     "OP15-069": "tech",
     "OP08-036": "tech",
-    "OP10-024": "removal"
+    "OP10-024": "removal",
+    "OP18-031": "tech",
+    "OP09-041": "defense"
   },
-  "hold": { "OP18-118": { "untilDon": 9 } },
+  "hold": {
+    "OP18-118": {
+      "untilDon": 9
+    }
+  },
   "matchups": {
-    "OP17-039": { "counterCard": 0.23, "counterBig": 0.69, "note": "Xebec: 0-4 no global, amostra pequena; azul: ter proteção contra remoção (Nola no turno 1) (leitura: a revisão diz \"amarelo e azul\")" },
-    "OP14-001": { "counterCard": 0.68, "counterBig": 0.34, "note": "Law: 0-2 no global, amostra pequena" },
-    "OP18-041": { "counterCard": 0.74, "counterBig": 0.37, "note": "Ms. All Sunday: 0-1 no global, amostra pequena; azul: ter proteção contra remoção (Nola no turno 1) (leitura: a revisão diz \"amarelo e azul\")" },
-    "OP17-079": { "note": "Luffy OP17: 0-1 no global, amostra pequena" },
-    "OP15-058": { "note": "Enel: 0-1 no global, amostra pequena; muito ruim, pela revisão" },
-    "OP18-060": { "counterCard": 0.62, "counterBig": 0.58, "note": "Saint Gunko: 1-3 no global, amostra pequena" },
-    "ST10-002": { "counterCard": 0.71, "counterBig": 0.37, "note": "Luffy ST10: 1-1 no global, amostra pequena" },
-    "OP13-001": { "note": "Luffy OP13: 1-0 no global, amostra pequena" },
-    "OP09-042": { "counterCard": 0.59, "counterBig": 0.41, "note": "Buggy: azul: ter proteção contra remoção (Nola no turno 1) (leitura: a revisão diz \"amarelo e azul\")" },
-    "OP18-079": { "counterCard": 0.64, "counterBig": 0.46, "note": "Spandam: amarelo: ter proteção contra remoção (Nola no turno 1) (leitura: a revisão diz \"amarelo e azul\")" },
-    "EB05-010": { "counterCard": 0.74, "counterBig": 0.4, "note": "Nico Robin: amarelo: ter proteção contra remoção (Nola no turno 1) (leitura: a revisão diz \"amarelo e azul\")" }
+    "OP17-039": {
+      "counterCard": 0.23,
+      "counterBig": 0.69,
+      "note": "Xebec: 0-4 no global, amostra pequena; azul: ter proteção contra remoção (Nola no turno 1, Nico Robin OP18-031) (leitura: a revisão diz \"amarelo e azul\")"
+    },
+    "OP14-001": {
+      "counterCard": 0.68,
+      "counterBig": 0.34,
+      "note": "Law: 0-2 no global, amostra pequena"
+    },
+    "OP18-041": {
+      "counterCard": 0.74,
+      "counterBig": 0.37,
+      "note": "Ms. All Sunday: 0-1 no global, amostra pequena; azul: ter proteção contra remoção (Nola no turno 1, Nico Robin OP18-031) (leitura: a revisão diz \"amarelo e azul\")"
+    },
+    "OP17-079": {
+      "note": "Luffy OP17: 0-1 no global, amostra pequena"
+    },
+    "OP15-058": {
+      "note": "Enel: 0-1 no global, amostra pequena; muito ruim, pela revisão"
+    },
+    "OP18-060": {
+      "counterCard": 0.62,
+      "counterBig": 0.58,
+      "note": "Saint Gunko: 1-3 no global, amostra pequena"
+    },
+    "ST10-002": {
+      "counterCard": 0.71,
+      "counterBig": 0.37,
+      "note": "Luffy ST10: 1-1 no global, amostra pequena"
+    },
+    "OP13-001": {
+      "note": "Luffy OP13: 1-0 no global, amostra pequena"
+    },
+    "OP09-042": {
+      "counterCard": 0.59,
+      "counterBig": 0.41,
+      "note": "Buggy: azul: ter proteção contra remoção (Nola no turno 1, Nico Robin OP18-031) (leitura: a revisão diz \"amarelo e azul\")"
+    },
+    "OP18-079": {
+      "counterCard": 0.64,
+      "counterBig": 0.46,
+      "note": "Spandam: amarelo: ter proteção contra remoção (Nola no turno 1, Nico Robin OP18-031) (leitura: a revisão diz \"amarelo e azul\")"
+    },
+    "EB05-010": {
+      "counterCard": 0.74,
+      "counterBig": 0.4,
+      "note": "Nico Robin: amarelo: ter proteção contra remoção (Nola no turno 1, Nico Robin OP18-031) (leitura: a revisão diz \"amarelo e azul\")"
+    }
   },
-  "notes": "Escrito a partir do guia op09-lim.md, revisado pelo dono do projeto em 04/12/2026. A amostra é muito pequena (9 jogos de 2 jogadores; 16 jogos no global). goFirst: sempre começar (com 4 DON!! no segundo turno, uma carta precisa estar de pé para a habilidade do Líder). Mulligan: a Lim de 3 (buscadora) segura a mão; sem ela, o critério padrão dos Personagens baratos (a revisão lembra que a mão costuma ter muito Counter de 2000). Papéis: Sabo, Mihawk e as Lim de 1 e 3 com o papel engine (entram cedo, pelo Líder); Luffy de 9 guardado até 9 DON!!. Lista: a média do pacote (igual à do 5-1); a revisão não pediu troca, mas diz que gosta da Nico Robin OP18-031 e usa o Newgate de 5 no lugar do Enel. matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026 (parcela de cartas com Counter nas listas de cada Líder nos torneios, pesadas pelas vitórias); só Líderes com 3 listas ou mais. As porcentagens deste Líder no global vêm de 1 a 4 jogos por confronto. O perfil não diz: a ordem do que o Líder baixa a cada turno (Sabo ou Doflamingo com 4 DON!!; Mihawk cedo); jogar a Nola só no turno 1; contra amarelo e azul, ter proteção contra remoção; focar na Vida do oponente e usar o Electrical Luna para travar; contra quem baixa na curva de 2, ter a Lim de 3 com outro ODYSSEY para alargar o campo."
+  "notes": "Escrito a partir da versão interna do guia (fontes/op09-lim.md), revisada pelo dono do projeto em 04/12/2026 e de novo em 16/12/2026 (rascunho com pesquisa externa de 14/12/2026). A amostra é muito pequena (9 jogos de 2 jogadores; 16 jogos no global). goFirst: sempre começar (com 4 DON!! no segundo turno, uma carta precisa estar de pé para a habilidade do Líder). Mulligan: a Lim de 3 (buscadora) ou a Lim de 1 seguram a mão (revisão de 16/12); com uma delas, basta mais 1 Personagem de custo 3 ou menos (o critério do perfil). O guia diz: a mão com Lim de 1 ou Lim de 3 mais Doflamingo ou Sabo fica, e troca-se só a mão sem nenhum Personagem de custo 5; o perfil não expressa 'tem um custo 5'. Lista: a média do pacote de 04/12/2026 (a do 5-1) com as trocas da revisão de 16/12: 2 Nico Robin OP18-031 no lugar dos 2 Yasopp e 2 Soul Franky Swing Arm Boxing Solid no lugar dos 2 Slow-Slow Beam Sword (a revisão disse 'entra como tech' sem dizer no lugar de quê). Enel e Yasopp ficam como opção, fora da lista. Papéis: Sabo, Mihawk e as Lim de 1 e 3 com o papel engine (entram cedo, pelo Líder); Luffy de 9 guardado até 9 DON!!; Soul Franky como defense (Counter que desvira 2 Personagens; não se descarta); Nico Robin OP18-031 como tech (proteção contra remoção). matchups: counterCard e counterBig são os do pacote do meta de 04/12/2026 (parcela de cartas com Counter nas listas de cada Líder nos torneios, pesadas pelas vitórias); só Líderes com 3 listas ou mais. As porcentagens deste Líder no global vêm de 1 a 4 jogos por confronto. O perfil não diz: a ordem do que o Líder baixa a cada turno (Doflamingo antes do Sabo; Mihawk cedo); jogar a Nola só no turno 1; contra amarelo e azul, ter proteção contra remoção (Nola, Nico Robin); focar na Vida do oponente e usar o Electrical Luna para travar; contra quem baixa na curva de 2, ter a Lim de 3 com outro ODYSSEY para alargar o campo; qual Personagem a Lim de 1 desvira no fim do turno (outro, não ela, com 3 ou mais além dela; ela virada para atrair ataque contra deck sem remoção e sem Personagens de menos de 5000); deixar 1 ou 2 DON!! de pé para o Evento de Counter só com a Vida baixa, contra a habilidade do Líder que vira 3; a Robin desvirar o Luffy de 9 no fim do turno."
 }

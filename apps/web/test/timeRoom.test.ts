@@ -166,11 +166,20 @@ describe('confrontos do guia em cartões', () => {
       ['Espelho', ['OP14-001'], 'even'],
       ['Buggy', ['OP09-042'], 'good'],
       ['Gunko', ['OP18-060'], 'even'],
+      ['Franky', ['OP18-021'], 'goodSoft'],
+      // Líder fora da tabela: o item fica sem linha e sem lado.
+      ['Yamato OP16-079', [], null],
       ['Enel', ['OP15-058'], 'bad'],
+      ['Luffy ST10-002', ['ST10-002'], 'good'],
+      ['Luffy OP13-001', ['OP13-001'], 'good'],
+      ['Ms. All Sunday', ['OP18-041'], 'good'],
+      ['Nico Robin EB05-010', ['EB05-010'], 'badSoft'],
+      ['Sabo OP13-004', ['OP13-004'], 'good'],
     ]);
     expect(p.howTo[0].text).toMatch(/^ele defende de graça/);
-    // O resto do capítulo segue como markdown, na ordem: a abertura, a tabela, o torneio, "como jogar", a lista.
-    expect(p.blocks.map((b) => b.kind)).toEqual(['paragraph', 'matchups', 'paragraph', 'paragraph', 'howTo']);
+    // O resto do capítulo segue como markdown, na ordem: a abertura, a tabela, o torneio, os números de fora, "como
+    // jogar", a lista e os outros Líderes.
+    expect(p.blocks.map((b) => b.kind)).toEqual(['paragraph', 'matchups', 'paragraph', 'paragraph', 'paragraph', 'howTo', 'paragraph']);
   });
 
   it('acha o Líder pelo nome curto, junta dois Líderes num item e marca a leitura do rascunho', () => {
