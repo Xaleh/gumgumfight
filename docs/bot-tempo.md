@@ -410,6 +410,7 @@ Resultado contra o bot anterior (assentos e quem começa alternados, 10 decks pr
 | Feixe 16 em vez de 6, 600 ms | 50,5% | Mais busca não ajuda: o gargalo é a avaliação |
 | Pesos por regressão logística sobre 21 mil posições de 2000 partidas | 43–44% | Prevê melhor quem vence (AUC 0,83 contra 0,79) e joga pior: correlação não é decisão (ex.: "Personagem na mão" valia mais que em campo, e o bot parava de baixar os de custo 1) |
 | Só as tabelas de Vida da regressão | 44% | Idem |
+| Busca de dois turnos (D19): as 6 melhores linhas do turno passam pelo turno simulado do oponente em 6 mundos do deck provável dele, e a troca de linha exige folga de 2 erros-padrão | 51,3% (48,6–53,9%; `team` com x sem, régua, 788 partidas) | Troca a linha em 22% dos turnos e quase não muda o resultado, por 1,5 vez a CPU: o oponente simulado é o bot heurístico, que discorda da avaliação sem jogar melhor que ela ([plano](plano-bot-competitivo.md), seção 5.1) |
 
 **Rodada 3 (decisões ruins contra humanos).** As mudanças desta rodada não saíram de otimização, e sim de
 traços de partidas (`trace-game.ts`, `trace-human.ts`) em que o bot `hard` fazia o que um jogador fraco

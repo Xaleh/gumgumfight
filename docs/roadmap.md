@@ -629,6 +629,11 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Pronto quando:* a busca nova foi medida na régua (D17) contra o Time atual e a decisão está registrada: adotada,
   se venceu com o limite de baixo do intervalo acima de 50% e sem quebrar teste de posição; ou descartada, na tabela
   "o que foi medido e não melhorou" do [`bot-tempo.md`](bot-tempo.md).
+  *Progresso:* 17/12/2026: protótipo em `packages/engine/src/bot/lookahead.ts` (6 linhas, 6 mundos do deck provável,
+  o turno do oponente pelo bot heurístico, troca de linha só com folga de 2 erros-padrão), com os testes de posição da
+  fase principal passando também no Time com dois turnos. Na régua contra o Time: 51,3% (48,6% a 53,9%) em 788
+  partidas, "nenhuma é 5 pontos melhor". **Não adotada**: registrada no `bot-tempo.md`; o código fica desligado, para
+  a régua e para o professor da fase 3.
   *Feito em:* —
 
 ## Fase E — Social e comunidade

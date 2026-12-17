@@ -1,7 +1,8 @@
 # Plano: Bot do Time em nível competitivo
 
-> Status: **proposto** em 11/12/2026, nada implementado. Itens do [roadmap](roadmap.md): D17 (régua), D18 (placar
-> contra o Time) e D19 (busca de dois turnos). As fases 3 e 4 ganham card quando a fase 2 tiver resultado.
+> Status: proposto em 11/12/2026. Itens do [roadmap](roadmap.md): D17 (régua) e D18 (placar contra o Time) feitos em
+> 14/12/2026; D19 (busca de dois turnos) medido em 17/12/2026 e **não adotado** (seção 5.1). As fases 3 e 4 ganham
+> card quando o dono do projeto decidir o que fazer com esse resultado.
 > Continua o [`plano-bot-time.md`](plano-bot-time.md) e o [`bot-tempo.md`](bot-tempo.md); não substitui nenhum dos dois.
 
 ## 1. O problema
@@ -198,6 +199,50 @@ hoje). Estimativa: 1 a 2,5 s por turno. Cabe, porque o bot não vai ser público
 
 Os conceitos do D10 que dependem do turno do oponente viram **testes de posição** desta fase (por exemplo, o Xebec
 de 10 contra o Law), em vez de termos novos na avaliação.
+
+### 5.1 O protótipo e a medida (17/12/2026)
+
+**Como ficou** (`packages/engine/src/bot/lookahead.ts`, ligado pela opção `lookahead` do planejador):
+
+- As 6 melhores linhas diferentes da busca do turno que terminam na vez do oponente (ou com a partida decidida).
+- 6 mundos, os mesmos para todas as linhas: a mão, a Vida e o deck escondidos do oponente saem do deck provável do
+  Líder dele, menos as cópias que o bot já viu, com os Counters pesando mais na mão (`guessHold`). O deck provável
+  passou a levar as definições das cartas (`DeckGuess.defs`), montadas só no servidor e na régua.
+- O turno do oponente é jogado pelo bot heurístico (`simple.ts`) dos dois lados, até o começo do turno seguinte do
+  bot. **Diferença do desenho:** o plano pedia o `normal`; com ele, as 36 simulações por turno custariam segundos a
+  mais, e o heurístico já usa as tabelas de defesa calibradas com os replays.
+- A posição é avaliada sem os termos de ameaça (`threat`, `threatHit`, `lethal`): no começo do turno do bot, a ameaça
+  do próximo ataque do oponente ainda não conta, porque o bot joga antes. Com eles, um mundo em que o oponente
+  montava um ataque fatal tirava dezenas de milhares de pontos de uma linha e decidia sozinho a escolha.
+- **A troca exige folga.** Na primeira versão, a linha de maior média vencia; ela desfazia 3 testes de posição
+  (guardar DON!! para o Evento [Counter], guardar a Buckin como combustível do Xebec, segurar o Decken sem alvo) por
+  diferenças menores que o ruído dos 6 mundos. A versão medida só troca a melhor linha do turno por outra quando a
+  diferença mundo a mundo passa de 2 erros-padrão (`pickLine`), e os 14 testes de posição da fase principal passam
+  nos dois modos (difícil, e Time com dois turnos).
+- Custo: na régua, a partida com um lado em dois turnos levou 5,0 s contra 4,0 s de Time contra Time (4 processos):
+  o lado com dois turnos gasta cerca de 1,5 vez a CPU do Time.
+
+**A medida** ([registro](bot-regua-registro.md)), nos 14 decks do meta, semente 100:
+
+| Teste | Esperado | Resultado |
+|---|---|---|
+| `team` com dois turnos, 6 linhas e 6 mundos (A) contra `team` (B) | A é melhor, com o limite de baixo acima de 50% | A fez 51,3% dos pontos (48,6% a 53,9%) em 788 partidas: **nenhuma é 5 pontos melhor**, pelo teste sequencial. A trocou a linha do turno em 22% de 13.737 decisões |
+
+**Decisão: não adotada.** O limite de baixo ficou abaixo de 50%, e o ganho, se existe, é menor que os 5 pontos que
+pagariam o tempo a mais por turno. Vai para a tabela "o que foi medido e não melhorou" do
+[`bot-tempo.md`](bot-tempo.md). O código fica: a opção é desligada por padrão e nenhum nível a liga, a régua a mede
+com `"lookahead": { "lines": 6, "worlds": 6 }` no json da versão, e o professor da fase 3 parte dela.
+
+**O que se aprendeu:**
+
+- A busca troca a linha em 1 de cada 5 turnos e o resultado quase não muda: o turno simulado do oponente, jogado pelo
+  heurístico, discorda da avaliação do fim do turno com frequência, mas não melhor que ela. O risco "oponente simulado
+  fraco demais" da lista acima é a leitura mais provável: um oponente que ataca Personagens fracos, por exemplo, faz
+  a linha que baixa um corpo de 2000 parecer boa.
+- Sem a folga, a escolha virava sorteio: com 6 mundos, a diferença entre duas linhas parecidas é quase só ruído.
+- Os próximos passos possíveis, cada um uma nova série na régua: o oponente simulado com o `normal` e o perfil do
+  Líder dele (mais caro); mais mundos só nas decisões em que as linhas ficam perto; ou usar a busca só como professor
+  (fase 3), fora da partida, onde o custo não pesa.
 
 ## 6. Fase 3: professor e aluno, e os replays com todas as cartas
 
