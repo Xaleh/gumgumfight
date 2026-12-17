@@ -84,7 +84,7 @@ export interface ReplayFile {
    * 16: "add up to N DON!! cards from your DON!! deck" (os Estágios de custo 5 do OP18) pergunta quantos
    *    (`option`); nos antigos, o máximo.
    */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
   seed: number;
   /** Partidas online: seed de 128 bits. */
   seed128?: number[];

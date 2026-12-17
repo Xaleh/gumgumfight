@@ -1110,7 +1110,8 @@ const CLAUSES: ClauseRule[] = [
       const b = parseTarget(m[3]);
       if (!onlyCharacters(a) || !onlyCharacters(b)) return null;
       const verb = /hand/i.test(m[4]) ? 'returnToHand' : 'toDeckBottom';
-      return [{ do: verb, target: a }, { do: verb, target: b }] as EffectStep[];
+      // Um efeito só: os dois alvos saem do campo juntos (`andNext`).
+      return [{ do: verb, target: a, andNext: true }, { do: verb, target: b }] as EffectStep[];
     },
   ],
   [
@@ -1608,7 +1609,8 @@ const CLAUSES: ClauseRule[] = [
       const a = parseTarget(m[1]);
       const b = parseTarget(m[2]);
       const noLeader = (t: TargetRef | null): t is TargetRef => t !== null && (typeof t !== 'object' || !t.kinds.includes('leader'));
-      return noLeader(a) && noLeader(b) ? [{ do: 'ko', target: a }, { do: 'ko', target: b }] : null;
+      // Um efeito só: os dois alvos são nocauteados juntos (`andNext`).
+      return noLeader(a) && noLeader(b) ? [{ do: 'ko', target: a, andNext: true }, { do: 'ko', target: b }] : null;
     },
   ],
   [

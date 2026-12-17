@@ -155,7 +155,7 @@ Colunas: **types** = linha em types.ts; **engine** = `case` em `execStep`.
 ### 2.2 K.O.
 | do | parâmetros | semântica | types | engine |
 |---|---|---|---|---|
-| `ko` | target | K.O. (Personagem via `removeFromField` → `koCharacter` com proteções e substituição; Stage via `koStage`, com as proteções e sem substituição) | 490 | 2187 |
+| `ko` | target, andNext? | K.O. (Personagem via `removeFromField` → `koCharacter` com proteções e substituição; Stage via `koStage`, com as proteções e sem substituição). `andNext` (também em `returnToHand` e `toDeckBottom`): 1ª metade de "up to 1 … and up to 1 …"; só escolhe os alvos, que saem junto com os do passo seguinte (DV-51) | 490 | 2187 |
 | `koSelf` | — | Custo "K.O. this Character": `canPayCost` recusa se ela não pode ser nocauteada; depois `force` (sem substituição) | 512 | 3400 |
 | `koOwn` | count, spec | Custo "K.O. N of your …": opções de `koCostOptions` (sem os protegidos, 1-3-3); depois `force` (sem substituição) | 655 | 2582 |
 | `anyNumberForPower` | source field/trash, action ko/hand/bottom, spec/filter, power, every, target, duration | "You may K.O./return/place any number of … +N power for every …" | 529 | 2985 |

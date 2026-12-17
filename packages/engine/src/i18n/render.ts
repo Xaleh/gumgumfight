@@ -1328,7 +1328,9 @@ function steps(list: EffectStep[], ctx: Ctx): string {
     // Passos seguidos com a mesma condição: "Se X, compre 2 cartas e descarte 1 carta."
     const key = s.if && Object.keys(s.if).length ? JSON.stringify(s.if) : null;
     const group: EffectStep[] = [s];
-    while (key && i + 1 < list.length && list[i + 1].do !== 'payCost' && JSON.stringify(list[i + 1].if ?? null) === key) {
+    // "K.O. up to 1 … and up to 1 …" (`andNext`): um efeito só, na mesma frase ("… e …", sem "Depois,").
+    const andNext = (x: EffectStep) => 'andNext' in x && x.andNext === true;
+    while (i + 1 < list.length && list[i + 1].do !== 'payCost' && (andNext(list[i]) || (key && JSON.stringify(list[i + 1].if ?? null) === key))) {
       group.push(list[++i]);
     }
     let body: string;
