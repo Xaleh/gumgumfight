@@ -741,3 +741,32 @@ prontos: **60%** (400 partidas).
 
 O p50 baixo do `hard` vem do plano guardado: a busca roda uma vez por turno e as decisões seguintes
 saem do plano enquanto a partida segue o previsto.
+
+### O diagnóstico: onde o bot perdeu uma partida contra gente
+
+A régua mede bot contra bot. Para ver o que falta contra gente, o diagnóstico refaz partidas reais contra o Bot do
+Time e olha cada turno dele ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 5.1):
+
+```bash
+# Na mesa contra o bot, "⤓ Baixar replay" no fim de cada partida; os arquivos numa pasta, por exemplo replays/.
+# Da raiz do repositório; o cartas.json é o mesmo da régua (os caminhos valem a partir de onde o comando roda).
+npm run bot:diagnose -w @gumgum/server -- --cards cartas.json --out diagnostico-bot.md replays/
+```
+
+- **Linhas**: em cada turno do bot, as melhores linhas da busca do turno do `team` de hoje (`--linhas`, padrão 4) e
+  a que ele jogou. Linhas com as mesmas jogadas viram uma só.
+- **Lentes**, uma coluna cada: a nota da **busca**; a avaliação no **fim do turno**; os **dois turnos** do D19 (a
+  média em `--mundos` mundos sorteados do deck provável do Líder do oponente, com o bot heurístico dos dois lados);
+  o **oráculo** (o turno seguinte do oponente com as cartas reais dele, jogado pelo bot `normal` dos dois lados; só
+  o diagnóstico sabe as cartas, o bot nunca espia); e a **vitória**, a chance do bot em `--simulacoes` partidas (padrão
+  8) jogadas até o fim a partir da linha, com as cartas reais na ordem real, pelo bot `--nivel` (padrão `normal`).
+- **Veredito do turno**: se a linha que mais ganha passa a jogada feita por `--folga` pontos (padrão 35), a lente que já
+  a preferia diz o que faltou: a busca de hoje (`versao`), só os dois turnos (`olhar`: faltou olhar à frente), só o
+  oráculo (`mao`: faltou saber a mão) ou nenhuma (`avaliacao`: a avaliação da posição, ou um plano mais longo).
+- **O ruído**: com 8 partidas por linha, a chance de uma linha pode errar uns 35 pontos para cada lado. Um turno
+  decisivo é um lugar para olhar a partida; o que conta é o veredito que se repete em várias partidas.
+- **O lado do bot** é o jogador chamado "Bot" (o nome da mesa local), senão o lado 1; `--bot-seat` muda. O perfil e
+  o deck provável saem de `data/decks/meta` pelo Líder; um Líder fora do meta usa a lista real como deck provável, e
+  o relatório avisa.
+- **Custo**: de 5 a 12 minutos por partida de 15 turnos num núcleo (medido com os padrões); as partidas rodam em paralelo
+  (`--jobs`). `--nivel hard` deixa as partidas simuladas umas 5 vezes mais lentas.

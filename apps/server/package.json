@@ -20,6 +20,7 @@
     "meta:pack": "tsx src/meta-pack-cli.ts",
     "meta:bench": "tsx src/meta-bench-cli.ts",
     "bot:regua": "tsx src/bot-regua-cli.ts",
+    "bot:diagnose": "tsx src/bot-diagnose-cli.ts",
     "daily:analyze": "tsx src/daily/analyze-cli.ts"
   },
   "dependencies": {

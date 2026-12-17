@@ -67,7 +67,18 @@ export interface ReplayFileInput {
 export function fileTrace(db: DB, file: ReplayFileInput, seat: PlayerId): string | null {
   if (!Array.isArray(file.decks) || file.decks.length !== 2 || !Array.isArray(file.actions)) return null;
   const ids = [...new Set(file.decks.flatMap((d) => [d.leader, ...d.cards.map((c) => c.id)]))];
-  const cards = pinEngineTexts(getCards(db, ids) as CardData[], file.engineTexts as Parameters<typeof pinEngineTexts>[1]);
+  const attempts = replayAttempts(file, getCards(db, ids) as CardData[]);
+  return attempts ? buildTrace(attempts, seat) : null;
+}
+
+/**
+ * As formas de refazer um arquivo de replay com as cartas `cards` (as de fora do banco servem, como o
+ * `--cards` da régua): a configuração do motor e o roteiro, convertido se o replay é de uma versão anterior.
+ * Quem refaz tenta na ordem e fica com a primeira que vai até o fim. null se o arquivo não é um replay.
+ */
+export function replayAttempts(file: ReplayFileInput, cards: CardData[]): Array<{ config: GameConfig; actions: Action[] }> | null {
+  if (!Array.isArray(file.decks) || file.decks.length !== 2 || !Array.isArray(file.actions)) return null;
+  const pinned = pinEngineTexts(cards, file.engineTexts as Parameters<typeof pinEngineTexts>[1]);
   const config: GameConfig = {
     seed: file.seed,
     seed128: file.seed128,
@@ -76,7 +87,7 @@ export function fileTrace(db: DB, file: ReplayFileInput, seat: PlayerId): string
     firstPlayer: file.chooseFirst ? undefined : file.firstPlayer,
     chooseFirst: file.chooseFirst,
     legacySetup: file.legacySetup,
-    cards,
+    cards: pinned,
     players: [
       { name: file.names?.[0] ?? 'A', deck: file.decks[0] },
       { name: file.names?.[1] ?? 'B', deck: file.decks[1] },
@@ -95,7 +106,7 @@ export function fileTrace(db: DB, file: ReplayFileInput, seat: PlayerId): string
   } catch {
     return null;
   }
-  return buildTrace(attempts, seat);
+  return attempts;
 }
 
 function buildTrace(attempts: Array<{ config: GameConfig; actions: Action[] }>, seat: PlayerId): string | null {

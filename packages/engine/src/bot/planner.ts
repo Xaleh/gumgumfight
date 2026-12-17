@@ -159,6 +159,15 @@ interface Sim {
 export function chooseBotAction(state: GameState, player: PlayerId, level: BotLevel = 'hard', over?: Partial<PlannerOptions>): Action {
   const personality = level === 'team' ? undefined : over?.personality;
   if (level === 'easy') return simpleBot(state, player, SIMPLE_STYLES[personality ?? 'balanced']);
+  return planAction(state, player, botPlannerOptions(state, player, level, over));
+}
+
+/**
+ * As opções do planejador como `chooseBotAction` as monta para `player` nesta posição: os pesos do perfil do deck
+ * (ou da personalidade) e a mão provável do oponente, deduzida só do que o bot vê.
+ */
+export function botPlannerOptions(state: GameState, player: PlayerId, level: Exclude<BotLevel, 'easy'>, over?: Partial<PlannerOptions>): PlannerOptions {
+  const personality = level === 'team' ? undefined : over?.personality;
   const oppLeader = opponentLeader(state, player);
   let weights = over?.weights ?? DEFAULT_WEIGHTS;
   // Com o perfil do deck, os pesos saem dele (arquétipo, ajustes do guia e o confronto com o Líder adversário).
@@ -168,7 +177,7 @@ export function chooseBotAction(state: GameState, player: PlayerId, level: BotLe
   // Com o deck provável do Líder adversário, a mão provável dele, deduzida só do que o bot vê.
   const model = over?.handGuess && over.handGuess.leader === oppLeader ? handModel(state, player, over.handGuess, weights.guessHold) : undefined;
   if (model) weights = { ...weights, oppHand: model };
-  return planAction(state, player, plannerOptions(level, { ...over, weights }));
+  return plannerOptions(level, { ...over, weights });
 }
 
 export function planAction(full: GameState, player: PlayerId, opts: PlannerOptions): Action {
@@ -953,17 +962,7 @@ function lookaheadPick(best: Offer, offers: Offer[], player: PlayerId, opts: Pla
   const la = opts.lookahead;
   const guess = opts.handGuess;
   if (!la || !guess?.defs || la.lines < 2) return best;
-  const eligible = (o: Offer) => o.end.phase === 'gameover' || (o.end.activePlayer !== player && o.end.pending?.player !== player);
-  if (!eligible(best)) return best;
-  const key = (o: Offer) => o.trace.map((st) => JSON.stringify(st.action)).join('>');
-  const seen = new Set<string>();
-  const top: Offer[] = [];
-  for (const o of [best, ...offers.sort((a, b) => b.score - a.score)]) {
-    if (!eligible(o) || seen.has(key(o))) continue;
-    seen.add(key(o));
-    top.push(o);
-    if (top.length >= la.lines) break;
-  }
+  const top = topLines(best, offers, player, la.lines);
   if (top.length < 2) return best;
   const lines = top.map((o) => ({ end: o.end, adjust: o.score - evaluate(o.end, player, opts.weights) }));
   const samples = lookaheadSamples(lines, player, guess, opts.weights, la, opts.random);
@@ -976,6 +975,47 @@ function lookaheadPick(best: Offer, offers: Offer[], player: PlayerId, opts: Pla
   opts.onLookahead?.(pick, top.length);
   // A nota continua a do fim do turno: o painel do treinador compara a linha escolhida com as alternativas nela.
   return top[pick];
+}
+
+/**
+ * As `n` melhores linhas diferentes da busca, a melhor primeiro, entre as que terminam na vez do oponente ou com a
+ * partida decidida (as que a busca de dois turnos pode comparar). Vazia se a melhor não termina assim.
+ */
+function topLines(best: Offer, offers: Offer[], player: PlayerId, n: number): Offer[] {
+  const eligible = (o: Offer) => o.end.phase === 'gameover' || (o.end.activePlayer !== player && o.end.pending?.player !== player);
+  if (!eligible(best)) return [];
+  const key = (o: Offer) => o.trace.map((st) => JSON.stringify(st.action)).join('>');
+  const seen = new Set<string>();
+  const top: Offer[] = [];
+  for (const o of [best, ...[...offers].sort((a, b) => b.score - a.score)]) {
+    if (!eligible(o) || seen.has(key(o))) continue;
+    seen.add(key(o));
+    top.push(o);
+    if (top.length >= n) break;
+  }
+  return top;
+}
+
+/** Uma linha do turno: as ações do bot (na visão), a nota da busca e o estado em que termina. */
+export interface TurnLine {
+  actions: Action[];
+  score: number;
+  end: GameState;
+}
+
+/**
+ * As `n` melhores linhas da busca do turno na posição `view0` (a visão de `player`, na fase principal dele, sem nada
+ * pendente), para o diagnóstico de uma partida (`apps/server/src/diagnose`): a busca da partida, sem a de dois
+ * turnos. Devolve também os pesos com que a busca do próprio turno avalia. null fora da fase principal do bot.
+ */
+export function turnLines(view0: GameState, player: PlayerId, opts: PlannerOptions, n: number): { lines: TurnLine[]; weights: Weights } | null {
+  const view: GameState = { ...view0, log: [], checkpoint: undefined };
+  if (view.phase !== 'main' || view.activePlayer !== player || view.pending) return null;
+  const o: PlannerOptions = { ...defenseOrPlan(view, player, opts), lookahead: undefined, onDecision: undefined, explain: undefined };
+  const { best, offers } = searchTurn(determinize(view, player, o.random), player, o, true);
+  const top = topLines(best, offers, player, n);
+  const lines = (top.length ? top : [best]).map((x) => ({ actions: x.trace.map((st) => st.action), score: x.score, end: x.end }));
+  return { lines, weights: o.weights };
 }
 
 function planTurn(state: GameState, player: PlayerId, opts: PlannerOptions): Action {

@@ -244,6 +244,21 @@ com `"lookahead": { "lines": 6, "worlds": 6 }` no json da versão, e o professor
   Líder dele (mais caro); mais mundos só nas decisões em que as linhas ficam perto; ou usar a busca só como professor
   (fase 3), fora da partida, onde o custo não pesa.
 
+**O passo seguinte: partidas de gente.** A régua é bot contra bot, e os dois lados erram do mesmo jeito; o que falta
+contra gente pode ser outra coisa. O diagnóstico (`npm run bot:diagnose`, em `apps/server/src/diagnose/`; como usar no
+[`bot-tempo.md`](bot-tempo.md)) refaz replays de partidas contra o Bot do Time e, em cada turno dele, compara a jogada
+feita com as melhores linhas da busca por quatro lentes: o fim do turno, os dois turnos do D19, um oráculo que vê as
+cartas reais do oponente e partidas simuladas até o fim. A linha que mais ganha nas partidas simuladas diz se o turno
+foi decisivo, e a lente que já a preferia diz o que faltou: olhar à frente, saber a mão ou avaliar a posição. Com uma
+série de partidas do mesmo confronto, o veredito que se repete diz qual caminho vale uma série na régua.
+
+Um sinal já apareceu ao montar a ferramenta: numa partida de teste entre bots (Luffy OP16 contra o Law OP14 do bot),
+no fim de dois turnos do bot, o turno seguinte do oponente foi simulado com cada combinação de bots. Com a defesa do
+bot feita pelo heurístico, o bot perdeu nesse turno nas 4 simulações; com a defesa do `normal` ou do `hard`, sobreviveu
+nas 6, qualquer que fosse o atacante. A lente de dois turnos do D19 defende com o heurístico, então pode estar
+condenando linhas que se defendem bem. É uma posição só; se o padrão se repetir nas partidas de gente, a defesa
+simulada é o primeiro ajuste do D19 a medir.
+
 ## 6. Fase 3: professor e aluno, e os replays com todas as cartas
 
 **Professor.** A busca da fase 2 com muito mais orçamento (mais linhas, mais mundos, 30 s por decisão), rodando fora
