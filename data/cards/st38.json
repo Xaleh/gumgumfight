@@ -1,0 +1,355 @@
+{
+  "set": "ST38",
+  "title": "Starter Deck 38: Baroque Works",
+  "provisional": true,
+  "note": "Copiado do gumgumfight.app (lista oficial da Bandai; a optcgapi.com ainda não tinha o ST38 em 20/12/2026) para os testes e para o primeiro início do servidor. A importação (npm run cards:import) tem prioridade sobre estes dados.",
+  "cards": [
+    {
+      "id": "ST38-001",
+      "name": "Mr.0(Crocodile)",
+      "category": "leader",
+      "colors": [
+        "blue",
+        "black"
+      ],
+      "life": 4,
+      "power": 5000,
+      "attributes": [
+        "Special"
+      ],
+      "types": [
+        "The Seven Warlords of the Sea",
+        "Baroque Works"
+      ],
+      "text": "[When Attacking] You may trash 1 card from your hand: Draw 1 card. [Activate: Main] [Once Per Turn] You may K.O. 1 of your Characters with a type including \"Baroque Works\" and a base cost of 3 or more: Draw 1 card.",
+      "set": "ST38",
+      "rarity": "L",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-001.png?v=13042ec23582"
+    },
+    {
+      "id": "ST38-002",
+      "name": "Ms. Wednesday",
+      "category": "character",
+      "colors": [
+        "blue"
+      ],
+      "cost": 5,
+      "power": 6000,
+      "counter": 2000,
+      "attributes": [
+        "Slash"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-002.png?v=022fa79e75c1"
+    },
+    {
+      "id": "ST38-003",
+      "name": "Ms. All Sunday",
+      "category": "character",
+      "colors": [
+        "blue"
+      ],
+      "cost": 5,
+      "power": 6000,
+      "attributes": [
+        "Strike"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[On Play] Your opponent trashes 1 card from their hand. [On K.O.] Play up to 1 Character card with a type including \"Baroque Works\" and a cost of 5 or less other than [Ms. All Sunday] from your hand. Then, give up to 1 of your opponent's Characters -2000 power during this turn.",
+      "set": "ST38",
+      "rarity": "SR",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-003.png?v=b70c1f9a0e45"
+    },
+    {
+      "id": "ST38-004",
+      "name": "Miss.Goldenweek(Marianne)",
+      "category": "character",
+      "colors": [
+        "blue"
+      ],
+      "cost": 4,
+      "power": 5000,
+      "counter": 1000,
+      "attributes": [
+        "Wisdom"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[On Play]/[On K.O.] Return up to 1 Character with a cost of 2 or less to the owner's hand.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-004.png?v=9097bfaed027"
+    },
+    {
+      "id": "ST38-005",
+      "name": "Miss Doublefinger(Zala)",
+      "category": "character",
+      "colors": [
+        "blue"
+      ],
+      "cost": 4,
+      "power": 6000,
+      "attributes": [
+        "Slash"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[Blocker] (After your opponent declares an attack, you may rest this card to make it the new target of the attack.) [On Play]/[On K.O.] Look at 3 cards from the top of your deck and place them at the top or bottom of the deck in any order. Then, draw 1 card and trash 1 card from your hand.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-005.png?v=c1c0a272adf3"
+    },
+    {
+      "id": "ST38-006",
+      "name": "Miss.Valentine(Mikita)",
+      "category": "character",
+      "colors": [
+        "blue"
+      ],
+      "cost": 4,
+      "power": 5000,
+      "counter": 1000,
+      "attributes": [
+        "Strike"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[On K.O.] If your Leader's type includes \"Baroque Works\", draw 2 cards.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-006.png?v=4532b1275468"
+    },
+    {
+      "id": "ST38-007",
+      "name": "Miss.MerryChristmas(Drophy)",
+      "category": "character",
+      "colors": [
+        "blue"
+      ],
+      "cost": 3,
+      "power": 2000,
+      "counter": 1000,
+      "attributes": [
+        "Slash"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[Blocker] (After your opponent declares an attack, you may rest this card to make it the new target of the attack.) [On K.O.] If you have 4 or less cards in your hand, draw 1 card.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-007.png?v=c12b68ae6a44"
+    },
+    {
+      "id": "ST38-008",
+      "name": "Mr.0(Crocodile)",
+      "category": "character",
+      "colors": [
+        "black"
+      ],
+      "cost": 7,
+      "power": 7000,
+      "attributes": [
+        "Special"
+      ],
+      "types": [
+        "The Seven Warlords of the Sea",
+        "Baroque Works"
+      ],
+      "text": "[On Play]/[On K.O.] Choose one: • Play up to 1 Character card with a type including \"Baroque Works\" and a cost of 5 or less from your trash. • K.O. up to 1 of your opponent's Characters with a cost of 5 or less.",
+      "set": "ST38",
+      "rarity": "SR",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-008.png?v=e5a0d9f8a0a9"
+    },
+    {
+      "id": "ST38-009",
+      "name": "Mr.1(Daz.Bonez)",
+      "category": "character",
+      "colors": [
+        "black"
+      ],
+      "cost": 5,
+      "power": 6000,
+      "attributes": [
+        "Slash"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "If you have 10 or more cards in your trash, this Character gains [Rush]. (This card can attack on the turn in which it is played.)",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-009.png?v=267bf80541b8"
+    },
+    {
+      "id": "ST38-010",
+      "name": "Mr.2.Bon.Kurei(Bentham)",
+      "category": "character",
+      "colors": [
+        "black"
+      ],
+      "cost": 4,
+      "power": 2000,
+      "counter": 2000,
+      "attributes": [
+        "Strike"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[On K.O.] Play up to 1 Character card with a type including \"Baroque Works\" and a cost of 5 or less from your hand.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-010.png?v=3bc6db1bd93a"
+    },
+    {
+      "id": "ST38-011",
+      "name": "Mr.3(Galdino)",
+      "category": "character",
+      "colors": [
+        "black"
+      ],
+      "cost": 3,
+      "power": 2000,
+      "counter": 2000,
+      "attributes": [
+        "Special"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[On Play] Draw 1 card and trash 1 card from your hand. [On K.O.] K.O. up to 1 of your opponent's Characters with a cost of 2 or less.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-011.png?v=f5538ce78ce7"
+    },
+    {
+      "id": "ST38-012",
+      "name": "Mr.4(Babe)",
+      "category": "character",
+      "colors": [
+        "black"
+      ],
+      "cost": 5,
+      "power": 6000,
+      "counter": 1000,
+      "attributes": [
+        "Strike"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[Activate: Main] [Once Per Turn] You may place 2 cards with a type including \"Baroque Works\" from your trash at the bottom of your deck in any order: This Character gains +2000 power until the end of your opponent's next End Phase.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-012.png?v=fd21813c813f"
+    },
+    {
+      "id": "ST38-013",
+      "name": "Mr.5(Gem)",
+      "category": "character",
+      "colors": [
+        "black"
+      ],
+      "cost": 6,
+      "power": 7000,
+      "counter": 1000,
+      "attributes": [
+        "Special"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "[On Play] If your Leader's type includes \"Baroque Works\" and your opponent has 2 or more Characters with a base cost of 4 or more, K.O. up to 1 of your opponent's Characters with a cost of 5 or less. [On K.O.] If your opponent has 6 or more cards in their hand, your opponent trashes 2 cards from their hand.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-013.png?v=1ad2d8e34a61"
+    },
+    {
+      "id": "ST38-014",
+      "name": "Mr.9",
+      "category": "character",
+      "colors": [
+        "black"
+      ],
+      "cost": 4,
+      "power": 6000,
+      "counter": 1000,
+      "attributes": [
+        "Strike"
+      ],
+      "types": [
+        "Baroque Works"
+      ],
+      "text": "",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-014.png?v=738321169527"
+    },
+    {
+      "id": "ST38-015",
+      "name": "Don't Be So Full of Yourself. Fish Bait.",
+      "category": "event",
+      "colors": [
+        "blue"
+      ],
+      "cost": 1,
+      "attributes": [],
+      "types": [
+        "The Seven Warlords of the Sea",
+        "Baroque Works"
+      ],
+      "text": "[Main] If your Leader's type includes \"Baroque Works\", return up to 1 Character with a cost of 2 or less to the owner's hand or place it at the bottom of the owner's deck. [Counter] Your Leader gains +3000 power during this battle.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-015.png?v=c909d426933f"
+    },
+    {
+      "id": "ST38-016",
+      "name": "Do You Realize Who I Am?!",
+      "category": "event",
+      "colors": [
+        "black"
+      ],
+      "cost": 1,
+      "attributes": [],
+      "types": [
+        "The Seven Warlords of the Sea",
+        "Baroque Works"
+      ],
+      "text": "[Main] You may rest 1 of your DON!! cards: Add up to 1 card with a type including \"Baroque Works\" from your trash to your hand. [Counter] If you have 10 or more cards in your trash, up to 1 of your Leader or Character cards gains +4000 power during this battle.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-016.png?v=4786cd1d3919"
+    },
+    {
+      "id": "ST38-017",
+      "name": "I've Won. Soon the Poison Will Start to Take Effect.",
+      "category": "event",
+      "colors": [
+        "black"
+      ],
+      "cost": 5,
+      "attributes": [],
+      "types": [
+        "The Seven Warlords of the Sea",
+        "Baroque Works"
+      ],
+      "text": "[Main] K.O. up to 1 of your opponent's Characters with a cost of 5 or less. Then, K.O. up to 1 of your Characters with a type including \"Baroque Works\".",
+      "trigger": "Activate this card's [Main] effect.",
+      "set": "ST38",
+      "rarity": "C",
+      "imageUrl": "https://cards.gumgumfight.cloud/ST38/en/ST38-017.png?v=c0f14d894ce3"
+    }
+  ]
+}
