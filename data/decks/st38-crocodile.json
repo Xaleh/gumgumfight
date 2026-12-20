@@ -1,0 +1,71 @@
+{
+  "id": "st38-crocodile",
+  "name": "Crocodile Azul/Preto (ST38)",
+  "leader": "ST38-001",
+  "cards": [
+    {
+      "id": "ST38-002",
+      "count": 4
+    },
+    {
+      "id": "ST38-003",
+      "count": 2
+    },
+    {
+      "id": "ST38-004",
+      "count": 4
+    },
+    {
+      "id": "ST38-005",
+      "count": 2
+    },
+    {
+      "id": "ST38-006",
+      "count": 4
+    },
+    {
+      "id": "ST38-007",
+      "count": 4
+    },
+    {
+      "id": "ST38-008",
+      "count": 2
+    },
+    {
+      "id": "ST38-009",
+      "count": 2
+    },
+    {
+      "id": "ST38-010",
+      "count": 4
+    },
+    {
+      "id": "ST38-011",
+      "count": 2
+    },
+    {
+      "id": "ST38-012",
+      "count": 4
+    },
+    {
+      "id": "ST38-013",
+      "count": 4
+    },
+    {
+      "id": "ST38-014",
+      "count": 4
+    },
+    {
+      "id": "ST38-015",
+      "count": 2
+    },
+    {
+      "id": "ST38-016",
+      "count": 2
+    },
+    {
+      "id": "ST38-017",
+      "count": 4
+    }
+  ]
+}

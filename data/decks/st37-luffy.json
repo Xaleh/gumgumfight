@@ -1,0 +1,71 @@
+{
+  "id": "st37-luffy",
+  "name": "Luffy Vermelho/Azul (ST37)",
+  "leader": "ST37-001",
+  "cards": [
+    {
+      "id": "ST37-002",
+      "count": 4
+    },
+    {
+      "id": "ST37-003",
+      "count": 4
+    },
+    {
+      "id": "ST37-004",
+      "count": 4
+    },
+    {
+      "id": "ST37-005",
+      "count": 4
+    },
+    {
+      "id": "ST37-006",
+      "count": 4
+    },
+    {
+      "id": "ST37-007",
+      "count": 2
+    },
+    {
+      "id": "ST37-008",
+      "count": 4
+    },
+    {
+      "id": "ST37-009",
+      "count": 2
+    },
+    {
+      "id": "ST37-010",
+      "count": 4
+    },
+    {
+      "id": "ST37-011",
+      "count": 4
+    },
+    {
+      "id": "ST37-012",
+      "count": 2
+    },
+    {
+      "id": "ST37-013",
+      "count": 2
+    },
+    {
+      "id": "ST37-014",
+      "count": 2
+    },
+    {
+      "id": "ST37-015",
+      "count": 2
+    },
+    {
+      "id": "ST37-016",
+      "count": 4
+    },
+    {
+      "id": "ST37-017",
+      "count": 2
+    }
+  ]
+}

@@ -327,7 +327,7 @@ Fora do Livre, "+ spoilers" quer dizer **só a próxima coleção a ser lançada
 de "spoilers" ("Standard + EB05"). A próxima coleção sai sozinha dos arquivos `data/spoilers` (campo `release`): entre as
 coleções que ainda têm cartas de spoiler no banco, a de lançamento mais cedo (starters e promos sem data não contam).
 Quando ela é lançada e a [sincronização](#spoilers-coleções-ainda-não-lançadas) troca as cartas pelas oficiais, a
-seguinte assume (hoje EB06; depois, OP19). Os **Starter Decks ainda não lançados** (hoje ST37 e ST38) valem junto com
+seguinte assume (hoje EB06; depois, OP19). Os **Starter Decks ainda não lançados** (hoje nenhum: o ST37 e o ST38 saíram em 18/12/2026) valem junto com
 ela, mesmo sem aparecer no nome do modo, e continuam valendo quando não há próxima coleção. As outras coleções de
 spoiler e as promocionais anunciadas só valem no Livre (e na fila casual). A sala
 privada guarda a coleção de quando foi criada, e o torneio grava a dele ao começar (o histórico continua dizendo
@@ -2048,7 +2048,7 @@ entra na frente quando o adaptador existir. Os adaptadores ficam em `apps/server
   CDN continuam nas cartas até a oficial chegar).
 - **Lançada ou anunciada:** o Cardkaizoku mistura as duas. Como fonte oficial ele só traz coleções que outra fonte oficial
   (ou o banco) já tem, e promocionais que outra fonte tem ou que já estão à venda (com produto no TCGplayer). O resto
-  (OP18, EB05, ST37, ST38, promos japonesas sem versão em inglês) entra pela cadeia de spoilers.
+  (EB06, OP19, promos japonesas sem versão em inglês) entra pela cadeia de spoilers.
 - **Relatório:** a importação mostra, por coleção, quantas cartas vieram de cada fonte, quantos campos foram completados e as
   divergências por campo. O detalhe carta a carta fica em `card-source-diff.json`, na pasta do banco (`apps/server/var/`
   ou `shared/` na VM), uma seção por importação (`official`, `official:sync`, `spoiler:OP18`…).
@@ -2080,7 +2080,7 @@ e as imagens nos domínios da Bandai (já aceitos pela CDN própria), em sete id
 ### Spoilers (coleções ainda não lançadas)
 
 A optcgapi só publica uma coleção depois do lançamento. As cartas já anunciadas (hoje EB06 e OP19; com o Cardkaizoku na cadeia,
-também ST37, ST38 e promocionais ainda sem versão em inglês) entram no jogo como **spoilers**, com a etiqueta **SPOILER**, e viram cartas oficiais sozinhas
+também promocionais ainda sem versão em inglês) entram no jogo como **spoilers**, com a etiqueta **SPOILER**, e viram cartas oficiais sozinhas
 quando a API publica a coleção ou, no dia do lançamento, pela lista oficial da Bandai (o que vier primeiro).
 
 Cada coleção futura tem um arquivo `data/spoilers/<coleção>.json`:
