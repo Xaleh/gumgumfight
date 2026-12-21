@@ -331,7 +331,8 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   de alvo e nas confirmações, a pergunta do motor e a carta cujo efeito a abriu, e marca a escolha que é só a ordem
   das cartas (`arrange`). No dossiê, a ordem do fundo depois de uma busca vai para uma linha à parte e não conta mais
   como carta pega, e a escolha que veio do efeito de outra carta diz de qual. Os guias publicados e os rascunhos não
-  mudaram: os números de busca que estão neles são do dossiê antigo, e o primeiro pacote do meta depois do deploy já sai certo.
+  mudaram: os números de busca que estão neles são do dossiê antigo, e o primeiro pacote do meta depois do deploy
+  já sai certo.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
