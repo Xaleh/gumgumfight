@@ -260,13 +260,21 @@ export function buildDossier({ leader, records, turns, cards, players = new Map(
   const confirms = mine.filter((r) => r.kind === 'confirm');
   out.push(`## confirm: sim ${confirms.filter((r) => r.chosen.yes).length} de ${confirms.length}`);
 
-  // Escolhas de alvo: o contexto é a ação anterior que as abriu (a do próprio lado, ou a do oponente).
+  // Escolhas de alvo: o contexto é a ação anterior que as abriu (a do próprio lado, ou a do oponente). Quando a
+  // escolha vem do efeito de outra carta (o On Play da carta que a busca trouxe, o [When Attacking] do Líder), o
+  // contexto diz de qual. A ordem das cartas que voltam para o fundo do deck numa busca (ou ficam no topo, ou na
+  // Vida) também é uma escolha de alvo, mas não é carta escolhida: fica numa linha à parte.
   out.push('', '## Escolhas (selectTargets) por ação anterior');
   const byIndex = new Map<number, Map<number, DecisionRecord>>();
   for (const r of records) groupOf(byIndex, r.match, () => new Map<number, DecisionRecord>()).set(r.index, r);
   const context = new Map<string, Counter<string>>();
+  const ordered = new Counter<string>();
   for (const r of mine) {
     if (r.kind !== 'selectTargets') continue;
+    if (r.arrange) {
+      ordered.add(r.source ?? '?');
+      continue;
+    }
     const m = byIndex.get(r.match)!;
     let prev: DecisionRecord | null = null;
     for (let i = r.index - 1; i >= 0; i--) {
@@ -277,12 +285,19 @@ export function buildDossier({ leader, records, turns, cards, players = new Map(
       else if (p.seat !== r.seat && (t === 'attack' || t === 'playCard' || t === 'activate')) prev = p;
       if (prev) break;
     }
-    const k = prev ? `${prev.seat !== r.seat ? 'opp:' : ''}${prev.chosen.type} ${nm(prev.chosen.card)}` : '?';
+    const from = r.source && r.source !== prev?.chosen.card ? ` → efeito de ${nm(r.source)}` : '';
+    const k = prev ? `${prev.seat !== r.seat ? 'opp:' : ''}${prev.chosen.type} ${nm(prev.chosen.card)}${from}` : `?${from}`;
     const c = groupOf(context, k, () => new Counter<string>());
     for (const card of r.chosen.cards?.length ? r.chosen.cards : ['(nada)']) c.add(card);
   }
   for (const [k, v] of [...context].sort((a, b) => b[1].total() - a[1].total()).slice(0, 22)) {
     out.push(`  após ${k} (${v.total()}): ` + v.top(8).map(([c, n]) => `${c === '(nada)' ? c : nm(c)} ${n}`).join(', '));
+  }
+  if (ordered.size) {
+    out.push(
+      '  só a ordem das cartas (fundo ou topo do deck, Vida), não contadas acima, por efeito: ' +
+        ordered.top(8).map(([c, n]) => `${c === '?' ? c : nm(c)} ${n}`).join(', '),
+    );
   }
 
   const g = [...games.values()];

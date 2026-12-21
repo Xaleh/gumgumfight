@@ -327,6 +327,11 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   "Piratas do Ruivo." não diz qual lista vencedora, e a rotina ficou com a do 5-0, a única com o Luffy de 9 e sem o
   Shanks de 9. Os trechos a conferir que não viraram pergunta ficaram (em aberto). Na fila de `drafts/` ficam os
   que esperam a revisão.
+  21/12/2026: corrigida a contagem das buscas no dossiê (achado de 14/12). O extrator de decisões grava, nas escolhas
+  de alvo e nas confirmações, a pergunta do motor e a carta cujo efeito a abriu, e marca a escolha que é só a ordem
+  das cartas (`arrange`). No dossiê, a ordem do fundo depois de uma busca vai para uma linha à parte e não conta mais
+  como carta pega, e a escolha que veio do efeito de outra carta diz de qual. Os guias publicados e os rascunhos não
+  mudaram: os números de busca que estão neles são do dossiê antigo, e o primeiro pacote do meta depois do deploy já sai certo.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**

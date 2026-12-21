@@ -187,6 +187,31 @@ describe('extrator de decisões', () => {
     expect(w.life.every((v, i) => i === 0 || v > w.life[i - 1])).toBe(true);
   });
 
+  it('escolha de alvo: grava a pergunta e a carta do efeito, e marca a ordem do fundo depois de uma busca', async () => {
+    const { db, app } = setup();
+    // O ST25 (Buggy) tem 12 buscadores que olham o topo, pegam até 1 e põem o resto no fundo, em ordem.
+    const { decks, cards } = await decksAndCards(app, ['st25-buggy', 'st01-luffy']);
+    let found: ReturnType<typeof extractMatch>['records'] = [];
+    for (let s = 1; s <= 12 && !found.length; s++) {
+      const r = playOut(decks, cards, s);
+      const res = await app.inject({ method: 'POST', url: '/api/matches', headers: ALICE, payload: { mode: 'bot', format: 'egb', seed: r.seed, decks, actions: r.actions } });
+      expect(res.statusCode).toBe(200);
+      const { records, error } = extractMatch(db, res.json().id as number);
+      expect(error).toBeUndefined();
+      if (records.some((d) => d.prompt === 'orderBottomCards')) found = records;
+    }
+    expect(found.length).toBeGreaterThan(0);
+    const order = found.find((d) => d.prompt === 'orderBottomCards')!;
+    expect(order).toMatchObject({ kind: 'selectTargets', arrange: true, source: expect.stringMatching(/^[A-Z0-9]+-\d{3}$/) });
+    // A escolha da busca vem logo antes, do mesmo efeito, e não é só ordem.
+    const pick = found.filter((d) => d.kind === 'selectTargets' && d.index < order.index).at(-1)!;
+    expect(pick.prompt).toMatch(/^search/);
+    expect(pick.source).toBe(order.source);
+    expect(pick.arrange).toBeUndefined();
+    // Só as escolhas de alvo e as confirmações têm pergunta.
+    expect(found.filter((d) => d.prompt).every((d) => d.kind === 'selectTargets' || d.kind === 'confirm')).toBe(true);
+  });
+
   it('o lado do bot não gera decisões, e uma partida sem replay é pulada', () => {
     const { db } = setup();
     expect(extractMatch(db, 999)).toMatchObject({ records: [], error: 'sem replay' });
