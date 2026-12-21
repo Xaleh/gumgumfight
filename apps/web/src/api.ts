@@ -1841,6 +1841,8 @@ export interface ActiveRoom extends OnlineSeat {
   status: 'waiting' | 'playing';
   queue: RoomQueue;
   code: string | null;
+  /** Mesa de torneio: de qual torneio é (dá para jogar dois torneios ao mesmo tempo). */
+  tournamentId?: string;
 }
 
 /** Partida na lista "Assistir". */

@@ -157,6 +157,10 @@ export type LobbyError = { error: string; errorCode: string; errorParams?: Error
 
 const tournamentKey = (t: Pick<RoomTournament, 'id' | 'matchId' | 'game'>) => `${t.id}:${t.matchId}:${t.game}`;
 
+/** A sala `r` é a mesa de um torneio que não é o `tournamentId` (o da sala que o jogador quer abrir)? */
+const otherTournament = (r: { tournamentId?: string }, tournamentId: string | undefined) =>
+  tournamentId !== undefined && r.tournamentId !== undefined && r.tournamentId !== tournamentId;
+
 export class Lobby {
   readonly rooms = new Map<string, Room>();
   /**
@@ -299,20 +303,32 @@ export class Lobby {
     }
   }
 
-  /** Partida em andamento do jogador, se houver. */
+  /** Partidas abertas do jogador (em espera ou em andamento); `tournamentId`: o torneio de uma mesa de torneio. */
   activeFor(ownerHash: string) {
-    const out: Array<{ roomId: string; token: string; status: string; queue: string; code: string | null }> = [];
+    const out: Array<{ roomId: string; token: string; status: string; queue: string; code: string | null; tournamentId?: string }> = [];
     for (const room of this.rooms.values()) {
       if (room.status === 'finished') continue;
       const seat = room.data.seats.findIndex((s) => s.ownerHash === ownerHash);
       if (seat < 0) continue;
-      out.push({ roomId: room.id, token: room.data.seats[seat].token, status: room.status, queue: room.data.queue, code: room.data.code });
+      out.push({
+        roomId: room.id,
+        token: room.data.seats[seat].token,
+        status: room.status,
+        queue: room.data.queue,
+        code: room.data.code,
+        ...(room.data.queue === 'tournament' && room.data.tournament ? { tournamentId: room.data.tournament.id } : {}),
+      });
     }
     return out;
   }
 
-  private busy(ownerHash: string): LobbyError | null {
-    const playing = this.activeFor(ownerHash).find((r) => r.status === 'playing');
+  /**
+   * Uma partida por vez: quem está jogando não abre outra. A exceção são os torneios: a mesa de um torneio
+   * (`tournamentId`) não é impedida pela mesa de outro, e dá para jogar dois torneios ao mesmo tempo (um em
+   * cada aba ou aparelho). Fila, sala privada e treino seguem barrados por qualquer partida, e barram o torneio.
+   */
+  private busy(ownerHash: string, tournamentId?: string): LobbyError | null {
+    const playing = this.activeFor(ownerHash).find((r) => r.status === 'playing' && !otherTournament(r, tournamentId));
     return playing ? { code: 409, ...fail('alreadyPlaying', 'Você já está numa partida online.'), roomId: playing.roomId } : null;
   }
 
@@ -412,7 +428,7 @@ export class Lobby {
       const mine = existing.data.seats.find((s) => s.ownerHash === seat.ownerHash);
       if (mine) return { room: existing, token: mine.token };
       if (existing.status === 'waiting') {
-        const busy = this.busy(seat.ownerHash);
+        const busy = this.busy(seat.ownerHash, tournament.id);
         if (busy) return busy;
         this.leaveQueue(seat.ownerHash);
         const token = randomToken();
@@ -425,9 +441,10 @@ export class Lobby {
       }
       return { code: 409, ...fail('matchInProgress', 'Esta partida já está em andamento.') };
     }
-    const busy = this.busy(seat.ownerHash);
+    const busy = this.busy(seat.ownerHash, tournament.id);
     if (busy) return busy;
-    for (const r of this.activeFor(seat.ownerHash)) if (r.status === 'waiting') this.close(r.roomId);
+    // A sala em espera de outro torneio fica: o oponente de lá ainda vai entrar nela.
+    for (const r of this.activeFor(seat.ownerHash)) if (r.status === 'waiting' && !otherTournament(r, tournament.id)) this.close(r.roomId);
     this.leaveQueue(seat.ownerHash);
     const token = randomToken();
     const room = this.makeRoom(newRoomData({ queue: 'tournament', ...mode, code: null, tournament, seats: [{ ...seat, token }] }));

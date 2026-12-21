@@ -2429,3 +2429,88 @@ describe('torneios: premiação', () => {
     expect((await req(app, 'POST', `/api/tournaments/${t.id}/prizes`, org, { title: 'Mais um' })).json()).toMatchObject({ errorCode: 'prizeLimit' });
   });
 });
+
+describe('torneios: dois torneios ao mesmo tempo', () => {
+  /** Dois torneios em andamento com a mesma conta (`both`) inscrita nos dois, cada um com um oponente próprio. */
+  async function twoTournaments(app: App, db: DB) {
+    const org = login(db, 'organizer');
+    const [both, b, c] = [login(db), login(db), login(db)];
+    const open = async (name: string, rival: ReturnType<typeof login>) => {
+      const t = (await req(app, 'POST', '/api/tournaments', org, { name, format: 'egb', structure: 'swiss' })).json();
+      await req(app, 'POST', `/api/tournaments/${t.id}/register`, both, { deckId: DECKS[0] });
+      await req(app, 'POST', `/api/tournaments/${t.id}/register`, rival, { deckId: DECKS[1] });
+      const started = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
+      const m = started.rounds[0].matches[0] as { id: number };
+      return { id: t.id as string, play: (p: ReturnType<typeof login>) => req(app, 'POST', `/api/tournaments/${t.id}/matches/${m.id}/play`, p) };
+    };
+    const x = await open('Copa X', b);
+    const y = await open('Copa Y', c);
+    const lobby = (app as unknown as { onlineLobby: Lobby }).onlineLobby;
+    return { both, b, c, x, y, lobby };
+  }
+
+  it('a partida em andamento de um torneio não impede a de outro torneio', async () => {
+    const { db, app } = setup();
+    const { both, b, c, x, y, lobby } = await twoTournaments(app, db);
+    const inX = (await x.play(both)).json();
+    await x.play(b);
+    expect(lobby.get(inX.roomId)!.status).toBe('playing');
+
+    const mine = await y.play(both);
+    expect(mine.statusCode).toBe(200);
+    const inY = mine.json();
+    expect((await y.play(c)).statusCode).toBe(200);
+    expect(lobby.get(inY.roomId)!.status).toBe('playing');
+    // As duas mesas seguem abertas, cada uma com o seu assento.
+    expect(lobby.get(inX.roomId)!.status).toBe('playing');
+    const active = (await req(app, 'GET', '/api/online/active', both)).json();
+    expect(active).toEqual([
+      { roomId: inX.roomId, token: inX.token, status: 'playing', queue: 'tournament', code: null, tournamentId: x.id },
+      { roomId: inY.roomId, token: inY.token, status: 'playing', queue: 'tournament', code: null, tournamentId: y.id },
+    ]);
+  });
+
+  it('quem chega depois entra na sala em espera de um torneio mesmo jogando outro', async () => {
+    const { db, app } = setup();
+    const { both, b, c, x, y, lobby } = await twoTournaments(app, db);
+    await x.play(both);
+    await x.play(b);
+    const waiting = (await y.play(c)).json();
+    const joined = await y.play(both);
+    expect(joined.statusCode).toBe(200);
+    expect(joined.json().roomId).toBe(waiting.roomId);
+    expect(lobby.get(waiting.roomId)!.status).toBe('playing');
+  });
+
+  it('abrir a sala de um torneio não fecha a sala em espera de outro', async () => {
+    const { db, app } = setup();
+    const { both, b, x, y, lobby } = await twoTournaments(app, db);
+    const inX = (await x.play(both)).json();
+    expect(lobby.get(inX.roomId)!.status).toBe('waiting');
+    const inY = (await y.play(both)).json();
+    expect(inY.roomId).not.toBe(inX.roomId);
+    expect(lobby.get(inX.roomId)?.status).toBe('waiting');
+    // O oponente do primeiro torneio ainda encontra a mesma sala.
+    expect((await x.play(b)).json().roomId).toBe(inX.roomId);
+    expect(lobby.get(inX.roomId)!.status).toBe('playing');
+  });
+
+  it('fora dos torneios continua uma partida por vez, nos dois sentidos', async () => {
+    const { db, app } = setup();
+    const { both, b, c, x, y } = await twoTournaments(app, db);
+    await x.play(both);
+    await x.play(b);
+    // Jogando um torneio: nem sala privada, nem treino contra o bot do servidor.
+    const room = await req(app, 'POST', '/api/online/rooms', both, { deckId: DECKS[0], format: 'egb' });
+    expect(room.statusCode).toBe(409);
+    expect(room.json().errorCode).toBe('alreadyPlaying');
+
+    // Numa sala privada em andamento: a partida de torneio espera a outra acabar.
+    const code = (await req(app, 'POST', '/api/online/rooms', c, { deckId: DECKS[1], format: 'egb' })).json().code;
+    const friend = login(db);
+    expect((await req(app, 'POST', '/api/online/rooms/join', friend, { code, deckId: DECKS[2] })).statusCode).toBe(200);
+    const blocked = await y.play(c);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().errorCode).toBe('alreadyPlaying');
+  });
+});

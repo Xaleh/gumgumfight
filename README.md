@@ -1176,6 +1176,14 @@ torneio gerencia o dele; um Admin gerencia qualquer um.
   sala: o placar da série soma sozinho, quem perdeu um jogo começa o seguinte e a tela de fim de jogo tem o botão do
   próximo jogo. A partida aparece em **Assistir partidas** com o nome do torneio e a fase. Cada jogo entra nas
   estatísticas na fila **Torneio**.
+- **Dois torneios ao mesmo tempo:** dá para se inscrever em mais de um torneio e **jogar uma mesa de cada ao mesmo
+  tempo**, uma em cada aba ou aparelho (uma no computador e outra no celular, por exemplo). A tela inicial mostra um
+  atalho para cada torneio em jogo. Cada mesa segue com as regras de sempre, sem desconto por estar em duas: o
+  relógio de cada uma corre na sua vez, a ausência por inatividade (mais abaixo) conta em cada mesa (5 minutos sem
+  mexer em nada na própria vez) e a mesa que perde a conexão avisa o oponente de lá. A mesa que está fora da tela
+  manda o aviso de "sua vez" para quem ligou as notificações. Fora dos torneios continua **uma partida por vez**:
+  quem está numa partida de torneio não entra na fila, em sala privada nem no treino transmitido, e quem está numa
+  dessas só abre a mesa do torneio quando ela acabar.
 - **Chat do torneio:** o **🏟 Lobby do torneio** (na página do torneio) tem um chat para o torneio inteiro, ao lado das
   mesas (no celular, uma barra embaixo com a última mensagem e a contagem das que chegaram com ele fechado). **Qualquer
   pessoa lê** (no torneio com ingresso, quem pode abrir o lobby); **escrevem** os inscritos (mesmo quem já foi eliminado), os Judges e o organizador, que aparecem com o

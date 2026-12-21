@@ -2090,6 +2090,8 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
   esperando na sala" para o outro jogador quando a sala do jogo é criada.
 - **Atalho da tela inicial**: `GET /api/tournaments/me` (a cada 10 s, só logado) devolve os torneios em que a conta está
   em jogo agora (check-in aberto ou `running`), com a partida da rodada, o oponente, a situação da sala e o prazo.
+  A tela mostra um atalho para cada um (`homeMatches.ts` decide as faixas: um atalho por torneio, a faixa "voltar à
+  partida" só para as partidas sem atalho de torneio, e nenhum atalho de torneio enquanto há partida fora de torneio).
 
 ### Auditoria: jogos gravados e relatos (`reports/`)
 
@@ -2134,6 +2136,13 @@ game, bestOf, wins, firstUserId})`. O primeiro a entrar abre a sala (`waiting`),
 `reportFromGame` (ligado em `app.ts` como `onTournamentGame`) soma a vitória se a sala for a atual da série, define
 `next_first`, zera `room_id`, grava `match_id`, e fecha a série quando alguém atinge `winsNeeded`. Cada jogo entra nas
 estatísticas com `queue = 'tournament'`.
+
+**Dois torneios ao mesmo tempo.** O lobby deixa uma partida em andamento por jogador (`Lobby.busy`, 409
+`alreadyPlaying`), com uma exceção: a mesa de um torneio não é impedida pela mesa de **outro** torneio
+(`otherTournament`, em `online/lobby.ts`), então a mesma conta joga duas mesas de torneios diferentes, uma em cada
+aba ou aparelho. Abrir a sala de um torneio também não fecha a sala em espera de outro (as demais salas em espera do
+jogador continuam sendo fechadas). Fila, sala privada, revanche e treino contra o bot do servidor (a Sala do Tempo
+inclusive) seguem barrados por qualquer partida em andamento, e barram a mesa de torneio.
 
 ### Organização
 
@@ -2762,7 +2771,7 @@ Quem chama, na coluna da direita:
 | GET | `/api/stats/global?queue=` · `/api/stats/global/trend?queue=&weeks=` · `/api/stats/global/compare?queue=&format=` | Meta global (TCG Matchmaking): Líderes e matchups da fila (no formato de `/api/stats`, com `secondGames`/`secondWins`), tendência semanal dos resumos diários e a comparação com as partidas daqui (o que quem pede vê). 404 `globalOff` sem a chave | Pública; Token (`stats:read`) |
 | POST | `/api/admin/stats/global/sync` | Força uma rodada do sync do meta global | Admin |
 | GET | `/api/online/config` · `/api/online/stats` · `/api/online/leaders?format=` | Configuração do online, contadores do menu e Líderes na fila casual | Pública |
-| GET | `/api/online/active` | Partidas em andamento de quem pede (com o token do assento) | Navegador |
+| GET | `/api/online/active` | Partidas em andamento de quem pede (com o token do assento; nas mesas de torneio, `tournamentId`) | Navegador |
 | GET | `/api/friends` | Meu código de amigo, amigos (nome público, recompensa e status `playing`/`online`/`offline`), pedidos recebidos e enviados e convites ainda válidos (`kind`: `room`, sala privada, ou `yonko`, mesa do Yonko). Também me conta como online | Sessão |
 | POST | `/api/friends/requests` | Pede amizade pelo código (`{ code }`); se a outra conta já tinha pedido, vira amizade. 30 pedidos por hora por conta, até 200 amigos | Sessão |
 | POST · DELETE | `/api/friends/:id/accept` · `/api/friends/:id` | Aceita o pedido recebido / recusa, cancela ou desfaz a amizade | Sessão |
