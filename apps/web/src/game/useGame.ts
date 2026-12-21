@@ -93,6 +93,8 @@ export interface ReplayFile {
   firstPlayer: PlayerId;
   /** O vencedor do sorteio escolheu quem começa: `firstPlayer` é só informativo. */
   chooseFirst?: boolean;
+  /** Não houve sorteio: este jogador escolheu quem começa (torneio: o cabeça de chave mais alto). */
+  firstChooser?: PlayerId;
   names: [string, string];
   /** Partidas online: o bando de cada lado no fim da partida (a mini logo na faixa do nome). */
   crews?: Array<CrewBadge | null>;
@@ -294,6 +296,7 @@ export function useGame(setup: GameSetup) {
       decks: [config.players[0].deck, config.players[1].deck],
       firstPlayer: config.firstPlayer ?? stateRef.current.firstPlayer,
       ...(first.rollWinner !== undefined ? { chooseFirst: true } : {}),
+      ...(first.noRoll && first.rollWinner !== undefined ? { firstChooser: first.rollWinner } : {}),
       names: [first.players[0].name, first.players[1].name],
       deckIds: setup.deckIds,
       // No replay, o roteiro inteiro (não só até a posição atual).

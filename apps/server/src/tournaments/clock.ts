@@ -24,7 +24,22 @@ import { randomInt } from 'node:crypto';
 import { type DB, getCards } from '../db';
 import { listReports } from '../reports/store';
 import { tournamentSpoilerSet } from '../spoiler-set';
-import { elimBestOf, fitBracket, manualFirstRound, type Pairing, singleFirstRound, singleNextRound, singleRounds, standings, swissPairings, swissRounds } from './pairing';
+import {
+  bracketOrder,
+  bracketTablesOf,
+  elimBestOf,
+  fitBracket,
+  manualFirstRound,
+  type Pairing,
+  sideSeed,
+  singleFirstRound,
+  singleNextRound,
+  singleRounds,
+  standings,
+  swissPairings,
+  swissRounds,
+  type TPlayer,
+} from './pairing';
 import {
   allowsManualBracket,
   finishTournament,
@@ -80,13 +95,28 @@ export const checkInOpen = (t: Pick<Tournament, 'checkIn' | 'startsAt' | 'status
 export const roundDeadline = (t: Pick<Tournament, 'checkIn' | 'status' | 'roundStartedAt' | 'roundSwept' | 'toleranceMin'>): string | null =>
   t.checkIn && t.status === 'running' && t.roundStartedAt && !t.roundSwept ? new Date(ms(t.roundStartedAt) + toleranceMs(t)).toISOString() : null;
 
-/** Rodada da eliminatória: melhor de N pelo tamanho da fase. */
+/** Rodada da eliminatória: melhor de N pelo tamanho da fase (a disputa de 3º lugar segue a final e não conta como mesa da fase). */
 export const elimRound = (t: Tournament, round: number, pairings: Pairing[]): RoundSpec => ({
   round,
   stage: 'elim',
-  bestOf: elimBestOf(pairings.length * 2, t),
+  bestOf: elimBestOf(bracketTablesOf(pairings).length * 2, t),
   pairings,
 });
+
+/**
+ * O número do cabeça de chave de cada jogador na eliminatória (o 1 é o mais alto); vazio antes de ela
+ * começar. Eliminação simples: a vaga na chave (sorteada, ou a que o organizador montou; com `bracketSides`,
+ * cada metade da chave tem a sua numeração). Top cut: a colocação no suíço entre os classificados.
+ */
+export function elimSeeds(t: Pick<Tournament, 'structure' | 'bracketSides'>, players: TPlayer[], matches: TournamentMatch[]): Map<string, number> {
+  const first = matches.find((m) => m.stage === 'elim');
+  if (!first) return new Map();
+  const tables = matches.filter((m) => m.stage === 'elim' && m.round === first.round && !m.third);
+  if (t.structure === 'single') return new Map(players.map((p) => [p.userId, sideSeed(p.seed, tables.length * 2, t.bracketSides)]));
+  const cut = new Set(tables.flatMap((m) => [m.p1, m.p2]));
+  const ranked = standings(players, matches.filter((m) => m.stage === 'swiss')).filter((s) => cut.has(s.userId));
+  return new Map(ranked.map((s, i) => [s.userId, i + 1]));
+}
 
 /**
  * O que impede a lista congelada de valer no torneio em `at` (formato e spoilers); null = vale.
@@ -119,7 +149,8 @@ export function staleDecks(db: DB, t: Pick<Tournament, 'format' | 'spoilers'> & 
  * Fecha as inscrições, sorteia a ordem e gera a primeira rodada. Exige pelo menos 2 inscritos.
  * Com spoilers, grava a coleção aceita (a próxima a ser lançada agora): ela fica no histórico.
  * Com a chave montada pelo organizador (torneio privado em eliminação simples), não há sorteio: vale a
- * chave, ajustada a quem está inscrito agora (ver `fitBracket`), e a ordem dos jogadores é a das mesas.
+ * chave, ajustada a quem está inscrito agora (ver `fitBracket`), e cada jogador fica com o número de cabeça de
+ * chave da vaga que ocupa (o da numeração única de `bracketOrder`, como na chave sorteada).
  */
 export function beginTournament(db: DB, t: Tournament, players: TournamentPlayer[], at: string) {
   const spoilerSet = tournamentSpoilerSet(db, t);
@@ -127,8 +158,10 @@ export function beginTournament(db: DB, t: Tournament, players: TournamentPlayer
     const slots = fitBracket(t.bracket, players.map((p) => p.userId));
     // A chave que valeu fica gravada (os inscritos podem ter mudado depois de o organizador salvar).
     setBracket(db, t.id, slots);
-    const order = slots.filter((id): id is string => id !== null);
-    startTournament(db, t.id, order, singleRounds(players.length), elimRound(t, 1, manualFirstRound(slots)), at, spoilerSet);
+    const numbers = bracketOrder(slots.length);
+    const seeds: Array<string | null> = slots.map(() => null);
+    slots.forEach((id, i) => (seeds[numbers[i] - 1] = id));
+    startTournament(db, t.id, seeds, singleRounds(players.length), elimRound(t, 1, manualFirstRound(slots)), at, spoilerSet);
     return;
   }
   // Embaralha (Fisher-Yates) para sortear a ordem dos cabeças de chave e da 1ª rodada.
@@ -151,7 +184,8 @@ export const roundComplete = (t: Pick<Tournament, 'round'>, matches: TournamentM
 
 /** Próximo passo depois da rodada atual: outra rodada do suíço, o top cut, a próxima fase ou o fim. */
 export function nextStep(t: Tournament, players: TournamentPlayer[], matches: TournamentMatch[]): 'swiss' | 'cut' | 'elim' | 'finish' {
-  const current = matches.filter((m) => m.round === t.round);
+  // A disputa de 3º lugar fica na rodada da final e não é mesa da chave.
+  const current = bracketTablesOf(matches.filter((m) => m.round === t.round));
   const active = players.filter((p) => !p.dropped).length;
   if (current[0]?.stage === 'elim') return current.length <= 1 ? 'finish' : 'elim';
   if (t.round < (t.rounds ?? 0) && active >= 2) return 'swiss';
@@ -182,7 +216,7 @@ export function advanceRound(db: DB, t: Tournament, players: TournamentPlayer[],
     const cut = ranked.slice(0, Math.min(t.topCut!, ranked.length)).map((s, i) => ({ userId: s.userId, seed: i + 1, dropped: false }));
     insertRound(db, t.id, elimRound(t, round, singleFirstRound(cut)), at);
   } else if (step === 'elim') {
-    const pairings = singleNextRound(players, matches.filter((m) => m.round === t.round));
+    const pairings = singleNextRound(players, matches.filter((m) => m.round === t.round), t.thirdPlace);
     // Sem ninguém para avançar (W.O. duplo nas mesas que restavam): acabou.
     if (pairings.length) insertRound(db, t.id, elimRound(t, round, pairings), at);
     else finishTournament(db, t.id);

@@ -93,6 +93,18 @@ export interface Tournament {
    * inscritos podem mudar depois: `fitBracket` ajusta); do início em diante, a chave que valeu.
    */
   bracket: BracketSlots | null;
+  /**
+   * Na chave montada, cada metade tem a sua numeração de cabeças de chave (duas chaves que só se encontram na
+   * final, cada uma com os seus classificados); false = numeração única (ver `slotSeeds`).
+   */
+  bracketSides: boolean;
+  /** Disputa de 3º lugar: os perdedores das semifinais jogam entre si na rodada da final. */
+  thirdPlace: boolean;
+  /**
+   * Na eliminatória, o cabeça de chave mais alto escolhe se joga primeiro ou segundo no jogo 1 de cada série,
+   * sem sorteio (ver `elimSeeds`). Nos jogos seguintes começa quem perdeu o anterior, como sempre.
+   */
+  seedChoice: boolean;
   /** Criado pela cota de apoiador. */
   quota: boolean;
   /**
@@ -174,6 +186,8 @@ export type TournamentInput = Pick<
   | 'prize'
   | 'sponsorId'
   | 'private'
+  | 'thirdPlace'
+  | 'seedChoice'
 >;
 
 type TournamentRow = {
@@ -212,6 +226,9 @@ type TournamentRow = {
   private: number;
   invite_code: string | null;
   bracket: string | null;
+  bracket_sides: number;
+  third_place: number;
+  seed_choice: number;
   quota: number;
   late_entry: string | null;
   chamber: string | null;
@@ -265,6 +282,9 @@ const toTournament = (r: TournamentRow): Tournament => ({
   private: Boolean(r.private),
   inviteCode: r.invite_code ?? null,
   bracket: r.bracket ? (JSON.parse(r.bracket) as BracketSlots) : null,
+  bracketSides: Boolean(r.bracket_sides),
+  thirdPlace: Boolean(r.third_place),
+  seedChoice: Boolean(r.seed_choice),
   quota: Boolean(r.quota),
   lateEntry: r.late_entry ?? null,
   chamber: r.chamber ?? null,
@@ -302,8 +322,8 @@ export function createTournament(
   db.prepare(
     `INSERT INTO tournaments (id, name, description, format, structure, rounds, swiss_best_of, top_cut, bo3_from, bo5_from,
        max_players, starts_at, check_in, tolerance_min, prize, sponsor_id, private, spoilers, auto_start, max_warnings,
-       live_hands, disconnect_min, clock_min, organizer_id, quota, chamber, chamber_size, invite_code)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       live_hands, disconnect_min, clock_min, third_place, seed_choice, organizer_id, quota, chamber, chamber_size, invite_code)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, ...inputValues(input), organizerId, quota ? 1 : 0, chamber?.preset ?? null, chamber?.size ?? null, input.private ? newInviteCode() : null);
   if (quota) db.prepare('INSERT INTO tournament_quota (tournament_id, organizer_id, created_at) VALUES (?, ?, ?)').run(id, organizerId, quota.at);
   return getTournament(db, id)!;
@@ -327,13 +347,13 @@ export function updateTournament(db: DB, id: string, input: TournamentInput) {
     `UPDATE tournaments SET name = ?, description = ?, format = ?, structure = ?, rounds = ?, swiss_best_of = ?, top_cut = ?,
        bo3_from = ?, bo5_from = ?, max_players = ?, starts_at = ?, check_in = ?, tolerance_min = ?,
        prize = ?, sponsor_id = ?, private = ?, spoilers = ?, auto_start = ?, max_warnings = ?,
-       live_hands = ?, disconnect_min = ?, clock_min = ?
+       live_hands = ?, disconnect_min = ?, clock_min = ?, third_place = ?, seed_choice = ?
      WHERE id = ?`,
   ).run(...inputValues(input), id);
   // Virou privado agora: ganha o código do convite (o que já tinha um, de outra vez, fica com ele).
   if (input.private) db.prepare('UPDATE tournaments SET invite_code = ? WHERE id = ? AND invite_code IS NULL').run(newInviteCode(), id);
   // Deixou de ser privado ou de ser eliminação simples: a chave montada à mão não vale mais (volta o sorteio).
-  if (!allowsManualBracket({ ...input, chamber: null })) db.prepare('UPDATE tournaments SET bracket = NULL WHERE id = ?').run(id);
+  if (!allowsManualBracket({ ...input, chamber: null })) db.prepare('UPDATE tournaments SET bracket = NULL, bracket_sides = 0 WHERE id = ?').run(id);
 }
 
 /**
@@ -343,10 +363,14 @@ export function updateTournament(db: DB, id: string, input: TournamentInput) {
 export const allowsManualBracket = (t: Pick<Tournament, 'private' | 'structure' | 'chamber'>): boolean =>
   t.private && t.structure === 'single' && t.chamber === null;
 
-/** Grava a chave montada pelo organizador (null = volta ao sorteio). */
-export function setBracket(db: DB, id: string, slots: BracketSlots | null) {
+/**
+ * Grava a chave montada pelo organizador (null = volta ao sorteio). `sides`: cada metade da chave tem a sua
+ * numeração de cabeças de chave (sem dizer, fica como está; voltar ao sorteio desfaz).
+ */
+export function setBracket(db: DB, id: string, slots: BracketSlots | null, sides?: boolean) {
   dataVersion.bump();
   db.prepare('UPDATE tournaments SET bracket = ? WHERE id = ?').run(slots ? JSON.stringify(slots) : null, id);
+  if (!slots || sides !== undefined) db.prepare('UPDATE tournaments SET bracket_sides = ? WHERE id = ?').run(slots && sides ? 1 : 0, id);
 }
 
 const inputValues = (i: TournamentInput) =>
@@ -373,6 +397,8 @@ const inputValues = (i: TournamentInput) =>
     i.liveHands ? 1 : 0,
     i.disconnectMin,
     i.clockMin,
+    i.thirdPlace ? 1 : 0,
+    i.seedChoice ? 1 : 0,
   ] as const;
 
 /** O ingresso do torneio (ver tickets/config.ts): exigido ou não, a loja e o produto que valem. */
@@ -804,10 +830,11 @@ type MatchRow = {
   p2_in: string | null;
   p1_ready: number;
   p2_ready: number;
+  third: number;
 };
 
 const MATCH_COLS =
-  'id, round, stage, table_no, p1, p2, best_of, wins1, wins2, result, next_first, room_id, match_id, reported_by, p1_in, p2_in, p1_ready, p2_ready';
+  'id, round, stage, table_no, p1, p2, best_of, wins1, wins2, result, next_first, room_id, match_id, reported_by, p1_in, p2_in, p1_ready, p2_ready, third';
 
 const toMatch = (r: MatchRow): TournamentMatch => ({
   id: r.id,
@@ -825,6 +852,7 @@ const toMatch = (r: MatchRow): TournamentMatch => ({
   reportedBy: r.reported_by,
   entered: [r.p1_in, r.p2_in],
   ready: [Boolean(r.p1_ready), Boolean(r.p2_ready)],
+  ...(r.third ? { third: true } : {}),
 });
 
 export function listMatches(db: DB, tournamentId: string): TournamentMatch[] {
@@ -850,15 +878,16 @@ export interface RoundSpec {
 
 /**
  * Começa o torneio: grava a ordem sorteada, o número de rodadas, a coleção de spoiler aceita
- * (`spoilerSet`) e a primeira rodada (`at`: hora de início, ISO).
+ * (`spoilerSet`) e a primeira rodada (`at`: hora de início, ISO). `seeds`: quem é cada cabeça de chave, do 1
+ * em diante (null = número sem ninguém: na chave montada pelo organizador, o da vaga que ficou de bye).
  */
-export function startTournament(db: DB, id: string, seeds: string[], rounds: number, first: RoundSpec, at: string, spoilerSet: string | null = null) {
+export function startTournament(db: DB, id: string, seeds: Array<string | null>, rounds: number, first: RoundSpec, at: string, spoilerSet: string | null = null) {
   dataVersion.bump();
   transaction(db, () => {
     const seed = db.prepare('UPDATE tournament_players SET seed = ? WHERE tournament_id = ? AND user_id = ?');
     // Sala do Tempo: os virtuais entram na mesma ordem sorteada (a atualização não acha nada nos torneios comuns).
     const virtualSeed = db.prepare('UPDATE tournament_virtuals SET seed = ? WHERE tournament_id = ? AND id = ?');
-    seeds.forEach((userId, i) => (isVirtualId(userId) ? virtualSeed : seed).run(i + 1, id, userId));
+    seeds.forEach((userId, i) => userId !== null && (isVirtualId(userId) ? virtualSeed : seed).run(i + 1, id, userId));
     db.prepare("UPDATE tournaments SET status = 'running', rounds = ?, started_at = ?, spoiler_set = ? WHERE id = ?").run(rounds, at, spoilerSet, id);
     writeRound(db, id, first, at);
   });
@@ -872,10 +901,10 @@ export function insertRound(db: DB, id: string, spec: RoundSpec, at: string) {
 
 function writeRound(db: DB, id: string, { round, stage, bestOf, pairings }: RoundSpec, at: string) {
   const write = db.prepare(
-    `INSERT INTO tournament_matches (tournament_id, round, stage, table_no, p1, p2, best_of, result, reported_by, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO tournament_matches (tournament_id, round, stage, table_no, p1, p2, best_of, result, reported_by, updated_at, third)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  pairings.forEach((p, i) => write.run(id, round, stage, i + 1, p.p1, p.p2, bestOf, p.p2 ? null : 'bye', p.p2 ? null : 'bye', at));
+  pairings.forEach((p, i) => write.run(id, round, stage, i + 1, p.p1, p.p2, bestOf, p.p2 ? null : 'bye', p.p2 ? null : 'bye', at, p.third ? 1 : 0));
   db.prepare('UPDATE tournaments SET round = ?, round_at = ?, round_started_at = NULL, round_wo = 0 WHERE id = ?').run(round, at, id);
 }
 

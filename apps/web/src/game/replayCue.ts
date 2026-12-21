@@ -115,7 +115,7 @@ export function describeReplayAction(state: GameState, a: Action, locale: Locale
       }
       return cue(a.uids.length ? tr('replay.choose', { list: names(a.uids) }) : tr('replay.noChoice'), cards(a.uids));
     case 'answer':
-      if (p?.kind === 'chooseFirst') return cue(tr(a.yes ? 'replay.playFirst' : 'replay.playSecond'), [], tr('replay.wonRoll'));
+      if (p?.kind === 'chooseFirst') return cue(tr(a.yes ? 'replay.playFirst' : 'replay.playSecond'), [], tr(state.noRoll ? 'replay.seedChoice' : 'replay.wonRoll'));
       if (p?.kind === 'lifeCard') {
         const def = state.cards[p.card] ? cardDef(state, p.card) : null;
         const trigger = def?.abilities.some((x) => x.timing === 'trigger') ?? false;

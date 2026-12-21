@@ -1535,6 +1535,11 @@ export interface GameState {
   firstPlayer: PlayerId;
   /** Quem venceu o sorteio e escolhe se joga primeiro ou segundo (só com `GameConfig.chooseFirst`). */
   rollWinner?: PlayerId;
+  /**
+   * Não houve sorteio: a mesa já dizia quem escolhe (`GameConfig.firstChooser`; no torneio, o cabeça de
+   * chave mais alto). `rollWinner` é quem escolhe.
+   */
+  noRoll?: true;
   activePlayer: PlayerId;
   phase: 'mulligan' | 'main' | 'gameover';
   /** Dois no jogo normal; até `MAX_PLAYERS` na mesa de todos contra todos. O índice é o `PlayerId`. */
@@ -1802,6 +1807,11 @@ export interface GameConfig {
    * (como nas partidas e replays gravados antes desta opção).
    */
   chooseFirst?: boolean;
+  /**
+   * Com `chooseFirst` e sem `firstPlayer`: quem escolhe se joga primeiro ou segundo, sem sorteio (no
+   * torneio, o cabeça de chave mais alto). O RNG não é consultado, como com `firstPlayer`.
+   */
+  firstChooser?: PlayerId;
   /**
    * Seed de 128 bits (4 inteiros de 32 bits) para o RNG sfc32. Usada nas partidas
    * online, em que a seed de 32 bits poderia ser descoberta por força bruta.

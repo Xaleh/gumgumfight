@@ -73,6 +73,7 @@ import {
   DEFAULT_CLOCK_MIN,
   DEFAULT_TOLERANCE_MIN,
   deckIssue,
+  elimSeeds,
   MAX_TOLERANCE_MIN,
   MIN_TOLERANCE_MIN,
   nextStep,
@@ -86,8 +87,11 @@ import {
 } from './clock';
 import {
   bracketFits,
+  bracketTablesOf,
   elimLabel,
   fitBracket,
+  higherSeed,
+  loserOf,
   losersOf,
   singleNextRound,
   singleRounds,
@@ -271,6 +275,10 @@ export type TournamentBody = TicketBody & {
   clockMin?: unknown;
   /** Torneio privado: fora das listas, só vê e entra quem aceitou o convite (o link que o organizador copia). */
   private?: unknown;
+  /** Disputa de 3º lugar: os perdedores das semifinais jogam entre si na rodada da final. */
+  thirdPlace?: unknown;
+  /** Na eliminatória, o cabeça de chave mais alto escolhe se joga primeiro ou segundo no jogo 1 de cada série. */
+  seedChoice?: unknown;
   /** Só admin: prêmio anunciado e loja patrocinadora. */
   prize?: unknown;
   sponsorId?: unknown;
@@ -357,6 +365,9 @@ export function parseInput(b: TournamentBody | undefined, keepClockMin?: number 
     prize: typeof b.prize === 'string' && b.prize.trim() ? b.prize.trim().replace(/\s+/g, ' ').slice(0, 200) : null,
     sponsorId: typeof b.sponsorId === 'string' && b.sponsorId.trim() ? b.sponsorId.trim().slice(0, 40) : null,
     private: b.private === true,
+    // Só valem com fase eliminatória (e o 3º lugar, com semifinais: no top cut de 2 só há a final).
+    thirdPlace: b.thirdPlace === true && elim && (topCut === null || topCut >= 4),
+    seedChoice: b.seedChoice === true && elim,
   };
 }
 
@@ -413,11 +424,17 @@ export interface OrganizeLimits {
   maxPlayers: number;
 }
 
+/** Nome da disputa de 3º lugar (nas salas e nos erros; a página traduz pelo código). */
+const THIRD_PLACE_LABEL = 'Disputa de 3º lugar';
+
 /** Nome de uma rodada: "Rodada 3" no suíço, "Semifinal" na eliminatória. */
 const roundLabel = (matches: TournamentMatch[], round: number) => {
-  const ms = matches.filter((m) => m.round === round);
+  const ms = bracketTablesOf(matches.filter((m) => m.round === round));
   return ms[0]?.stage === 'elim' ? elimLabel(ms.length * 2) : `Rodada ${round}`;
 };
+
+/** Nome da fase de uma partida: o da rodada, ou "Disputa de 3º lugar". */
+const matchLabel = (matches: TournamentMatch[], m: TournamentMatch) => (m.third ? THIRD_PLACE_LABEL : roundLabel(matches, m.round));
 
 /**
  * Placar pedido pelo organizador: `wins` = [p1, p2], ou `result` (p1/p2) como atalho
@@ -474,7 +491,8 @@ function reinstateOptions(
     mine && mine.p2 && lost && (mine.reportedBy === 'drop' || mine.reportedBy === 'noshow') && (!oppDropped || mine.result === 'none') ? mine : null;
   if (current[0]?.stage === 'elim') {
     const out = matches.some((m) => m.stage === 'elim' && m.round < t.round && losersOf(m).includes(userId));
-    if (!mine || out) return { code: 409, ...fail('reinstateNotInBracket', 'Na chave, só volta quem ainda está na fase atual.') };
+    // Quem perdeu a semifinal segue na fase atual pela disputa de 3º lugar.
+    if (!mine || (out && !mine.third)) return { code: 409, ...fail('reinstateNotInBracket', 'Na chave, só volta quem ainda está na fase atual.') };
     if (lost && !restorable) return { code: 409, ...fail('reinstateLostInBracket', 'O jogador já perdeu nesta fase da chave.') };
     return { restore: lost ? 'required' : 'no', match: restorable };
   }
@@ -556,6 +574,7 @@ export function registerTournamentRoutes(
     const players = listPlayers(db, t.id);
     const name = (userId: string) => players.find((p) => p.userId === userId)?.name ?? '?';
     const round = listMatches(db, t.id).filter((m) => m.round === t.round);
+    const tables = bracketTablesOf(round).length;
     for (const m of round) {
       for (const [me, opp] of [
         [m.p1, m.p2],
@@ -566,7 +585,7 @@ export function registerTournamentRoutes(
           t,
           me,
           (locale) => {
-            const label = roundName(locale, m.stage, m.round, round.length);
+            const label = roundName(locale, m.stage, m.round, tables, m.third);
             if (!opp) return pushText(locale, 'byeBody', { round: label });
             const key = started ? (t.checkIn ? 'roundStartDeadlineBody' : 'roundStartBody') : 'roundBody';
             return pushText(locale, key, { round: label, opponent: name(opp), minutes: t.toleranceMin });
@@ -584,6 +603,7 @@ export function registerTournamentRoutes(
     const players = listPlayers(db, t.id);
     const name = (userId: string) => players.find((p) => p.userId === userId)?.name ?? '?';
     const round = listMatches(db, t.id).filter((m) => m.round === t.round);
+    const tables = bracketTablesOf(round).length;
     for (const m of round) {
       if (!m.p2 || m.result) continue;
       for (const [me, opp] of [
@@ -595,7 +615,7 @@ export function registerTournamentRoutes(
           me,
           (locale) =>
             pushText(locale, t.checkIn ? 'roundStartDeadlineBody' : 'roundStartBody', {
-              round: roundName(locale, m.stage, m.round, round.length),
+              round: roundName(locale, m.stage, m.round, tables, m.third),
               opponent: name(opp),
               minutes: t.toleranceMin,
             }),
@@ -620,7 +640,7 @@ export function registerTournamentRoutes(
   const notifyPending = (id: string, pending: AutoPending) => {
     const t = getTournament(db, id);
     if (!t) return;
-    const matches = listMatches(db, t.id).filter((m) => m.round === t.round);
+    const matches = bracketTablesOf(listMatches(db, t.id).filter((m) => m.round === t.round));
     const stage = matches[0]?.stage ?? 'swiss';
     for (const userId of judgeIds(t)) {
       tournamentNotice(
@@ -653,8 +673,8 @@ export function registerTournamentRoutes(
     if (!m.p2 || !absent.length) return;
     const players = listPlayers(db, t.id);
     const name = (userId: string) => players.find((p) => p.userId === userId)?.name ?? '?';
-    const tables = listMatches(db, t.id).filter((x) => x.round === m.round).length;
-    const round = (locale: string) => roundName(locale, m.stage, m.round, tables);
+    const tables = bracketTablesOf(listMatches(db, t.id).filter((x) => x.round === m.round)).length;
+    const round = (locale: string) => roundName(locale, m.stage, m.round, tables, m.third);
     for (const side of absent) {
       const id = side === 'p1' ? m.p1 : m.p2;
       tournamentNotice(t, id, (locale) => pushText(locale, removed.includes(id) ? 'noShowOutBody' : 'noShowLossBody', { round: round(locale), limit: NO_SHOW_LIMIT }), 3600);
@@ -982,6 +1002,8 @@ export function registerTournamentRoutes(
     return {
       id: m.id,
       table: m.table,
+      /** Disputa de 3º lugar (fica na rodada da final, fora da chave). */
+      ...(m.third ? { third: true } : {}),
       p1: refIn(d, m.p1)!,
       p2: refIn(d, m.p2),
       bestOf: m.bestOf,
@@ -1024,8 +1046,8 @@ export function registerTournamentRoutes(
         stage: ms[0]?.stage ?? 'swiss',
         label: roundLabel(d.matches, i + 1),
         bestOf: ms[0]?.bestOf ?? 1,
-        /** Mesas da rodada (todas, inclusive as só de virtuais) e quantas foram decididas no sorteio. */
-        tables: ms.length,
+        /** Mesas da rodada (todas, inclusive as só de virtuais; a disputa de 3º lugar não é mesa da fase) e quantas foram decididas no sorteio. */
+        tables: bracketTablesOf(ms).length,
         virtualTables: d.t.chamber ? ms.filter((m) => !humanTable(m)).length : 0,
       },
       matches: d.t.chamber ? ms.filter(humanTable) : ms,
@@ -1206,7 +1228,21 @@ export function registerTournamentRoutes(
   const bracketOut = (t: Tournament, players: TournamentPlayer[]) => {
     const ids = players.map((p) => p.userId);
     const slots = fitBracket(t.bracket ?? [], ids);
-    return { manual: t.bracket !== null, slots, changed: t.bracket !== null && JSON.stringify(slots) !== JSON.stringify(t.bracket) };
+    return {
+      manual: t.bracket !== null,
+      slots,
+      changed: t.bracket !== null && JSON.stringify(slots) !== JSON.stringify(t.bracket),
+      /** Cada metade da chave tem a sua numeração de cabeças de chave (duas chaves que só se encontram na final). */
+      sides: t.bracket !== null && t.bracketSides,
+    };
+  };
+
+  /** Os cabeças de chave da eliminatória, para a chave desenhada (ver `elimSeeds` no detalhe); null = não se mostram. */
+  const seedsOut = (d: DetailData): Record<string, number> | null => {
+    const { t, all, matches } = d;
+    if (t.chamber || !(t.structure === 'swiss' || t.seedChoice || t.bracket !== null)) return null;
+    const seeds = elimSeeds(t, all, matches);
+    return seeds.size ? Object.fromEntries(seeds) : null;
   };
 
   /** O resto do torneio: igual para todos os que não gerenciam nem são Judge. */
@@ -1234,6 +1270,18 @@ export function registerTournamentRoutes(
       topCut: t.topCut,
       bo3From: t.bo3From,
       bo5From: t.bo5From,
+      /** Disputa de 3º lugar: os perdedores das semifinais jogam entre si na rodada da final. */
+      thirdPlace: t.thirdPlace,
+      /** Na eliminatória, o cabeça de chave mais alto escolhe se joga primeiro ou segundo no jogo 1 de cada série. */
+      seedChoice: t.seedChoice,
+      /**
+       * O número do cabeça de chave de cada jogador na eliminatória (por id), quando ele quer dizer algo: no top
+       * cut (a colocação no suíço), na chave montada pelo organizador e com a escolha do cabeça de chave. null =
+       * a eliminatória não começou, ou a chave saiu do sorteio e o número não muda nada.
+       */
+      elimSeeds: seedsOut(d),
+      /** Na chave montada, cada metade tem a sua numeração de cabeças de chave (duas chaves que só se encontram na final). */
+      bracketSides: allowsManualBracket(t) && t.bracket !== null && t.bracketSides,
       status: t.status,
       round: t.round,
       /** Fase da rodada atual. */
@@ -1565,6 +1613,7 @@ export function registerTournamentRoutes(
       return {
         id: m.id,
         table: m.table,
+        ...(m.third ? { third: true } : {}),
         bestOf: m.bestOf,
         wins: m.wins,
         game: m.wins[0] + m.wins[1] + 1,
@@ -2667,6 +2716,16 @@ export function registerTournamentRoutes(
 
   });
 
+  /**
+   * Quem escolhe se joga primeiro ou segundo nesta partida, sem sorteio: com a opção do organizador, no jogo 1
+   * de uma série da eliminatória (a disputa de 3º lugar também), o cabeça de chave mais alto. null = vale o
+   * sorteio (ou, do jogo 2 em diante, começa quem perdeu o anterior).
+   */
+  const seedChooser = (t: Tournament, m: TournamentMatch, matches: TournamentMatch[]): string | null => {
+    if (!t.seedChoice || t.chamber || m.stage !== 'elim' || !m.p2 || m.nextFirst || m.wins[0] + m.wins[1] > 0) return null;
+    return higherSeed(elimSeeds(t, entrantsOf(t, listPlayers(db, t.id)), matches), m.p1, m.p2);
+  };
+
   /** O torneio terminou pelas rodadas previstas (e não por "encerrar agora"). */
   const endedNaturally = (t: Tournament) => {
     const players = entrantsOf(t, listPlayers(db, t.id));
@@ -2692,8 +2751,21 @@ export function registerTournamentRoutes(
     if (!live && m.stage === 'swiss' && m.result !== 'none' && matches.some((x) => x.stage === 'elim')) {
       return { code: 409, ...fail('topCutStartedSwissLocked', 'O top cut já começou: os resultados do suíço não mudam mais.') };
     }
-    if (!live && m.stage === 'elim' && oldWinner) {
-      next = matches.find((x) => x.round === m.round + 1 && (x.p1 === oldWinner || x.p2 === oldWinner));
+    // A disputa de 3º lugar em que o perdedor desta semifinal entrou: com a derrota dupla, ele sai dela.
+    let third: TournamentMatch | undefined;
+    if (!live && m.stage === 'elim' && !m.third) {
+      const loser = loserOf(m);
+      third = loser ? matches.find((x) => x.round === m.round + 1 && x.third && (x.p1 === loser || x.p2 === loser)) : undefined;
+      if (third && !third.p2) return { code: 409, ...fail('doubleLossByeNext', 'Quem perdeu esta partida ficou sozinho na disputa de 3º lugar: a mesa ficaria vazia.') };
+      if (third?.result) {
+        return { code: 409, ...fail('fixNextMatchFirst', `Corrija antes o resultado da partida seguinte (${THIRD_PLACE_LABEL}, mesa ${third.table}).`, { round: THIRD_PLACE_LABEL, table: third.table }) };
+      }
+      if (third && (third.wins[0] + third.wins[1] > 0 || (third.roomId && lobby.get(third.roomId)?.status === 'playing'))) {
+        return { code: 409, ...fail('nextMatchStarted', 'A partida seguinte da chave já começou: zere o placar dela antes de corrigir esta.') };
+      }
+    }
+    if (!live && m.stage === 'elim' && !m.third && oldWinner) {
+      next = matches.find((x) => x.round === m.round + 1 && !x.third && (x.p1 === oldWinner || x.p2 === oldWinner));
       if (next && !next.p2) {
         return { code: 409, ...fail('doubleLossByeNext', 'O vencedor desta partida passou de bye na fase seguinte: a mesa ficaria vazia.') };
       }
@@ -2711,6 +2783,10 @@ export function registerTournamentRoutes(
     if (next && oldWinner) {
       if (next.roomId) lobby.closeIfWaiting(next.roomId);
       vacateInMatch(db, t.id, next.id, oldWinner);
+    }
+    if (third) {
+      if (third.roomId) lobby.closeIfWaiting(third.roomId);
+      vacateInMatch(db, t.id, third.id, loserOf(m)!);
     }
     const out = dropBoth && t.status === 'running' ? [m.p1, m.p2!].filter((id) => !listPlayers(db, t.id).find((p) => p.userId === id)?.dropped) : [];
     for (const id of out) dropPlayer(db, getTournament(db, t.id)!, id);
@@ -2751,21 +2827,25 @@ export function registerTournamentRoutes(
           if (m.stage === 'swiss' && matches.some((x) => x.stage === 'elim')) {
             return reply.code(409).send(fail('topCutStartedSwissLocked', 'O top cut já começou: os resultados do suíço não mudam mais.'));
           }
-          if (m.stage === 'elim') {
-            // Na chave, o vencedor já foi para a partida seguinte: troca-o lá, se ela ainda não começou.
-            const next = matches.find((x) => x.round === m.round + 1 && (x.p1 === oldWinner || x.p2 === oldWinner));
-            if (next) {
-              if (next.result && next.result !== 'bye') {
-                const round = roundLabel(matches, next.round);
+          if (m.stage === 'elim' && !m.third) {
+            // Na chave, o vencedor já foi para a partida seguinte: troca-o lá, se ela ainda não começou. Com a
+            // disputa de 3º lugar, quem tinha perdido esta semifinal está nela: os dois trocam de partida.
+            const next = matches.find((x) => x.round === m.round + 1 && !x.third && (x.p1 === oldWinner || x.p2 === oldWinner));
+            const third = matches.find((x) => x.round === m.round + 1 && x.third && (x.p1 === newWinner || x.p2 === newWinner));
+            for (const x of [next, third]) {
+              if (!x) continue;
+              if (x.result && x.result !== 'bye') {
+                const round = matchLabel(matches, x);
                 return reply
                   .code(409)
-                  .send(fail('fixNextMatchFirst', `Corrija antes o resultado da partida seguinte (${round}, mesa ${next.table}).`, { round, table: next.table }));
+                  .send(fail('fixNextMatchFirst', `Corrija antes o resultado da partida seguinte (${round}, mesa ${x.table}).`, { round, table: x.table }));
               }
-              if (next.wins[0] + next.wins[1] > 0 || (next.roomId && lobby.get(next.roomId)?.status === 'playing')) {
+              if (x.wins[0] + x.wins[1] > 0 || (x.roomId && lobby.get(x.roomId)?.status === 'playing')) {
                 return reply.code(409).send(fail('nextMatchStarted', 'A partida seguinte da chave já começou: zere o placar dela antes de corrigir esta.'));
               }
-              replaceInMatch(db, t.id, next.id, oldWinner, newWinner!);
             }
+            if (next) replaceInMatch(db, t.id, next.id, oldWinner, newWinner!);
+            if (third) replaceInMatch(db, t.id, third.id, newWinner!, oldWinner);
           }
         }
       }
@@ -3024,9 +3104,10 @@ export function registerTournamentRoutes(
    * O organizador monta a chave da primeira rodada (`{ slots }`: as vagas em ordem, duas por mesa; null = bye),
    * no lugar do sorteio: quem enfrenta quem, a ordem das mesas (os vencedores de mesas vizinhas se cruzam) e
    * quem fica de bye. A chave tem de valer para os inscritos de agora (todos, uma vez cada, e nenhuma mesa
-   * vazia); se alguém entrar ou sair depois, ela é ajustada sem sorteio (ver `fitBracket`).
+   * vazia); se alguém entrar ou sair depois, ela é ajustada sem sorteio (ver `fitBracket`). `sides`: cada
+   * metade da chave tem a sua numeração de cabeças de chave (duas chaves que só se encontram na final).
    */
-  app.put<{ Params: { id: string }; Body: { slots?: unknown } }>('/api/tournaments/:id/bracket', async (req, reply) => {
+  app.put<{ Params: { id: string }; Body: { slots?: unknown; sides?: unknown } }>('/api/tournaments/:id/bracket', async (req, reply) => {
     const found = managed(req, reply);
     if (!found) return reply;
     const { t, me } = found;
@@ -3042,7 +3123,8 @@ export function registerTournamentRoutes(
     if (!bracketFits(raw, ids)) {
       return reply.code(409).send(fail('bracketOutOfDate', 'A chave não confere com os inscritos de agora (alguém entrou ou saiu?). Confira a chave e salve de novo.'));
     }
-    setBracket(db, t.id, fitBracket(raw, ids));
+    // `sides`: cada metade da chave com a sua numeração de cabeças de chave (sem dizer, fica como estava).
+    setBracket(db, t.id, fitBracket(raw, ids), typeof req.body?.sides === 'boolean' ? req.body.sides : undefined);
     app.log.info(`torneio ${t.id}: chave da primeira rodada montada por ${me.id}`);
     return detail(getTournament(db, t.id)!, me);
   });
@@ -3223,6 +3305,7 @@ export function registerTournamentRoutes(
     if (!m.p2) return reply.code(400).send(fail('youHaveBye', 'Você está de bye nesta rodada: a vitória já é sua.'));
     if (m.result) return reply.code(409).send(fail('matchHasResult', 'Esta partida já tem resultado.'));
     if (!t.roundStartedAt) return reply.code(409).send(fail('roundNotStarted', 'A rodada ainda não foi iniciada pelo organizador.'));
+    const matches = listMatches(db, t.id);
     const player = listPlayers(db, t.id).find((p) => p.userId === me.id)!;
     if (player.dropped) return reply.code(409).send(fail('youDropped', 'Você saiu do torneio.'));
     const opp = m.p1 === me.id ? m.p2 : m.p1;
@@ -3246,12 +3329,14 @@ export function registerTournamentRoutes(
       id: t.id,
       name: t.name,
       round: m.round,
-      label: roundLabel(listMatches(db, t.id), m.round),
+      label: matchLabel(matches, m),
       matchId: m.id,
       game: m.wins[0] + m.wins[1] + 1,
       bestOf: m.bestOf,
       wins: { [m.p1]: m.wins[0], [m.p2]: m.wins[1] },
       firstUserId: m.nextFirst,
+      // Jogo 1 da série na eliminatória, com a opção do organizador: o cabeça de chave mais alto escolhe se começa.
+      chooserUserId: seedChooser(t, m, matches),
       liveHands: t.liveHands,
       disconnectMs: t.disconnectMin === null ? null : t.disconnectMin * 60_000,
       clockMs: clockMs(t),

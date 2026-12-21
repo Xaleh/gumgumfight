@@ -78,6 +78,27 @@ describe('vencedor do sorteio escolhe quem começa', () => {
     expect(forced.rollWinner).toBeUndefined();
   });
 
+  it('com quem escolhe definido pela mesa, não há sorteio: ele escolhe e o RNG não é consultado', () => {
+    const make = (firstChooser: PlayerId) =>
+      createGame({ seed: 3, chooseFirst: true, firstChooser, cards, players: [{ name: 'Luffy', deck: luffy }, { name: 'Kid', deck: kid }] });
+    for (const chooser of [0, 1] as PlayerId[]) {
+      let s = make(chooser);
+      expect(s.rollWinner).toBe(chooser);
+      expect(s.noRoll).toBe(true);
+      expect(s.pending).toEqual({ kind: 'chooseFirst', player: chooser });
+      // As mãos são as de uma partida com quem começa já definido (nenhum número sorteado a mais).
+      expect(s.players[0].hand).toEqual(game(3, false, 0).players[0].hand);
+      s = applyAction(s, { type: 'answer', player: chooser, yes: false });
+      expect(s.firstPlayer).toBe(1 - chooser);
+      expect(s.pending).toEqual({ kind: 'mulligan', player: 1 - chooser });
+    }
+    // Sem a escolha (ou com quem começa definido), `firstChooser` não vale.
+    expect(game(3).noRoll).toBeUndefined();
+    const forced = createGame({ seed: 3, chooseFirst: true, firstPlayer: 1, firstChooser: 0, cards, players: [{ name: 'Luffy', deck: luffy }, { name: 'Kid', deck: kid }] });
+    expect(forced.pending).toEqual({ kind: 'mulligan', player: 1 });
+    expect(forced.noRoll).toBeUndefined();
+  });
+
   it('o bot escolhe jogar primeiro', () => {
     const s = game(3);
     expect(chooseBotAction(s, s.rollWinner!)).toEqual({ type: 'answer', player: s.rollWinner, yes: true });

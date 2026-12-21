@@ -49,7 +49,7 @@ import { Icon } from './Icons';
 import { PlaysSheet } from './JudgePlays';
 import { LeaderArt } from './LeaderArt';
 import { openReplay, ReportsPanel } from './Reports';
-import { BracketPanel } from './TournamentBracket';
+import { BracketPanel, BracketTreeView, liveTree } from './TournamentBracket';
 import { centsText, TicketAdminPanel, TicketBadge, TicketFormFields, TicketPanel } from './TournamentTickets';
 import { ChoiceCards, clock, ClockSelect, DEFAULT_CLOCK_MIN, Field, FormSection, Note, ToggleRow } from './TourFormParts';
 import { useSettings } from '../settings';
@@ -156,13 +156,13 @@ function shortPhase(tr: Translate, size: number): string {
 }
 
 /** Vagas da fase eliminatória de uma rodada (cada mesa tem 2 vagas; na Sala do Tempo a lista traz só as mesas com humano, `tables` conta todas). */
-const roundSize = (r: { matches: unknown[]; tables?: number }) => (r.tables ?? r.matches.length) * 2;
+const roundSize = (r: { matches: Array<{ third?: boolean }>; tables?: number }) => (r.tables ?? r.matches.filter((m) => !m.third).length) * 2;
 
 /**
  * Rótulo da rodada, no idioma da interface. Mesma regra do `label` que o servidor manda
  * (fase pelo nº de mesas na eliminatória; "Rodada N" no suíço).
  */
-const roundLabel = (tr: Translate, r: { round: number; stage: TournamentStage; matches: unknown[]; tables?: number }) =>
+const roundLabel = (tr: Translate, r: { round: number; stage: TournamentStage; matches: Array<{ third?: boolean }>; tables?: number }) =>
   r.stage === 'elim' ? phaseName(tr, roundSize(r)) : tr('tour.roundN', { n: r.round });
 
 /** "Melhor de 3" (ou "Jogo único"). */
@@ -527,6 +527,8 @@ function TournamentForm({
     toleranceMin: initial?.toleranceMin ?? 5,
     clockMin: initial?.clockMin ?? DEFAULT_CLOCK_MIN,
     private: initial?.private ?? false,
+    thirdPlace: initial?.thirdPlace ?? false,
+    seedChoice: initial?.seedChoice ?? false,
     prize: initial?.prize ?? null,
     sponsorId: initial?.sponsor?.id ?? null,
     ticketed: Boolean(initial?.ticket),
@@ -682,6 +684,23 @@ function TournamentForm({
                   ))}
                 </div>
                 <p className="tf-hint">{tr('tour.bestOfHint')}</p>
+                {/* Com top cut de 2 só há a final: não existe quem dispute o 3º lugar. */}
+                {(form.structure === 'single' || (form.topCut ?? 0) >= 4) && (
+                  <ToggleRow
+                    id="tour-third"
+                    label={tr('tour.thirdPlaceOption')}
+                    hint={tr('tour.thirdPlaceHint')}
+                    checked={Boolean(form.thirdPlace)}
+                    onChange={(on) => set('thirdPlace', on)}
+                  />
+                )}
+                <ToggleRow
+                  id="tour-seed-choice"
+                  label={tr('tour.seedChoiceOption')}
+                  hint={tr(swiss ? 'tour.seedChoiceHintCut' : 'tour.seedChoiceHintSingle')}
+                  checked={Boolean(form.seedChoice)}
+                  onChange={(on) => set('seedChoice', on)}
+                />
               </div>
             )}
           </FormSection>
@@ -893,6 +912,8 @@ function TournamentPage({
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
   const [viewRound, setViewRound] = useState<number | null>(null);
+  /** Aba das rodadas: a chave em árvore aberta acima da lista (null = ainda não escolheu: aberta na eliminatória). */
+  const [treeOpen, setTreeOpen] = useState<boolean | null>(null);
   const [recapOpen, setRecapOpen] = useState(false);
   const [lobbyOpen, setLobbyOpen] = useState(Boolean(initialLobby));
   /** "Jogadas e escolhas" de um jogo gravado (Judge e organizador). */
@@ -994,6 +1015,9 @@ function TournamentPage({
 
   const activeTab: Tab = tab ?? (t?.status === 'registration' ? 'players' : t?.status === 'finished' ? 'standings' : 'rounds');
   const shownRound = viewRound ?? t?.round ?? 0;
+  /** A eliminatória em árvore, acima da lista por fase (null = não há: ainda no suíço, Sala do Tempo…). */
+  const tree = t && t.round > 0 ? liveTree(t) : null;
+  const showTree = tree !== null && (treeOpen ?? t?.rounds[t.round - 1]?.stage === 'elim');
   const lastRound = t?.next === 'finish';
   const current = t?.rounds[t.round - 1];
 
@@ -1008,6 +1032,7 @@ function TournamentPage({
     }
     if (t.structure === 'swiss' && t.swissBestOf > 1) text = tr('tour.swissBestOf', { text, n: t.swissBestOf });
     if (t.topCut) text = tr('tour.plusTopCut', { text, n: t.topCut });
+    if (t.thirdPlace) text = tr('tour.plusThird', { text });
     return text;
   };
   /** "\n\n🎁 *Premiação*\n• 1º lugar: 1 booster box https://…": uma linha por item (vazio sem premiação). */
@@ -1126,6 +1151,12 @@ function TournamentPage({
                   <li>
                     <span aria-hidden="true">⏳</span>
                     <span>{tr('tour.toleranceInfo', { tolerance: minutes(tr, t.toleranceMs) })}</span>
+                  </li>
+                )}
+                {t.seedChoice && (
+                  <li>
+                    <span aria-hidden="true">🔢</span>
+                    <span>{tr('tour.seedChoiceLine')}</span>
                   </li>
                 )}
                 {t.private && (
@@ -1401,6 +1432,29 @@ function TournamentPage({
 
             {activeTab === 'rounds' && t.round > 0 && (
               <section className="menu-card">
+                {tree && (
+                  <div className="tour-tree">
+                    <div className="tour-tree-head">
+                      <h3>{tr('bracket.treeTitle')}</h3>
+                      <button type="button" className="btn small" aria-expanded={showTree} onClick={() => setTreeOpen(!showTree)}>
+                        {tr(showTree ? 'bracket.hide' : 'bracket.show')}
+                      </button>
+                    </div>
+                    {showTree && (
+                      <>
+                        <BracketTreeView
+                          tree={tree}
+                          names={new Map([...t.rounds.flatMap((r) => r.matches.flatMap((m) => [m.p1, ...(m.p2 ? [m.p2] : [])])), ...t.players].map((p) => [p.userId, p.name]))}
+                          seeds={t.elimSeeds ? new Map(Object.entries(t.elimSeeds)) : null}
+                          sides={Boolean(t.bracketSides)}
+                          you={user?.id ?? null}
+                          onOpen={setViewRound}
+                        />
+                        <p className="muted small tour-bracket-note">{tr('bracket.treeHint')}</p>
+                      </>
+                    )}
+                  </div>
+                )}
                 {t.round > 1 && (
                   <div className="seg small tour-rounds">
                     {t.rounds.map((r) => (
@@ -2097,7 +2151,10 @@ function MatchRow({
   const missing = deadline && !m.result && m.p2 ? [m.p1, m.p2].filter((_, i) => !m.present[i]).map((p) => p.name) : [];
   return (
     <div className="tour-match">
-      <span className="tour-table muted small">{tr('tour.tableN', { n: m.table })}</span>
+      <span className="tour-table muted small">
+        {tr('tour.tableN', { n: m.table })}
+        {m.third && <b className="tour-third-tag"> · {tr('tour.thirdPlace')}</b>}
+      </span>
       <div className="tour-vs">
         {name(m.p1, m.winner === m.p1.userId)}
         {m.p2 ? (

@@ -162,6 +162,11 @@ export interface RoomTournament {
   matchLoss?: PlayerId;
   /** Conta que começa este jogo (quem perdeu o anterior); ausente = sorteio. */
   firstUserId?: string | null;
+  /**
+   * Conta que escolhe se joga primeiro ou segundo neste jogo, sem sorteio (o cabeça de chave mais alto, no jogo 1
+   * de uma série da eliminatória, com a opção do organizador); ausente ou null = sorteio.
+   */
+  chooserUserId?: string | null;
   /** O organizador liberou as mãos ao vivo para quem transmite (sem o atraso mínimo; ver `Room.handsLive`). */
   liveHands?: boolean;
   /**
@@ -265,6 +270,8 @@ export interface RoomData {
   tournament?: RoomTournament;
   /** Quem começa, quando não é sorteado (jogos 2+ de uma série de torneio). */
   firstPlayer?: PlayerId;
+  /** Quem escolhe se joga primeiro ou segundo, sem sorteio (torneio: o cabeça de chave mais alto; ver `GameConfig.firstChooser`). */
+  firstChooser?: PlayerId;
   /** Treino contra o bot: o nível do bot do servidor (ausente = `hard`, o padrão das salas antigas). */
   botLevel?: BotLevel;
   /** Treino contra o bot: o estilo do bot (ausente = equilibrado; o Bot do Time não tem). */
@@ -727,6 +734,7 @@ export class Room {
       seed128: this.data.seed128!,
       chooseFirst: Boolean(this.data.chooseFirst),
       ...(this.data.firstPlayer !== undefined ? { firstPlayer: this.data.firstPlayer } : {}),
+      ...(this.data.firstChooser !== undefined ? { firstChooser: this.data.firstChooser } : {}),
       ...(this.legacySetup ? { legacySetup: true } : {}),
       cards: pinEngineTexts(this.deps.cards(this.cardIds()), this.data.engineTexts),
       players: [
@@ -1738,6 +1746,8 @@ export class Room {
       firstPlayer: this.state.firstPlayer,
       // Houve a escolha do vencedor do sorteio (não quando a sala já definia quem começa).
       ...(this.state.rollWinner !== undefined ? { chooseFirst: true } : {}),
+      // A escolha não veio do sorteio: a mesa já dizia quem escolhia.
+      ...(this.state.noRoll && this.state.rollWinner !== undefined ? { firstChooser: this.state.rollWinner } : {}),
       names: this.data.seats.map((s) => s.name),
       crews: this.data.seats.map((s) => (!s.bot && s.userId ? (this.deps.crewOf?.(s.userId) ?? null) : null)),
       deckIds: this.data.seats.map((s) => s.deckId),

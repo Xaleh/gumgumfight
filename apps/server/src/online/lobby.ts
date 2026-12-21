@@ -436,6 +436,9 @@ export class Lobby {
         // Jogos 2+ da série: quem perdeu o anterior começa.
         const first = existing.data.seats.findIndex((s) => s.userId && s.userId === tournament.firstUserId);
         if (first === 0 || first === 1) existing.data.firstPlayer = first;
+        // Jogo 1 da série na eliminatória: o cabeça de chave mais alto escolhe se começa (sem sorteio).
+        const chooser = existing.data.seats.findIndex((s) => s.userId && s.userId === tournament.chooserUserId);
+        if (first === -1 && (chooser === 0 || chooser === 1)) existing.data.firstChooser = chooser;
         existing.start(1);
         return { room: existing, token };
       }
