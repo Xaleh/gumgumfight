@@ -1,0 +1,36 @@
+{
+  "leader": "ST38-001",
+  "name": "Mr.0 (Crocodile) Azul/Preto (ST38)",
+  "round": "2026-12-21",
+  "pack": "2026-12-21",
+  "questions": [
+    {
+      "id": "lista",
+      "text": "O campeão (#1) e o #9 jogam 3 Crocodile de 8, 1 Mr.0 & Ms. All Sunday e 1 Hedgehog Stinger; o #3 (3-1) joga 2 Crocodile de 8, 2 Mr.0 & Ms. All Sunday e 1 Do You Realize Who I Am?! (ST38-016) no lugar do Hedgehog Stinger. A lista de referência é a do campeão (a média)?"
+    },
+    {
+      "id": "quem-comeca",
+      "text": "Os jogadores escolheram começar 5 vezes em 8 e foram 4-2 começando e 3-2 em segundo (11 jogos). O guia manda começar, ir em segundo, ou depende do oponente?"
+    },
+    {
+      "id": "mulligan-custo-4",
+      "text": "As mãos mantidas tinham mais carta de custo 4 (1,4 contra 0,5; 4 de 5 tinham pelo menos uma), e as trocadas, mais custo 5 ou mais. A regra é manter a mão com o Bentham (ou o Mr.3 de 4) e um buscador, e trocar a que só tem custo alto?"
+    },
+    {
+      "id": "lider-ko",
+      "text": "A habilidade do Líder foi usada em 46 de 62 turnos a partir do turno 4. Em quem dar o K.O. primeiro: Bentham (joga o Daz.Bonez), Mr.0 de 7 (traz um Baroque Works do descarte ou dá K.O. no oponente) ou Crocodile de 8 (volta descartando 1)? E quando não vale usar?"
+    },
+    {
+      "id": "descarte-lider",
+      "text": "Ao atacar, o Líder descarta 1 e compra 1. O que saiu foi Daz.Bonez (9), Ground Death (8), Mr.0 de 7 (8) e I Pray For Your Success. (7). O rascunho leu que é para deixar o Daz.Bonez no descarte, dar Eventos a ele e chegar às 10 cartas do Ground Death. É isso? E o que nunca descartar?"
+    },
+    {
+      "id": "counter-cedo",
+      "text": "Com 4 de Vida o deck já usou Counter em 13 dos 24 ataques em que podia, e quase nunca protegeu Personagem (4 de 31). Quando vale tomar o dano cedo e guardar a mão para o fim?"
+    },
+    {
+      "id": "matchups",
+      "text": "O global não tem nenhum jogo deste Líder, e o torneio deu 2-1 contra Ms. All Sunday e 1-1 contra Karoo, Vivi e no espelho. Como o Crocodile joga contra a Ms. All Sunday (o K.O. nos Personagens dela a faz comprar e você descartar), o Karoo e a Vivi (que troca o K.O. de um Personagem dela de custo 4 ou mais por 1 carta da mão)?"
+    }
+  ]
+}
