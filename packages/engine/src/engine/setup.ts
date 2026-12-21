@@ -82,8 +82,11 @@ export function createGame(config: GameConfig): GameState {
   });
 
   // Mesa com mais de dois: o sorteio (o dado) decide quem começa, e a ordem segue os lugares.
+  // Com quem escolhe já definido pela mesa (`firstChooser`), também não há sorteio.
+  const chooser = config.chooseFirst && config.firstPlayer === undefined && !multi ? config.firstChooser : undefined;
   const firstPlayer: PlayerId =
     config.firstPlayer ??
+    chooser ??
     (multi ? Math.floor(nextRandom(holder) * players.length) : holder.rng128 ? (nextRandom(holder) < 0.5 ? 0 : 1) : holder.rng & 1 ? 0 : 1);
   if (!Number.isInteger(firstPlayer) || firstPlayer < 0 || firstPlayer >= players.length) throw new Error(`Primeiro jogador inválido: ${firstPlayer}`);
   // O vencedor do sorteio escolhe se joga primeiro ou segundo (só com dois jogadores).
@@ -97,6 +100,7 @@ export function createGame(config: GameConfig): GameState {
     turn: 0,
     firstPlayer,
     ...(choose ? { rollWinner: firstPlayer } : {}),
+    ...(chooser !== undefined ? { noRoll: true as const } : {}),
     activePlayer: firstPlayer,
     phase: 'mulligan',
     players,
@@ -138,7 +142,8 @@ export function createGame(config: GameConfig): GameState {
   }
   // Quem tem "at the start of the game" no Líder compra a mão só depois de resolvê-lo (5-2-1-5/6).
   for (const p of players) if (state.legacySetup || !leaderRule(state, p.id, 'startStage')) drawCards(state, p.id, HAND_SIZE);
-  if (choose) log(state, null, lg('wonRoll', `${players[firstPlayer].name} venceu o sorteio e escolhe quem começa.`, { player: players[firstPlayer].name }));
+  if (chooser !== undefined) log(state, null, lg('choosesFirst', `${players[firstPlayer].name} escolhe quem começa.`, { player: players[firstPlayer].name }));
+  else if (choose) log(state, null, lg('wonRoll', `${players[firstPlayer].name} venceu o sorteio e escolhe quem começa.`, { player: players[firstPlayer].name }));
   else {
     log(state, null, lg('goesFirst', `${players[firstPlayer].name} joga primeiro.`, { player: players[firstPlayer].name }));
     startOfGame(state);

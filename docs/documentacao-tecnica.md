@@ -1836,8 +1836,10 @@ Qualquer um que cria torneios (Organizador, Admin ou apoiador pela cota) pode ma
   **sem sorteio** (quem saiu deixa a vaga; quem chegou entra no fim; com mesas demais, as últimas mesas de um jogador
   só se juntam; com mesas de menos, as últimas mesas cheias se desfazem), sempre com o mesmo resultado, de modo que o
   que o organizador vê no painel (`bracket: { manual, slots, changed }` no `GET` do torneio, só para quem gerencia) é
-  o que `beginTournament` usa no início, à mão ou automático (`manualFirstRound`; a chave que valeu fica gravada e a
-  ordem dos jogadores, `seed`, é a das mesas). `manualBracket` no `GET` diz a todos, depois do início, que a chave
+  o que `beginTournament` usa no início, à mão ou automático (`manualFirstRound`; a chave que valeu fica gravada e
+  cada jogador fica com o `seed` da vaga que ocupa, na numeração de `bracketOrder`). `PUT …/bracket` aceita também
+  `sides` (coluna `bracket_sides`): cada metade da chave com a sua numeração de cabeças de chave (`slotSeeds`,
+  `sideSeed`); o `seed` gravado é sempre o da numeração única, e o número por lado é derivado. `manualBracket` no `GET` diz a todos, depois do início, que a chave
   não foi sorteada. Na tela: `components/TournamentBracket.tsx` (o painel e o editor de dois toques) e
   `tourBracket.ts` (as trocas).
 
@@ -2126,6 +2128,23 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
 - **Eliminação simples / top cut**: chave de tamanho 2^⌈log₂ n⌉, ordem `1, n, n/2+1, n/2, …` (1º e 2º só na final);
   vagas vazias = bye para os cabeças. Top cut re-semeia pela classificação do suíço (desistentes fora). No torneio
   privado em eliminação simples a primeira rodada pode vir da chave montada pelo organizador (ver "Torneio privado").
+- **Disputa de 3º lugar** (`tournaments.third_place`; só com semifinais): `singleNextRound(…, third)` acrescenta à
+  rodada da final uma partida entre os perdedores das semifinais, marcada com `tournament_matches.third` (a fase
+  continua `elim`). Ela não é mesa da chave: tudo que deriva a fase pelo número de mesas usa `bracketTablesOf`
+  (rótulo, melhor de N, `nextStep`). Na classificação não conta como vitória na chave; quem a vence fica à frente
+  (`wonThird`) e os dois seguem `alive` enquanto ela não acaba. Corrigir uma semifinal já passada troca os dois
+  jogadores entre a final e a disputa (ou tira o perdedor dela, na derrota dupla).
+- **Cabeça de chave mais alto escolhe quem começa** (`tournaments.seed_choice`): no jogo 1 de cada série da
+  eliminatória, `seedChooser` (rotas) acha o de menor número em `elimSeeds` (`tournaments/clock.ts`: a vaga na chave
+  na eliminação simples, a colocação no suíço no top cut; números iguais = ninguém, vale o sorteio) e a sala recebe
+  `chooserUserId`. O motor não sorteia: `GameConfig.firstChooser` cria o mesmo `pending: chooseFirst` para esse
+  jogador e marca `GameState.noRoll` (a mesa não mostra os dados). O replay grava `firstChooser`, e todo lugar que
+  refaz a partida o repassa (estatísticas, relatos, decisões, replay do web).
+- **Chave em árvore** (web, `tourBracket.ts` + `components/TournamentBracket.tsx`): `treeFromRounds` monta as
+  colunas a partir das rodadas da eliminatória (cada partida fica onde os jogadores dela estavam na fase anterior;
+  o que ainda não saiu é projetado: vencedor conhecido ou "Vencedor da mesa N") e `treeFromSlots` faz o mesmo com a
+  chave em montagem. Se as rodadas não fecham uma chave, a árvore não aparece e fica a lista. O `GET` do torneio
+  manda `elimSeeds` (id → número) para os números ao lado dos nomes.
 - **Série**: `winsNeeded = ⌊bestOf/2⌋ + 1`. `elimBestOf(tamanhoDaFase)` escolhe 5, 3 ou 1.
 
 ### Integração com as salas online

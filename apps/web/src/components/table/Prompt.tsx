@@ -124,8 +124,8 @@ export function Prompt(props: {
       return (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <div className="modal-kicker">{t('game.rollKicker')}</div>
-            <h2>{t('game.wonRoll')}</h2>
+            <div className="modal-kicker">{t(state.noRoll ? 'game.seedKicker' : 'game.rollKicker')}</div>
+            <h2>{t(state.noRoll ? 'game.seedChoice' : 'game.wonRoll')}</h2>
             <p className="muted">{t('game.firstOrSecond')}</p>
             <p className="muted small">{t('game.firstOrSecondHint')}</p>
             <div className="btn-row center">

@@ -16,7 +16,7 @@ export async function buildSetup(
   firstPlayer?: PlayerId,
   script?: Action[],
   /** Replay com as listas exatas da partida (e, online, a seed de 128 bits). */
-  online?: { decks: [DeckList, DeckList]; seed128?: number[] },
+  online?: { decks: [DeckList, DeckList]; seed128?: number[]; firstChooser?: PlayerId },
   /** Sem `firstPlayer`: o vencedor do sorteio escolhe se joga primeiro. */
   chooseFirst = firstPlayer === undefined,
   /** Versão do replay (as anteriores à atual ganham as respostas implícitas e, até a 8, a preparação antiga). */
@@ -54,6 +54,8 @@ export async function buildSetup(
       ...(online?.seed128 ? { seed128: online.seed128 } : {}),
       firstPlayer,
       ...(chooseFirst && firstPlayer === undefined ? { chooseFirst: true } : {}),
+      // Torneio: quem escolheu sem sorteio (o cabeça de chave mais alto).
+      ...(online?.firstChooser !== undefined ? { firstChooser: online.firstChooser } : {}),
       cards: [...cards.values()],
       players: [
         { name: names[0], deck: a.deck, isBot: false },
@@ -86,7 +88,7 @@ export async function setupFromReplay(r: ReplayFile, cards?: CardData[]): Promis
     throw new Error(t('replay.newerVersion'));
   }
   // Com as listas no arquivo (partidas online e replays baixados desde o card 73), os decks não precisam existir.
-  const lists = r.decks ? { decks: r.decks, seed128: r.seed128 } : undefined;
+  const lists = r.decks ? { decks: r.decks, seed128: r.seed128, ...(r.firstChooser !== undefined ? { firstChooser: r.firstChooser } : {}) } : undefined;
   // Com a escolha do vencedor, o primeiro jogador sai da própria ação gravada.
   const first = r.chooseFirst ? undefined : r.firstPlayer;
   const names: [string, string] = r.names ?? [t('replay.player1'), t('replay.player2')];

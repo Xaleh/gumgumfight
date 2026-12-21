@@ -140,6 +140,7 @@ export interface StoredReplay {
   seed128?: number[];
   firstPlayer?: PlayerId;
   chooseFirst?: boolean;
+  firstChooser?: PlayerId;
   legacySetup?: boolean;
   decks: [DeckList, DeckList];
   actions: Action[];
@@ -406,6 +407,7 @@ export function loadReplay(db: DB, matchId: number): LoadedReplay | { error: str
     seed128: stored.seed128,
     firstPlayer: stored.firstPlayer,
     chooseFirst: stored.chooseFirst,
+    firstChooser: stored.firstChooser,
     legacySetup: stored.legacySetup,
     cards,
     players: [
@@ -470,6 +472,7 @@ export function extractMatch(db: DB, matchId: number, opts: ExtractOptions = {})
     seed128: stored.seed128,
     firstPlayer: stored.firstPlayer,
     chooseFirst: stored.chooseFirst,
+    firstChooser: stored.firstChooser,
     legacySetup: stored.legacySetup,
     cards,
     players: [

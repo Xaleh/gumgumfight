@@ -17,6 +17,14 @@
 // se cruzar na final. No torneio privado, o organizador pode montar a chave da primeira
 // rodada à mão no lugar do sorteio (quem enfrenta quem, a ordem das mesas e quem fica de bye).
 //
+// Disputa de 3º lugar (opção do organizador): os perdedores das semifinais jogam entre si na mesma rodada
+// da final. Quem vence fica em 3º e quem perde, em 4º; sem a opção, o 3º e o 4º saem do desempate.
+//
+// Cabeça de chave: o número de cada jogador na chave (o 1 é o mais alto). No top cut é a colocação no
+// suíço; na eliminação simples, a vaga na chave (sorteada, ou a que o organizador montou). Com a opção do
+// organizador, no jogo 1 de cada série da eliminatória o cabeça de chave mais alto escolhe se joga
+// primeiro ou segundo, sem sorteio.
+//
 // Melhor de N: cada partida (série) termina quando alguém vence a maioria dos jogos.
 //
 // Derrota dupla (`none`): W.O. duplo (nenhum dos dois apareceu) ou penalidade lançada
@@ -47,12 +55,19 @@ export interface TMatch {
   /** null = bye (ou a derrota da inscrição atrasada, `loss`). */
   p2: string | null;
   result: MatchResult | null;
+  /** Disputa de 3º lugar: fica na rodada da final, fora da chave (não conta como mesa da fase). */
+  third?: boolean;
 }
 
 export interface Pairing {
   p1: string;
   p2: string | null;
+  /** Disputa de 3º lugar. */
+  third?: boolean;
 }
+
+/** As mesas da chave de uma rodada: todas menos a disputa de 3º lugar. */
+export const bracketTablesOf = <M extends { third?: boolean }>(matches: M[]): M[] => matches.filter((m) => !m.third);
 
 export interface Standing {
   rank: number;
@@ -189,7 +204,8 @@ const winRate = (r: Record_) => (r.played ? Math.max(MIN_WIN_RATE, r.points / (W
  */
 export function standings(players: TPlayer[], matches: TMatch[]): Standing[] {
   const swiss = matches.filter((m) => m.stage === 'swiss');
-  const elim = matches.filter((m) => m.stage === 'elim');
+  const elim = matches.filter((m) => m.stage === 'elim' && !m.third);
+  const thirds = matches.filter((m) => m.third);
   const recs = records(players, swiss.length ? swiss : matches);
   const mw = new Map([...recs].map(([id, r]) => [id, winRate(r)]));
   const avg = (ids: string[], f: (id: string) => number) => (ids.length ? ids.reduce((s, id) => s + f(id), 0) / ids.length : 0);
@@ -203,6 +219,9 @@ export function standings(players: TPlayer[], matches: TMatch[]): Standing[] {
     if (w) elimWins.set(w, (elimWins.get(w) ?? 0) + 1);
     for (const l of losersOf(m)) eliminated.add(l);
   }
+  // Disputa de 3º lugar: quem vence fica à frente de quem perde; enquanto ela não acaba, os dois seguem jogando.
+  const wonThird = new Set(thirds.map(winnerOf).filter((id): id is string => Boolean(id)));
+  const playingThird = new Set(thirds.filter((m) => !m.result).flatMap((m) => [m.p1, m.p2]));
   const rows = players.map((p) => {
     const r = recs.get(p.userId)!;
     return {
@@ -217,7 +236,8 @@ export function standings(players: TPlayer[], matches: TMatch[]): Standing[] {
       dropped: p.dropped,
       inElim: inElim.has(p.userId),
       elimWins: elimWins.get(p.userId) ?? 0,
-      alive: inElim.has(p.userId) && !eliminated.has(p.userId) && !p.dropped,
+      alive: inElim.has(p.userId) && (!eliminated.has(p.userId) || playingThird.has(p.userId)) && !p.dropped,
+      wonThird: wonThird.has(p.userId),
       seed: p.seed,
     };
   });
@@ -225,13 +245,14 @@ export function standings(players: TPlayer[], matches: TMatch[]): Standing[] {
     (a, b) =>
       Number(b.inElim) - Number(a.inElim) ||
       b.elimWins - a.elimWins ||
+      Number(b.wonThird) - Number(a.wonThird) ||
       Number(b.alive) - Number(a.alive) ||
       b.points - a.points ||
       b.omw - a.omw ||
       b.oomw - a.oomw ||
       a.seed - b.seed,
   );
-  return rows.map(({ seed: _seed, ...r }, i) => ({ ...r, rank: i + 1 }));
+  return rows.map(({ seed: _seed, wonThird: _wonThird, ...r }, i) => ({ ...r, rank: i + 1 }));
 }
 
 /** Pareamentos da próxima rodada do suíço (quem desistiu fica de fora). */
@@ -287,6 +308,37 @@ export function bracketOrder(size: number): number[] {
     order = order.flatMap((s) => [s, n + 1 - s]);
   }
   return order;
+}
+
+/**
+ * O número do cabeça de chave de cada vaga de uma chave de `size` vagas, na ordem das mesas. Numeração
+ * única: de 1 a `size` (a de `bracketOrder`). Com `sides` (duas chaves que só se encontram na final, cada
+ * uma com os seus classificados), cada metade tem a sua numeração, de 1 a `size / 2`.
+ */
+export function slotSeeds(size: number, sides = false): number[] {
+  if (!sides || size < 4) return bracketOrder(size);
+  const half = bracketOrder(size / 2);
+  return [...half, ...half];
+}
+
+/**
+ * O número que vale para um cabeça de chave da numeração única (`seed`, de 1 a `size`) quando cada metade
+ * da chave tem a sua (`sides`): a ordem dentro de cada metade é a mesma nas duas numerações.
+ */
+export function sideSeed(seed: number, size: number, sides: boolean): number {
+  if (!sides || size < 4) return seed;
+  const i = bracketOrder(size).indexOf(seed);
+  return i < 0 ? seed : slotSeeds(size, true)[i];
+}
+
+/**
+ * Quem é o cabeça de chave mais alto de uma partida (o de menor número); null = não há (números iguais, um
+ * de cada metade da chave, ou alguém sem número): aí vale o sorteio.
+ */
+export function higherSeed(seeds: ReadonlyMap<string, number>, p1: string, p2: string | null): string | null {
+  const [a, b] = [seeds.get(p1), p2 ? seeds.get(p2) : undefined];
+  if (a === undefined || b === undefined || a === b) return null;
+  return a < b ? p1 : p2;
 }
 
 /** Primeira rodada da eliminação simples (ou do top cut), pela ordem dos cabeças de chave (`seed`). */
@@ -375,10 +427,14 @@ export function manualFirstRound(slots: BracketSlots): Pairing[] {
  * Rodada seguinte da eliminação simples: os vencedores de mesas vizinhas se
  * enfrentam. Quem desistiu depois de vencer dá bye ao oponente; uma mesa sem
  * vencedor (W.O. duplo) também. Duas mesas vizinhas sem vencedor não geram partida.
+ *
+ * `third`: com a disputa de 3º lugar, a rodada da final sai com mais uma partida, entre os perdedores das
+ * duas semifinais (quem perdeu por derrota dupla ou saiu do torneio não disputa: o outro fica de bye, em 3º).
  */
-export function singleNextRound(players: TPlayer[], previous: TMatch[]): Pairing[] {
+export function singleNextRound(players: TPlayer[], previous: TMatch[], third = false): Pairing[] {
   const dropped = new Set(players.filter((p) => p.dropped).map((p) => p.userId));
-  const winners = [...previous].sort((a, b) => a.table - b.table).map(winnerOf);
+  const tables = bracketTablesOf(previous).sort((a, b) => a.table - b.table);
+  const winners = tables.map(winnerOf);
   const out: Pairing[] = [];
   for (let i = 0; i < winners.length; i += 2) {
     const pair = [winners[i], winners[i + 1]].filter((id): id is string => Boolean(id));
@@ -386,6 +442,10 @@ export function singleNextRound(players: TPlayer[], previous: TMatch[]): Pairing
     if (alive.length === 2) out.push({ p1: alive[0], p2: alive[1] });
     else if (alive.length === 1) out.push({ p1: alive[0], p2: null });
     else if (pair.length) out.push({ p1: pair[0], p2: null });
+  }
+  if (third && tables.length === 2 && out.length) {
+    const losers = tables.map(loserOf).filter((id): id is string => Boolean(id) && !dropped.has(id!));
+    if (losers.length) out.push({ p1: losers[0], p2: losers[1] ?? null, third: true });
   }
   return out;
 }
