@@ -17,6 +17,7 @@ import type { GameState, PlayerId } from '@gumgum/engine';
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { audio } from '../audio';
 import { useT } from '../i18n';
+import { diceValues } from '../game/diceValues';
 import type { DiceThrow } from '../game/useOnlineGame';
 import { CardView } from './CardView';
 
@@ -97,19 +98,14 @@ export function DiceRoll({
     human !== null ? 'user' : remote && !isBot(me) ? 'remote' : 'auto',
     remote && !isBot(opp) ? 'remote' : 'auto',
   ]);
-  // O vencedor tira o maior número (sem empate). Os números saem do que os dois
-  // jogadores têm igual (seed e apelidos das cartas da partida), para todo mundo ver os mesmos.
-  const values = useMemo(() => {
-    let h = 2166136261;
-    for (const ch of `${state.seed}:${state.players[0].leader.uid}:${state.players[1].leader.uid}:${winner}`) {
-      h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-    }
-    const hi = 2 + (h % 5);
-    const lo = 1 + ((h >>> 8) % (hi - 1));
-    return { [winner]: hi, [winner === 0 ? 1 : 0]: lo } as Record<PlayerId, number>;
+  // O vencedor tira o maior número (sem empate), com a frequência de dois dados de verdade. Os números saem
+  // do que os dois jogadores têm igual (seed e apelidos das cartas da partida), para todo mundo ver os mesmos.
+  const values = useMemo(
+    () => diceValues(state.seed, [state.players[0].leader.uid, state.players[1].leader.uid], winner),
     // Fixos durante o sorteio.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [winner]);
+    [winner],
+  );
 
   const [status, setStatusState] = useState<[DieStatus, DieStatus]>(['idle', 'idle']);
   const statusRef = useRef(status);
