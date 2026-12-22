@@ -65,7 +65,9 @@ Código em `apps/server/src/meta/`:
   - `sample`: quantas partidas, jogos, vitórias e decisões há na amostra, e quantos replays falharam.
   - `dossier`: o texto do dossiê. Seções: jogadores (só colocação e placar), listas, matchups na amostra, quem
     começa, mulligan, curva por DON!!, ataques por Vida do oponente, ativações, defesa do Líder (Counter e bloqueio
-    por Vida e por margem), carta da Vida (Trigger), confirmações e escolhas de alvo.
+    por Vida e por margem), carta da Vida (Trigger), confirmações e escolhas de alvo. Nas escolhas de alvo, a ordem
+    das cartas que uma busca manda para o fundo do deck fica numa linha à parte (não é carta que a busca pegou), e a
+    escolha que veio do efeito de outra carta diz de qual (`→ efeito de …`).
   - `list`: a lista média (as 50 cópias de mais peso; cada lista pesa pelas vitórias; no empate vale a lista de
     melhor colocação num torneio de 20 ou mais), as cartas que ficaram de fora e de onde saiu (`tournaments`: listas
     dos torneios dos últimos 60 dias; `ranked`: listas da ranqueada; `none`).

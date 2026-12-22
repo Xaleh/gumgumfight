@@ -98,6 +98,17 @@ export interface DecisionRecord {
   opening?: { le2: number; c3: number; c4: number; ge5: number; events: number; counter: number };
   /** Colocação do jogador no torneio da partida (só com `--tournament`). */
   placement?: number;
+  /**
+   * Em `selectTargets` e `confirm`: a pergunta do motor (a chave sem `engine.`, ex.: `searchToHand`,
+   * `orderBottomCards`) e a carta cujo efeito a abriu (número da carta).
+   */
+  prompt?: string;
+  source?: string;
+  /**
+   * Em `selectTargets`: a escolha é só a ordem das cartas (as que voltam para o fundo do deck depois de uma busca, as
+   * do topo, a Vida), não uma carta escolhida.
+   */
+  arrange?: true;
   /** Quantas ações legais havia. */
   legal: number;
   chosen: Choice;
@@ -580,6 +591,13 @@ function replayMatch(matchId: number, m: MatchRow, config: GameConfig, actions: 
         };
         const userId = rec.user;
         if (userId && opts.placements?.has(userId)) rec.placement = opts.placements.get(userId);
+        const pd = state.pending;
+        if (pd && (pd.kind === 'selectTargets' || pd.kind === 'confirm')) {
+          if (pd.promptKey) rec.prompt = pd.promptKey.replace(/^engine\./, '');
+          const src = state.cards[pd.source]?.cardId;
+          if (src) rec.source = src;
+          if (pd.kind === 'selectTargets' && pd.arrange) rec.arrange = true;
+        }
         if (kind === 'mulligan') {
           const o = { le2: 0, c3: 0, c4: 0, ge5: 0, events: 0, counter: 0 };
           for (const uid of me.hand) {
