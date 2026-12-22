@@ -636,6 +636,51 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   a régua e para o professor da fase 3.
   *Feito em:* —
 
+- [ ] **D20. A mecânica dos dois decks, lida das cartas**
+  Nas partidas do dono do projeto (22/12/2026), o Bot do Time deixou passar 44 ataques ao Líder com Counter na mão e
+  recusou a Charlotte Linlin em 65 de 78 vezes: a projeção de defesa (`incomingHits`) só conta Blockers e o Counter da
+  mão, e não sabe que o Líder do Luffy OP18 ataca duas vezes. Uma função lê do texto das cartas (sem nome de carta no
+  código), para os dois decks, a defesa além do Counter impresso (poder a mais quando atacado, poder pago com
+  descarte, poder a menos no atacante, Counter condicional, Blockers, e o custo de cada um), quantos ataques cabem num
+  turno e de onde vem a compra; o do oponente pela mão provável, sem espiar. A projeção de defesa passa a usá-la. As
+  posições dos replays viram testes, sem o nome de quem jogou
+  ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seções 5.2 e 5a).
+  *Pronto quando:* os testes mostram o Newgate, a Linlin e o Shiki contados na defesa do Xebec e o ataque duplo do
+  Líder do Luffy OP18 contado no ataque; o relatório das posições de gente diz quantas decisões mudaram; e a régua
+  decidiu: adotado se vence o Time atual com o limite de baixo acima de 50%, ou registrado no
+  [`bot-tempo.md`](bot-tempo.md) como medido e não adotado.
+  *Feito em:* —
+
+- [ ] **D21. O relógio: 3 a 4 turnos à frente, por conta**
+  Tempo e vantagem de cartas pesam diferente conforme quem ganha a corrida. Com os recursos do D20, uma conta (não uma
+  busca) projeta 3 a 4 turnos dos dois lados e diz em quantos turnos o bot fecha a partida e em quantos ele morre. O
+  valor da Vida e o da carta na mão passam a depender da diferença entre os dois relógios, no lugar de valerem o mesmo
+  em qualquer confronto ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 5a). Depende do D20.
+  *Pronto quando:* testes de posição mostram o relógio dos dois lados nas posições de gente (o bot com o relógio mais
+  curto pressiona; com o mais longo, defende cedo); o relatório das posições de gente; e a decisão da régua, como no
+  D20.
+  *Feito em:* —
+
+- [ ] **D22. O plano de jogo escolhido a cada turno**
+  Hoje cada deck tem um arquétipo fixo para a partida inteira. Cada plano (fechar rápido, controle de campo, starve,
+  stall ou levar para o fim, midrange) vira um conjunto de pesos; no começo de cada turno, o bot escolhe o plano pelo
+  plano do confronto (D23) e pelo relógio (D21), e troca quando a corrida muda. Sem regra "se X faça Y": o plano muda
+  o que vale mais, e a busca do turno escolhe as jogadas. O arquétipo vira o plano de partida quando o confronto não
+  diz nada ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 5a). Depende do D21 e do D23.
+  *Pronto quando:* testes de posição mostram a troca de plano; a régua decidiu, como no D20; e uma nova série de
+  partidas do dono do projeto contra a versão nova foi comparada com a de 22/12/2026.
+  *Feito em:* —
+
+- [ ] **D23. O plano do confronto nos guias e nos perfis**
+  A seção "Confrontos" dos guias ganha uma estrutura fixa por Líder adversário: o plano de jogo no começo, no meio e no
+  fim, o que o deck dele quer fazer e a ameaça principal, o que guardar contra ele e quando trocar de plano, a partir
+  do que a rotina do meta junta (textos, vídeos, dados de torneio). O perfil ganha o campo `plan` em `matchups`, que o
+  D22 lê. Absorve do D10 a preferência entre atacar Vida ou Personagem em cada confronto
+  ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 5a).
+  *Pronto quando:* o formato está no procedimento da rotina do meta, os guias dos decks do meta têm a seção nova
+  revisada pelo Time, e os perfis só mudam depois dessa revisão.
+  *Feito em:* —
+
 ## Fase E — Social e comunidade
 
 - [x] **E1. Perfil público do jogador**

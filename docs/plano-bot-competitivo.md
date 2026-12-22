@@ -1,8 +1,9 @@
 # Plano: Bot do Time em nível competitivo
 
 > Status: proposto em 11/12/2026. Itens do [roadmap](roadmap.md): D17 (régua) e D18 (placar contra o Time) feitos em
-> 14/12/2026; D19 (busca de dois turnos) medido em 17/12/2026 e **não adotado** (seção 5.1). As fases 3 e 4 ganham
-> card quando o dono do projeto decidir o que fazer com esse resultado.
+> 14/12/2026; D19 (busca de dois turnos) medido em 17/12/2026 e **não adotado** (seção 5.1). Em 22/12/2026, as partidas
+> do dono do projeto contra o bot (seção 5.2) abriram a fase 2b (seção 5a, cards D20 a D23), que vem antes das fases 3
+> e 4.
 > Continua o [`plano-bot-time.md`](plano-bot-time.md) e o [`bot-tempo.md`](bot-tempo.md); não substitui nenhum dos dois.
 
 ## 1. O problema
@@ -60,6 +61,7 @@ auto-jogo do meta ─┘    (busca lenta de dois turnos,                │
 |---|---|---|---|
 | 1 | **Régua**: medição pareada que enxerga 5 pontos, e o **placar** do bot contra o Time | D17, D18 | Duas versões iguais dão 50% ±2,5; uma versão sabidamente pior é reprovada; o placar mostra a linha de base |
 | 2 | **Busca de dois turnos** (protótipo e decisão) | D19 | Vence o Time atual na régua, sem quebrar teste de posição |
+| 2b | **Entender o confronto**: a mecânica dos dois decks lida das cartas, o relógio de 3 a 4 turnos e o plano de jogo escolhido a cada turno, com o plano por confronto vindo dos guias (seção 5a) | D20 a D23 | Cada passo vence o Time atual na régua e muda as decisões das posições de gente; no fim, uma nova série de partidas do dono do projeto |
 | 3 | **Professor e aluno**: a busca lenta rotula posições e os pesos são ajustados para concordar com ela | a criar | Concordância sobe em posições reservadas e a régua confirma |
 | 4 | **Avaliação aprendida** (rede pequena sobre os termos do `evaluateTerms`) | a criar | Só se a fase 3 estagnar |
 
@@ -258,6 +260,108 @@ bot feita pelo heurístico, o bot perdeu nesse turno nas 4 simulações; com a d
 nas 6, qualquer que fosse o atacante. A lente de dois turnos do D19 defende com o heurístico, então pode estar
 condenando linhas que se defendem bem. É uma posição só; se o padrão se repetir nas partidas de gente, a defesa
 simulada é o primeiro ajuste do D19 a medir.
+
+### 5.2 As partidas de gente (22/12/2026)
+
+O dono do projeto jogou 10 partidas no mesmo confronto, o Luffy Verde (OP18-022) dele contra o Xebec Azul (OP17-039)
+do Bot do Time, e ganhou 9. O diagnóstico e os replays mostraram:
+
+- **A jogada do bot no próprio turno quase nunca é o problema.** Em 47 dos 57 turnos dele, nenhuma lente achou linha
+  melhor. As partidas simuladas davam ao bot de 88% a 100% de chance no fim do turno 8, e a partida virou no turno 9
+  do jogador em 7 das 9 derrotas. O oponente simulado (o `normal`) é fraco demais para ver o que o jogador faz.
+- **O bot não defende enquanto tem Vida.** Com 1 de Vida ou mais, deixou passar 46 de 63 ataques ao Líder; em 44
+  deles tinha Counter suficiente na mão (9,6 cartas em média). Nos turnos 3, 5 e 7 do jogador, defendeu 0 de 24.
+  Chegou a 0 de Vida com 12 a 16 cartas na mão e gastou então cerca de 5.600 de Counter por ataque, sem aguentar.
+  O `team` de hoje repete essas decisões nas mesmas posições; sem o perfil do Xebec, muda pouco.
+- **O bot não usa a defesa do próprio deck.** O Xebec quase não tem Counter impresso: a defesa vem do Newgate (+3000
+  no Líder, descartando 1), da Charlotte Linlin (+1000, descartando 1) e do Shiki (−3000 no atacante). O bot recusou a
+  Linlin em 65 das 78 vezes em que ela foi oferecida no turno do jogador. A projeção de defesa (`incomingHits` em
+  `evaluate.ts`) conta só os Blockers e o Counter da mão; nenhuma dessas habilidades entra.
+- **O bot não sabe como o deck do oponente ataca.** Do deck do oponente, ele usa só a mão provável, para estimar o
+  Counter escondido e o [Rush] (`handguess.ts`). Não sabe que o Líder do Luffy OP18 ataca duas vezes com 3 DON!!, que o
+  Franky baixa um Chapéu de Palha da mão, nem quantos ataques esse deck monta em cada turno. Por isso trata a Vida como
+  barata até o turno em que perde.
+
+A leitura do dono do projeto, que vira a fase 2b: o Xebec é só o exemplo em que o defeito apareceu, e a correção
+precisa valer para qualquer deck. Um jogador profissional entende a mecânica do próprio deck, sabe como cada deck do
+meta joga e qual o melhor plano contra ele, e pensa em tempo e vantagem de cartas. O bot precisa das três coisas.
+
+## 5a. Fase 2b: entender o confronto
+
+O bot já tem os conceitos gerais como **pesos fixos**: DON!! bem usado, vantagem de cartas, a Vida como recurso que
+vira carta ([`bot-tempo.md`](bot-tempo.md), seções 1, 2, 3, 6 e 7). Cada deck tem um arquétipo fixo (aggro, midrange,
+controle, combo; `ARCHETYPE_WEIGHTS` em `profile.ts`) que vale para a partida inteira, seja qual for o oponente. O que
+falta são três ligações:
+
+| O que o profissional sabe | O que o bot tem | O que falta | Card |
+|---|---|---|---|
+| A mecânica do próprio deck e do deck do oponente, e como uma carta variante muda a dinâmica | O papel de cada carta, escrito à mão no perfil | Ler das cartas, para os dois decks, de onde vem a defesa, quantos ataques cabem num turno e de onde vem a compra | D20 |
+| Tempo e vantagem de cartas pesam diferente conforme quem ganha a corrida | Pesos fixos | O **relógio**: quantos turnos o bot aguenta contra quantos ele leva para fechar, projetado 3 a 4 turnos à frente | D21 |
+| O plano contra cada deck (agressivo na Vida, controle de campo, starve, stall, levar para o fim, fechar rápido, midrange) | O arquétipo fixo do deck | O **plano do confronto** no guia e no perfil, revisado pelo Time | D23 |
+| Trocar de plano durante a partida | Nada: o arquétipo vale a partida inteira | O plano de jogo **escolhido a cada turno**, a partir do plano do confronto e do relógio | D22 |
+
+**D20. A mecânica dos dois decks, lida das cartas.** O motor já entende o texto das cartas (`abilities` nas
+definições). Uma função lê, para um deck e uma posição, os recursos que o texto dá, sem nome de carta no código:
+
+- **Defesa além do Counter impresso:** poder a mais no Líder ou num Personagem quando atacado (o Newgate), poder a
+  mais pago com descarte (a Linlin), poder a menos no atacante (o Shiki), Counter condicional na mão (o Xebec de 10),
+  Blockers, e quanto cada um custa (a carta descartada, a vez por turno).
+- **Ataque:** quantos ataques cabem num turno com o DON!! dele (o Líder que volta a ficar em pé, como o do Luffy
+  OP18; [Rush]; o Personagem que baixa outro da mão, como o Franky) e o poder de cada um.
+- **Combustível:** de onde vem a compra e o que ela custa.
+
+Os dois lados usam a mesma conta: o do bot com as cartas que ele vê, e o do oponente com a mão provável do deck dele
+(`handguess.ts`), sem espiar. A projeção de defesa (`incomingHits`) passa a contar esses recursos. Uma carta variante
+na lista muda a conta sozinha, porque a conta vem das cartas.
+
+**D21. O relógio.** Com os recursos do D20, uma conta (não uma busca, que não cabe no tempo de uma jogada) projeta 3
+a 4 turnos dos dois lados: quanto dano cada um consegue causar e quanto o outro consegue segurar em cada turno, com a
+curva de DON!! e a mão provável. Daí saem dois números: em quantos turnos o bot fecha a partida e em quantos ele
+morre. É o conceito de **tempo** dos jogadores: quem tem o relógio mais curto é o agressor, e para ele um turno vale
+mais que uma carta; quem tem o relógio mais longo segura, e para ele uma carta vale mais que um turno. O valor da
+Vida e o da carta na mão (tabelas `life` e `lifeOpp`, `handCard`) passam a depender da diferença entre os dois
+relógios, no lugar de valerem o mesmo em qualquer confronto. No caso dos replays: com o Luffy OP18 do outro lado, a
+Vida do bot vale mais cedo, porque o relógio do oponente encurta a cada Vida perdida.
+
+**D22. O plano de jogo escolhido a cada turno.** Cada plano vira um conjunto de pesos, como os arquétipos de hoje:
+
+| Plano | O que vale mais |
+|---|---|
+| Fechar rápido (corrida) | As últimas Vidas do oponente, os ataques extras, o DON!! no ataque ao Líder |
+| Controle de campo | Tirar Personagens do oponente, o próprio campo, os Blockers |
+| Starve | Fazer o oponente gastar a mão: ataques que forçam Counter, a mão dele pequena |
+| Stall / levar para o fim | A própria mão e a própria Vida, a carta guardada para o fim de jogo |
+| Midrange | O equilíbrio de hoje |
+
+No começo de cada turno, o bot escolhe o plano pelo plano do confronto (D23) e pelo relógio (D21): o confronto diz o
+ponto de partida, e o relógio diz quando trocar (o controle que ficou com o relógio mais curto passa a fechar; o
+agressor que perdeu a corrida passa a segurar). Continua sem regra "se X faça Y": o plano muda o que vale mais, e a
+busca do turno escolhe as jogadas. O arquétipo do perfil vira o plano de partida quando o confronto não diz nada.
+
+**D23. O plano do confronto nos guias e nos perfis.** A seção "Confrontos" dos guias (`data/decks/meta/<id>.md`) ganha
+uma estrutura fixa por Líder adversário: o plano de jogo em cada fase (começo, meio e fim), o que o deck dele quer
+fazer e a ameaça principal, o que guardar contra ele, e quando trocar de plano. O conteúdo vem do que a rotina do
+meta já junta (textos, vídeos, dados de torneio) e é revisado pelo Time, como os guias de hoje; o perfil ganha o
+campo `plan` em `matchups`, que o D22 lê. Parte do D10 cabe aqui (a preferência entre atacar Vida ou Personagem em
+cada confronto). Nenhum perfil muda antes da revisão do guia do deck.
+
+**A ordem:** D20, depois D21 (que usa o D20) e, em paralelo, D23 (que é escrita e revisão); por último o D22, que
+precisa dos dois. Cada passo é medido em três lugares:
+
+1. **As posições de gente:** as posições dos replays do dono do projeto (seção 5.2) viram testes, sem o nome de quem
+   jogou; o relatório diz quantas decisões mudaram e em que direção.
+2. **A régua**, com os dois lados no nível `team` e os perfis do meta: adotado se vence o Time atual com o limite de
+   baixo do intervalo acima de 50% e sem quebrar teste de posição.
+3. **Uma nova série de partidas do dono do projeto** contra a versão nova, no fim do D22: a medida que importa.
+
+**Riscos:**
+
+- **A régua continua sendo bot contra bot.** Uma melhoria contra gente pode não aparecer na régua, como a defesa dos
+  replays não apareceu. Por isso as posições de gente são o primeiro filtro, e a série de partidas do dono do projeto,
+  o último.
+- **O relógio é uma conta aproximada.** Efeitos que mudam o turno (remoção em massa, Trigger) ficam de fora no começo;
+  o diagnóstico mostra onde ele erra.
+- **O plano do confronto depende dos guias.** Um confronto sem guia revisado joga pelo arquétipo, como hoje.
 
 ## 6. Fase 3: professor e aluno, e os replays com todas as cartas
 
