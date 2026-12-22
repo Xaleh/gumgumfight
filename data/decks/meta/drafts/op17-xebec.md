@@ -377,55 +377,76 @@ SHONEN-X). Em 30 dias de torneios, 71% contra o Spandam (32 partidas) e 36% cont
 lá fora.
 
 Como jogar cada um. Buggy, espelho, Law e Teach vêm da revisão; Gunko e Franky não foram comentados e
-continuam como **(leitura)** do rascunho:
+continuam como **(leitura)** do rascunho. As linhas do plano (Começo, Meio, Fim, Atacar) dizem com as palavras de
+plano do guia o que a revisão disse em texto; a palavra que a revisão não disse leva **(leitura)**:
 
-- **Buggy (desfavorável)**: ir primeiro e dar play em 2 Kyo. Se o Buggy deitar uma Alvida que nega, focar em
-  tirar ela na porrada. Caso ele jogue bem e não deite os Personagens cedo, pressionar muito a Vida dele,
-  batendo na Vida sempre que possível. Tomar cuidado com "gravity trigger": bater com os Personagens
-  primeiro. O Captain John ajuda: com Kyo em campo, ele já complica para o Buggy. No geral é um confronto
-  difícil para o Xebec (0-2 no torneio, em jogos curtos, turnos 11 e 13). As fontes acrescentam: a Stussy ativada
-  na Alvida (EB05-021), para ela não anular o Kyo (externo: VAMP); pelo texto da carta, a Alvida anula ao atacar e
-  tem custo 9, fora da Stussy ao entrar. O Buggy de 10 (OP09-051) e a Alvida escapam da Gloriosa e do Evento Rocks
-  Pirates (externo: SHONEN-X); o Kyo protege do fundo do deck do Buggy de 10, se a Alvida não o anulou no turno
-  (pelo texto da carta). A Boa é decisiva, porque ele acumula mão (externo: VAMP, TCGP).
-- **Espelho**: ir em segundo. Não atacar com o Shiki primeiro: quem ataca com o Shiki primeiro recebe o Shiki
-  batendo na volta e acaba perdendo recurso da mão ou o Personagem. Controlar a quantidade de cartas na mão é
-  importante. Kyo é essencial em campo. A Stussy ajuda a controlar bem o jogo (ativada no Xebec de 10 do outro
-  lado em 8 dos 21 usos). Foi onde mais se usou Counter no Líder (33 de 49 vezes em que dava). As fontes
-  confirmam o segundo e o controle do Shiki (externo: VAMP, EDO) e acrescentam: Gloriosa no turno de 4 DON!! no 3
-  dele, e depois ela bloqueia para proteger o seu Shiki (externo: VAMP); Counter nas duas primeiras Vidas por
-  causa da Boa (externo: VAMP); se a Gloriosa dele mandar o seu Kyo para o fundo, deixe ir sem descartar 2, e a
-  Linlin também, com 6 cartas ou menos na mão (externo: VAMP); ganha quem tem 3 ou 4 atacantes no fim, e não um
-  campo infinito (externo: EDO).
-- **Law vermelho (favorável)**: ir primeiro e "starvar": sempre bater no campo para tirar recurso dele.
-  Gloriosa na Bonney. Se você baixar o Xebec de 10, habilita o Newgate de 10 do Law (custa 6 quando o oponente
-  tem um Personagem de 10000 ou mais), que dá muita vantagem para ele. No geral é levar para o fim do jogo
-  saudável de Vida, enquanto o Law perde o fôlego. As fontes de fora não cobrem este confronto; o Law vermelho é o
-  único deck que ainda usa a Bonney EB05-001 (externo: TCGP). Pelo texto da carta, o Newgate de 10 é o OP17-005, e
-  o Jinbe OP14-049 (10000), se entrar na lista, também o habilita.
-- **Teach (favorável)**: se for o preto (OP09-081), é só baixar Personagens e bater na Vida, sem segredo; é bom
-  guardar o Unblockable (o [Main] do There's No Authority) para o fim do jogo. É para ser fácil. Se for o
-  amarelo e preto (OP16-080), é controlar o campo com Gloriosa e Shiki e tomar cuidado com a ordem dos ataques
-  por causa dos Triggers. Na amostra: 40% dos ataques em Personagem contra o Teach, e a Stussy ativada em cima
-  do Teach de 8. Um guia de loja concorda (favorável): o Teach preto anula o [On Play], mas o Líder segura a mão e
-  os corpos já em campo atacam; escolha a hora de baixar os grandes vendo a mão dele (externo: CRUSH).
-- **Gunko (desfavorável)** **(leitura)**: 0-3 no torneio. A Gloriosa pega o Saint Killingham de 5, mas os
-  corpos grandes dele passam do alcance dela e da Stussy ao entrar (custo 6 ou menos); guardar a Stussy para
-  ativar no maior atacante. As fontes confirmam o lado (44% em 54 jogos lá fora) e o que ele faz: corpos na mesa e
-  ataque no Líder, para gastar os Eventos, e Gamma Knife (OP05-077, −5000) e Sugar (EB05-034, −4000) para trocar
-  com o Newgate e o Shiki (externo: GUNKO-M). O Saint Shamrock (OP18-119, custo 8) só sai com −3000 ou a Stussy
-  ativada, e volta do lixo quando sofre K.O.; a Gloriosa no Saint Killingham não dá K.O., então ele não volta; o
-  Gunko segura a mão em 8 ou menos por causa da Boa (externo: SHONEN-X; pelo texto da carta).
-- **Franky (favorável)** **(leitura)**: quase só Vida (12% em Personagem) e muita defesa do próprio Líder
-  (Counter em 19 de 27). **As fontes discordam do lado**: o campeão do Regional de Alicante ganhou do Xebec 2-0 no
-  top 16 e 2-1 na final (externo: NINJA), e nos cups online o Xebec fez 45% em 11 jogos (externo: SHONEN-X); no
-  nosso torneio, 1-2 **(ponto a conferir)**. O que ele faz: em segundo, baixa o Luffy PRB02-005 em todo jogo "para
-  parar a Linlin" (externo: NINJA): pelo texto da carta, você vira 1 DON!! ativo no começo da Main, e com 5 DON!!
-  sobram 4, então tenha uma jogada de 4 na mão. O Zoro & Sogeking (OP18-027) trava um Personagem de custo 6 ou
-  menos, que não pode ser virado: não ataca e, se for Blocker, não bloqueia (externo: NINJA; pelo texto da carta).
-  Ele ataca de 8000, colando DON!! pelo Palco, e o Shark Submerge 3 (OP18-076) dá +1000 ao Líder e a 2 Personagens
-  no seu turno: "contra os decks de curva, os primeiros ataques não fazem nada" (externo: NINJA). Nenhuma fonte dá
-  o plano do lado do Xebec.
+- **Buggy (desfavorável)**: no geral é um confronto difícil para o Xebec (0-2 no torneio, em jogos curtos, turnos
+  11 e 13). O Kyo segura o começo, e o resto é a Vida dele.
+  - **Ele quer:** acumular mão e fechar com o Buggy de 10 (OP09-051). A Alvida (EB05-021) que nega: pelo texto da
+    carta, anula ao atacar e tem custo 9, fora da Stussy ao entrar. Ela e o Buggy de 10 escapam da Gloriosa e do
+    Evento Rocks Pirates (externo: SHONEN-X).
+  - **Começo:** corrida **(leitura)**. Ir primeiro e dar play em 2 Kyo. O Captain John ajuda: com Kyo em campo, ele
+    já complica para o Buggy. O Kyo protege do fundo do deck do Buggy de 10, se a Alvida não o anulou no turno
+    (pelo texto da carta).
+  - **Meio:** corrida. Caso ele jogue bem e não deite os Personagens cedo, pressionar muito a Vida dele.
+  - **Atacar:** Vida, sempre que possível. Tomar cuidado com "gravity trigger": bater com os Personagens primeiro.
+  - **Guardar:** a Stussy, para ativar na Alvida e ela não anular o Kyo (externo: VAMP); a Boa, decisiva porque ele
+    acumula mão (externo: VAMP, TCGP).
+  - **Trocar de plano:** se o Buggy deitar uma Alvida que nega, controle de campo: focar em tirar ela na porrada.
+- **Espelho**: ganha quem controla o Shiki e a mão. Foi onde mais se usou Counter no Líder (33 de 49 vezes em que
+  dava).
+  - **Ele quer:** o mesmo que você: o Shiki batendo na volta, o Kyo em campo e o Xebec de 10.
+  - **Começo:** controle de campo **(leitura)**. Ir em segundo. Gloriosa no turno de 4 DON!! no 3 dele, e depois
+    ela bloqueia para proteger o seu Shiki (externo: VAMP). Kyo é essencial em campo.
+  - **Meio:** controle de campo **(leitura)**. Não atacar com o Shiki primeiro: quem ataca com o Shiki primeiro
+    recebe o Shiki batendo na volta e acaba perdendo recurso da mão ou o Personagem. Controlar a quantidade de
+    cartas na mão é importante. A Stussy ajuda a controlar bem o jogo (ativada no Xebec de 10 do outro lado em 8
+    dos 21 usos). As fontes confirmam o segundo e o controle do Shiki (externo: VAMP, EDO).
+  - **Fim:** corrida **(leitura)**. Ganha quem tem 3 ou 4 atacantes no fim, e não um campo infinito (externo: EDO).
+  - **Guardar:** Counter para as duas primeiras Vidas, por causa da Boa (externo: VAMP).
+  - **Trocar de plano:** se a Gloriosa dele mandar o seu Kyo para o fundo, deixe ir sem descartar 2, e a Linlin
+    também, com 6 cartas ou menos na mão (externo: VAMP).
+- **Law vermelho (favorável)**: no geral é levar para o fim do jogo saudável de Vida, enquanto o Law perde o fôlego.
+  - **Ele quer:** a Bonney: o Law vermelho é o único deck que ainda usa a Bonney EB05-001 (externo: TCGP). E o
+    Newgate de 10 (pelo texto da carta, o OP17-005), que custa 6 quando o oponente tem um Personagem de 10000 ou mais
+    e dá muita vantagem para ele.
+  - **Começo:** secar a mão. Ir primeiro e "starvar".
+  - **Meio:** secar a mão. Sempre bater no campo para tirar recurso dele.
+  - **Fim:** jogo longo. Levar para o fim do jogo saudável de Vida.
+  - **Atacar:** Personagens. Gloriosa na Bonney.
+  - **Guardar:** o Xebec de 10: se você o baixar, habilita o Newgate de 10 do Law. Pelo texto da carta, o Jinbe
+    OP14-049 (10000), se entrar na lista, também o habilita.
+  - As fontes de fora não cobrem este confronto.
+- **Teach (favorável)**: depende da cor. É para ser fácil.
+  - **Ele quer:** o preto (OP09-081) anula o [On Play], mas o Líder segura a mão e os corpos já em campo atacam;
+    escolha a hora de baixar os grandes vendo a mão dele (externo: CRUSH, um guia de loja que concorda com o lado).
+    O amarelo e preto (OP16-080) tem Triggers.
+  - **Começo:** corrida. Se for o preto, é só baixar Personagens e bater na Vida, sem segredo.
+  - **Atacar:** os dois. Contra o preto, Vida. Contra o amarelo e preto, controlar o campo com Gloriosa e Shiki e
+    tomar cuidado com a ordem dos ataques por causa dos Triggers. Na amostra: 40% dos ataques em Personagem contra
+    o Teach, e a Stussy ativada em cima do Teach de 8.
+  - **Guardar:** o Unblockable (o [Main] do There's No Authority) para o fim do jogo.
+  - **Trocar de plano:** se for o amarelo e preto, controle de campo desde o começo.
+- **Gunko (desfavorável)** **(leitura)**: 0-3 no torneio. As fontes confirmam o lado (44% em 54 jogos lá fora).
+  - **Ele quer:** corpos na mesa e ataque no Líder, para gastar os Eventos, e Gamma Knife (OP05-077, −5000) e Sugar
+    (EB05-034, −4000) para trocar com o Newgate e o Shiki (externo: GUNKO-M). Os corpos grandes dele passam do
+    alcance da Gloriosa e da Stussy ao entrar (custo 6 ou menos). O Saint Shamrock (OP18-119, custo 8) só sai com
+    −3000 ou a Stussy ativada, e volta do lixo quando sofre K.O. O Gunko segura a mão em 8 ou menos por causa da
+    Boa (externo: SHONEN-X; pelo texto da carta).
+  - **Atacar:** os dois **(leitura)**. A Gloriosa pega o Saint Killingham de 5, e não dá K.O., então ele não volta.
+  - **Guardar:** a Stussy, para ativar no maior atacante.
+- **Franky (favorável)** **(leitura)**: **as fontes discordam do lado**: o campeão do Regional de Alicante ganhou
+  do Xebec 2-0 no top 16 e 2-1 na final (externo: NINJA), e nos cups online o Xebec fez 45% em 11 jogos (externo:
+  SHONEN-X); no nosso torneio, 1-2 **(ponto a conferir)**. Nenhuma fonte dá o plano do lado do Xebec.
+  - **Ele quer:** em segundo, baixa o Luffy PRB02-005 em todo jogo "para parar a Linlin" (externo: NINJA): pelo
+    texto da carta, você vira 1 DON!! ativo no começo da Main, e com 5 DON!! sobram 4, então tenha uma jogada de 4
+    na mão. O Zoro & Sogeking (OP18-027) trava um Personagem de custo 6 ou menos, que não pode ser virado: não
+    ataca e, se for Blocker, não bloqueia (externo: NINJA; pelo texto da carta). Ele ataca de 8000, colando DON!!
+    pelo Palco, e o Shark Submerge 3 (OP18-076) dá +1000 ao Líder e a 2 Personagens no seu turno: "contra os decks
+    de curva, os primeiros ataques não fazem nada" (externo: NINJA).
+  - **Começo:** corrida **(leitura)**. Quase só Vida (12% em Personagem).
+  - **Atacar:** Vida **(leitura)**.
+  - **Guardar:** Counter para o próprio Líder: muita defesa do Líder (Counter em 19 de 27) **(leitura)**.
 
 Notas de fora para os confrontos que a revisão não comentou:
 

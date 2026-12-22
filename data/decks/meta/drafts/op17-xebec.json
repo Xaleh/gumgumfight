@@ -35,6 +35,10 @@
     {
       "id": "matchups-franky",
       "text": "O nosso global dá 58% contra o Franky (398 jogos), mas o campeão do Regional de Alicante ganhou do Xebec 2-0 e 2-1 no top cut, os cups online dão 45% (11 jogos) e o torneio deu 1-2. O guia continua chamando o confronto de favorável? Há um plano para o Luffy PRB02-005 dele (você vira 1 DON!! no começo da Main e a Linlin não sai com 5 DON!!) e para o Zoro & Sogeking, que trava um Personagem de custo 6 ou menos?"
+    },
+    {
+      "id": "matchups-planos",
+      "text": "Os confrontos ganharam as linhas fixas do plano (Ele quer, Começo, Meio, Fim, Atacar, Guardar, Trocar de plano), que o bot vai ler. Onde a revisão não disse a palavra do plano, ela está marcada como leitura: no Buggy, começo em corrida e a Alvida como o sinal para trocar para controle de campo; no espelho, controle de campo até o fim, quando vira corrida com 3 ou 4 atacantes; no Franky, corrida e Vida. Confere? E contra o Gunko, que não tem plano, o começo é controle de campo ou corrida?"
     }
   ]
 }

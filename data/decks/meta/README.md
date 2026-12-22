@@ -103,6 +103,47 @@ Convenções do texto, que a tela reconhece:
   duas cartas, vale a que está na lista do deck. Por isso: carta **de fora da lista** (de um oponente, a que ficou
   de fora) leva o número na primeira vez que aparece (`Buggy de 5 (OP16-048)`), e duas versões da mesma carta na
   lista levam sempre o custo. Nome que serve para mais de uma carta fica como texto comum.
+- **Como jogar cada um** (em "Confrontos"): um item por Líder adversário, `- **Nome (lado)**: o que decide o
+  confronto, em uma ou duas frases.`, e embaixo dele as **linhas fixas do plano**, subitens com o rótulo em negrito,
+  nesta ordem (as que o guia não sabe ficam de fora):
+
+  | Linha | O que diz |
+  |---|---|
+  | `- **Ele quer:**` | O que o deck dele quer fazer e a ameaça principal (a carta, o turno, o combo) |
+  | `- **Começo:**` | O plano até uns 5 DON!!: abre com a palavra do plano (abaixo), ponto, e o porquê |
+  | `- **Meio:**` | O plano do meio do jogo, do mesmo jeito |
+  | `- **Fim:**` | O plano do fim do jogo, do mesmo jeito |
+  | `- **Atacar:**` | `Vida`, `Personagens` ou `os dois`, e depois o detalhe (a ordem, em quem) |
+  | `- **Guardar:**` | As cartas a segurar contra ele, e para quê |
+  | `- **Trocar de plano:**` | O sinal da mesa que muda o plano (a Vida dele, a mão, uma carta que apareceu) |
+
+  As palavras do plano são estas, e só estas (a tela e a rotina leem a primeira palavra de "Começo", "Meio" e "Fim"
+  e a passam para o campo `plan` do perfil):
+
+  | Palavra | Plano | No perfil |
+  |---|---|---|
+  | `corrida` | Bater na Vida e fechar rápido | `race` |
+  | `controle de campo` | Tirar os Personagens dele | `control` |
+  | `secar a mão` | Trocar recurso até ele ficar sem carta (starve) | `starve` |
+  | `segurar` | Defender e ganhar turnos até o deck dele parar (stall) | `stall` |
+  | `jogo longo` | Chegar ao fim do jogo com Vida e mão, onde o seu deck é mais forte | `long` |
+  | `midrange` | Campo e Vida conforme a mesa | `midrange` |
+
+  Exemplo:
+
+  ```markdown
+  - **Law vermelho (favorável)**: o Law perde o fôlego antes de você.
+    - **Ele quer:** a Bonney de 5 para comprar, e o Newgate de 10 (OP17-005) quando você tem um corpo de 10000.
+    - **Começo:** secar a mão. Comece e bata no campo dele: cada Personagem que cai é recurso a menos.
+    - **Fim:** jogo longo. Chegue ao fim com Vida saudável; ele fica sem cartas antes.
+    - **Atacar:** Personagens, e a Gloriosa na Bonney.
+    - **Guardar:** o Xebec de 10 fora da mesa: ele habilita o Newgate de 10 do Law.
+  ```
+
+  A tela mostra o item como um cartão e as linhas fixas em ordem, cada uma com o rótulo. O teste
+  `apps/web/test/timeRoom.test.ts` barra "Começo", "Meio" e "Fim" sem uma palavra de plano, e "Atacar" sem o alvo.
+  Na versão interna, cada linha leva as marcas de sempre (**(leitura)**, **(externo: SIGLA)**, a contagem). O
+  guia no formato anterior (o item num parágrafo só) continua abrindo.
 - Na versão interna, os números ficam no texto só quando explicam a decisão ("9 de 10 vezes"), a tabela inteira
   vai para "Os números da amostra" e a interpretação leva **(leitura)**. No guia público, nada disso aparece: a
   decisão da revisão é a regra do guia, e a leitura vira recomendação mais suave ("costuma valer", "em geral").

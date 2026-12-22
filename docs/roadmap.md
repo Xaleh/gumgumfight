@@ -689,6 +689,11 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   ([`plano-bot-competitivo.md`](plano-bot-competitivo.md), seção 5a).
   *Pronto quando:* o formato está no procedimento da rotina do meta, os guias dos decks do meta têm a seção nova
   revisada pelo Time, e os perfis só mudam depois dessa revisão.
+  *Andamento (22/12/2026):* o formato está pronto: as linhas fixas de "Como jogar cada um" (Ele quer, Começo, Meio,
+  Fim, Atacar, Guardar, Trocar de plano) e as seis palavras de plano, em `data/decks/meta/README.md` e na rotina do
+  meta (partes A e B); o campo `plan` em `matchups` do perfil (`MatchupPlan`, validado); e a tela mostra as linhas
+  de cada confronto. O piloto é o rascunho do Xebec (`drafts/op17-xebec.md`, ponto `matchups-planos`), à espera da
+  revisão. Nenhum perfil mudou.
   *Feito em:* —
 
 ## Fase E — Social e comunidade

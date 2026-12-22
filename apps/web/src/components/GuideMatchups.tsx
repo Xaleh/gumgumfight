@@ -35,6 +35,36 @@ export interface MatchupHowTo {
   verdict: Verdict | null;
   /** Interpretação do rascunho, ainda não conferida na revisão. */
   reading: boolean;
+  /** As linhas fixas do plano do confronto ("Ele quer", "Começo"...), na ordem do guia; vazio no formato antigo. */
+  plan: Array<{ label: PlanLabel; text: string }>;
+}
+
+/**
+ * As linhas fixas de cada confronto em "Como jogar cada um" (`data/decks/meta/README.md`): subitens que começam pelo
+ * rótulo em negrito (`- **Começo:** corrida. ...`). "Começo", "Meio" e "Fim" abrem com um dos `PLAN_WORDS`, e
+ * "Atacar" com um dos `ATTACK_WORDS`: é o que a rotina passa para o campo `plan` do perfil do bot.
+ */
+export const PLAN_LABELS = ['Ele quer', 'Começo', 'Meio', 'Fim', 'Atacar', 'Guardar', 'Trocar de plano'] as const;
+export type PlanLabel = (typeof PLAN_LABELS)[number];
+/** As palavras do plano de cada fase, com o valor do perfil (`GamePlan` do motor). */
+export const PLAN_WORDS = {
+  corrida: 'race',
+  'controle de campo': 'control',
+  'secar a mão': 'starve',
+  segurar: 'stall',
+  'jogo longo': 'long',
+  midrange: 'midrange',
+} as const;
+export const ATTACK_WORDS = { vida: 'life', personagens: 'board', 'os dois': 'both' } as const;
+const PLAN_LINE = new RegExp(`^\\*\\*(${PLAN_LABELS.join('|')}):\\*\\*\\s*(.*)$`, 's');
+
+/** A palavra do plano (ou do alvo do ataque) no começo de uma linha fixa, ou null se ela não abre com uma. */
+export function planWord<T extends Record<string, string>>(text: string, words: T): T[keyof T] | null {
+  const s = text.trim().toLowerCase();
+  const hit = Object.keys(words)
+    .sort((a, b) => b.length - a.length)
+    .find((w) => s.startsWith(w) && !/[\p{L}]/u.test(s.charAt(w.length)));
+  return hit ? (words[hit] as T[keyof T]) : null;
 }
 
 export interface ParsedMatchups {
@@ -116,13 +146,22 @@ function parseHowTo(item: ListItem, rows: MatchupRow[]): MatchupHowTo | null {
   const paren = /\(([^)]*)\)\s*$/.exec(label);
   const name = (paren ? label.slice(0, paren.index) : label).trim();
   const matched = rowsFor(name, rows);
-  const children = item.children.map((c) => c.text).join(' ');
+  const plan: MatchupHowTo['plan'] = [];
+  const loose: string[] = [];
+  for (const c of item.children) {
+    const line = PLAN_LINE.exec(c.text.trim());
+    const text = [line ? line[2] : c.text, ...c.children.map((g) => g.text)].join(' ').trim();
+    if (line) plan.push({ label: line[1] as PlanLabel, text });
+    else loose.push(text);
+  }
+  const children = loose.join(' ');
   return {
     name,
     text: children ? `${rest} ${children}` : rest,
     rows: matched,
     verdict: (paren ? verdictOf(paren[1], null) : null) ?? matched[0]?.verdict ?? null,
     reading,
+    plan,
   };
 }
 
@@ -290,6 +329,16 @@ function HowToRail({ howTo, leaders }: { howTo: MatchupHowTo[]; leaders: Record<
               </div>
             </header>
             {chosen.text && <p className="tr-mu-how-text">{inline(capital(chosen.text), mention)}</p>}
+            {chosen.plan.length > 0 && (
+              <dl className="tr-mu-plan">
+                {chosen.plan.map((p, j) => (
+                  <div key={j} className="tr-mu-plan-line">
+                    <dt>{p.label}</dt>
+                    <dd>{inline(capital(p.text), mention)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </section>
         ) : (
           <p className="tr-mu-hint muted small">{t('timeroom.guide.pickLeader')}</p>

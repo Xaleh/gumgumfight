@@ -30542,6 +30542,42 @@ div.dk-tile-main {
   line-height: 1.55;
   font-size: 15px;
 }
+/* O plano do confronto: as linhas fixas do guia (Ele quer, Começo, Meio, Fim, Atacar, Guardar, Trocar de plano). */
+.tr-mu-plan {
+  margin: 0;
+  padding: 0 18px 16px;
+  display: grid;
+  gap: 8px;
+}
+.tr-mu-plan-line {
+  display: grid;
+  grid-template-columns: 9.5em 1fr;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+  font-size: 15px;
+}
+.tr-mu-plan dt {
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding-top: 2px;
+}
+.tr-mu-plan dd {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .tr-mu-plan {
+    padding: 0 14px 14px;
+  }
+  .tr-mu-plan-line {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
 @media (max-width: 560px) {
   .tr-mu-card {
     width: 132px;

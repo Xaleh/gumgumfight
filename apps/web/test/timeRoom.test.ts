@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { CardData } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
 import { isPointsSection, placeQuestions, questionTopic, topicOf } from '../src/components/GuideDraftReview';
-import { parseMatchups, verdictOf } from '../src/components/GuideMatchups';
+import { ATTACK_WORDS, parseMatchups, PLAN_WORDS, planWord, verdictOf } from '../src/components/GuideMatchups';
 import { buildMentionIndex, findMentions } from '../src/components/cardMentions';
 import { parseBlocks, splitGuide, stepsOf, titled } from '../src/components/Markdown';
 import { firstLine, trainMode } from '../src/components/TimeRoom';
@@ -194,6 +194,51 @@ describe('confrontos do guia em cartões', () => {
     // O guia do Gunko foi publicado (05/12/2026): o primeiro item de "como jogar" junta os dois Luffy.
     const gunko = parseMatchups(chapter('op18-gunko.md'), 'OP18-060')!;
     expect(gunko.howTo[0].rows.map((r) => r.id)).toEqual(['ST10-002', 'OP13-001']);
+  });
+
+  it('separa as linhas fixas do plano de cada confronto (D23)', () => {
+    const body = [
+      '| Confronto | Vitórias | Leitura |',
+      '|---|---|---|',
+      '| Buggy OP09-042 | 44% (826) | desfavorável |',
+      '',
+      'Como jogar cada um:',
+      '',
+      '- **Buggy (desfavorável)**: comece e baixe 2 Kyo.',
+      '  - **Ele quer:** acumular mão e fechar com o Buggy de 10.',
+      '  - **Começo:** corrida. Bata na Vida dele.',
+      '  - **Meio:** controle de campo. Tire a Alvida.',
+      '  - **Fim:** corrida.',
+      '  - **Atacar:** os dois: Personagens primeiro, por causa do Trigger.',
+      '  - **Guardar:** a Stussy, para a Alvida.',
+      '  - **Trocar de plano:** se ele não deitar Personagens cedo.',
+      '  - o Captain John ajuda.',
+    ].join('\n');
+    const buggy = parseMatchups(body, 'OP17-039')!.howTo[0];
+    expect(buggy.text).toBe('comece e baixe 2 Kyo. o Captain John ajuda.');
+    expect(buggy.plan.map((p) => p.label)).toEqual(['Ele quer', 'Começo', 'Meio', 'Fim', 'Atacar', 'Guardar', 'Trocar de plano']);
+    expect(buggy.plan[1].text).toBe('corrida. Bata na Vida dele.');
+    expect(buggy.plan.slice(1, 4).map((p) => planWord(p.text, PLAN_WORDS))).toEqual(['race', 'control', 'race']);
+    expect(planWord(buggy.plan[4].text, ATTACK_WORDS)).toBe('both');
+    expect(planWord('Vidas extras', ATTACK_WORDS)).toBeNull();
+    expect(planWord('Personagens', ATTACK_WORDS)).toBe('board');
+  });
+
+  it('em todo guia, Começo, Meio e Fim abrem com um plano, e Atacar com um alvo', () => {
+    for (const dir of ['', 'fontes', 'drafts']) {
+      const base = join(__dirname, '../../../data/decks/meta', dir);
+      for (const file of readdirSync(base).filter((f) => f.endsWith('.md') && f !== 'README.md')) {
+        const section = splitGuide(readFileSync(join(base, file), 'utf8')).sections.find((s) => sectionIcon(s.title) === 'chart');
+        const parsed = section ? parseMatchups(section.body, null) : null;
+        for (const h of parsed?.howTo ?? []) {
+          for (const p of h.plan) {
+            const where = `${dir}/${file}, ${h.name}, ${p.label}`;
+            if (['Começo', 'Meio', 'Fim'].includes(p.label)) expect(planWord(p.text, PLAN_WORDS), where).not.toBeNull();
+            if (p.label === 'Atacar') expect(planWord(p.text, ATTACK_WORDS), where).not.toBeNull();
+          }
+        }
+      }
+    }
   });
 
   it('sem a tabela de confrontos, o capítulo fica como está', () => {

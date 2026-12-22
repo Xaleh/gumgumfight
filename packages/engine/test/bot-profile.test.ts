@@ -20,7 +20,13 @@ const profile: DeckProfile = {
   roles: { 'ST01-007': 'engine', 'ST01-014': 'defense', 'ST01-003': 'fuel', 'ST01-012': 'finisher' },
   hold: { 'ST01-012': { untilDon: 7 } },
   weights: { exposed: 100 },
-  matchups: { 'ST02-001': { counterCard: 0.3, note: 'quase sem Counter' } },
+  matchups: {
+    'ST02-001': {
+      counterCard: 0.3,
+      plan: { early: 'race', mid: 'control', late: 'race', attack: 'life', hold: ['ST01-014'] },
+      note: 'quase sem Counter',
+    },
+  },
 };
 
 describe('perfil de deck: validação', () => {
@@ -34,6 +40,13 @@ describe('perfil de deck: validação', () => {
     expect(validateProfile({ ...profile, weights: { nada: 1 } })).toMatch(/desconhecido/);
     expect(validateProfile({ ...profile, weights: { life: [1, 2] } })).toMatch(/lista de 6/);
     expect(validateProfile({ ...profile, matchups: { 'ST02-001': { counterCard: 2 } } })).toMatch(/counterCard/);
+    // O plano do confronto: as palavras fixas, nada além.
+    const plan = (p: unknown) => validateProfile({ ...profile, matchups: { 'ST02-001': { plan: p } } });
+    expect(plan({ early: 'aggro' })).toMatch(/early: race, control/);
+    expect(plan({ attack: 'leader' })).toMatch(/attack: life, board, both/);
+    expect(plan({ hold: 'ST01-014' })).toMatch(/hold/);
+    expect(plan({ switch: 'Vida 2' })).toMatch(/desconhecido/);
+    expect(plan(['race'])).toMatch(/plan: objeto/);
     // Campos a mais são ignorados; o texto é cortado.
     const extra = validateProfile({ ...profile, summary: 'x'.repeat(600), extra: true }) as DeckProfile;
     expect(extra.summary).toHaveLength(500);

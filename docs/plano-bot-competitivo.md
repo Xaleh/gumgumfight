@@ -345,6 +345,13 @@ meta já junta (textos, vídeos, dados de torneio) e é revisado pelo Time, como
 campo `plan` em `matchups`, que o D22 lê. Parte do D10 cabe aqui (a preferência entre atacar Vida ou Personagem em
 cada confronto). Nenhum perfil muda antes da revisão do guia do deck.
 
+**O D23 começado (22/12/2026).** Cada confronto de "Como jogar cada um" ganha linhas fixas: Ele quer, Começo, Meio,
+Fim, Atacar, Guardar e Trocar de plano. "Começo", "Meio" e "Fim" abrem com uma de seis palavras (corrida, controle
+de campo, secar a mão, segurar, jogo longo, midrange), e "Atacar" com Vida, Personagens ou os dois. É o que a
+rotina passa para `matchups.<Líder>.plan` do perfil (`early`, `mid`, `late`, `attack`, `hold`); "Trocar de plano"
+fica em texto, na `note`, até o D22 dizer o que precisa ler. O piloto é o rascunho do Xebec, que já esperava a
+revisão; os outros guias entram pela rotina do meta, a cada rascunho novo.
+
 **O D20 medido (22/12/2026).** A conta (`packages/engine/src/bot/mechanics.ts`, peso `fieldMechanics`) lê a defesa do
 campo e o ataque duplo, com testes no Xebec e no Luffy OP18. Sozinha, não mudou nada: 50,0% (47,7% a 52,3%) na régua
 em 120 partidas, e, nas 548 decisões de defesa das partidas de gente, os mesmos 7 de 51 ataques segurados com Counter,

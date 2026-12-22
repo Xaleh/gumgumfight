@@ -95,7 +95,12 @@ treinar, ataque, defesa, detalhes que decidem (quando o deck tem), confrontos e 
 - Carta de fora da lista leva o número na primeira vez que aparece, e duas versões da mesma carta levam o custo
   ("Bonney de 5"): é assim que o nome abre a carta certa no guia.
 - Os matchups: favorável ou desfavorável pelos `matchups` do pacote (o global); como jogar, pela seção de matchups
-  do dossiê.
+  do dossiê. Cada item de "Como jogar cada um" segue o **plano do confronto** do README ("Como jogar cada um"): o que
+  decide o confronto e as linhas fixas (Ele quer, Começo, Meio, Fim, Atacar, Guardar, Trocar de plano), com as
+  palavras de plano da tabela de lá. Escreva as linhas que a amostra, a pesquisa externa ou a revisão anterior
+  sustentam; o resto fica de fora, e a linha que é interpretação leva **(leitura)**. Com menos de 30 jogos no
+  confronto, diga que a amostra é pequena. Para os dois ou três confrontos mais jogados sem o plano claro, faça uma
+  pergunta `matchups-<líder>` ("Contra o Buggy, o começo é corrida ou controle de campo?").
 
 Cada rascunho são dois arquivos em `data/decks/meta/drafts/`:
 
@@ -150,7 +155,11 @@ Para cada guia:
    que a revisão pediu). 50 cartas, no formato das outras listas da pasta.
 3. **Perfil** (`data/decks/meta/<id>.profile.json`): o que a versão interna do guia diz, nos campos de `DeckProfile`
    (`packages/engine/src/bot/profile.ts`). Use o perfil do Law como modelo. Os campos `counterCard` e `counterBig` de
-   cada matchup vêm de `counters` do pacote. O que o guia pede e o perfil não expressa vai no campo `notes` do perfil
+   cada matchup vêm de `counters` do pacote. O campo `plan` de cada matchup vem das linhas fixas do confronto na
+   versão interna: `early`, `mid` e `late` pela palavra que abre "Começo", "Meio" e "Fim" (a tabela do README),
+   `attack` pela que abre "Atacar" (`Vida` é `life`, `Personagens` é `board`, `os dois` é `both`) e `hold` pelos
+   números das cartas de "Guardar". Linha marcada **(leitura)** que a revisão não confirmou não entra no `plan`; o
+   texto de "Trocar de plano" vai para a `note`. O que o guia pede e o perfil não expressa vai no campo `notes` do perfil
    e no item D10 do roadmap.
 4. **Medição.** O deck com o perfil e sem ele, nas mesmas sementes, contra dois adversários: os dois primeiros
    Líderes do pacote que têm deck do meta (fora o próprio). Quatro séries de 80 partidas, a 100 ms por decisão;

@@ -13,7 +13,8 @@
 //   só a carta de `keep` segura a mão (o deck que troca a mão para achar a carta-chave).
 // - `goFirst`: ganhou a escolha, começa (sem isso o bot joga em segundo).
 // - `matchups`: por Líder adversário (número da carta), o modelo do Counter escondido dele: um deck quase sem
-//   Counter (Rocks.D.Xebec) leva ataques com margem menor.
+//   Counter (Rocks.D.Xebec) leva ataques com margem menor. E o plano do confronto (`MatchupPlan`), tirado da seção
+//   "Confrontos" do guia revisado: o plano no começo, no meio e no fim, onde atacar e o que guardar (o D22 lê).
 // - `plan`: a curva do deck por DON!! disponível (o termo `nextTurn` da fase 2 lê daqui).
 //
 // O arquivo fica em `data/decks/meta/<id>.profile.json`; `validateProfile` confere um JSON vindo de fora.
@@ -41,6 +42,33 @@ export interface PlanStep {
   note?: string;
 }
 
+/**
+ * Os planos de jogo de um confronto, um por fase da partida (o guia os escreve em palavras, ver
+ * `data/decks/meta/README.md`, "Como jogar cada um"):
+ * - `race`: corrida, bater na Vida e fechar rápido;
+ * - `control`: controle de campo, tirar os Personagens dele;
+ * - `starve`: secar a mão, trocar recurso até ele ficar sem carta;
+ * - `stall`: segurar, defender e ganhar turnos até o deck dele parar;
+ * - `long`: jogo longo, chegar ao fim do jogo com Vida e mão, onde o deck é mais forte;
+ * - `midrange`: equilibrado, campo e Vida conforme a mesa.
+ */
+export const GAME_PLANS = ['race', 'control', 'starve', 'stall', 'long', 'midrange'] as const;
+export type GamePlan = (typeof GAME_PLANS)[number];
+export const ATTACK_TARGETS = ['life', 'board', 'both'] as const;
+export type AttackTarget = (typeof ATTACK_TARGETS)[number];
+
+/** O plano de um confronto, como o guia revisado o diz. */
+export interface MatchupPlan {
+  /** O plano no começo (até uns 5 DON!!), no meio e no fim da partida. */
+  early?: GamePlan;
+  mid?: GamePlan;
+  late?: GamePlan;
+  /** Onde bater: na Vida, nos Personagens ou nos dois. */
+  attack?: AttackTarget;
+  /** Cartas do deck para guardar contra ele (números). */
+  hold?: string[];
+}
+
 export interface MatchupRule {
   /** Chance de uma carta escondida da mão dele ter Counter (padrão `counterCard`). */
   counterCard?: number;
@@ -50,6 +78,8 @@ export interface MatchupRule {
   counterWill?: number;
   /** Pesos a mais só neste confronto. */
   weights?: Partial<NumericWeights>;
+  /** O plano do confronto (a seção "Confrontos" do guia). */
+  plan?: MatchupPlan;
   note?: string;
 }
 
@@ -95,6 +125,27 @@ export const ARCHETYPE_WEIGHTS: Record<Archetype, Partial<NumericWeights>> = {
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9-]{3,16}(_[a-z0-9]+)?$/.test(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function checkPlan(raw: unknown, where: string): MatchupPlan | string {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return `${where}: objeto`;
+  const r = raw as Record<string, unknown>;
+  const out: MatchupPlan = {};
+  for (const k of Object.keys(r)) if (!['early', 'mid', 'late', 'attack', 'hold'].includes(k)) return `${where}.${k}: campo desconhecido`;
+  for (const k of ['early', 'mid', 'late'] as const) {
+    if (r[k] === undefined) continue;
+    if (!(GAME_PLANS as readonly unknown[]).includes(r[k])) return `${where}.${k}: ${GAME_PLANS.join(', ')}`;
+    out[k] = r[k] as GamePlan;
+  }
+  if (r.attack !== undefined) {
+    if (!(ATTACK_TARGETS as readonly unknown[]).includes(r.attack)) return `${where}.attack: ${ATTACK_TARGETS.join(', ')}`;
+    out.attack = r.attack as AttackTarget;
+  }
+  if (r.hold !== undefined) {
+    if (!Array.isArray(r.hold) || !r.hold.every(isId)) return `${where}.hold: lista de números de carta`;
+    out.hold = [...r.hold];
+  }
+  return out;
+}
 
 function checkWeights(raw: unknown, where: string): Partial<NumericWeights> | string {
   if (raw === undefined) return {};
@@ -205,6 +256,11 @@ export function validateProfile(raw: unknown): DeckProfile | string {
       const mw = checkWeights(r.weights, `matchups.${id}.weights`);
       if (typeof mw === 'string') return mw;
       if (r.weights !== undefined) m.weights = mw;
+      if (r.plan !== undefined) {
+        const plan = checkPlan(r.plan, `matchups.${id}.plan`);
+        if (typeof plan === 'string') return plan;
+        m.plan = plan;
+      }
       if (typeof r.note === 'string') m.note = r.note.slice(0, 300);
       out.matchups[id] = m;
     }
