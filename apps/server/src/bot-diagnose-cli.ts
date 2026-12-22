@@ -13,6 +13,9 @@
 //   --folga <N>                 pontos de chance para um turno ser decisivo (padrão 35)
 //   --seed <N>                  semente (padrão 100)
 //   --jobs <N>                  processos, um replay por vez em cada (padrão: os núcleos menos um)
+//   --defesa                    em vez das linhas do turno, as decisões de defesa do bot no turno do oponente
+//                               (Counter, bloqueio, habilidade de campo), com o que o Bot do Time de hoje faria em
+//                               cada uma (D20); relatório padrão: defesa-bot.md
 //
 // O diagnóstico usa só o que o replay tem: as duas listas, a semente e as jogadas. A mão do oponente entra só no
 // oráculo e nas partidas simuladas; a busca do bot e a lente de dois turnos a sorteiam do deck provável do Líder.
@@ -23,14 +26,15 @@ import { availableParallelism } from 'node:os';
 import { basename, join } from 'node:path';
 import { brasiliaDate, type CardData, type DeckList, type DeckProfile, isBotLevel, type PlayerId, validateProfile } from '@gumgum/engine';
 import { DEFAULT_DIAGNOSE, type DiagnoseOptions, diagnoseReplay, type GameReport, type MetaDeck } from './diagnose/core';
+import { DEFAULT_DEFENSE, type DefenseReport, defenseReplay, renderDefense, summarize } from './diagnose/defense';
 import { renderReport, VERDICTS } from './diagnose/report';
 import { cliPath, DATA_DIR, DB_PATH, fromUserCwd } from './paths';
 import { cardsOf } from './regua/core';
 import type { ReplayFileInput } from './team/trace';
 
 type Job = { path: string; name: string };
-type ToWorker = { type: 'init'; cards: CardData[]; meta: MetaDeck[]; opts: DiagnoseOptions; seat?: PlayerId } | { type: 'job'; job: Job };
-type FromWorker = { type: 'result'; report: GameReport } | { type: 'error'; message: string };
+type ToWorker = { type: 'init'; cards: CardData[]; meta: MetaDeck[]; opts: DiagnoseOptions; seat?: PlayerId; defense: boolean } | { type: 'job'; job: Job };
+type FromWorker = { type: 'result'; report: GameReport } | { type: 'defense'; report: DefenseReport } | { type: 'error'; message: string };
 
 const META = join(DATA_DIR, 'decks', 'meta');
 const args = process.argv.slice(2);
@@ -63,7 +67,10 @@ function worker() {
     try {
       if (!init) throw new Error('replay pedido antes das cartas');
       const file = JSON.parse(readFileSync(m.job.path, 'utf8')) as ReplayFileInput;
-      process.send!({ type: 'result', report: diagnoseReplay(m.job.name, file, init.cards, init.meta, init.opts, init.seat) } satisfies FromWorker);
+      if (init.defense) {
+        const opts = { sims: init.opts.botSims, seed: init.opts.seed };
+        process.send!({ type: 'defense', report: defenseReplay(m.job.name, file, init.cards, init.meta, opts, init.seat) } satisfies FromWorker);
+      } else process.send!({ type: 'result', report: diagnoseReplay(m.job.name, file, init.cards, init.meta, init.opts, init.seat) } satisfies FromWorker);
     } catch (e) {
       process.send!({ type: 'error', message: `${m.job.name}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}` } satisfies FromWorker);
     }
@@ -148,10 +155,13 @@ async function main() {
   const lists = [...meta.map((m) => m.list), ...files.flatMap((f) => (Array.isArray(f.decks) ? f.decks : []))];
   const cards = await loadCards(lists);
   const parallel = Math.max(1, Math.min(jobs.length, num('jobs', Math.max(1, availableParallelism() - 1), 1)));
-  console.log(`${jobs.length} replay(s), ${parallel} processo(s) · ${opts.lines} linhas, ${opts.worlds} mundos, ${opts.rollouts} partidas simuladas por linha (bot ${opts.rolloutLevel})`);
+  const defense = args.includes('--defesa');
+  if (defense) console.log(`${jobs.length} replay(s), ${parallel} processo(s) · decisões de defesa, Bot do Time com ${DEFAULT_DEFENSE.sims} simulações por decisão`);
+  else console.log(`${jobs.length} replay(s), ${parallel} processo(s) · ${opts.lines} linhas, ${opts.worlds} mundos, ${opts.rollouts} partidas simuladas por linha (bot ${opts.rolloutLevel})`);
 
   const t0 = Date.now();
   const reports: GameReport[] = new Array(jobs.length);
+  const defenses: DefenseReport[] = new Array(jobs.length);
   const children: ChildProcess[] = [];
   let next = 0;
   let done = 0;
@@ -164,11 +174,18 @@ async function main() {
           reject(new Error(m.message));
           return;
         }
-        reports[i] = m.report;
         done++;
-        const r = m.report;
-        const decisive = r.bot.filter((t) => t.verdict !== 'igual').length;
-        console.log(`${done}/${jobs.length} ${r.file}: ${r.error ? `erro (${r.error})` : `${r.bot.length} turnos do bot, ${decisive} decisivo(s)`} | ${Math.round((Date.now() - t0) / 1000)} s`);
+        const secs = Math.round((Date.now() - t0) / 1000);
+        if (m.type === 'defense') {
+          defenses[i] = m.report;
+          const r = m.report;
+          console.log(`${done}/${jobs.length} ${r.file}: ${r.error ? `erro (${r.error})` : `${r.decisions.length} decisões de defesa, ${r.decisions.filter((d) => d.changed).length} mudam`} | ${secs} s`);
+        } else {
+          reports[i] = m.report;
+          const r = m.report;
+          const decisive = r.bot.filter((t) => t.verdict !== 'igual').length;
+          console.log(`${done}/${jobs.length} ${r.file}: ${r.error ? `erro (${r.error})` : `${r.bot.length} turnos do bot, ${decisive} decisivo(s)`} | ${secs} s`);
+        }
         if (done === jobs.length) resolve();
         else feed(child);
       });
@@ -180,11 +197,21 @@ async function main() {
         if (done < jobs.length && code) reject(new Error(`um processo do diagnóstico parou no meio (código ${code})`));
       });
       children.push(child);
-      child.send({ type: 'init', cards, meta, opts, seat } satisfies ToWorker);
+      child.send({ type: 'init', cards, meta, opts, seat, defense } satisfies ToWorker);
       feed(child);
     }
   }).finally(() => children.forEach((c) => c.kill()));
 
+  if (defense) {
+    const out = fromUserCwd(opt('out') ?? 'defesa-bot.md');
+    const header = `# Defesa do Bot do Time nas partidas de gente (${brasiliaDate(new Date())})\n\n${jobs.length} replay(s). Em cada pergunta ao bot no turno do oponente, o que ele fez na partida e o que o Bot do Time de hoje faria na mesma posição (${DEFAULT_DEFENSE.sims} simulações por decisão, semente ${opts.seed}).`;
+    writeFileSync(out, `${renderDefense(defenses, header)}\n`);
+    const sum = summarize(defenses);
+    console.log(`  ataques ao Líder que a mão segurava: ${sum.coverable}; segurou na partida ${sum.playedDefended}, hoje ${sum.nowDefended}`);
+    console.log(`  habilidades de campo: ${sum.abilities}; aceitou na partida ${sum.playedYes}, hoje ${sum.nowYes}`);
+    console.log(`Relatório em ${out}`);
+    return;
+  }
   const out = fromUserCwd(opt('out') ?? 'diagnostico-bot.md');
   writeFileSync(out, `${renderReport(reports, cards, opts, brasiliaDate(new Date()))}\n`);
   const turns = reports.flatMap((r) => r.bot);

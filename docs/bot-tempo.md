@@ -127,9 +127,27 @@ contando os Blockers em pé e os Counters da mão, é o erro que qualquer humano
 (ataques que passam sem matar) fica de fora: ali ela deixava o bot passivo — guardando Blockers e cartas
 na mão em vez de pressionar — e ele perdia mais do que ganhava (seção 9).
 
+**A mecânica do deck (D20).** Até 22/12/2026, a defesa da conta era só Blocker e Counter da mão, e o ataque, um por
+atacante. Contra gente isso errava dos dois lados: o Xebec quase não tem Counter impresso e se defende com o campo
+(Newgate +3000 no Líder, Charlotte Linlin +1000, Shiki −3000 no Personagem atacante), e o Líder do Luffy OP18 ataca
+duas vezes com 3 DON!! anexados. `mechanics.ts` lê isso do texto das cartas, sem nome de carta no código:
+
+- **Defesa do campo** (`fieldDefenses`): habilidades `[On Your Opponent's Attack]` e "When your Leader … is
+  attacked" que dão +poder ao Líder ou −poder ao atacante, com o custo (cartas da mão, com o filtro do descarte, e
+  DON!!). `[DON!! xN]` e `[Your Turn]` ficam de fora; "Once Per Turn" usada no turno fica de fora, e volta na conta do
+  turno seguinte. Custos que a conta não entende (devolver DON!!, tirar Vida…) deixam a habilidade de fora.
+- **Atacar de novo** (`attacksAgain`): `[When Attacking]` que deixa o atacante em pé, com o DON!! anexado que pede. Na
+  conta, o atacante leva esse DON!! se couber e vira dois ataques.
+- **Compra** (`drawSources`): as habilidades de campo que compram a cada turno, marcando as que dependem de uma
+  condição. Ainda não pesa em nada; é para o relógio do D21.
+
+Na defesa, `incomingHits` usa as defesas do campo antes do Counter da mão (o descarte sai das cartas sem Counter
+primeiro). O peso `fieldMechanics` (1) liga a conta; 0 volta à antiga, para a régua comparar.
+
 | Conceito | Onde está | Teste |
 |---|---|---|
 | Blocker em pé e Counter na mão seguram o ataque fatal | `evaluate.ts`: `incomingHits` | `ameaça: o Blocker em pé e o Counter na mão seguram o ataque fatal do oponente` |
+| A defesa do campo e o ataque duplo lidos das cartas | `mechanics.ts`; `evaluate.ts`: `incomingHits` | `bot-mechanics.test.ts` (D20) |
 
 ## 4. Personagem virado é uma janela
 
@@ -353,7 +371,8 @@ Medida (nível `hard`, decks prontos sorteados, assentos trocados): contra os pe
   que muda o turno dele) ainda não pesa em nada.
 - **O próprio deck** entra por sorteio (seção 7a), mas a composição não é usada para mais nada: quantos Counters
   ainda há e os **[Trigger]s** prováveis não pesam em decisão nenhuma.
-- **Sinergias de deck** além do que o texto das cartas faz quando simulado: nada. Um deck de combo
+- **Sinergias de deck** além do que o texto das cartas faz quando simulado: só a defesa do campo e o ataque duplo
+  na ameaça do próximo ataque (seção 3a, D20). Um deck de combo
   precisa de leitura de várias jogadas à frente que a busca de um turno não alcança.
 - **Efeitos manuais (⚙)**: o bot só confirma; a simulação não aplica nada.
 - **O turno seguinte**: o planejamento olha só o próprio turno. A ameaça do oponente entra apenas nas
@@ -770,3 +789,14 @@ npm run bot:diagnose -w @gumgum/server -- --cards cartas.json --out diagnostico-
   o relatório avisa.
 - **Custo**: de 5 a 12 minutos por partida de 15 turnos num núcleo (medido com os padrões); as partidas rodam em paralelo
   (`--jobs`). `--nivel hard` deixa as partidas simuladas umas 5 vezes mais lentas.
+
+**O modo de defesa** (`--defesa`, D20): em vez das linhas do turno, cada pergunta ao bot no turno do oponente
+(Counter, bloqueio, habilidade de campo como a do Newgate) com o que ele fez na partida e o que o Bot do Time de hoje
+faria na mesma posição. A partida segue o que aconteceu, então cada posição é a real. O resumo conta os ataques ao
+Líder com Vida em que a mão segurava e quantos o bot segurou, e as habilidades de campo aceitas; o relatório lista
+as decisões que mudaram. Leva menos de um minuto para as 10 partidas de `data/replays-gente/`, e é o primeiro filtro
+de uma mudança na defesa, antes da régua:
+
+```bash
+npm run bot:diagnose -w @gumgum/server -- --defesa --cards cartas.json --out defesa-bot.md data/replays-gente/2026-12-22-op18-luffy-x-op17-xebec
+```

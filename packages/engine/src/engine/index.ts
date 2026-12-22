@@ -65,7 +65,7 @@ export {
   ownerOf,
   typeIncludes,
 } from './queries';
-export { conditionHolds } from './conditions';
+export { conditionHolds, conditionsMet } from './conditions';
 export {
   activateError,
   attackError,
@@ -79,6 +79,7 @@ export {
   playError,
   restricted,
   targetCandidates,
+  usedKey,
 } from './options';
 export { createGame } from './setup';
 export { applyAction, cloneState } from './apply';

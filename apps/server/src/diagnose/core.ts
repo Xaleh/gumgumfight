@@ -144,7 +144,7 @@ export function botSeatOf(file: ReplayFileInput, given?: PlayerId): PlayerId {
 }
 
 /** Refaz o replay até o fim; null se nenhuma forma de refazê-lo vai até o fim. */
-function rebuild(file: ReplayFileInput, cards: CardData[]): { config: GameConfig; actions: Action[] } | null {
+export function rebuild(file: ReplayFileInput, cards: CardData[]): { config: GameConfig; actions: Action[] } | null {
   for (const attempt of replayAttempts(file, cards) ?? []) {
     try {
       let s = createGame(attempt.config);
@@ -182,16 +182,17 @@ function joinPlays(texts: string[]): string {
 
 type Policy = (s: GameState, p: PlayerId) => Action;
 
-export function diagnoseReplay(fileName: string, file: ReplayFileInput, cards: CardData[], meta: MetaDeck[], opts: DiagnoseOptions = DEFAULT_DIAGNOSE, seat?: PlayerId): GameReport {
-  const botSeat = botSeatOf(file, seat);
-  const names: [string, string] = [file.names?.[0] ?? 'A', file.names?.[1] ?? 'B'];
-  const leaders: [string, string] = [file.decks?.[0]?.leader ?? '?', file.decks?.[1]?.leader ?? '?'];
-  const report: GameReport = { file: fileName, botSeat, names, leaders, winner: null, turns: 0, guessSource: null, profile: null, bot: [] };
-  const replay = rebuild(file, cards);
-  if (!replay) return { ...report, error: 'o replay não refaz com estas cartas (versão do motor ou carta que falta)' };
+/** O que o bot de cada lado sabe: o perfil do próprio deck e o deck provável do outro. */
+export interface SeatKnowledge {
+  profile?: DeckProfile;
+  handGuess?: DeckGuess;
+}
 
-  // O que cada lado sabe do outro: o deck provável do Líder adversário (o do meta; sem ele, a lista real, avisado)
-  // e o perfil do próprio deck, se o deck do meta do Líder tiver um.
+/**
+ * O que cada lado sabe do outro: o deck provável do Líder adversário (o do meta; sem ele, a lista real, avisado)
+ * e o perfil do próprio deck, se o deck do meta do Líder tiver um.
+ */
+export function seatKnowledge(file: ReplayFileInput, cards: CardData[], meta: MetaDeck[]): { seats: [SeatKnowledge, SeatKnowledge]; profileIds: [string | null, string | null] } {
   const metaOf = (leader: string) => meta.find((d) => base(d.list.leader) === base(leader)) ?? null;
   const guessOf = (side: PlayerId): DeckGuess | null => {
     const list = file.decks[side];
@@ -201,9 +202,22 @@ export function diagnoseReplay(fileName: string, file: ReplayFileInput, cards: C
     return g.cards.length ? g : null;
   };
   const profileOf = (side: PlayerId) => metaOf(file.decks[side].leader);
-  const seats = ([0, 1] as const).map((side) => ({ profile: profileOf(side)?.profile ?? undefined, handGuess: guessOf(opponent(side)) ?? undefined }));
+  const one = (side: PlayerId): SeatKnowledge => ({ profile: profileOf(side)?.profile ?? undefined, handGuess: guessOf(opponent(side)) ?? undefined });
+  const id = (side: PlayerId) => (profileOf(side)?.profile ? profileOf(side)!.id : null);
+  return { seats: [one(0), one(1)], profileIds: [id(0), id(1)] };
+}
+
+export function diagnoseReplay(fileName: string, file: ReplayFileInput, cards: CardData[], meta: MetaDeck[], opts: DiagnoseOptions = DEFAULT_DIAGNOSE, seat?: PlayerId): GameReport {
+  const botSeat = botSeatOf(file, seat);
+  const names: [string, string] = [file.names?.[0] ?? 'A', file.names?.[1] ?? 'B'];
+  const leaders: [string, string] = [file.decks?.[0]?.leader ?? '?', file.decks?.[1]?.leader ?? '?'];
+  const report: GameReport = { file: fileName, botSeat, names, leaders, winner: null, turns: 0, guessSource: null, profile: null, bot: [] };
+  const replay = rebuild(file, cards);
+  if (!replay) return { ...report, error: 'o replay não refaz com estas cartas (versão do motor ou carta que falta)' };
+
+  const { seats, profileIds } = seatKnowledge(file, cards, meta);
   report.guessSource = seats[botSeat].handGuess?.source ?? null;
-  report.profile = profileOf(botSeat)?.profile ? profileOf(botSeat)!.id : null;
+  report.profile = profileIds[botSeat];
 
   /** Os bots de simulação, com o sorteio dado: cada lado com o perfil do próprio deck e o deck provável do outro. */
   const policy = (random: () => number): Policy => (s, p) => {

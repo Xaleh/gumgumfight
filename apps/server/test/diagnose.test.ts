@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { actingPlayer, type Action, applyAction, type CardData, chooseSimpleBotAction, createGame, type DeckList } from '@gumgum/engine';
 import { describe, expect, it } from 'vitest';
 import { botSeatOf, type DiagnoseOptions, diagnoseReplay, type MetaDeck } from '../src/diagnose/core';
+import { defenseReplay, renderDefense, summarize } from '../src/diagnose/defense';
 import { renderReport } from '../src/diagnose/report';
 import { DATA_DIR } from '../src/paths';
 import { cardsOf } from '../src/regua/core';
@@ -85,4 +86,27 @@ describe('diagnóstico de replays contra o bot', () => {
     expect(report.error).toMatch(/não refaz/);
     expect(renderReport([report], cards, opts, '17/12/2026')).toContain('não deu para diagnosticar');
   });
+
+  it('modo de defesa: cada pergunta ao bot no turno do oponente, com o que o bot de hoje faria', () => {
+    const file = replay(7, 12);
+    const report = defenseReplay('curta.json', file, cards, meta, { sims: 200, seed: 1 });
+    expect(report.error).toBeUndefined();
+    expect(report.decisions.length).toBeGreaterThan(0);
+    for (const d of report.decisions) {
+      // Só perguntas no turno do Jogador (os ímpares), ao bot.
+      expect(d.turn % 2).toBe(1);
+      expect(d.played).not.toBe('');
+      expect(d.changed).toBe(d.played !== d.now);
+      if (d.kind === 'counter') expect(d.battle).not.toBeNull();
+    }
+    expect(report.decisions.some((d) => d.kind === 'counter' && d.first)).toBe(true);
+    // Determinístico, e o resumo conta o que o relatório lista.
+    expect(defenseReplay('curta.json', file, cards, meta, { sims: 200, seed: 1 })).toEqual(report);
+    const sum = summarize([report]);
+    expect(sum.decisions).toBe(report.decisions.length);
+    expect(sum.nowDefended).toBeLessThanOrEqual(sum.coverable);
+    const md = renderDefense([report], '# Defesa');
+    expect(md).toContain('## Resumo');
+    expect(md).toContain(`Decisões de defesa: ${sum.decisions}`);
+  }, 180_000);
 });

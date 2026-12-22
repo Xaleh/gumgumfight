@@ -19,10 +19,11 @@
 //
 // A função lê só a visão (`viewFor`): cartas escondidas aparecem como `?` e contam pelo número.
 
-import { cardDef, counterValue, getPower, hasKeyword, opponent, playCost } from '../engine';
+import { cardDef, counterValue, getPower, hasKeyword, matchesFilter, opponent, playCost } from '../engine';
 import { HIDDEN_CARD } from '../view';
 import type { Ability, AbilityCost, CardDef, EffectStep, GameState, PlayerId, PlayerState } from '../types';
 import type { HandModel } from './handguess';
+import { attacksAgain, type FieldDefense, fieldDefenses } from './mechanics';
 import { type CardRole, type HoldRule, holding, type PlanStep } from './profile';
 
 export interface Weights {
@@ -140,6 +141,13 @@ export interface Weights {
   guessHold: number;
   guessRush: number;
   /**
+   * A mecânica do deck lida das cartas na ameaça do próximo ataque (D20, `mechanics.ts`): 1 conta a defesa do
+   * campo (o +poder no Líder do Newgate, o −poder no atacante do Shiki) e o atacante que ataca de novo (o Líder do
+   * Luffy OP18); 0 conta só Blockers e o Counter da mão, como antes. Um peso, e não uma opção, para a régua
+   * comparar as duas contas.
+   */
+  fieldMechanics: number;
+  /**
    * Valor de uma vitória *provável* (ataque fatal que o oponente talvez consiga parar), na escala da
    * avaliação: a linha vale `winCap` vezes a chance de passar mais a posição se falhar. Sem o teto, qualquer
    * chance de vencer (vezes `win`) engolia a posição que sobra quando o ataque é parado.
@@ -220,6 +228,7 @@ export const DEFAULT_WEIGHTS: Weights = {
   counterStack: 0.6,
   guessHold: 1,
   guessRush: 0.5,
+  fieldMechanics: 1,
   winCap: 120_000,
   lethalPlan: 60_000,
   win: 10_000_000,
@@ -539,7 +548,7 @@ function spendCounters(pool: { value: number; cost: number }[], need: number, do
  * distribui o DON!! para acertar o Líder com o máximo de ataques; a defesa usa os [Blocker]s em pé nos
  * ataques mais caros de cobrir e os Counters da mão nos mais baratos.
  */
-export function incomingHits(state: GameState, player: PlayerId, guess?: { model?: HandModel; rushMin: number }): number {
+export function incomingHits(state: GameState, player: PlayerId, guess?: { model?: HandModel; rushMin: number }, mechanics = true): number {
   if (state.phase === 'gameover') return 0;
   const opp = opponent(player);
   const ps = state.players[player];
@@ -549,13 +558,17 @@ export function incomingHits(state: GameState, player: PlayerId, guess?: { model
 
   // O Líder no turno do oponente: sem o DON!! anexado (só conta no turno do dono).
   const leaderPower = getPower(state, ps.leader.uid) - (oppTurn ? 0 : ps.leader.don * 1000);
-  const attackers: { power: number; hits: number; blockable: boolean }[] = [];
+  const attackers: Attacker[] = [];
   for (const c of [os.leader, ...os.characters]) {
     if (oppTurn && (c.rested || (c !== os.leader && c.playedOnTurn === state.turn && !hasKeyword(state, c.uid, 'rush')))) continue;
+    // Atacar de novo ("set this Leader as active", D20): o DON!! anexado que ainda falta para a habilidade.
+    const again = mechanics ? attacksAgain(state, c.uid, !oppTurn) : null;
     attackers.push({
       power: getPower(state, c.uid),
       hits: hasKeyword(state, c.uid, 'doubleAttack') ? 2 : 1,
       blockable: !hasKeyword(state, c.uid, 'unblockable'),
+      leader: c === os.leader,
+      again: again === null ? null : Math.max(0, again - (oppTurn ? c.don : 0)),
     });
   }
   const onField = (p: PlayerState) => p.donActive + p.donRested + p.leader.don + p.characters.reduce((n, c) => n + c.don, 0) + (p.stage?.don ?? 0);
@@ -568,9 +581,14 @@ export function incomingHits(state: GameState, player: PlayerId, guess?: { model
   for (const a of attackers.sort((x, y) => y.power - x.power)) {
     const k = Math.max(0, Math.ceil((leaderPower - a.power) / 1000));
     if (k > don) continue;
-    don -= k;
-    a.power += k * 1000;
+    // O atacante que ataca de novo leva o DON!! que a habilidade pede, se couber: é um ataque a mais.
+    const extra = a.again === null ? 0 : Math.max(0, a.again - k);
+    const twice = a.again !== null && k + extra <= don;
+    const spent = twice ? k + extra : k;
+    don -= spent;
+    a.power += spent * 1000;
     live.push(a);
+    if (twice) live.push({ ...a, again: null });
   }
   if (!live.length) return 0;
   for (; don > 0; don--) live.reduce((m, a) => (a.power < m.power ? a : m)).power += 1000;
@@ -591,11 +609,64 @@ export function incomingHits(state: GameState, player: PlayerId, guess?: { model
   let hits = open.reduce((n, a) => n + a.hits, 0);
   const pool = handCounters(state, ps);
   const donLeft = { left: ps.donActive };
+  // A defesa do campo (D20): o +poder no Líder e o −poder no atacante, uma vez por turno cada, pagos com
+  // cartas da mão (primeiro as sem Counter) e DON!!.
+  const field = mechanics ? fieldDefenses(state, player, !oppTurn) : [];
+  const hand = { free: ps.hand.filter((uid) => cardDef(state, uid).id !== HIDDEN_CARD).length - pool.length };
   for (const a of open) {
-    if (!spendCounters(pool, a.power - leaderPower + 1000, donLeft)) break;
+    const need = a.power - leaderPower + 1000;
+    const rest = need - useFieldDefense(state, ps, field, a, need, pool, hand, donLeft);
+    if (rest > 0 && !spendCounters(pool, rest, donLeft)) break;
     hits -= a.hits;
   }
   return hits;
+}
+
+interface Attacker {
+  power: number;
+  hits: number;
+  blockable: boolean;
+  leader: boolean;
+  /** DON!! que ainda falta anexar para atacar de novo (`attacksAgain`); null: ataca uma vez. */
+  again: number | null;
+}
+
+/**
+ * Usa contra o ataque `a` as defesas de campo que ainda sobram, uma a uma (a menor que cobre o que falta
+ * sozinha; senão a maior), pagando o custo; devolve o poder que elas cobriram (0 se nenhuma serve). O descarte
+ * sai primeiro das cartas sem Counter (`hand.free`), depois do menor Counter da mão.
+ */
+function useFieldDefense(
+  state: GameState,
+  ps: PlayerState,
+  field: FieldDefense[],
+  a: Attacker,
+  need: number,
+  pool: { value: number; cost: number }[],
+  hand: { free: number },
+  don: { left: number },
+): number {
+  const value = (d: FieldDefense) => d.power + (a.leader && !d.vsLeader ? 0 : d.minus);
+  const affordable = (d: FieldDefense) =>
+    value(d) > 0 &&
+    d.restDon <= don.left &&
+    d.discard <= hand.free + pool.length &&
+    (!d.filter || ps.hand.some((uid) => matchesFilter(cardDef(state, uid), d.filter!)));
+  let covered = 0;
+  while (covered < need) {
+    const usable = field.filter(affordable);
+    if (!usable.length) break;
+    const left = need - covered;
+    const pick = usable.filter((d) => value(d) >= left).sort((x, y) => value(x) - value(y))[0] ?? usable.sort((x, y) => value(y) - value(x))[0];
+    field.splice(field.indexOf(pick), 1);
+    don.left -= pick.restDon;
+    for (let i = 0; i < pick.discard; i++) {
+      if (hand.free > 0) hand.free--;
+      else pool.splice(pool.indexOf(pool.reduce((m, c) => (c.value < m.value ? c : m))), 1);
+    }
+    covered += value(pick);
+  }
+  return covered;
 }
 
 /**
@@ -604,7 +675,7 @@ export function incomingHits(state: GameState, player: PlayerId, guess?: { model
  * conta com certeza; as escondidas, quando a chance de ao menos uma ser um [Rush] que cabe passa de `rushMin` — e
  * aí entra o mais provável deles. `draws`: as cartas que ele ainda compra antes de atacar.
  */
-function rushFromHand(state: GameState, os: PlayerState, don: number, model: HandModel, rushMin: number, attackers: { power: number; hits: number; blockable: boolean }[], draws: number): number {
+function rushFromHand(state: GameState, os: PlayerState, don: number, model: HandModel, rushMin: number, attackers: Attacker[], draws: number): number {
   let known: { power: number; cost: number } | null = null;
   // No próprio turno do bot, a ameaça é a do turno seguinte dele: a carta que ele compra também conta.
   let hidden = draws;
@@ -619,14 +690,14 @@ function rushFromHand(state: GameState, os: PlayerState, don: number, model: Han
     if (cost <= don && (!known || (def.power ?? 0) > known.power)) known = { power: def.power ?? 0, cost };
   }
   if (known) {
-    attackers.push({ power: known.power, hits: 1, blockable: true });
+    attackers.push({ power: known.power, hits: 1, blockable: true, leader: false, again: null });
     return known.cost;
   }
   const fits = model.rush.filter((r) => r.cost <= don);
   const q = Math.min(1, fits.reduce((s, r) => s + r.p, 0));
   if (!hidden || !fits.length || 1 - (1 - q) ** hidden < rushMin) return 0;
   const best = fits.reduce((m, r) => (r.p > m.p || (r.p === m.p && r.power > m.power) ? r : m));
-  attackers.push({ power: best.power, hits: 1, blockable: true });
+  attackers.push({ power: best.power, hits: 1, blockable: true, leader: false, again: null });
   return best.cost;
 }
 
@@ -636,7 +707,7 @@ function rushFromHand(state: GameState, os: PlayerState, don: number, model: Han
  */
 export function incomingThreat(state: GameState, player: PlayerId, w: Weights = DEFAULT_WEIGHTS): number {
   if (!w.threat) return 0;
-  const hits = incomingHits(state, player, w.oppHand ? { model: w.oppHand, rushMin: w.guessRush } : undefined);
+  const hits = incomingHits(state, player, w.oppHand ? { model: w.oppHand, rushMin: w.guessRush } : undefined, w.fieldMechanics > 0);
   return w.threat * (hits * w.threatHit + (hits > state.players[player].life.length ? w.lethal : 0));
 }
 
