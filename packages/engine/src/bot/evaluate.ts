@@ -23,6 +23,7 @@ import { cardDef, counterValue, getPower, hasKeyword, matchesFilter, opponent, p
 import { HIDDEN_CARD } from '../view';
 import type { Ability, AbilityCost, CardDef, EffectStep, GameState, PlayerId, PlayerState } from '../types';
 import type { HandModel } from './handguess';
+import { clock, clockDanger, DEFAULT_CLOCK } from './clock';
 import { attacksAgain, type FieldDefense, fieldDefenses } from './mechanics';
 import { type CardRole, type HoldRule, holding, type PlanStep } from './profile';
 
@@ -149,6 +150,16 @@ export interface Weights {
    */
   fieldMechanics: number;
   /**
+   * O relógio (D21, `clock.ts`): em quantos turnos o bot fecha a partida (`kill`) e em quantos ele cai (`die`),
+   * projetados `clock.horizon` turnos à frente com a mecânica dos dois decks. Cada lado pesa `clockDanger`
+   * (quadrático: o último turno conta mais) vezes o peso: `clockKill` soma o quanto o bot está perto de fechar,
+   * `clockDie` desconta o quanto ele está perto de cair. Com eles, a Vida e a carta na mão passam a valer pelo que
+   * fazem com o relógio: contra um deck que fecha em dois turnos, a Vida que se perde encurta o relógio mais que a
+   * carta que ela dá, e o Counter guardado que não cabe mais no horizonte não vale nada.
+   */
+  clockKill: number;
+  clockDie: number;
+  /**
    * Valor de uma vitória *provável* (ataque fatal que o oponente talvez consiga parar), na escala da
    * avaliação: a linha vale `winCap` vezes a chance de passar mais a posição se falhar. Sem o teto, qualquer
    * chance de vencer (vezes `win`) engolia a posição que sobra quando o ataque é parado.
@@ -230,6 +241,8 @@ export const DEFAULT_WEIGHTS: Weights = {
   guessHold: 1,
   guessRush: 0.5,
   fieldMechanics: 0,
+  clockKill: 0,
+  clockDie: 0,
   winCap: 120_000,
   lethalPlan: 60_000,
   win: 10_000_000,
@@ -491,6 +504,7 @@ export function evaluateTerms(state: GameState, player: PlayerId, w: Weights = D
   sideValue(state, w, me, w.handCard, oppTurn, false, terms);
   sideValue(state, w, opp, w.handCardOpp, !oppTurn, true, terms);
   add(terms, 'threat', -incomingThreat(state, player, w));
+  clockValue(state, player, w, terms);
   return terms;
 }
 
@@ -724,5 +738,16 @@ export function evaluate(state: GameState, player: PlayerId, w: Weights = DEFAUL
   const me = state.players[player];
   const opp = state.players[opponent(player)];
   const oppTurn = state.activePlayer !== player;
-  return sideValue(state, w, me, w.handCard, oppTurn, false) - sideValue(state, w, opp, w.handCardOpp, !oppTurn, true) - incomingThreat(state, player, w);
+  return sideValue(state, w, me, w.handCard, oppTurn, false) - sideValue(state, w, opp, w.handCardOpp, !oppTurn, true) - incomingThreat(state, player, w) + clockValue(state, player, w);
+}
+
+/** O termo do relógio (D21): `clockKill` pelo quanto o bot está perto de fechar, menos `clockDie` pelo quanto ele está perto de cair. */
+export function clockValue(state: GameState, player: PlayerId, w: Weights = DEFAULT_WEIGHTS, terms?: EvalTerms): number {
+  if (!w.clockKill && !w.clockDie) return 0;
+  const c = clock(state, player, w.oppHand ? { ...DEFAULT_CLOCK, model: w.oppHand } : DEFAULT_CLOCK);
+  const kill = w.clockKill * clockDanger(c.kill, DEFAULT_CLOCK.horizon);
+  const die = w.clockDie * clockDanger(c.die, DEFAULT_CLOCK.horizon);
+  add(terms, 'clockKill', kill);
+  add(terms, 'clockDie', -die);
+  return kill - die;
 }

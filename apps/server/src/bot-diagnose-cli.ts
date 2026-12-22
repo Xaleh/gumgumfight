@@ -16,6 +16,8 @@
 //   --defesa                    em vez das linhas do turno, as decisões de defesa do bot no turno do oponente
 //                               (Counter, bloqueio, habilidade de campo), com o que o Bot do Time de hoje faria em
 //                               cada uma (D20); relatório padrão: defesa-bot.md
+//   --pesos <json>              com --defesa: pesos por cima dos padrão do bot de hoje, como na régua
+//                               (por exemplo '{"clockDie":3000}'), para medir uma mudança de peso
 //
 // O diagnóstico usa só o que o replay tem: as duas listas, a semente e as jogadas. A mão do oponente entra só no
 // oráculo e nas partidas simuladas; a busca do bot e a lente de dois turnos a sorteiam do deck provável do Líder.
@@ -24,7 +26,7 @@ import { type ChildProcess, fork } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { basename, join } from 'node:path';
-import { brasiliaDate, type CardData, type DeckList, type DeckProfile, isBotLevel, type PlayerId, validateProfile } from '@gumgum/engine';
+import { type BotWeights, brasiliaDate, type CardData, type DeckList, type DeckProfile, isBotLevel, type PlayerId, validateProfile } from '@gumgum/engine';
 import { DEFAULT_DIAGNOSE, type DiagnoseOptions, diagnoseReplay, type GameReport, type MetaDeck } from './diagnose/core';
 import { DEFAULT_DEFENSE, type DefenseReport, defenseReplay, renderDefense, summarize } from './diagnose/defense';
 import { renderReport, VERDICTS } from './diagnose/report';
@@ -33,7 +35,7 @@ import { cardsOf } from './regua/core';
 import type { ReplayFileInput } from './team/trace';
 
 type Job = { path: string; name: string };
-type ToWorker = { type: 'init'; cards: CardData[]; meta: MetaDeck[]; opts: DiagnoseOptions; seat?: PlayerId; defense: boolean } | { type: 'job'; job: Job };
+type ToWorker = { type: 'init'; cards: CardData[]; meta: MetaDeck[]; opts: DiagnoseOptions; seat?: PlayerId; defense: boolean; weights?: Partial<BotWeights> } | { type: 'job'; job: Job };
 type FromWorker = { type: 'result'; report: GameReport } | { type: 'defense'; report: DefenseReport } | { type: 'error'; message: string };
 
 const META = join(DATA_DIR, 'decks', 'meta');
@@ -68,7 +70,7 @@ function worker() {
       if (!init) throw new Error('replay pedido antes das cartas');
       const file = JSON.parse(readFileSync(m.job.path, 'utf8')) as ReplayFileInput;
       if (init.defense) {
-        const opts = { sims: init.opts.botSims, seed: init.opts.seed };
+        const opts = { sims: init.opts.botSims, seed: init.opts.seed, weights: init.weights };
         process.send!({ type: 'defense', report: defenseReplay(m.job.name, file, init.cards, init.meta, opts, init.seat) } satisfies FromWorker);
       } else process.send!({ type: 'result', report: diagnoseReplay(m.job.name, file, init.cards, init.meta, init.opts, init.seat) } satisfies FromWorker);
     } catch (e) {
@@ -79,7 +81,7 @@ function worker() {
 
 /** Os replays: os arquivos dados e os .json das pastas dadas. */
 function replayFiles(): Job[] {
-  const flags = new Set(['--cards', '--out', '--bot-seat', '--linhas', '--mundos', '--simulacoes', '--nivel', '--folga', '--seed', '--jobs']);
+  const flags = new Set(['--cards', '--out', '--bot-seat', '--linhas', '--mundos', '--simulacoes', '--nivel', '--folga', '--seed', '--jobs', '--pesos']);
   const refs = args.filter((a, i) => !a.startsWith('--') && !flags.has(args[i - 1]));
   if (!refs.length) die('Passe os replays: npm run bot:diagnose -w @gumgum/server -- --cards cartas.json replay1.json replay2.json (ou uma pasta).');
   const out: Job[] = [];
@@ -156,6 +158,14 @@ async function main() {
   const cards = await loadCards(lists);
   const parallel = Math.max(1, Math.min(jobs.length, num('jobs', Math.max(1, availableParallelism() - 1), 1)));
   const defense = args.includes('--defesa');
+  let weights: Partial<BotWeights> | undefined;
+  if (opt('pesos')) {
+    try {
+      weights = JSON.parse(opt('pesos')!) as Partial<BotWeights>;
+    } catch {
+      die('--pesos precisa ser um json, por exemplo \'{"clockDie":3000}\'.');
+    }
+  }
   if (defense) console.log(`${jobs.length} replay(s), ${parallel} processo(s) · decisões de defesa, Bot do Time com ${DEFAULT_DEFENSE.sims} simulações por decisão`);
   else console.log(`${jobs.length} replay(s), ${parallel} processo(s) · ${opts.lines} linhas, ${opts.worlds} mundos, ${opts.rollouts} partidas simuladas por linha (bot ${opts.rolloutLevel})`);
 
@@ -197,7 +207,7 @@ async function main() {
         if (done < jobs.length && code) reject(new Error(`um processo do diagnóstico parou no meio (código ${code})`));
       });
       children.push(child);
-      child.send({ type: 'init', cards, meta, opts, seat, defense } satisfies ToWorker);
+      child.send({ type: 'init', cards, meta, opts, seat, defense, weights } satisfies ToWorker);
       feed(child);
     }
   }).finally(() => children.forEach((c) => c.kill()));

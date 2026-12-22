@@ -149,10 +149,32 @@ menos as habilidades do campo (46 de 152 contra 51; o Newgate, 16 de 27 contra 2
 ele se acha mais seguro e guarda as cartas. Contar direito não basta enquanto a carta na mão valer mais que a Vida
 contra um deck que fecha a partida em dois turnos; isso é o relógio do D21, que parte desta conta.
 
+**O relógio (D21).** `clock.ts` conta em quantos turnos cada lado fecha a partida, 4 turnos à frente, sem busca:
+- **Ataque.** A cada turno do atacante entram o Líder e os Personagens dele, mais um corpo novo por turno enquanto
+  houver mão e espaço. O ataque usa 60% do DON!! do turno, distribuído como em `incomingHits`, e conta o ataque duplo
+  do D20. Os +poder temporários acabam: os "during this turn" no primeiro turno, os outros a partir do segundo.
+- **Defesa.** Os Blockers seguram os ataques mais caros de cada turno. A defesa do campo do D20 entra uma vez por
+  turno, paga com descarte. O resto sai do Counter da mão, que cresce com meia carta por turno e com cada Vida que
+  vira carta. A mão escondida do oponente conta pelo Counter provável do deck dele (`handguess.ts`), e as compras do
+  próprio bot pela composição que falta sair.
+- **O relógio.** O defensor deixa passar os ataques mais caros até a Vida acabar e cobre os outros, dos mais
+  baratos. O relógio é o último turno em que o Counter acumulado cobre o que sobra, mais a fração do turno seguinte.
+
+Na avaliação, `clockKill` e `clockDie` pesam o quanto o bot está perto de fechar e de cair. O peso é quadrático, de
+modo que o último turno conta mais. Com isso, a Vida e a carta na mão passam a valer pelo que fazem com o relógio.
+Os dois pesos estão em 0 até a régua decidir. `--pesos` no modo `--defesa` do diagnóstico mede um valor nas posições
+de gente.
+
+Nos replays, o relógio mostrou o que a tabela não via. No turno 8 da partida 1, o Xebec do bot tinha 12 cartas na
+mão e só 6000 de Counter nelas. Com 2 de Vida, a conta dava 1,5 turno até cair, com ou sem Counter. A defesa dele
+era o campo (Newgate, Linlin), e a mão era combustível. Com o relógio, ele aceita mais as habilidades de campo (até
+57 de 152, contra 51) e usa menos o Counter da mão (4 a 6 de 51, contra 7).
+
 | Conceito | Onde está | Teste |
 |---|---|---|
 | Blocker em pé e Counter na mão seguram o ataque fatal | `evaluate.ts`: `incomingHits` | `ameaça: o Blocker em pé e o Counter na mão seguram o ataque fatal do oponente` |
 | A defesa do campo e o ataque duplo lidos das cartas | `mechanics.ts`; `evaluate.ts`: `incomingHits` | `bot-mechanics.test.ts` (D20) |
+| O relógio dos dois lados | `clock.ts`; `evaluate.ts`: `clockValue`, `clockKill`, `clockDie` | `bot-clock.test.ts` (D21) |
 
 ## 4. Personagem virado é uma janela
 
