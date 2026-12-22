@@ -255,8 +255,8 @@ export const DEFAULT_WEIGHTS: Weights = {
 
 /**
  * Os pesos do Bot do Time. Hoje, os padrão: o relógio (D21) foi medido e não adotado (docs/bot-tempo.md, seção 3a).
- * A primeira versão (`clockKill` e `clockDie` 2500) fez 56,7% (51,5% a 61,9%, 240 partidas), mas quebrava 9 testes de
- * posição; a versão que passa neles (`clockKill` 2500, `clockDie` 1000, só no Time) fez 50,0% (46,2% a 53,8%, 320
+ * A primeira versão (`clockKill` e `clockDie` 2500) fez 56,7% (51,5% a 61,9%, 240 partidas) e, reconferida sem parada
+ * antecipada, 52,1% (49,1% a 55,1%, 800), quebrando 9 testes de posição; a versão que passa neles (`clockKill` 2500, `clockDie` 1000, só no Time) fez 50,0% (46,2% a 53,8%, 320
  * partidas). Os pesos do Time ficam separados dos outros níveis porque o relógio é o mesmo para todos e apagava a
  * diferença entre as personalidades, que só existem lá.
  */

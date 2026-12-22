@@ -168,7 +168,9 @@ Time dos outros níveis.
 **Medido e não adotado (22/12/2026).** Os dois pesos estão em 0, também no Time:
 
 - **A primeira versão** (os dois pesos em 2500, o Blocker segurando um ataque por turno) fez 56,7% contra o Time
-  (51,5% a 61,9%, 240 partidas). Mas quebrava 9 testes de posição.
+  (51,5% a 61,9%, 240 partidas). Reconferida com outra semente e sem parada antecipada, fez 52,1% (49,1% a 55,1%,
+  800 partidas): a primeira medida foi inflada pela parada antecipada, que para quando uma versão abre vantagem. E
+  quebrava 9 testes de posição.
   - Nos níveis normal e difícil, apagava a diferença entre as personalidades.
   - Deixava de bloquear com 1 de Vida para "guardar" o Blocker.
   - No plano do Xebec, voltava a descartar o Newgate com a Buckin na mão, o defeito relatado na rodada 4.
@@ -471,7 +473,7 @@ Resultado contra o bot anterior (assentos e quem começa alternados, 10 decks pr
 | Pesos por regressão logística sobre 21 mil posições de 2000 partidas | 43–44% | Prevê melhor quem vence (AUC 0,83 contra 0,79) e joga pior: correlação não é decisão (ex.: "Personagem na mão" valia mais que em campo, e o bot parava de baixar os de custo 1) |
 | Só as tabelas de Vida da regressão | 44% | Idem |
 | A mecânica do deck lida das cartas na ameaça (D20): a defesa do campo e o ataque duplo em `incomingHits` | 50,0% (47,7–52,3%; `team` com x sem, régua, 120 partidas) | Nas partidas de gente, a mesma defesa com Counter (7 de 51) e menos habilidades de campo aceitas (46 contra 51 de 152): conta mais certa, mesma avaliação. Base do relógio do D21 ([plano](plano-bot-competitivo.md), seção 5a) |
-| O relógio dos dois lados como termo da avaliação (D21): `clockKill` e `clockDie` | 1ª versão 56,7% (51,5–61,9%, 240), mas quebrava 9 testes de posição; versão final 50,0% (46,2–53,8%, 320) | A conta guarda o Counter e o Blocker contra o que os testes pedem (a carta de custo alto, a Vida). Fica como medida para o D22 |
+| O relógio dos dois lados como termo da avaliação (D21): `clockKill` e `clockDie` | 1ª versão 56,7% (51,5–61,9%, 240) e, reconferida sem parada antecipada, 52,1% (49,1–55,1%, 800), quebrando 9 testes de posição; versão final 50,0% (46,2–53,8%, 320) | A conta guarda o Counter e o Blocker contra o que os testes pedem (a carta de custo alto, a Vida). Fica como medida para o D22 |
 | Busca de dois turnos (D19): as 6 melhores linhas do turno passam pelo turno simulado do oponente em 6 mundos do deck provável dele, e a troca de linha exige folga de 2 erros-padrão | 51,3% (48,6–53,9%; `team` com x sem, régua, 788 partidas) | Troca a linha em 22% dos turnos e quase não muda o resultado, por 1,5 vez a CPU: o oponente simulado é o bot heurístico, que discorda da avaliação sem jogar melhor que ela ([plano](plano-bot-competitivo.md), seção 5.1) |
 
 **Rodada 3 (decisões ruins contra humanos).** As mudanças desta rodada não saíram de otimização, e sim de

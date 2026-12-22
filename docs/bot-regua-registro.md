@@ -13,3 +13,4 @@ partidas que A ganhou (partida sem fim vale meia).
 | 2026-12-22 | team + mecânica do deck (D20) | team | 14 | 120 | 50,0% | 47,7% a 52,3% | nenhuma é 5 pontos melhor (teste sequencial) | 100 |
 | 2026-12-22 | team + relógio, 1ª versão (D21: clockKill e clockDie 2500; quebrava 9 testes de posição) | team | 14 | 240 | 56,7% | 51,5% a 61,9% | A é melhor (teste sequencial) | 100 |
 | 2026-12-22 | team + relógio, versão final (D21: clockKill 2500, clockDie 1000) | team | 14 | 320 | 50,0% | 46,2% a 53,8% | nenhuma é 5 pontos melhor (teste sequencial) | 100 |
+| 2026-12-22 | team + relógio, 1ª versão reconferida (D21: clockKill e clockDie 2500; commit 58aa605) | team | 14 | 800 | 52,1% | 49,1% a 55,1% | inconclusivo (o empate cabe no intervalo, e uma diferença de 5 pontos também) (até o teto) | 200 |

@@ -357,8 +357,11 @@ modo do diagnóstico (`npm run bot:diagnose -- --defesa`, em menos de um minuto)
 **O D21 medido (22/12/2026).** O relógio (`packages/engine/src/bot/clock.ts`) conta, 4 turnos à frente, em quantos
 turnos cada lado fecha a partida. Como termo da avaliação (pesos `clockKill` e `clockDie`), não foi adotado:
 
-- **A primeira versão** fez 56,7% (51,5% a 61,9%, 240 partidas). Mas quebrava 9 testes de posição: as
-  personalidades, o bloqueio com 1 de Vida e o descarte do Newgate com a Buckin na mão.
+- **A primeira versão** fez 56,7% (51,5% a 61,9%, 240 partidas). Reconferida com outra semente e sem parada
+  antecipada, fez 52,1% (49,1% a 55,1%, 800 partidas). E quebrava 9 testes de posição: as personalidades, o bloqueio
+  com 1 de Vida e o descarte do Newgate com a Buckin na mão.
+- **A lição da régua:** uma série que para cedo exagera a vantagem de quem parou na frente. Para adotar, uma
+  vantagem de parada antecipada passa a ser reconferida com outra semente, até o teto.
 - **A versão que passa neles** fez 50,0% (46,2% a 53,8%, 320 partidas).
 
 Nas partidas de gente, o relógio confirmou o que os replays sugeriam. O Xebec do bot tinha pouco Counter na mão
