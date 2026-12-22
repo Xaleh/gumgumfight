@@ -649,6 +649,12 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   Líder do Luffy OP18 contado no ataque; o relatório das posições de gente diz quantas decisões mudaram; e a régua
   decidiu: adotado se vence o Time atual com o limite de baixo acima de 50%, ou registrado no
   [`bot-tempo.md`](bot-tempo.md) como medido e não adotado.
+  *Progresso:* 22/12/2026: a conta em `packages/engine/src/bot/mechanics.ts` (defesa do campo, atacar de novo,
+  compra), usada em `incomingHits` pelo peso `fieldMechanics`, com testes no Xebec e no Luffy OP18; o modo
+  `--defesa` do diagnóstico e as 10 partidas em `data/replays-gente/`. Na régua, 50,0% (47,7% a 52,3%) em 120
+  partidas, "nenhuma é 5 pontos melhor"; nas posições de gente, os mesmos 7 de 51 ataques segurados com Counter e
+  menos habilidades de campo aceitas (46 contra 51). **Não adotada sozinha**: o peso fica desligado, registrado no
+  `bot-tempo.md`, como base do D21.
   *Feito em:* —
 
 - [ ] **D21. O relógio: 3 a 4 turnos à frente, por conta**

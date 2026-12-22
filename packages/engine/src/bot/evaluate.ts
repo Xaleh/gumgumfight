@@ -144,7 +144,8 @@ export interface Weights {
    * A mecânica do deck lida das cartas na ameaça do próximo ataque (D20, `mechanics.ts`): 1 conta a defesa do
    * campo (o +poder no Líder do Newgate, o −poder no atacante do Shiki) e o atacante que ataca de novo (o Líder do
    * Luffy OP18); 0 conta só Blockers e o Counter da mão, como antes. Um peso, e não uma opção, para a régua
-   * comparar as duas contas.
+   * comparar as duas contas. Desligado: sozinha, a conta não mudou nada na régua (50,0%, 22/12/2026); é a base do
+   * relógio do D21 (docs/bot-tempo.md, seção 3a).
    */
   fieldMechanics: number;
   /**
@@ -228,7 +229,7 @@ export const DEFAULT_WEIGHTS: Weights = {
   counterStack: 0.6,
   guessHold: 1,
   guessRush: 0.5,
-  fieldMechanics: 1,
+  fieldMechanics: 0,
   winCap: 120_000,
   lethalPlan: 60_000,
   win: 10_000_000,

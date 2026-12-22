@@ -345,6 +345,15 @@ meta já junta (textos, vídeos, dados de torneio) e é revisado pelo Time, como
 campo `plan` em `matchups`, que o D22 lê. Parte do D10 cabe aqui (a preferência entre atacar Vida ou Personagem em
 cada confronto). Nenhum perfil muda antes da revisão do guia do deck.
 
+**O D20 medido (22/12/2026).** A conta (`packages/engine/src/bot/mechanics.ts`, peso `fieldMechanics`) lê a defesa do
+campo e o ataque duplo, com testes no Xebec e no Luffy OP18. Sozinha, não mudou nada: 50,0% (47,7% a 52,3%) na régua
+em 120 partidas, e, nas 548 decisões de defesa das partidas de gente, os mesmos 7 de 51 ataques segurados com Counter,
+com menos habilidades de campo aceitas (46 contra 51 de 152). Ficou desligada, como base do D21: com mais defesa na
+conta, o bot se acha mais seguro e guarda as cartas, porque a avaliação ainda põe a carta na mão acima da Vida. O
+erro dos replays está no valor, não na conta, e o relógio é o que muda o valor. As posições de gente viraram um
+modo do diagnóstico (`npm run bot:diagnose -- --defesa`, em menos de um minuto), e as partidas ficam em
+`data/replays-gente/`, sem o nome de quem jogou.
+
 **A ordem:** D20, depois D21 (que usa o D20) e, em paralelo, D23 (que é escrita e revisão); por último o D22, que
 precisa dos dois. Cada passo é medido em três lugares:
 

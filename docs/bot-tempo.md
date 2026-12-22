@@ -142,7 +142,12 @@ duas vezes com 3 DON!! anexados. `mechanics.ts` lê isso do texto das cartas, se
   condição. Ainda não pesa em nada; é para o relógio do D21.
 
 Na defesa, `incomingHits` usa as defesas do campo antes do Counter da mão (o descarte sai das cartas sem Counter
-primeiro). O peso `fieldMechanics` (1) liga a conta; 0 volta à antiga, para a régua comparar.
+primeiro). O peso `fieldMechanics` liga a conta (1) e está **desligado** (0): medida em 22/12/2026, sozinha ela não
+mudou nada. Na régua, 50,0% (47,7% a 52,3%, 120 partidas). Nas 548 decisões de defesa das partidas de gente
+(`data/replays-gente/`), o bot segurou com Counter os mesmos 7 de 51 ataques ao Líder que a mão segurava, e aceitou
+menos as habilidades do campo (46 de 152 contra 51; o Newgate, 16 de 27 contra 22): vendo mais defesa no campo,
+ele se acha mais seguro e guarda as cartas. Contar direito não basta enquanto a carta na mão valer mais que a Vida
+contra um deck que fecha a partida em dois turnos; isso é o relógio do D21, que parte desta conta.
 
 | Conceito | Onde está | Teste |
 |---|---|---|
@@ -429,6 +434,7 @@ Resultado contra o bot anterior (assentos e quem começa alternados, 10 decks pr
 | Feixe 16 em vez de 6, 600 ms | 50,5% | Mais busca não ajuda: o gargalo é a avaliação |
 | Pesos por regressão logística sobre 21 mil posições de 2000 partidas | 43–44% | Prevê melhor quem vence (AUC 0,83 contra 0,79) e joga pior: correlação não é decisão (ex.: "Personagem na mão" valia mais que em campo, e o bot parava de baixar os de custo 1) |
 | Só as tabelas de Vida da regressão | 44% | Idem |
+| A mecânica do deck lida das cartas na ameaça (D20): a defesa do campo e o ataque duplo em `incomingHits` | 50,0% (47,7–52,3%; `team` com x sem, régua, 120 partidas) | Nas partidas de gente, a mesma defesa com Counter (7 de 51) e menos habilidades de campo aceitas (46 contra 51 de 152): conta mais certa, mesma avaliação. Base do relógio do D21 ([plano](plano-bot-competitivo.md), seção 5a) |
 | Busca de dois turnos (D19): as 6 melhores linhas do turno passam pelo turno simulado do oponente em 6 mundos do deck provável dele, e a troca de linha exige folga de 2 erros-padrão | 51,3% (48,6–53,9%; `team` com x sem, régua, 788 partidas) | Troca a linha em 22% dos turnos e quase não muda o resultado, por 1,5 vez a CPU: o oponente simulado é o bot heurístico, que discorda da avaliação sem jogar melhor que ela ([plano](plano-bot-competitivo.md), seção 5.1) |
 
 **Rodada 3 (decisões ruins contra humanos).** As mudanças desta rodada não saíram de otimização, e sim de
