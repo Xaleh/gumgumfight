@@ -665,6 +665,10 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   *Pronto quando:* testes de posição mostram o relógio dos dois lados nas posições de gente (o bot com o relógio mais
   curto pressiona; com o mais longo, defende cedo); o relatório das posições de gente; e a decisão da régua, como no
   D20.
+  *Progresso:* 22/12/2026: a conta em `packages/engine/src/bot/clock.ts`, com testes, e os pesos `clockKill` e
+  `clockDie` na avaliação. A primeira versão fez 56,7% na régua (51,5% a 61,9%, 240 partidas), mas quebrava 9 testes
+  de posição; a que passa neles fez 50,0% (46,2% a 53,8%, 320). **Não adotado como termo da avaliação**: os pesos
+  ficam em 0, registrado no `bot-tempo.md`. A conta fica para o D22 escolher o plano pela corrida.
   *Feito em:* —
 
 - [ ] **D22. O plano de jogo escolhido a cada turno**

@@ -25,7 +25,7 @@ import { legalActions } from '../actions';
 import { applyAction, cardDef, counterValue, getPower, locate, opponent, playCost } from '../engine';
 import type { Action, GameState, Pending, PlayerId } from '../types';
 import { HIDDEN_CARD } from '../view';
-import { DEFAULT_WEIGHTS, evaluate, evaluateTerms, handCardValue, hasDiscardOutlet, type Weights } from './evaluate';
+import { DEFAULT_WEIGHTS, evaluate, evaluateTerms, handCardValue, hasDiscardOutlet, levelWeights, type Weights } from './evaluate';
 import { counterChance, counterEventPowerOf, type DeckGuess, handModel } from './handguess';
 import { type LookaheadOptions, lookaheadSamples, pickLine } from './lookahead';
 import { type BotPersonality, personalityWeights, SIMPLE_STYLES } from './personality';
@@ -117,7 +117,7 @@ export const LEVELS: Record<Exclude<BotLevel, 'easy'>, Pick<PlannerOptions, 'bea
 };
 
 export function plannerOptions(level: Exclude<BotLevel, 'easy'>, over: Partial<PlannerOptions> = {}): PlannerOptions {
-  return { ...LEVELS[level], weights: DEFAULT_WEIGHTS, random: Math.random, now: Date.now, ...over };
+  return { ...LEVELS[level], weights: levelWeights(level), random: Math.random, now: Date.now, ...over };
 }
 
 /** Custo fixo por ação numa linha: entre linhas iguais, a mais curta ganha (evita ativações inúteis). */
@@ -169,7 +169,7 @@ export function chooseBotAction(state: GameState, player: PlayerId, level: BotLe
 export function botPlannerOptions(state: GameState, player: PlayerId, level: Exclude<BotLevel, 'easy'>, over?: Partial<PlannerOptions>): PlannerOptions {
   const personality = level === 'team' ? undefined : over?.personality;
   const oppLeader = opponentLeader(state, player);
-  let weights = over?.weights ?? DEFAULT_WEIGHTS;
+  let weights = over?.weights ?? levelWeights(level);
   // Com o perfil do deck, os pesos saem dele (arquétipo, ajustes do guia e o confronto com o Líder adversário).
   // Sem perfil, a personalidade escolhida pelo jogador (o Bot do Time não tem: o estilo dele é o do deck).
   if (over?.profile) weights = profileWeights(over.profile, oppLeader, weights);

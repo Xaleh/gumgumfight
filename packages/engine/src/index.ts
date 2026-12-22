@@ -23,7 +23,7 @@ export {
   severityOf,
   summarizeAnalysis,
 } from './bot/analysis';
-export { DEFAULT_WEIGHTS as BOT_WEIGHTS, type EvalTerms, evaluate, evaluateTerms, nextTurnPlay, type Weights as BotWeights } from './bot/evaluate';
+export { DEFAULT_WEIGHTS as BOT_WEIGHTS, type EvalTerms, evaluate, evaluateTerms, levelWeights, nextTurnPlay, TEAM_WEIGHTS, type Weights as BotWeights } from './bot/evaluate';
 export { type Clock, clock, clockDanger, DEFAULT_CLOCK, turnsToKill } from './bot/clock';
 export {
   ARCHETYPE_WEIGHTS,

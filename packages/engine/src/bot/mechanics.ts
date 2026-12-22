@@ -115,11 +115,12 @@ function fieldCards(state: GameState, player: PlayerId): string[] {
 /**
  * As defesas que o campo de `player` dá contra um ataque do oponente ao Líder dele. `fresh`: a conta é do
  * turno seguinte do oponente (no próprio turno de `player`), quando o "Once Per Turn" já terá voltado; senão,
- * a habilidade usada neste turno fica de fora.
+ * a habilidade usada neste turno fica de fora. `uids`: as cartas lidas (padrão: o campo; o relógio lê também os
+ * Personagens da mão, que defendem depois de baixados).
  */
-export function fieldDefenses(state: GameState, player: PlayerId, fresh = false): FieldDefense[] {
+export function fieldDefenses(state: GameState, player: PlayerId, fresh = false, uids: string[] = fieldCards(state, player)): FieldDefense[] {
   const out: FieldDefense[] = [];
-  for (const uid of fieldCards(state, player)) {
+  for (const uid of uids) {
     if (isNegated(state, uid)) continue;
     cardDef(state, uid).abilities.forEach((a, i) => {
       // [DON!! xN] e [Your Turn] só valem no turno do dono: na defesa, nunca.

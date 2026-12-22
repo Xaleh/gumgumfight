@@ -16,6 +16,7 @@ import {
   applyAction,
   BOT_LEVELS,
   BOT_WEIGHTS,
+  levelWeights,
   type BotLevel,
   type BotWeights,
   type CardData,
@@ -244,7 +245,8 @@ function botOptions(v: BotVersion, own: ReguaDeck, opp: ReguaDeck, random: () =>
     ...v.planner,
     random,
     maxSims: v.maxSims,
-    ...(v.weights ? { weights: { ...BOT_WEIGHTS, ...v.weights } } : {}),
+    // Os pesos da versão vão por cima dos do nível dela (o Time tem o relógio do D21).
+    ...(v.weights ? { weights: { ...levelWeights(v.level), ...v.weights } } : {}),
     ...(v.profile && own.profile ? { profile: own.profile } : {}),
     ...(v.handGuess && opp.guess ? { handGuess: opp.guess } : {}),
     ...(v.lookahead ? { lookahead: v.lookahead } : {}),

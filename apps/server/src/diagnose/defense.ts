@@ -10,7 +10,6 @@ import {
   type Action,
   actionFromView,
   applyAction,
-  BOT_WEIGHTS,
   type BotWeights,
   type CardData,
   cardDef,
@@ -24,6 +23,7 @@ import {
   identityAliases,
   type PlayerId,
   resetPlanner,
+  TEAM_WEIGHTS,
   viewFor,
 } from '@gumgum/engine';
 import { seeded } from '../regua/core';
@@ -34,7 +34,7 @@ export interface DefenseOptions {
   /** Teto de simulações por decisão do bot de hoje (como na régua). */
   sims: number;
   seed: number;
-  /** Pesos por cima dos padrão do bot de hoje (`--pesos`), para medir uma mudança de peso nas posições de gente. */
+  /** Pesos por cima dos do Bot do Time de hoje (`--pesos`), para medir uma mudança de peso nas posições de gente. */
   weights?: Partial<BotWeights>;
 }
 
@@ -113,7 +113,7 @@ export function defenseReplay(fileName: string, file: ReplayFileInput, cards: Ca
       }
       resetPlanner();
       const aliases = identityAliases(s);
-      const choice = chooseBotAction(viewFor(s, botSeat, aliases), botSeat, 'team', { ...seats[botSeat], random: seeded(opts.seed + i), maxSims: opts.sims, ...(opts.weights ? { weights: { ...BOT_WEIGHTS, ...opts.weights } } : {}) });
+      const choice = chooseBotAction(viewFor(s, botSeat, aliases), botSeat, 'team', { ...seats[botSeat], random: seeded(opts.seed + i), maxSims: opts.sims, ...(opts.weights ? { weights: { ...TEAM_WEIGHTS, ...opts.weights } } : {}) });
       const real = actionFromView(s, aliases, choice);
       const played = text(s, a);
       const now = typeof real === 'string' ? `(inválida: ${real})` : text(s, real);

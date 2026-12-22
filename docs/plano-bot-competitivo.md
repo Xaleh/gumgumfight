@@ -354,6 +354,18 @@ erro dos replays está no valor, não na conta, e o relógio é o que muda o val
 modo do diagnóstico (`npm run bot:diagnose -- --defesa`, em menos de um minuto), e as partidas ficam em
 `data/replays-gente/`, sem o nome de quem jogou.
 
+**O D21 medido (22/12/2026).** O relógio (`packages/engine/src/bot/clock.ts`) conta, 4 turnos à frente, em quantos
+turnos cada lado fecha a partida. Como termo da avaliação (pesos `clockKill` e `clockDie`), não foi adotado:
+
+- **A primeira versão** fez 56,7% (51,5% a 61,9%, 240 partidas). Mas quebrava 9 testes de posição: as
+  personalidades, o bloqueio com 1 de Vida e o descarte do Newgate com a Buckin na mão.
+- **A versão que passa neles** fez 50,0% (46,2% a 53,8%, 320 partidas).
+
+Nas partidas de gente, o relógio confirmou o que os replays sugeriam. O Xebec do bot tinha pouco Counter na mão
+(6000 em 12 cartas no turno 8 da partida 1) e estava perdendo a corrida com ou sem Counter. A defesa dele era o
+campo, e a mão, combustível. O relógio fica como medida, para o D22 escolher o plano de jogo pela corrida, em vez
+de mexer no valor de cada carta.
+
 **A ordem:** D20, depois D21 (que usa o D20) e, em paralelo, D23 (que é escrita e revisão); por último o D22, que
 precisa dos dois. Cada passo é medido em três lugares:
 

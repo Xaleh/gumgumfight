@@ -254,6 +254,18 @@ export const DEFAULT_WEIGHTS: Weights = {
 };
 
 /**
+ * Os pesos do Bot do Time. Hoje, os padrão: o relógio (D21) foi medido e não adotado (docs/bot-tempo.md, seção 3a).
+ * A primeira versão (`clockKill` e `clockDie` 2500) fez 56,7% (51,5% a 61,9%, 240 partidas), mas quebrava 9 testes de
+ * posição; a versão que passa neles (`clockKill` 2500, `clockDie` 1000, só no Time) fez 50,0% (46,2% a 53,8%, 320
+ * partidas). Os pesos do Time ficam separados dos outros níveis porque o relógio é o mesmo para todos e apagava a
+ * diferença entre as personalidades, que só existem lá.
+ */
+export const TEAM_WEIGHTS: Weights = DEFAULT_WEIGHTS;
+
+/** Os pesos de partida de um nível com busca. */
+export const levelWeights = (level: string): Weights => (level === 'team' ? TEAM_WEIGHTS : DEFAULT_WEIGHTS);
+
+/**
  * A jogada do próximo turno pelo plano do deck: o passo de maior DON!! que cabe no DON!! que o jogador terá
  * no turno seguinte (os de campo mais 2, até o que o deck de DON!! ainda dá). Devolve as cartas previstas.
  */

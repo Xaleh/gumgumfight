@@ -162,13 +162,27 @@ contra um deck que fecha a partida em dois turnos; isso é o relógio do D21, qu
 
 Na avaliação, `clockKill` e `clockDie` pesam o quanto o bot está perto de fechar e de cair. O peso é quadrático, de
 modo que o último turno conta mais. Com isso, a Vida e a carta na mão passam a valer pelo que fazem com o relógio.
-Os dois pesos estão em 0 até a régua decidir. `--pesos` no modo `--defesa` do diagnóstico mede um valor nas posições
-de gente.
+`--pesos` no modo `--defesa` do diagnóstico mede um valor nas posições de gente, e `TEAM_WEIGHTS` separa os pesos do
+Time dos outros níveis.
 
-Nos replays, o relógio mostrou o que a tabela não via. No turno 8 da partida 1, o Xebec do bot tinha 12 cartas na
+**Medido e não adotado (22/12/2026).** Os dois pesos estão em 0, também no Time:
+
+- **A primeira versão** (os dois pesos em 2500, o Blocker segurando um ataque por turno) fez 56,7% contra o Time
+  (51,5% a 61,9%, 240 partidas). Mas quebrava 9 testes de posição.
+  - Nos níveis normal e difícil, apagava a diferença entre as personalidades.
+  - Deixava de bloquear com 1 de Vida para "guardar" o Blocker.
+  - No plano do Xebec, voltava a descartar o Newgate com a Buckin na mão, o defeito relatado na rodada 4.
+- **A versão que passa nos testes** (só no Time; o Blocker só no primeiro turno; a defesa dos Personagens da mão a
+  partir do segundo turno; `clockDie` em 1000) fez 50,0% (46,2% a 53,8%, 320 partidas). Nas posições de gente,
+  segurou 5 de 51 ataques com Counter (contra 7) e aceitou 51 habilidades de campo de 152.
+
+Como termo da avaliação, o relógio puxa contra o que os testes de posição guardam: o Counter guardado vale mais que
+a carta de custo alto, e o Blocker vale mais que a Vida. O relógio continua como medida, para o D22 escolher o plano
+de jogo pela corrida.
+
+Nos replays, a conta mostrou o que a tabela não via. No turno 8 da partida 1, o Xebec do bot tinha 12 cartas na
 mão e só 6000 de Counter nelas. Com 2 de Vida, a conta dava 1,5 turno até cair, com ou sem Counter. A defesa dele
-era o campo (Newgate, Linlin), e a mão era combustível. Com o relógio, ele aceita mais as habilidades de campo (até
-57 de 152, contra 51) e usa menos o Counter da mão (4 a 6 de 51, contra 7).
+era o campo (Newgate, Linlin), e a mão era combustível.
 
 | Conceito | Onde está | Teste |
 |---|---|---|
@@ -457,6 +471,7 @@ Resultado contra o bot anterior (assentos e quem começa alternados, 10 decks pr
 | Pesos por regressão logística sobre 21 mil posições de 2000 partidas | 43–44% | Prevê melhor quem vence (AUC 0,83 contra 0,79) e joga pior: correlação não é decisão (ex.: "Personagem na mão" valia mais que em campo, e o bot parava de baixar os de custo 1) |
 | Só as tabelas de Vida da regressão | 44% | Idem |
 | A mecânica do deck lida das cartas na ameaça (D20): a defesa do campo e o ataque duplo em `incomingHits` | 50,0% (47,7–52,3%; `team` com x sem, régua, 120 partidas) | Nas partidas de gente, a mesma defesa com Counter (7 de 51) e menos habilidades de campo aceitas (46 contra 51 de 152): conta mais certa, mesma avaliação. Base do relógio do D21 ([plano](plano-bot-competitivo.md), seção 5a) |
+| O relógio dos dois lados como termo da avaliação (D21): `clockKill` e `clockDie` | 1ª versão 56,7% (51,5–61,9%, 240), mas quebrava 9 testes de posição; versão final 50,0% (46,2–53,8%, 320) | A conta guarda o Counter e o Blocker contra o que os testes pedem (a carta de custo alto, a Vida). Fica como medida para o D22 |
 | Busca de dois turnos (D19): as 6 melhores linhas do turno passam pelo turno simulado do oponente em 6 mundos do deck provável dele, e a troca de linha exige folga de 2 erros-padrão | 51,3% (48,6–53,9%; `team` com x sem, régua, 788 partidas) | Troca a linha em 22% dos turnos e quase não muda o resultado, por 1,5 vez a CPU: o oponente simulado é o bot heurístico, que discorda da avaliação sem jogar melhor que ela ([plano](plano-bot-competitivo.md), seção 5.1) |
 
 **Rodada 3 (decisões ruins contra humanos).** As mudanças desta rodada não saíram de otimização, e sim de

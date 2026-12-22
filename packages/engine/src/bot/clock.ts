@@ -4,12 +4,13 @@
 // uma carta vale mais que um turno.
 //
 // A conta, para um atacante contra um defensor, turno a turno do atacante:
-// - Ataque: o Líder e os Personagens dele (desvirados), mais um corpo novo por turno enquanto houver mão e espaço,
-//   com uma parte do DON!! do turno (o resto baixa cartas), distribuída como em `incomingHits`; o atacante que
-//   ataca de novo (D20, `attacksAgain`) leva o DON!! da habilidade e vira dois ataques.
-// - Defesa: os [Blocker]s seguram os ataques mais caros de cada turno; a defesa do campo (D20, `fieldDefenses`),
-//   uma vez por turno, paga com descarte; o resto sai do Counter da mão, que cresce com a compra e com cada Vida
-//   que vira carta.
+// - Ataque: o Líder e os Personagens dele (desvirados), mais um corpo novo de `body` por turno enquanto houver mão
+//   e espaço, com uma parte do DON!! do turno (o resto baixa cartas), distribuída como em `incomingHits`; o atacante
+//   que ataca de novo (D20, `attacksAgain`) leva o DON!! da habilidade e vira dois ataques.
+// - Defesa: os [Blocker]s seguram os ataques mais caros do primeiro turno (quem bloqueia costuma sair do campo); a
+//   defesa do campo (D20, `fieldDefenses`), uma vez por turno, paga com descarte, e a dos Personagens da mão a partir
+//   do segundo turno, um por turno; o resto sai do Counter da mão, que cresce com a compra e com cada Vida que vira
+//   carta.
 // - O defensor escolhe quais ataques deixar passar olhando o horizonte todo: passam os mais caros, até a Vida
 //   acabar, e os outros ele cobre, dos mais baratos. Ele aguenta T turnos se o Counter de até o turno T cobre o
 //   que sobra; o relógio é o último T que ele aguenta mais a fração do seguinte que o Counter cobre.
@@ -121,6 +122,12 @@ export function turnsToKill(state: GameState, attacker: PlayerId, defender: Play
   }));
   const blockers = ds.characters.filter((c) => hasKeyword(state, c.uid, 'blocker')).length;
   const field = fieldDefenses(state, defender, true);
+  // Os Personagens da mão que defendem do campo (o Newgate) entram um por turno a partir do segundo, os maiores antes.
+  const handCharacters = ds.hand.filter((uid) => {
+    const def = cardDef(state, uid);
+    return def.id !== HIDDEN_CARD && def.category === 'character';
+  });
+  const fromHand = fieldDefenses(state, defender, true, handCharacters).sort((x, y) => y.power + y.minus - (x.power + x.minus));
   const handLeft = as.hand.length;
   const donNow = onField(as);
 
@@ -153,13 +160,16 @@ export function turnsToKill(state: GameState, attacker: PlayerId, defender: Play
     if (!live.length) continue;
     for (; don > 0; don--) live.reduce((m, a) => (a.power < m.power ? a : m)).power += 1000;
 
-    // Blockers nos mais caros; a defesa do campo na maior cobertura que ela fecha sozinha.
-    let b = blockers;
+    // Blockers nos mais caros, só no primeiro turno (quem bloqueia costuma sair do campo, ou o atacante dá um
+    // jeito nele); a defesa do campo na maior cobertura que ela fecha sozinha.
+    let b = t === 1 ? blockers : 0;
     const open = live
       .sort((x, y) => y.power - x.power)
       .filter((a) => !(a.blockable && b > 0 && b--))
       .flatMap((a) => Array.from({ length: a.hits }, () => a.power - leaderPower + 1000));
-    for (const d of field) {
+    // Um Personagem da mão por turno vira defesa de campo (a mesma carta não conta duas vezes).
+    const played = new Set(fromHand.slice(0, Math.max(0, t - 1)).map((d) => d.uid));
+    for (const d of [...field, ...fromHand.filter((x) => played.has(x.uid))]) {
       if (!open.length) break;
       const value = d.power + (d.vsLeader ? d.minus : 0);
       if (value <= 0) continue;

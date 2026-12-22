@@ -155,7 +155,7 @@ describe('D21: o relógio', () => {
     const w = { ...DEFAULT_WEIGHTS, clockDie: 1000 };
     const near = board(2, 1);
     const far = board(2, 4);
-    expect(clockValue(near, 0, DEFAULT_WEIGHTS)).toBe(0);
+    expect(clockValue(near, 0, { ...DEFAULT_WEIGHTS, clockKill: 0, clockDie: 0 })).toBe(0);
     expect(clockValue(near, 0, w)).toBeLessThan(clockValue(far, 0, w));
   });
 });
