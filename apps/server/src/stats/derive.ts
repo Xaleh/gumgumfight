@@ -14,6 +14,8 @@ export interface ReplayInput {
   firstPlayer?: PlayerId;
   /** O vencedor do sorteio escolheu se jogava primeiro (primeira ação do replay). */
   chooseFirst?: boolean;
+  /** Quem escolheu sem sorteio (torneio: o cabeça de chave mais alto; ver `GameConfig.firstChooser`). */
+  firstChooser?: PlayerId;
   /** Partida online começada antes da versão 9 dos replays (preparação antiga, `GameConfig.legacySetup`). */
   legacySetup?: boolean;
   decks: [DeckList, DeckList];
@@ -64,6 +66,7 @@ export function deriveMatch(input: ReplayInput, cards: CardData[]): MatchFacts {
     seed128: input.seed128,
     firstPlayer: input.firstPlayer,
     chooseFirst: input.chooseFirst,
+    firstChooser: input.firstChooser,
     legacySetup: input.legacySetup,
     cards,
     players: [

@@ -669,6 +669,13 @@ function migrateSupport(db: DB) {
   // bracket: a chave da primeira rodada montada pelo organizador no torneio privado em eliminação simples (JSON
   // com as vagas em ordem, duas por mesa; null numa vaga = bye). null = a chave sai do sorteio.
   if (!tCols.includes('bracket')) db.exec('ALTER TABLE tournaments ADD COLUMN bracket TEXT');
+  // bracket_sides: na chave montada, cada metade tem a sua numeração de cabeças de chave (duas chaves que só se
+  // encontram na final, cada uma com os seus classificados); 0 = numeração única.
+  if (!tCols.includes('bracket_sides')) db.exec('ALTER TABLE tournaments ADD COLUMN bracket_sides INTEGER NOT NULL DEFAULT 0');
+  // third_place: disputa de 3º lugar (os perdedores das semifinais jogam na rodada da final).
+  if (!tCols.includes('third_place')) db.exec('ALTER TABLE tournaments ADD COLUMN third_place INTEGER NOT NULL DEFAULT 0');
+  // seed_choice: na eliminatória, o cabeça de chave mais alto escolhe se joga primeiro ou segundo no jogo 1 da série (sem sorteio).
+  if (!tCols.includes('seed_choice')) db.exec('ALTER TABLE tournaments ADD COLUMN seed_choice INTEGER NOT NULL DEFAULT 0');
   db.exec(`
     -- Quem aceitou o convite de um torneio privado (abriu o link logado): vê o torneio e pode se inscrever.
     CREATE TABLE IF NOT EXISTS tournament_invites (
@@ -897,6 +904,8 @@ function migrateTournaments(db: DB) {
   if (!pCols.includes('checked_in_at')) db.exec('ALTER TABLE tournament_players ADD COLUMN checked_in_at TEXT');
   const mCols = (db.prepare('PRAGMA table_info(tournament_matches)').all() as unknown as Array<{ name: string }>).map((c) => c.name);
   // p1_in / p2_in: quando cada jogador entrou na sala da série (presença para o W.O. automático).
+  // third: a partida é a disputa de 3º lugar (fica na rodada da final, fora da chave).
+  if (!mCols.includes('third')) db.exec('ALTER TABLE tournament_matches ADD COLUMN third INTEGER NOT NULL DEFAULT 0');
   if (!mCols.includes('p1_in')) db.exec('ALTER TABLE tournament_matches ADD COLUMN p1_in TEXT');
   if (!mCols.includes('p2_in')) db.exec('ALTER TABLE tournament_matches ADD COLUMN p2_in TEXT');
   // Judge, chamados e warnings; início manual das rodadas (ver tournaments/routes.ts).

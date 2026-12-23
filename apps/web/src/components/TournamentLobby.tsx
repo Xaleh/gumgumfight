@@ -542,7 +542,10 @@ function TableCard({
   return (
     <div className={['lobby-card', 'table', state, mine !== null ? 'mine' : '', mustEnter ? 'must-enter' : ''].join(' ')}>
       <div className="lobby-card-head">
-        <span className="muted small">{tr('tour.tableN', { n: m.table })}</span>
+        <span className="muted small">
+          {tr('tour.tableN', { n: m.table })}
+          {m.third && <b> · {tr('tour.thirdPlace')}</b>}
+        </span>
         <span className="small lobby-state">
           {state === 'done'
             ? m.result === 'none'

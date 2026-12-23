@@ -3,7 +3,7 @@
 
 import type { Ability, EffectStep, GameState, PlayerState } from '../../types';
 import type { DamageFrame, EffectFrame } from '../constants';
-import { lg, log, pr, promptOf } from '../messages';
+import { lg, log, pr, type Prompt, promptOf } from '../messages';
 import { opponentOf } from '../table';
 import { cardDef, locate, ownerOf } from '../queries';
 import { targetCandidates, usedKey } from '../options';
@@ -21,11 +21,32 @@ export type FieldStep = Extract<EffectStep, {
     | 'replaceRemoval' | 'removeFromField' | 'replaceDamage' | 'restOwnCharacters' | 'addThisToHand' | 'toDeckBottom';
 }>;
 
+/**
+ * Alvos de um passo de remoção ("K.O.", "return … to the owner's hand", "place … at the bottom of the owner's deck").
+ * Em "up to 1 … and up to 1 …" o leitor gera dois passos, o 1º com `andNext`: ele só escolhe e guarda os alvos em
+ * `frame.held` (devolve `'held'`); o 2º escolhe os dele entre as outras cartas e devolve todos, para saírem do campo
+ * juntos. Sem isso o 1º alvo saía antes de o 2º ser escolhido e cada um recebia a própria pergunta de substituição
+ * (o Leo OP15-052 cobrava 1 Personagem por alvo; Q&A OP15-009: paga uma vez e salva os dois).
+ */
+function removalTargets(state: GameState, frame: EffectFrame, step: Extract<FieldStep, { do: 'ko' | 'returnToHand' | 'toDeckBottom' }>, prompt: Prompt): string[] | 'held' | null {
+  const held = frame.held ?? [];
+  const t = resolveTargets(state, frame, step.target, 'harm', prompt, held);
+  if (!t) return null;
+  const all = [...held, ...t.filter((u) => !held.includes(u))];
+  if (step.andNext) {
+    frame.held = all;
+    return 'held';
+  }
+  frame.held = undefined;
+  return (frame.last = all);
+}
+
 export function execFieldStep(state: GameState, frame: EffectFrame, step: FieldStep, ps: PlayerState, srcName: string): boolean {
   switch (step.do) {
     case 'ko': {
-      const t = resolveTargets(state, frame, step.target, 'harm', pr('chooseKoTarget', `${srcName}: escolha um personagem para K.O.`, { source: srcName }));
+      const t = removalTargets(state, frame, step, pr('chooseKoTarget', `${srcName}: escolha um personagem para K.O.`, { source: srcName }));
       if (!t) return false;
+      if (t === 'held') return true;
       frame.koTargets = t.filter((u) => locate(state, u));
       // Os Personagens saem juntos: cada substituição é oferecida uma vez para todos (8-1-3-4).
       removeFromField(state, t.filter((u) => locate(state, u)?.zone === 'character'), 'ko', { byPlayer: frame.controller, by: frame.source });
@@ -60,8 +81,9 @@ export function execFieldStep(state: GameState, frame: EffectFrame, step: FieldS
       return true;
     }
     case 'returnToHand': {
-      const t = resolveTargets(state, frame, step.target, 'harm', pr('chooseReturnToHandTarget', `${srcName}: escolha um personagem para devolver à mão.`, { source: srcName }));
+      const t = removalTargets(state, frame, step, pr('chooseReturnToHandTarget', `${srcName}: escolha um personagem para devolver à mão.`, { source: srcName }));
       if (!t) return false;
+      if (t === 'held') return true;
       for (const uid of t) {
         const loc = locate(state, uid);
         if (loc?.zone === 'stage') {
@@ -396,8 +418,9 @@ export function execFieldStep(state: GameState, frame: EffectFrame, step: FieldS
       return true;
     }
     case 'toDeckBottom': {
-      const t = resolveTargets(state, frame, step.target, 'harm', pr('chooseCharacterToBottom', `${srcName}: escolha um personagem para o fundo do deck.`, { source: srcName }));
+      const t = removalTargets(state, frame, step, pr('chooseCharacterToBottom', `${srcName}: escolha um personagem para o fundo do deck.`, { source: srcName }));
       if (!t) return false;
+      if (t === 'held') return true;
       removeFromField(state, t.filter((u) => locate(state, u)?.zone === 'character'), 'deckBottom', { byPlayer: frame.controller, by: frame.source });
       return true;
     }

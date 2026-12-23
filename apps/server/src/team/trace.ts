@@ -52,6 +52,7 @@ export interface ReplayFileInput {
   seed128?: number[];
   firstPlayer?: PlayerId;
   chooseFirst?: boolean;
+  firstChooser?: PlayerId;
   legacySetup?: boolean;
   version?: number;
   decks: [DeckList, DeckList];
@@ -86,6 +87,7 @@ export function replayAttempts(file: ReplayFileInput, cards: CardData[]): Array<
     // começando): passado ao motor, ele pularia a escolha e a ação 0 do replay deixaria de valer.
     firstPlayer: file.chooseFirst ? undefined : file.firstPlayer,
     chooseFirst: file.chooseFirst,
+    firstChooser: file.firstChooser,
     legacySetup: file.legacySetup,
     cards: pinned,
     players: [

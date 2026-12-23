@@ -95,7 +95,7 @@ export function CenterBand(props: {
   else if (state.pending?.kind === 'chooseFirst' && acting !== null && acting !== human)
     middle = (
       <span className="hint-pill thinking">
-        {t('game.wonRollChoosing', { name: state.players[acting].name })}
+        {t(state.noRoll ? 'game.seedChoosing' : 'game.wonRollChoosing', { name: state.players[acting].name })}
         <span className="dots" />
       </span>
     );

@@ -248,7 +248,7 @@ Tamanho do código (linhas, sem testes): motor ≈ 14.400, servidor ≈ 5.600, w
   Só o servidor a cria, pela rota do Judge; seção 12).
 - **Determinismo**: o RNG vive dentro do estado. `mulberry32` (32 bits) nas partidas locais; `sfc32` (128 bits,
   seed do `crypto`) nas online, porque 32 bits poderiam ser descobertos por força bruta a partir da mão inicial.
-- **Replays**: `REPLAY_VERSION = 16`; `upgradeReplayActions` insere respostas implícitas de versões antigas. Não há
+- **Replays**: `REPLAY_VERSION = 17`; `upgradeReplayActions` insere respostas implícitas de versões antigas. Não há
   "verificador" no motor: verificar um replay é refazer a partida com `createGame` + `applyAction`. `ReplayCursor`
   navega por um replay (avançar, voltar, pular para a ação N): guarda o estado a cada 20 ações e refaz a partir do
   mais próximo; uma ação que o motor recusa encurta o replay (`failed`).
@@ -1836,8 +1836,10 @@ Qualquer um que cria torneios (Organizador, Admin ou apoiador pela cota) pode ma
   **sem sorteio** (quem saiu deixa a vaga; quem chegou entra no fim; com mesas demais, as últimas mesas de um jogador
   só se juntam; com mesas de menos, as últimas mesas cheias se desfazem), sempre com o mesmo resultado, de modo que o
   que o organizador vê no painel (`bracket: { manual, slots, changed }` no `GET` do torneio, só para quem gerencia) é
-  o que `beginTournament` usa no início, à mão ou automático (`manualFirstRound`; a chave que valeu fica gravada e a
-  ordem dos jogadores, `seed`, é a das mesas). `manualBracket` no `GET` diz a todos, depois do início, que a chave
+  o que `beginTournament` usa no início, à mão ou automático (`manualFirstRound`; a chave que valeu fica gravada e
+  cada jogador fica com o `seed` da vaga que ocupa, na numeração de `bracketOrder`). `PUT …/bracket` aceita também
+  `sides` (coluna `bracket_sides`): cada metade da chave com a sua numeração de cabeças de chave (`slotSeeds`,
+  `sideSeed`); o `seed` gravado é sempre o da numeração única, e o número por lado é derivado. `manualBracket` no `GET` diz a todos, depois do início, que a chave
   não foi sorteada. Na tela: `components/TournamentBracket.tsx` (o painel e o editor de dois toques) e
   `tourBracket.ts` (as trocas).
 
@@ -2090,6 +2092,8 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
   esperando na sala" para o outro jogador quando a sala do jogo é criada.
 - **Atalho da tela inicial**: `GET /api/tournaments/me` (a cada 10 s, só logado) devolve os torneios em que a conta está
   em jogo agora (check-in aberto ou `running`), com a partida da rodada, o oponente, a situação da sala e o prazo.
+  A tela mostra um atalho para cada um (`homeMatches.ts` decide as faixas: um atalho por torneio, a faixa "voltar à
+  partida" só para as partidas sem atalho de torneio, e nenhum atalho de torneio enquanto há partida fora de torneio).
 
 ### Auditoria: jogos gravados e relatos (`reports/`)
 
@@ -2124,6 +2128,23 @@ com relógio injetado nos testes não roda sozinho e é chamado por `app.tournam
 - **Eliminação simples / top cut**: chave de tamanho 2^⌈log₂ n⌉, ordem `1, n, n/2+1, n/2, …` (1º e 2º só na final);
   vagas vazias = bye para os cabeças. Top cut re-semeia pela classificação do suíço (desistentes fora). No torneio
   privado em eliminação simples a primeira rodada pode vir da chave montada pelo organizador (ver "Torneio privado").
+- **Disputa de 3º lugar** (`tournaments.third_place`; só com semifinais): `singleNextRound(…, third)` acrescenta à
+  rodada da final uma partida entre os perdedores das semifinais, marcada com `tournament_matches.third` (a fase
+  continua `elim`). Ela não é mesa da chave: tudo que deriva a fase pelo número de mesas usa `bracketTablesOf`
+  (rótulo, melhor de N, `nextStep`). Na classificação não conta como vitória na chave; quem a vence fica à frente
+  (`wonThird`) e os dois seguem `alive` enquanto ela não acaba. Corrigir uma semifinal já passada troca os dois
+  jogadores entre a final e a disputa (ou tira o perdedor dela, na derrota dupla).
+- **Cabeça de chave mais alto escolhe quem começa** (`tournaments.seed_choice`): no jogo 1 de cada série da
+  eliminatória, `seedChooser` (rotas) acha o de menor número em `elimSeeds` (`tournaments/clock.ts`: a vaga na chave
+  na eliminação simples, a colocação no suíço no top cut; números iguais = ninguém, vale o sorteio) e a sala recebe
+  `chooserUserId`. O motor não sorteia: `GameConfig.firstChooser` cria o mesmo `pending: chooseFirst` para esse
+  jogador e marca `GameState.noRoll` (a mesa não mostra os dados). O replay grava `firstChooser`, e todo lugar que
+  refaz a partida o repassa (estatísticas, relatos, decisões, replay do web).
+- **Chave em árvore** (web, `tourBracket.ts` + `components/TournamentBracket.tsx`): `treeFromRounds` monta as
+  colunas a partir das rodadas da eliminatória (cada partida fica onde os jogadores dela estavam na fase anterior;
+  o que ainda não saiu é projetado: vencedor conhecido ou "Vencedor da mesa N") e `treeFromSlots` faz o mesmo com a
+  chave em montagem. Se as rodadas não fecham uma chave, a árvore não aparece e fica a lista. O `GET` do torneio
+  manda `elimSeeds` (id → número) para os números ao lado dos nomes.
 - **Série**: `winsNeeded = ⌊bestOf/2⌋ + 1`. `elimBestOf(tamanhoDaFase)` escolhe 5, 3 ou 1.
 
 ### Integração com as salas online
@@ -2134,6 +2155,13 @@ game, bestOf, wins, firstUserId})`. O primeiro a entrar abre a sala (`waiting`),
 `reportFromGame` (ligado em `app.ts` como `onTournamentGame`) soma a vitória se a sala for a atual da série, define
 `next_first`, zera `room_id`, grava `match_id`, e fecha a série quando alguém atinge `winsNeeded`. Cada jogo entra nas
 estatísticas com `queue = 'tournament'`.
+
+**Dois torneios ao mesmo tempo.** O lobby deixa uma partida em andamento por jogador (`Lobby.busy`, 409
+`alreadyPlaying`), com uma exceção: a mesa de um torneio não é impedida pela mesa de **outro** torneio
+(`otherTournament`, em `online/lobby.ts`), então a mesma conta joga duas mesas de torneios diferentes, uma em cada
+aba ou aparelho. Abrir a sala de um torneio também não fecha a sala em espera de outro (as demais salas em espera do
+jogador continuam sendo fechadas). Fila, sala privada, revanche e treino contra o bot do servidor (a Sala do Tempo
+inclusive) seguem barrados por qualquer partida em andamento, e barram a mesa de torneio.
 
 ### Organização
 
@@ -2762,7 +2790,7 @@ Quem chama, na coluna da direita:
 | GET | `/api/stats/global?queue=` · `/api/stats/global/trend?queue=&weeks=` · `/api/stats/global/compare?queue=&format=` | Meta global (TCG Matchmaking): Líderes e matchups da fila (no formato de `/api/stats`, com `secondGames`/`secondWins`), tendência semanal dos resumos diários e a comparação com as partidas daqui (o que quem pede vê). 404 `globalOff` sem a chave | Pública; Token (`stats:read`) |
 | POST | `/api/admin/stats/global/sync` | Força uma rodada do sync do meta global | Admin |
 | GET | `/api/online/config` · `/api/online/stats` · `/api/online/leaders?format=` | Configuração do online, contadores do menu e Líderes na fila casual | Pública |
-| GET | `/api/online/active` | Partidas em andamento de quem pede (com o token do assento) | Navegador |
+| GET | `/api/online/active` | Partidas em andamento de quem pede (com o token do assento; nas mesas de torneio, `tournamentId`) | Navegador |
 | GET | `/api/friends` | Meu código de amigo, amigos (nome público, recompensa e status `playing`/`online`/`offline`), pedidos recebidos e enviados e convites ainda válidos (`kind`: `room`, sala privada, ou `yonko`, mesa do Yonko). Também me conta como online | Sessão |
 | POST | `/api/friends/requests` | Pede amizade pelo código (`{ code }`); se a outra conta já tinha pedido, vira amizade. 30 pedidos por hora por conta, até 200 amigos | Sessão |
 | POST · DELETE | `/api/friends/:id/accept` · `/api/friends/:id` | Aceita o pedido recebido / recusa, cancela ou desfaz a amizade | Sessão |

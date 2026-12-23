@@ -33,24 +33,34 @@ test('torneio privado em eliminação simples: o organizador monta a chave da pr
   // O editor abre com os inscritos de agora: 3 jogadores numa chave de 4 vagas (2 mesas), com um bye.
   await organizer.reload();
   await build.click();
-  const slots = panel.locator('button.tour-bracket-slot');
+  // A chave aparece em árvore: as vagas da primeira fase são botões, e a final já mostra quem vem de cada mesa.
+  const slots = panel.locator('button.bt-row');
+  const names = slots.locator('.bt-name');
   await expect(slots).toHaveCount(4);
   const bye = label('tour.bye');
-  const start = await slots.allTextContents();
+  const start = await names.allTextContents();
   expect(start.filter((s) => s === bye)).toHaveLength(1);
   expect(start[1]).toBe(bye);
-  await expect(panel.getByText(label('bracket.winnersMeet', { a: 1, b: 2 }), { exact: true })).toBeVisible();
+  const final = panel.locator('.bt-final .bt-name');
+  await expect(final).toHaveText([start[0], label('bracket.winnerOf', { n: 2 })]);
+  // Cada vaga tem o número do cabeça de chave dela (1 x 4 e 2 x 3); o bye não tem.
+  await expect(slots.locator('.bt-seed')).toHaveText(['1', '2', '3']);
 
   // Dois toques trocam duas vagas: o jogador da mesa 1 (que estava de bye) troca com o segundo da mesa 2.
   await slots.nth(0).click();
   await expect(slots.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await slots.nth(3).click();
-  await expect(slots).toHaveText([start[3], bye, start[2], start[0]]);
+  await expect(names).toHaveText([start[3], bye, start[2], start[0]]);
+  await expect(final).toHaveText([start[3], label('bracket.winnerOf', { n: 2 })]);
   // O bye também troca de lugar: vai para a mesa 2, e quem estava lá passa a jogar na mesa 1.
   await slots.nth(1).click();
   await slots.nth(2).click();
   const set = [start[3], start[2], bye, start[0]];
-  await expect(slots).toHaveText(set);
+  await expect(names).toHaveText(set);
+  await expect(final).toHaveText([label('bracket.winnerOf', { n: 1 }), start[0]]);
+  // "Duas chaves": cada lado passa a ter a sua numeração (1 x 2 de cada lado).
+  await panel.getByRole('checkbox', { name: label('bracket.sidesOption') }).check();
+  await expect(slots.locator('.bt-seed')).toHaveText(['1', '2', '2']);
 
   // Salvar: a chave fica montada (sem sorteio) e continua lá ao reabrir a página.
   await panel.getByRole('button', { name: label('bracket.save'), exact: true }).click();
@@ -58,7 +68,8 @@ test('torneio privado em eliminação simples: o organizador monta a chave da pr
   await organizer.reload();
   // (Gravada, a mesa de um jogador só mostra o jogador antes do bye.)
   const saved = [start[3], start[2], start[0], bye];
-  await expect(panel.locator('.tour-bracket-slot')).toHaveText(saved);
+  await expect(panel.locator('.bt-col .bt-name')).toHaveText(saved);
+  await expect(panel.locator('.bt-col .bt-seed')).toHaveText(['1', '2', '1']);
   await expect(panel.getByRole('button', { name: label('bracket.reset'), exact: true })).toBeVisible();
 
   // O início avisa que vale a chave montada, e a primeira rodada sai com as mesas como o organizador deixou.
@@ -73,6 +84,8 @@ test('torneio privado em eliminação simples: o organizador monta a chave da pr
   await expect(tables.nth(1).locator('.tour-player')).toHaveText([saved[2]]);
   await expect(tables.nth(1).locator('.tour-vs')).toContainText(bye);
   await expect(panel).toHaveCount(0);
+  // A chave em árvore fica acima da lista: a final já mostra quem passou de bye e de que mesa vem o outro.
+  await expect(organizer.locator('.tour-tree .bt-final .bt-name')).toHaveText([label('bracket.winnerOf', { n: 1 }), saved[2]]);
   // Todos veem que a chave foi montada pelo organizador.
   await players[0].goto(inviteUrl(id));
   for (const p of [organizer, players[0]]) await expect(p.getByText(label('bracket.manualNote'), { exact: true })).toBeVisible();

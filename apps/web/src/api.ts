@@ -1500,7 +1500,8 @@ export const api = {
     removeInvite: (id: string, userId: string) =>
       send<TournamentDetail>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/invites/${encodeURIComponent(userId)}`),
     /** Torneio privado em eliminação simples: o organizador monta a chave da primeira rodada (no lugar do sorteio). */
-    saveBracket: (id: string, slots: Array<string | null>) => send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}/bracket`, { slots }),
+    saveBracket: (id: string, slots: Array<string | null>, sides?: boolean) =>
+      send<TournamentDetail>('PUT', `/api/tournaments/${encodeURIComponent(id)}/bracket`, { slots, ...(sides === undefined ? {} : { sides }) }),
     /** Desfaz a chave montada: a primeira rodada volta a ser sorteada no início. */
     resetBracket: (id: string) => send<TournamentDetail>('DELETE', `/api/tournaments/${encodeURIComponent(id)}/bracket`),
     create: (t: TournamentInput) => send<TournamentDetail>('POST', '/api/tournaments', t),
@@ -1841,6 +1842,8 @@ export interface ActiveRoom extends OnlineSeat {
   status: 'waiting' | 'playing';
   queue: RoomQueue;
   code: string | null;
+  /** Mesa de torneio: de qual torneio é (dá para jogar dois torneios ao mesmo tempo). */
+  tournamentId?: string;
 }
 
 /** Partida na lista "Assistir". */
@@ -2052,6 +2055,10 @@ export interface TournamentInput {
   clockMin?: number;
   /** Torneio privado: fora das listas; só vê e entra quem aceitou o convite (o link que o organizador copia). */
   private?: boolean;
+  /** Disputa de 3º lugar: os perdedores das semifinais jogam entre si na rodada da final. */
+  thirdPlace?: boolean;
+  /** Na eliminatória, o cabeça de chave mais alto escolhe se joga primeiro ou segundo no jogo 1 de cada série. */
+  seedChoice?: boolean;
   /** Só admin: prêmio anunciado e loja patrocinadora. */
   prize?: string | null;
   sponsorId?: string | null;
@@ -2446,6 +2453,8 @@ export interface LobbyPlayer {
 export interface LobbyTable {
   id: number;
   table: number;
+  /** Disputa de 3º lugar (servidores antigos não mandam). */
+  third?: boolean;
   bestOf: number;
   wins: [number, number];
   game: number;
@@ -2690,6 +2699,8 @@ export interface TournamentPlayerRef {
 export interface TournamentMatchInfo {
   id: number;
   table: number;
+  /** Disputa de 3º lugar: fica na rodada da final, fora da chave (servidores antigos não mandam). */
+  third?: boolean;
   p1: TournamentPlayerRef;
   /** null = bye. */
   p2: TournamentPlayerRef | null;
@@ -2920,6 +2931,8 @@ export interface TournamentBracket {
   slots: Array<string | null>;
   /** Alguém entrou ou saiu depois de a chave ser salva: ela foi ajustada sem sorteio. */
   changed: boolean;
+  /** Cada metade da chave tem a sua numeração de cabeças de chave (duas chaves que só se encontram na final). */
+  sides?: boolean;
 }
 
 export interface TournamentDetail {
@@ -2942,6 +2955,14 @@ export interface TournamentDetail {
   topCut: number | null;
   bo3From: number | null;
   bo5From: number | null;
+  /** Disputa de 3º lugar (servidores antigos não mandam). */
+  thirdPlace?: boolean;
+  /** Na eliminatória, o cabeça de chave mais alto escolhe se joga primeiro ou segundo no jogo 1 de cada série (servidores antigos não mandam). */
+  seedChoice?: boolean;
+  /** O número do cabeça de chave de cada jogador na eliminatória, por id; null = não se mostram. */
+  elimSeeds?: Record<string, number> | null;
+  /** Na chave montada, cada metade tem a sua numeração de cabeças de chave. */
+  bracketSides?: boolean;
   status: TournamentStatus;
   round: number;
   /** Fase da rodada atual. */
@@ -3081,7 +3102,7 @@ export interface TournamentDetail {
     stage: TournamentStage;
     label: string;
     bestOf: number;
-    /** Mesas da rodada (todas) e, na Sala do Tempo, quantas só de virtuais saíram no sorteio (a lista traz só as com humano). */
+    /** Mesas da rodada (todas, menos a disputa de 3º lugar) e, na Sala do Tempo, quantas só de virtuais saíram no sorteio (a lista traz só as com humano). */
     tables?: number;
     virtualTables?: number;
     matches: TournamentMatchInfo[];

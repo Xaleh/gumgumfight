@@ -310,6 +310,29 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   exceção" foi lido como a exceção do Luffy ST10-002 (a do Newgate no campo ficou em aberto) e "Kid" como 3 Vivi;
   no Luffy OP16, "a Demon Aura e ou Gravity Blade" foi lido como as duas fora, com 2 Gum-Gum Rain. Na fila de
   `drafts/` ficam os outros revisados (Shanks Verde e Karoo) para a noite seguinte e os que esperam a revisão.
+  18/12/2026 (rotina do meta, parte B): publicadas as versões com pesquisa externa do Shanks Verde
+  (`op17-green-shanks`) e do Karoo (`op18-karoo`), revisadas pelo dono do projeto em 16/12/2026. As duas listas de
+  referência mudaram: o Shanks Verde passou do pacote "Peixe" para os Piratas do Ruivo (a lista do 5-0 da Flagship
+  Battle de 30/11/2026, no Japão, com 3 Luffy OP18-118 no lugar do Shanks de 9), e o Karoo passou da média do pacote
+  para a construção com Accelegator, Pell, Leo e 4 Chopper (a 1ª de uma loja nos EUA em 21/11/2026); a lista
+  anterior de cada um virou variante. O Shanks Verde ganhou o formato completo de artigo (lista, confrontos e a
+  versão interna com a revisão), que o guia-base não tinha. Mudanças de plano: o Shanks vai em segundo de
+  preferência, fica com a mão que tem buscador e caminho para o meio, paga o Líder com carta e guarda o DON!! para o
+  Evento de Counter, trava sem nocautear contra Gunko e Ms. All Sunday e joga controle contra o Rocks; o Karoo fica
+  com a mão que tem a Vivi de 2 ou a Vivi de 1, ganha a regra da ordem dos ataques, não bate na Vida do Spandam sem
+  [Banish] e tem plano contra a Gunko (Vivi de 2 protegida, Pell no Saint Gunko de 1, Mr.4 no Saint Killingham).
+  Respostas lidas pela rotina: no Karoo, "Sim." à pergunta "continua a média, ou passa a ser a construção com
+  Accelegator?" foi lido como a troca, pela pergunta seguinte (Leo ou Nami, que só existe nessa construção); a
+  resposta "questão de gosto" entre Leo e Nami virou um quadro de prós e contras, com o Leo na lista; no Shanks,
+  "Piratas do Ruivo." não diz qual lista vencedora, e a rotina ficou com a do 5-0, a única com o Luffy de 9 e sem o
+  Shanks de 9. Os trechos a conferir que não viraram pergunta ficaram (em aberto). Na fila de `drafts/` ficam os
+  que esperam a revisão.
+  21/12/2026: corrigida a contagem das buscas no dossiê (achado de 14/12). O extrator de decisões grava, nas escolhas
+  de alvo e nas confirmações, a pergunta do motor e a carta cujo efeito a abriu, e marca a escolha que é só a ordem
+  das cartas (`arrange`). No dossiê, a ordem do fundo depois de uma busca vai para uma linha à parte e não conta mais
+  como carta pega, e a escolha que veio do efeito de outra carta diz de qual. Os guias publicados e os rascunhos não
+  mudaram: os números de busca que estão neles são do dossiê antigo, e o primeiro pacote do meta depois do deploy
+  já sai certo.
   *Feito em:* —
 
 - [ ] **D9. Perfil do bot a partir dos guias**
@@ -411,6 +434,22 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   mais contra o Xebec), perto do limite: é o primeiro a rever; o do Law ganhou 9 contra o Buggy. As outras diferenças
   vão de 1 a 3 partidas, dentro do ruído de 80. O auto-jogo joga cada semente com os dois lados começando, então o
   `goFirst` não pesa na medida. Falta medir a concordância com as decisões dos torneios.
+  18/12/2026 (rotina do meta, parte B): listas e perfis novos do Shanks Verde (`op17-green-shanks`: a lista do 5-0
+  da Flagship Battle de 30/11/2026, com +4 Kin'emon ST32-001, +4 Crone Oli, +2 Rebecca EB05-018, +3 Hongo, +4
+  Lucky.Roux, +3 Monkey.D.Luffy OP18-118, +1 For Fun, +1 Withdraw Now, −4 Perona, −4 Fugar, −4 Vander Decken IX, −2
+  Bonk Punch & Monster, −4 Kawamatsu, −2 Shanks de 9, −2 Trafalgar Law; `goFirst: false`, mulligan que só fica com
+  Lucky.Roux, Hongo, Yasopp, Oden ou Benn, hold do Luffy de 9 até 9 DON!!, e os `matchups` com o
+  `counterCard`/`counterBig` do pacote de 14/12/2026, que o perfil antigo não tinha) e do Karoo (`op18-karoo`: a 1ª
+  de loja nos EUA em 21/11/2026, com +3 Leo, +4 Accelegator, +4 Pell, +2 Chopper, +1 Chaka, −2 Igaram, −2 Koza, −2
+  Mr.3, −2 Charlotte Linlin, −1 Roger, −4 Quack!!!, −1 This Kingdom is Doomed; sem o hold do Roger, Accelegator como
+  `finisher`, Pell e Mr.4 como `removal`, e os `counterCard`/`counterBig` do pacote de 14/12/2026). Medição no
+  auto-jogo (nível Time, 100 ms por decisão, 80 partidas por série, sementes a partir de 100, adversários sem
+  perfil: Franky e Law, os dois primeiros Líderes com deck do meta no pacote de 14/12/2026), com o perfil e sem:
+  Shanks Verde contra o Franky 40 a 40 e 40 a 40, contra o Law 48 a 32 e 47 a 33; Karoo contra o Franky 60 a 20 e 62
+  a 18, contra o Law 59 a 21 e 54 a 26. Nenhum perfil perdeu por 10 partidas ou mais contra os dois adversários, e os
+  dois foram publicados. As diferenças vão de 0 a 5 partidas, dentro do ruído de 80. O mulligan do Shanks troca
+  bem menos (10 em 80, contra 42 sem o perfil); o do Karoo, quase o mesmo (34 contra 32). Falta medir a concordância
+  com as decisões dos torneios (o Shanks Verde não tem partida gravada nos nossos torneios).
   *Feito em:* —
 
 - [ ] **D10. Conceitos que o perfil não expressa** 🧱
@@ -482,6 +521,17 @@ O objetivo do projeto: ajudar quem quer melhorar no jogo.
   (Lim); quando os Personagens de 2 atacam cedo (Luffy OP16: para ganhar tempo ou quando vão ser trocados); parar de
   atacar para o oponente encher a mão antes da Hancock de 4 (Luffy OP16 contra Xebec e Buggy); e descartar no
   Counter a carta sem Counter (Gum-Gum Rain).
+  Dos guias publicados em 18/12/2026: a ordem dos ataques no turno (Karoo: o menor antes do maior, para tirar uma
+  carta da mão antes do grande, e os Personagens antes do Líder; contra [Trigger] de remoção, o maior primeiro); a
+  carta que encerra o turno de Personagens e por isso vem por último (a Vivi de 5 do Karoo); não bater na Vida sem
+  [Banish] num confronto (Karoo contra o Spandam, por causa da cura); o Personagem do oponente que se tira cedo
+  (o Saint Gunko de 1, com o Pell) e o que se manda para o fundo do deck em vez de nocautear (o Saint Killingham, com
+  o Mr.4); o mulligan que pede um buscador e um caminho para o meio, e troca a mão só de buscadores (Shanks Verde);
+  virar antes de travar com o Líder, e travar o que se planeja nocautear no turno seguinte; pagar a habilidade do
+  Líder com carta para guardar o DON!! do Evento de Counter, virando DON!! só com a mão cheia (Shanks Verde); travar
+  em vez de nocautear quando o K.O. dá carta ao oponente (Shanks Verde contra Gunko e Ms. All Sunday); a trava que vai
+  num Personagem ativo (Oden, Luffy de 9) e a que vai num virado (o Líder); e contar a mão do oponente à parte na
+  conta do letal do Shanks de 10, que vira o campo mas não para o Counter.
   *Pronto quando:* cada conceito pedido por um guia e fora do perfil tem termo na avaliação e teste de posição.
   *Feito em:* —
 

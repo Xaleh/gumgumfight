@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame } from '../src/engine';
 import { chooseBotAction } from '../src/bot/simple';
-import type { CardData, DeckList, GameState, PlayerId } from '../src/types';
+import { upgradeReplayActions } from '../src/replay';
+import type { Action, CardData, DeckList, GameState, PlayerId } from '../src/types';
 import { cards as baseCards, returnDonInOrder, toTurn } from './helpers';
 
 const op01: CardData[] = JSON.parse(readFileSync(join(__dirname, '../../../data/cards/op01.json'), 'utf8')).cards;
@@ -40,6 +41,24 @@ const extra: CardData[] = [
   event('RP-E03', "[Main] Your opponent returns 1 of their Characters to the owner's hand."),
   event('RP-E04', "[Main] K.O. up to 1 of your opponent's Characters with a cost of 3 or less."),
   event('RP-E05', "[Main] Trash up to 1 of your opponent's Characters with a cost of 3 or less."),
+  // OP15-052 Leo (e, com outro pagamento, OP15-009 Koby, OP15-035 Laboon, OP15-069 Nola, OP15-090 Perona, OP15-105 Bonney).
+  char(
+    'RP-008',
+    "If your Character with 7000 base power or less would be removed from the field by your opponent's effect, you may place 1 of your Characters at the bottom of the owner's deck instead.",
+  ),
+  // "up to 1 … and up to 1 …": um efeito só, os dois saem juntos (OP18-051, OP01-096, OP04-044, OP10-098).
+  event(
+    'RP-E06',
+    "[Main] Place up to 1 Character with a cost of 6 or less and up to 1 Character with a cost of 5 or less at the bottom of the owner's deck in any order of the owner's choosing.",
+  ),
+  event('RP-E07', "[Main] K.O. up to 1 of your opponent's Characters with a cost of 3 or less and up to 1 of your opponent's Characters with a cost of 2 or less."),
+  event('RP-E08', "[Main] Return up to 1 Character with a cost of 8 or less and up to 1 Character with a cost of 3 or less to the owner's hand."),
+  event(
+    'RP-E09',
+    "[Main] If the number of your Characters is at least 2 less than the number of your opponent's Characters, K.O. up to 1 of your opponent's Characters with a base cost of 6 or less and up to 1 of your opponent's Characters with a base cost of 4 or less.",
+  ),
+  // OP06-058 Gravity Blade Raging Tiger.
+  event('RP-E10', "[Main] Place up to 2 Characters with a cost of 6 or less at the bottom of the owner's deck in any order."),
 ];
 const cards = [...baseCards, ...extra];
 const inDeck = extra.filter((c) => c.category !== 'leader');
@@ -156,6 +175,130 @@ describe('remoções simultâneas: um pagamento salva todos (Q&A OP11-001, OP15-
     let { s, navy, other } = kaidoVsKoby(3);
     s = answer(s, 1, false);
     for (const u of [...navy, other]) expect(s.players[1].trash).toContain(u);
+  });
+});
+
+describe('"up to 1 … and up to 1 …": os dois alvos saem juntos e a substituição é perguntada uma vez (Q&A OP15-009)', () => {
+  /** Leo (RP-008) e três Personagens no campo do jogador 1; o jogador 0 usa o Evento `eventId` no turno 3. */
+  function versusLeo(eventId: string) {
+    let s = toTurn(game(['ST01-001', 'ST01-001']), 3);
+    const leo = field(s, 1, 'RP-008');
+    const [a, b, c] = [field(s, 1, 'RP-002'), field(s, 1, 'RP-002'), field(s, 1, 'RP-002')];
+    s = applyAction(s, { type: 'playCard', player: 0, uid: give(s, 0, eventId) });
+    return { s, leo, a, b, c };
+  }
+
+  for (const [eventId, what] of [
+    ['RP-E06', 'fundo do deck (OP18-051 Mr.4 & Miss.MerryChristmas)'],
+    ['RP-E07', 'K.O. (OP01-096 King)'],
+    ['RP-E08', 'mão (OP04-044 Kaido)'],
+    ['RP-E10', 'fundo do deck, "up to 2" (OP06-058 Gravity Blade)'],
+  ]) {
+    it(`${what}: o Leo pergunta uma vez e 1 Personagem no fundo do deck salva os dois`, () => {
+      let { s, leo, a, b, c } = versusLeo(eventId);
+      if (eventId === 'RP-E10') s = choose(s, 0, [a, b]);
+      else {
+        s = choose(s, 0, [a]);
+        // O 2º alvo é escolhido antes de qualquer coisa sair do campo, e não pode ser o 1º.
+        expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0 });
+        expect(s.pending?.kind === 'selectTargets' && s.pending.options).not.toContain(a);
+        expect(onField(s, a)).toBe(true);
+        s = choose(s, 0, [b]);
+      }
+      expect(s.pending).toMatchObject({ kind: 'confirm', player: 1, source: leo, promptParams: { n: 2 } });
+      s = answer(s, 1, true);
+      expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 1, min: 1, max: 1 });
+      s = choose(s, 1, [c]);
+      // Uma pergunta, um pagamento: os dois alvos e o Leo ficam.
+      expect(s.pending).toBeFalsy();
+      for (const u of [leo, a, b]) expect(onField(s, u)).toBe(true);
+      expect(s.players[1].deck[s.players[1].deck.length - 1]).toBe(c);
+    });
+  }
+
+  it('recusando, os dois saem juntos', () => {
+    let { s, leo, a, b } = versusLeo('RP-E07');
+    s = choose(s, 0, [a]);
+    s = choose(s, 0, [b]);
+    expect(s.pending).toMatchObject({ kind: 'confirm', player: 1, source: leo });
+    s = answer(s, 1, false);
+    expect(s.pending).toBeFalsy();
+    expect(s.players[1].trash).toEqual(expect.arrayContaining([a, b]));
+    expect(onField(s, leo)).toBe(true);
+  });
+
+  it('só o 2º alvo escolhido: sai sozinho (e a pergunta fala de 1 Personagem)', () => {
+    let { s, leo, b } = versusLeo('RP-E06');
+    s = choose(s, 0, []);
+    s = choose(s, 0, [b]);
+    expect(s.pending).toMatchObject({ kind: 'confirm', player: 1, source: leo, promptParams: { n: 1 } });
+    s = answer(s, 1, false);
+    expect(s.players[1].deck[s.players[1].deck.length - 1]).toBe(b);
+  });
+
+  it('sem substituição: os dois são nocauteados', () => {
+    let s = toTurn(game(['ST01-001', 'ST01-001']), 3);
+    const [a, b] = [field(s, 1, 'RP-002'), field(s, 1, 'RP-002')];
+    s = applyAction(s, { type: 'playCard', player: 0, uid: give(s, 0, 'RP-E07') });
+    s = choose(s, 0, [a]);
+    s = choose(s, 0, [b]);
+    expect(s.pending).toBeFalsy();
+    expect(s.players[1].trash).toEqual(expect.arrayContaining([a, b]));
+  });
+
+  it('OP10-098 Liberation: a condição ("at least 2 less") vale para o efeito inteiro, não é conferida de novo depois do 1º K.O.', () => {
+    let s = toTurn(game(['ST01-001', 'ST01-001']), 3);
+    const [a, b, c] = [field(s, 1, 'RP-002'), field(s, 1, 'RP-002'), field(s, 1, 'RP-002')];
+    field(s, 0, 'RP-002'); // 1 contra 3: 2 a menos
+    s = applyAction(s, { type: 'playCard', player: 0, uid: give(s, 0, 'RP-E09') });
+    s = choose(s, 0, [a]);
+    expect(s.pending).toMatchObject({ kind: 'selectTargets', player: 0 });
+    s = choose(s, 0, [b]);
+    expect(s.players[1].trash).toEqual(expect.arrayContaining([a, b]));
+    expect(onField(s, c)).toBe(true);
+  });
+
+  it('replay gravado até a versão 16 (uma pergunta por alvo): a recusa gravada depois do 2º alvo responde à pergunta única', () => {
+    const only = (lead: string, id: string): DeckList => ({ id: lead, name: lead, leader: lead, cards: [{ id, count: 50 }] });
+    const config = {
+      seed: 3,
+      firstPlayer: 0 as PlayerId,
+      cards,
+      players: [
+        { name: 'A', deck: only('ST01-001', 'RP-E07') },
+        { name: 'B', deck: only('ST01-001', 'RP-008') },
+      ] as [{ name: string; deck: DeckList }, { name: string; deck: DeckList }],
+    };
+    let s = createGame(config);
+    const script: Action[] = [];
+    const run = (a: Action) => {
+      s = applyAction(s, a);
+      script.push(a);
+    };
+    run({ type: 'mulligan', player: 0, redraw: false });
+    run({ type: 'mulligan', player: 1, redraw: false });
+    run({ type: 'endTurn', player: 0 });
+    // Turno 2: o jogador 1 baixa dois Leos (custo 1 cada).
+    const [a, b] = s.players[1].hand;
+    run({ type: 'playCard', player: 1, uid: a });
+    run({ type: 'playCard', player: 1, uid: b });
+    run({ type: 'endTurn', player: 1 });
+    const before = script.length;
+    run({ type: 'playCard', player: 0, uid: s.players[0].hand[0] });
+    run({ type: 'choose', player: 0, uids: [a] });
+    run({ type: 'choose', player: 0, uids: [b] });
+    // Dois Leos, duas substituições: recusada a do 1º, a do 2º é oferecida (8-1-3-4-2).
+    const no: Action = { type: 'answer', player: 1, yes: false };
+    run(no);
+    run(no);
+    run({ type: 'endTurn', player: 0 });
+    expect(s.players[1].trash).toEqual(expect.arrayContaining([a, b]));
+    // O roteiro antigo: 1º alvo, as duas recusas (ele saía do campo), 2º alvo e a recusa do Leo que sobrou.
+    const [play, first, second] = script.slice(before);
+    const old: Action[] = [...script.slice(0, before), play, first, no, no, second, no, { type: 'endTurn', player: 0 }];
+    expect(upgradeReplayActions(config, old)).toEqual(script);
+    // Um roteiro de hoje passa igual pela conversão.
+    expect(upgradeReplayActions(config, script)).toEqual(script);
   });
 });
 

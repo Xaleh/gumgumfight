@@ -26,6 +26,7 @@ import { type MessageKey, useT } from '../i18n';
 import { NICKNAME_EVENT, SettingsModal, useSettings } from '../settings';
 import { type NavItem, TopBar } from './AppShell';
 import { LeagueBlock, LiveNow, MetaBlock, PendingTourBanner, TournamentBanner, TournamentsBlock, usePoll } from './HomeBlocks';
+import { homeMatches } from '../homeMatches';
 import { clearPendingTour, pendingTour } from '../tourPending';
 import { Icon, type IconName } from './Icons';
 import { InstallBanner } from './Install';
@@ -546,10 +547,12 @@ export function Menu({
 
   const stats = usePoll(() => api.online.stats(), 10_000);
   const tournaments = usePoll(() => api.tournaments.list(), 60_000);
-  /** Torneio em jogo agora (check-in aberto ou partida da rodada): atalho no alto da tela. */
+  /** Torneios em jogo agora (check-in aberto ou partida da rodada): um atalho para cada no alto da tela. */
   const mine = usePoll(() => (user ? api.tournaments.me() : Promise.resolve({ entries: [] })), 10_000);
-  const [myEntry, setMyEntry] = useState<TournamentMine | null>(null);
-  useEffect(() => setMyEntry(mine?.entries[0] ?? null), [mine]);
+  const [myEntries, setMyEntries] = useState<TournamentMine[]>([]);
+  useEffect(() => setMyEntries(mine?.entries ?? []), [mine]);
+  /** O que o jogador acabou de fazer num atalho aparece na hora, sem esperar a próxima consulta. */
+  const patchEntry = (id: string, patch: (e: TournamentMine) => TournamentMine) => setMyEntries((list) => list.map((e) => (e.id === id ? patch(e) : e)));
   /** Inscrição em torneio deixada pela metade (foi montar o deck): lembrete no alto da tela. */
   const [pendingEntry, setPendingEntry] = useState(() => pendingTour());
   // Já inscrito (em outro aparelho) ou inscrições fechadas: a pendência já não serve.
@@ -736,7 +739,8 @@ export function Menu({
   /** Deck para a sala privada (vale nas regras escolhidas para ela). */
   const privateDeck = playsIn(d0, privateMode) ? d0 : undefined;
   const playing = active.find((r) => r.status === 'playing');
-  const waiting = active.find((r) => r.status === 'waiting');
+  /** As faixas do alto da tela: um atalho por torneio em jogo e as partidas abertas fora deles (homeMatches.ts). */
+  const home = homeMatches(active, myEntries);
   const manualCards = d0?.unscripted ?? 0;
   const onlineBlocked = !onlineDeck || busy || Boolean(playing) || Boolean(queue);
   /** Na fila, os outros modos ficam desligados: a partida que chega tiraria o jogador do meio de outra. */
@@ -1067,17 +1071,18 @@ export function Menu({
         {authNotice && <div className="home-notice">{authNotice}</div>}
         {authError && <div className="error">{authError}</div>}
 
-        {!playing && myEntry && (
+        {home.tournaments.map((entry) => (
           <TournamentBanner
-            entry={myEntry}
-            onOpen={() => onTournaments(myEntry.id)}
-            onPlay={() => api.tournaments.play(myEntry.id, myEntry.match!.id).then((seat) => (onTournamentMatch(seat, myEntry.id), seat))}
-            onCheckIn={() => api.tournaments.checkIn(myEntry.id).then(() => setMyEntry({ ...myEntry, checkedIn: true }))}
+            key={entry.id}
+            entry={entry}
+            onOpen={() => onTournaments(entry.id)}
+            onPlay={() => api.tournaments.play(entry.id, entry.match!.id).then((seat) => (onTournamentMatch(seat, entry.id), seat))}
+            onCheckIn={() => api.tournaments.checkIn(entry.id).then(() => patchEntry(entry.id, (e) => ({ ...e, checkedIn: true })))}
             onReady={(ready) =>
-              api.tournaments.ready(myEntry.id, myEntry.match!.id, ready).then(() => setMyEntry({ ...myEntry, match: { ...myEntry.match!, ready } }))
+              api.tournaments.ready(entry.id, entry.match!.id, ready).then(() => patchEntry(entry.id, (e) => (e.match ? { ...e, match: { ...e.match, ready } } : e)))
             }
           />
-        )}
+        ))}
         {!playing && user && pendingEntry && (
           <PendingTourBanner
             pending={pendingEntry}
@@ -1095,38 +1100,34 @@ export function Menu({
             onDecline={(room) => void api.friends.declineInvite(room).then(friends.refresh, () => undefined)}
           />
         )}
-        {playing ? (
-          <div className="home-banner" role="status">
+        {/* A mesa de torneio em andamento ou em espera já aparece no atalho do torneio. */}
+        {home.playing.map((room) => (
+          <div className="home-banner" role="status" key={room.roomId}>
             <span className="play-ico">
               <Icon name="play" size={16} />
             </span>
             <div className="home-banner-text">
-              <strong>
-                {playing.queue === 'bot' ? t('menu.playingBot') : playing.queue === 'tournament' ? t('menu.playingTournament') : t('menu.playingOnline')}
-              </strong>
+              <strong>{room.queue === 'bot' ? t('menu.playingBot') : room.queue === 'tournament' ? t('menu.playingTournament') : t('menu.playingOnline')}</strong>
               <span>{t('menu.clockRunning')}</span>
             </div>
-            <button type="button" className="btn primary" onClick={() => onOnline(playing)}>
+            <button type="button" className="btn primary" onClick={() => onOnline(room)}>
               {t('menu.backToMatch')}
             </button>
           </div>
-        ) : (
-          // A sala de torneio em espera já aparece no atalho do torneio.
-          waiting &&
-          !(waiting.queue === 'tournament' && myEntry) && (
-            <div className="home-banner" role="status">
-              <span className="play-ico">
-                <Icon name="key" size={16} />
-              </span>
-              <div className="home-banner-text">
-                <strong>{interp(t('menu.roomWaiting'), 'code', <b>{waiting.code}</b>)}</strong>
-                <span>{t('menu.roomWaitingHint')}</span>
-              </div>
-              <button type="button" className="btn primary" onClick={() => onOnline(waiting)}>
-                {t('menu.openRoom')}
-              </button>
+        ))}
+        {home.waiting && (
+          <div className="home-banner" role="status">
+            <span className="play-ico">
+              <Icon name="key" size={16} />
+            </span>
+            <div className="home-banner-text">
+              <strong>{interp(t('menu.roomWaiting'), 'code', <b>{home.waiting.code}</b>)}</strong>
+              <span>{t('menu.roomWaitingHint')}</span>
             </div>
-          )
+            <button type="button" className="btn primary" onClick={() => onOnline(home.waiting!)}>
+              {t('menu.openRoom')}
+            </button>
+          </div>
         )}
 
         <LearnBanner onLearn={onLearn} />

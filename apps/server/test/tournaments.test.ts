@@ -19,9 +19,12 @@ import {
   elimBestOf,
   elimLabel,
   fitBracket,
+  higherSeed,
   manualFirstRound,
+  sideSeed,
   singleFirstRound,
   singleNextRound,
+  slotSeeds,
   standings,
   swissPairings,
   swissRounds,
@@ -145,6 +148,56 @@ describe('torneios: pareamentos e classificação', () => {
     const s = standings(ps, r1);
     expect(s[0]).toMatchObject({ userId: 'p1', alive: true });
     expect(s.find((r) => r.userId === 'p4')!.alive).toBe(false);
+  });
+
+  it('cabeças de chave: numeração única ou uma por lado da chave, e quem é o mais alto de uma partida', () => {
+    expect(slotSeeds(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6]);
+    // Duas chaves que só se encontram na final: cada metade tem a sua numeração, na mesma ordem.
+    expect(slotSeeds(8, true)).toEqual([1, 4, 2, 3, 1, 4, 2, 3]);
+    expect(bracketOrder(8).map((seed) => sideSeed(seed, 8, true))).toEqual([1, 4, 2, 3, 1, 4, 2, 3]);
+    expect(bracketOrder(16).map((seed) => sideSeed(seed, 16, true))).toEqual(slotSeeds(16, true));
+    expect(sideSeed(7, 8, false)).toBe(7);
+    // Só com a final não há dois lados.
+    expect([slotSeeds(2, true), sideSeed(2, 2, true)]).toEqual([[1, 2], 2]);
+    // O mais alto é o de menor número; números iguais (um de cada lado) ou alguém sem número: vale o sorteio.
+    const seeds = new Map([['a', 1], ['b', 4], ['c', 1]]);
+    expect([higherSeed(seeds, 'a', 'b'), higherSeed(seeds, 'b', 'a')]).toEqual(['a', 'a']);
+    expect([higherSeed(seeds, 'a', 'c'), higherSeed(seeds, 'a', 'x'), higherSeed(seeds, 'a', null)]).toEqual([null, null, null]);
+  });
+
+  it('disputa de 3º lugar: os perdedores das semifinais jogam na rodada da final, e quem vence fica em 3º', () => {
+    const ps = players(4);
+    const semis = (r2: TMatch['result'] = 'p1'): TMatch[] => singleFirstRound(ps).map((p, i) => ({ round: 1, stage: 'elim', table: i + 1, ...p, result: i ? r2 : 'p1' }));
+    // p1 vence p4 e p2 vence p3: a final e, com a opção, a disputa entre p4 e p3.
+    expect(singleNextRound(ps, semis())).toEqual([{ p1: 'p1', p2: 'p2' }]);
+    expect(singleNextRound(ps, semis(), true)).toEqual([
+      { p1: 'p1', p2: 'p2' },
+      { p1: 'p4', p2: 'p3', third: true },
+    ]);
+    // Derrota dupla numa semifinal: dali não vem ninguém, nem para a final nem para o 3º lugar.
+    expect(singleNextRound(ps, semis('none'), true)).toEqual([
+      { p1: 'p1', p2: null },
+      { p1: 'p4', p2: null, third: true },
+    ]);
+    // Antes das semifinais não há disputa.
+    const eight = players(8);
+    const quarters: TMatch[] = singleFirstRound(eight).map((p, i) => ({ round: 1, stage: 'elim', table: i + 1, ...p, result: 'p1' }));
+    expect(singleNextRound(eight, quarters, true).some((p) => p.third)).toBe(false);
+
+    // Classificação: enquanto a disputa não acaba, os dois seguem no torneio; depois, quem venceu fica em 3º.
+    const final = (third: TMatch['result']): TMatch[] => [
+      ...semis(),
+      { round: 2, stage: 'elim', table: 1, p1: 'p1', p2: 'p2', result: 'p2' },
+      { round: 2, stage: 'elim', table: 2, p1: 'p4', p2: 'p3', result: third, third: true },
+    ];
+    expect(standings(ps, final(null)).map((s) => [s.userId, s.alive])).toEqual([['p2', true], ['p1', false], ['p3', true], ['p4', true]]);
+    expect(standings(ps, final('p1')).map((s) => [s.userId, s.alive])).toEqual([['p2', true], ['p1', false], ['p4', false], ['p3', false]]);
+    expect(standings(ps, final('p2')).map((s) => s.userId)).toEqual(['p2', 'p1', 'p3', 'p4']);
+    // A disputa não conta como vitória na chave: o 3º não passa o vice.
+    expect(standings(ps, final('p1')).map((s) => s.elimWins)).toEqual([2, 1, 0, 0]);
+    // Quem perdeu a semifinal e saiu do torneio não disputa: o outro fica sozinho na mesa, em 3º.
+    ps[2].dropped = true;
+    expect(singleNextRound(ps, semis(), true)[1]).toEqual({ p1: 'p4', p2: null, third: true });
   });
 
   it('chave montada pelo organizador: vale só com todos os inscritos e sem mesa vazia; vira as mesas da primeira rodada', () => {
@@ -2427,5 +2480,195 @@ describe('torneios: premiação', () => {
     const t = (await req(app, 'POST', '/api/tournaments', org, { name: 'Copa', format: 'egb', structure: 'swiss' })).json();
     for (let i = 0; i < 10; i++) expect((await req(app, 'POST', `/api/tournaments/${t.id}/prizes`, org, { title: `Prêmio ${i}` })).statusCode).toBe(201);
     expect((await req(app, 'POST', `/api/tournaments/${t.id}/prizes`, org, { title: 'Mais um' })).json()).toMatchObject({ errorCode: 'prizeLimit' });
+  });
+});
+
+describe('torneios: dois torneios ao mesmo tempo', () => {
+  /** Dois torneios em andamento com a mesma conta (`both`) inscrita nos dois, cada um com um oponente próprio. */
+  async function twoTournaments(app: App, db: DB) {
+    const org = login(db, 'organizer');
+    const [both, b, c] = [login(db), login(db), login(db)];
+    const open = async (name: string, rival: ReturnType<typeof login>) => {
+      const t = (await req(app, 'POST', '/api/tournaments', org, { name, format: 'egb', structure: 'swiss' })).json();
+      await req(app, 'POST', `/api/tournaments/${t.id}/register`, both, { deckId: DECKS[0] });
+      await req(app, 'POST', `/api/tournaments/${t.id}/register`, rival, { deckId: DECKS[1] });
+      const started = (await req(app, 'POST', `/api/tournaments/${t.id}/start`, org, { begin: true })).json();
+      const m = started.rounds[0].matches[0] as { id: number };
+      return { id: t.id as string, play: (p: ReturnType<typeof login>) => req(app, 'POST', `/api/tournaments/${t.id}/matches/${m.id}/play`, p) };
+    };
+    const x = await open('Copa X', b);
+    const y = await open('Copa Y', c);
+    const lobby = (app as unknown as { onlineLobby: Lobby }).onlineLobby;
+    return { both, b, c, x, y, lobby };
+  }
+
+  it('a partida em andamento de um torneio não impede a de outro torneio', async () => {
+    const { db, app } = setup();
+    const { both, b, c, x, y, lobby } = await twoTournaments(app, db);
+    const inX = (await x.play(both)).json();
+    await x.play(b);
+    expect(lobby.get(inX.roomId)!.status).toBe('playing');
+
+    const mine = await y.play(both);
+    expect(mine.statusCode).toBe(200);
+    const inY = mine.json();
+    expect((await y.play(c)).statusCode).toBe(200);
+    expect(lobby.get(inY.roomId)!.status).toBe('playing');
+    // As duas mesas seguem abertas, cada uma com o seu assento.
+    expect(lobby.get(inX.roomId)!.status).toBe('playing');
+    const active = (await req(app, 'GET', '/api/online/active', both)).json();
+    expect(active).toEqual([
+      { roomId: inX.roomId, token: inX.token, status: 'playing', queue: 'tournament', code: null, tournamentId: x.id },
+      { roomId: inY.roomId, token: inY.token, status: 'playing', queue: 'tournament', code: null, tournamentId: y.id },
+    ]);
+  });
+
+  it('quem chega depois entra na sala em espera de um torneio mesmo jogando outro', async () => {
+    const { db, app } = setup();
+    const { both, b, c, x, y, lobby } = await twoTournaments(app, db);
+    await x.play(both);
+    await x.play(b);
+    const waiting = (await y.play(c)).json();
+    const joined = await y.play(both);
+    expect(joined.statusCode).toBe(200);
+    expect(joined.json().roomId).toBe(waiting.roomId);
+    expect(lobby.get(waiting.roomId)!.status).toBe('playing');
+  });
+
+  it('abrir a sala de um torneio não fecha a sala em espera de outro', async () => {
+    const { db, app } = setup();
+    const { both, b, x, y, lobby } = await twoTournaments(app, db);
+    const inX = (await x.play(both)).json();
+    expect(lobby.get(inX.roomId)!.status).toBe('waiting');
+    const inY = (await y.play(both)).json();
+    expect(inY.roomId).not.toBe(inX.roomId);
+    expect(lobby.get(inX.roomId)?.status).toBe('waiting');
+    // O oponente do primeiro torneio ainda encontra a mesma sala.
+    expect((await x.play(b)).json().roomId).toBe(inX.roomId);
+    expect(lobby.get(inX.roomId)!.status).toBe('playing');
+  });
+
+  it('fora dos torneios continua uma partida por vez, nos dois sentidos', async () => {
+    const { db, app } = setup();
+    const { both, b, c, x, y } = await twoTournaments(app, db);
+    await x.play(both);
+    await x.play(b);
+    // Jogando um torneio: nem sala privada, nem treino contra o bot do servidor.
+    const room = await req(app, 'POST', '/api/online/rooms', both, { deckId: DECKS[0], format: 'egb' });
+    expect(room.statusCode).toBe(409);
+    expect(room.json().errorCode).toBe('alreadyPlaying');
+
+    // Numa sala privada em andamento: a partida de torneio espera a outra acabar.
+    const code = (await req(app, 'POST', '/api/online/rooms', c, { deckId: DECKS[1], format: 'egb' })).json().code;
+    const friend = login(db);
+    expect((await req(app, 'POST', '/api/online/rooms/join', friend, { code, deckId: DECKS[2] })).statusCode).toBe(200);
+    const blocked = await y.play(c);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().errorCode).toBe('alreadyPlaying');
+  });
+});
+
+describe('torneios: disputa de 3º lugar e escolha do cabeça de chave', () => {
+  it('top cut com disputa de 3º lugar, e o cabeça de chave mais alto escolhe se joga primeiro ou segundo', async () => {
+    const { db, app } = setup();
+    const org = login(db, 'organizer');
+    const ps = Array.from({ length: 6 }, () => login(db));
+    const body = { name: 'Copa Café', format: 'egb', structure: 'swiss', rounds: 2, topCut: 4, bo3From: 4, thirdPlace: true, seedChoice: true };
+    // As duas opções são da eliminatória; a disputa de 3º lugar pede semifinais.
+    const created = async (extra: object) => (await req(app, 'POST', '/api/tournaments', org, { ...body, ...extra })).json();
+    expect(await created({ topCut: null })).toMatchObject({ thirdPlace: false, seedChoice: false });
+    expect(await created({ topCut: 2 })).toMatchObject({ thirdPlace: false, seedChoice: true });
+    expect(await created({ structure: 'single', topCut: null })).toMatchObject({ thirdPlace: true, seedChoice: true });
+    const t = await created({});
+    expect(t).toMatchObject({ thirdPlace: true, seedChoice: true, elimSeeds: null });
+    const url = `/api/tournaments/${t.id}`;
+    for (const [i, p] of ps.entries()) await req(app, 'POST', `${url}/register`, p, { deckId: DECKS[i % DECKS.length] });
+    const result = (m: { id: number }, payload: object) => req(app, 'PUT', `${url}/matches/${m.id}/result`, org, payload);
+    const next = async () => (await req(app, 'POST', `${url}/next`, org, { begin: true })).json();
+    let view = (await req(app, 'POST', `${url}/start`, org, { begin: true })).json();
+    for (let r = 0; r < 2; r++) {
+      for (const m of view.rounds[r].matches.filter((x: any) => x.p2)) await result(m, { result: 'p1' });
+      view = await next();
+    }
+    // Semifinais: 1º x 4º e 2º x 3º do suíço; esses são os números dos cabeças de chave.
+    const top: string[] = view.standings.slice(0, 4).map((s: any) => s.userId);
+    const [s1, s2] = view.rounds[2].matches;
+    expect([s1, s2].map((m: any) => [m.p1.userId, m.p2.userId])).toEqual([[top[0], top[3]], [top[1], top[2]]]);
+    expect(view.elimSeeds).toEqual({ [top[0]]: 1, [top[1]]: 2, [top[2]]: 3, [top[3]]: 4 });
+    await sameAsFull(app, db, t.id, [null, ...ps]);
+
+    const lobby = (app as unknown as { onlineLobby: Lobby }).onlineLobby;
+    const who = (userId: string) => ps.find((p) => p.id === userId)!;
+    const enter = async (m: any) => {
+      const a = (await req(app, 'POST', `${url}/matches/${m.id}/play`, who(m.p1.userId))).json();
+      const b = (await req(app, 'POST', `${url}/matches/${m.id}/play`, who(m.p2.userId))).json();
+      const room = lobby.get(a.roomId)!;
+      const act = (token: string, action: object) =>
+        app.inject({ method: 'POST', url: `/api/online/rooms/${room.id}/action`, payload: { t: token, seq: room.state!.actionCount, action } });
+      return { a, b, room, act, seats: [room.seatOf(a.token)!, room.seatOf(b.token)!] as [PlayerId, PlayerId] };
+    };
+    // Jogo 1 da semifinal 1: sem sorteio; o 1º do suíço escolhe, e escolhe jogar em segundo.
+    let g = await enter(s1);
+    expect(g.room.data.firstChooser).toBe(g.seats[0]);
+    expect(g.room.state).toMatchObject({ noRoll: true, rollWinner: g.seats[0], pending: { kind: 'chooseFirst', player: g.seats[0] } });
+    // Só ele responde.
+    expect((await g.act(g.b.token, { type: 'answer', player: g.seats[1], yes: true })).statusCode).not.toBe(200);
+    expect((await g.act(g.a.token, { type: 'answer', player: g.seats[0], yes: false })).statusCode).toBe(200);
+    expect(g.room.state!.firstPlayer).toBe(g.seats[1]);
+    await g.act(g.b.token, { type: 'concede', player: g.seats[1] });
+    view = (await req(app, 'GET', url, org)).json();
+    expect(view.rounds[2].matches[0]).toMatchObject({ wins: [1, 0], game: 2 });
+    // O replay gravado refaz a partida com a mesma escolha, sem sorteio.
+    const replay = matchReplay(db, view.rounds[2].matches[0].games[0].statsMatchId)!;
+    expect(replay).toMatchObject({ chooseFirst: true, firstChooser: g.seats[0] });
+    expect(replay.firstPlayer).toBeUndefined();
+    // Jogo 2: começa quem perdeu o anterior, como em toda série; ninguém escolhe.
+    g = await enter(s1);
+    expect(g.room.data.firstChooser).toBeUndefined();
+    expect(g.room.state!.noRoll).toBeUndefined();
+    expect(g.room.state!.pending?.kind).not.toBe('chooseFirst');
+    expect(g.room.state!.firstPlayer).toBe(g.seats[1]);
+    await g.act(g.b.token, { type: 'concede', player: g.seats[1] });
+    await result(s2, { wins: [2, 0] });
+
+    // A rodada da final sai com a disputa de 3º lugar: os perdedores das semifinais, na mesma série da final.
+    view = await next();
+    const last = view.rounds[3];
+    expect(last).toMatchObject({ label: 'Final', tables: 1, bestOf: 3 });
+    expect(last.matches.map((m: any) => [m.table, m.p1.userId, m.p2.userId, Boolean(m.third), m.bestOf])).toEqual([
+      [1, top[0], top[1], false, 3],
+      [2, top[3], top[2], true, 3],
+    ]);
+    // Quem disputa o 3º lugar segue no torneio.
+    expect(view.standings.slice(0, 4).map((s: any) => [s.userId, s.alive])).toEqual([[top[0], true], [top[1], true], [top[2], true], [top[3], true]]);
+    await sameAsFull(app, db, t.id, [null, ...ps]);
+
+    // Corrigir a semifinal 2 troca os dois de lugar: quem passa a ter vencido vai à final, o outro ao 3º lugar.
+    view = (await result(s2, { wins: [0, 2] })).json();
+    expect(view.rounds[3].matches.map((m: any) => [m.p1.userId, m.p2.userId, Boolean(m.third)])).toEqual([
+      [top[0], top[2], false],
+      [top[3], top[1], true],
+    ]);
+    const [final, third] = view.rounds[3].matches;
+
+    // Na disputa de 3º lugar também escolhe o cabeça de chave mais alto (o 2º do suíço contra o 4º).
+    g = await enter(third);
+    expect(g.room.data.tournament).toMatchObject({ label: 'Disputa de 3º lugar', bestOf: 3 });
+    expect(g.room.data.firstChooser).toBe(g.seats[1]);
+    expect(g.room.state!.pending).toEqual({ kind: 'chooseFirst', player: g.seats[1] });
+    await g.act(g.b.token, { type: 'answer', player: g.seats[1], yes: true });
+    expect(g.room.state!.firstPlayer).toBe(g.seats[1]);
+    await g.act(g.a.token, { type: 'concede', player: g.seats[0] });
+
+    // A final acabou, mas a rodada só fecha com a disputa de 3º lugar.
+    view = (await result(final, { wins: [2, 1] })).json();
+    expect(view.roundComplete).toBe(false);
+    expect((await req(app, 'POST', `${url}/next`, org, { begin: true })).json().errorCode).toBe('roundIncomplete');
+    view = (await result(third, { wins: [0, 2] })).json();
+    expect(view).toMatchObject({ roundComplete: true, next: 'finish' });
+    view = await next();
+    expect(view.status).toBe('finished');
+    expect(view.standings.slice(0, 4).map((s: any) => s.userId)).toEqual([top[0], top[2], top[1], top[3]]);
+    await sameAsFull(app, db, t.id, [null, ...ps]);
   });
 });

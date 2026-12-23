@@ -49,6 +49,7 @@ const pt = {
   holdWarnings: 'limite de warnings à espera da sua decisão ({names})',
   roundN: 'Rodada {n}',
   final: 'Final',
+  thirdPlace: 'Disputa de 3º lugar',
   semi: 'Semifinal',
   quarter: 'Quartas de final',
   r16: 'Oitavas de final',
@@ -123,6 +124,7 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
     holdWarnings: 'warning limit awaiting your decision ({names})',
     roundN: 'Round {n}',
     final: 'Final',
+    thirdPlace: 'Third-place match',
     semi: 'Semifinal',
     quarter: 'Quarterfinals',
     r16: 'Round of 16',
@@ -192,6 +194,7 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
     holdWarnings: 'límite de warnings a la espera de tu decisión ({names})',
     roundN: 'Ronda {n}',
     final: 'Final',
+    thirdPlace: 'Partida por el 3.er puesto',
     semi: 'Semifinal',
     quarter: 'Cuartos de final',
     r16: 'Octavos de final',
@@ -261,6 +264,7 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
     holdWarnings: '警告上限に達し判断待ち（{names}）',
     roundN: 'ラウンド{n}',
     final: '決勝',
+    thirdPlace: '3位決定戦',
     semi: '準決勝',
     quarter: '準々決勝',
     r16: 'ベスト16',
@@ -330,6 +334,7 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
     holdWarnings: 'limite d’avertissements en attente de votre décision ({names})',
     roundN: 'Ronde {n}',
     final: 'Finale',
+    thirdPlace: 'Match pour la 3e place',
     semi: 'Demi-finale',
     quarter: 'Quarts de finale',
     r16: 'Huitièmes de finale',
@@ -399,6 +404,7 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
     holdWarnings: 'Verwarnungslimit wartet auf deine Entscheidung ({names})',
     roundN: 'Runde {n}',
     final: 'Finale',
+    thirdPlace: 'Spiel um Platz 3',
     semi: 'Halbfinale',
     quarter: 'Viertelfinale',
     r16: 'Achtelfinale',
@@ -435,9 +441,10 @@ export function pushText(locale: string, key: PushKey, params: PushParams = {}):
   return MESSAGES[pushLocale(locale)][key].replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
 }
 
-/** Nome da rodada: "Rodada 3" no suíço; a fase pelo tamanho na eliminatória ("Semifinal"). */
-export function roundName(locale: string, stage: 'swiss' | 'elim', round: number, matches: number): string {
+/** Nome da rodada: "Rodada 3" no suíço; a fase pelo tamanho na eliminatória ("Semifinal"; `matches` = as mesas da chave), ou a disputa de 3º lugar (`third`). */
+export function roundName(locale: string, stage: 'swiss' | 'elim', round: number, matches: number, third = false): string {
   if (stage === 'swiss') return pushText(locale, 'roundN', { n: round });
+  if (third) return pushText(locale, 'thirdPlace');
   const size = matches * 2;
   if (size <= 2) return pushText(locale, 'final');
   if (size === 4) return pushText(locale, 'semi');

@@ -113,6 +113,7 @@ export function matchReplay(db: DB, matchId: number): Record<string, unknown> | 
     seed128?: number[];
     firstPlayer?: number;
     chooseFirst?: boolean;
+    firstChooser?: number;
     legacySetup?: boolean;
     decks: [DeckList, DeckList];
     actions: unknown[];
@@ -138,6 +139,7 @@ export function matchReplay(db: DB, matchId: number): Record<string, unknown> | 
     seed128: stored.seed128,
     firstPlayer: stored.firstPlayer,
     ...(stored.chooseFirst ? { chooseFirst: true } : {}),
+    ...(stored.firstChooser !== undefined ? { firstChooser: stored.firstChooser } : {}),
     names: stored.names ?? ss.map((s) => s.name ?? (s.owner_hash ? 'Jogador' : 'Bot')),
     ...(stored.crews ? { crews: stored.crews } : {}),
     deckIds: stored.deckIds ?? ss.map((s) => s.deck_id),

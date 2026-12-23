@@ -531,6 +531,9 @@ os replays e emite um registro por decisão de um lado humano:
   que o Counter teria de cobrir) nas decisões de defesa;
 - o tipo da decisão (`main`, `counter`, `block`, `lifeCard`, `selectTargets`, `option`, `confirm`, `mulligan`,
   `chooseFirst`), quantas ações legais havia e a escolha, descrita por números de carta;
+- nas escolhas de alvo e nas confirmações, a pergunta do motor (`prompt`, ex.: `searchToHand`, `orderBottomCards`)
+  e a carta cujo efeito a abriu (`source`); nas escolhas que são só a ordem das cartas (as que voltam para o fundo
+  do deck numa busca, as do topo, a Vida), `arrange`;
 - no Counter, quanto a mão podia dar (Counters impressos e Eventos [Counter] pagáveis) e quanto a carta usada deu,
   para separar "não quis" de "não tinha como";
 - a escolha do bot (`hard` por padrão) na mesma visão, e se bate com a do humano.

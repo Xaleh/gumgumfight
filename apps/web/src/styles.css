@@ -16045,70 +16045,349 @@ a.sponsor-card:hover {
   margin: 6px 0 0;
   font-size: 13px;
 }
-/* torneio privado em eliminação simples: a chave da primeira rodada montada pelo organizador (as mesas vão
-   agrupadas de duas em duas: os vencedores de cada par se enfrentam na fase seguinte) */
-.tour-bracket-pairs {
-  list-style: none;
-  margin: 2px 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: 8px;
+/*
+ * A chave em árvore (components/TournamentBracket.tsx): uma coluna por fase, cada partida no meio das duas
+ * de onde vêm os jogadores dela. Em tela larga (.mirrored) metade das mesas fica de cada lado e a final no
+ * centro; em tela estreita (.linear) as fases vão em fila e a chave rola para o lado. Sem animações.
+ */
+.bt-scroll {
+  overflow-x: auto;
+  margin: 6px 0 2px;
+  padding: 2px 2px 10px;
 }
-.tour-bracket-pair {
+.bt {
+  --bt-gap: 16px;
+  --bt-line: color-mix(in srgb, var(--muted) 55%, transparent);
+  display: flex;
+  gap: var(--bt-gap);
+}
+/* centraliza a chave que cabe na tela sem esconder o começo da que não cabe */
+.bt > :first-child {
+  margin-left: auto;
+}
+.bt > :last-child {
+  margin-right: auto;
+}
+.bt-half {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 8px 10px;
-  background: var(--panel);
+  flex: 0 1 auto;
 }
-/* Mesa 1 | jogador × jogador: as duas vagas dividem a largura, e o nome comprido quebra dentro da vaga */
-.tour-bracket-table {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto minmax(0, 1fr);
+.bt-cols {
+  display: flex;
+  flex: 1;
+  gap: var(--bt-gap);
+}
+.bt-col,
+.bt-center {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 168px;
+  min-width: 132px;
+  max-width: 200px;
+}
+.bt.linear .bt-col,
+.bt.linear .bt-center {
+  flex: 0 0 150px;
+}
+.bt-center {
+  flex-basis: 176px;
+  min-width: 144px;
+}
+.bt-side-h,
+.bt-col-h,
+.bt-third-h {
+  height: 20px;
+  line-height: 20px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bt-side-h {
+  color: var(--accent);
+  font-size: 12px;
+}
+/* com os títulos "Chave 1 / Chave 2", a final desce o mesmo tanto para ficar na linha das semifinais */
+.bt.with-sides .bt-center {
+  padding-top: 20px;
+}
+.bt-col-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.bt-cell {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  padding: 9px 0;
+}
+.bt-match {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.bt-match {
+  cursor: pointer;
+}
+button.bt-match:focus-visible {
+  border-color: var(--accent);
+}
+@media (hover: hover) {
+  button.bt-match:hover {
+    border-color: var(--accent);
+  }
+  button.bt-row:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+}
+.bt-match.live {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.bt-table {
+  position: absolute;
+  top: -8px;
+  left: 8px;
+  z-index: 1;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 13px;
+  white-space: nowrap;
+}
+.bt-live {
+  color: var(--accent);
+}
+.bt-row {
+  display: flex;
   align-items: center;
   gap: 6px;
-}
-.tour-bracket-no {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--muted);
-}
-.tour-bracket-slot {
+  width: 100%;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 5px 10px;
-  background: var(--panel2);
+  min-height: 27px;
+  margin: 0;
+  padding: 3px 8px;
+  border: 0;
+  background: none;
   color: inherit;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-  text-align: center;
+  line-height: 1.2;
+  text-align: left;
 }
-.tour-bracket-slot.bye {
-  border-style: dashed;
+.bt-table + .bt-row {
+  border-radius: 9px 9px 0 0;
+}
+.bt-row:last-child {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 9px 9px;
+}
+.bt-row.tbd {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bt-row.won {
+  color: var(--ok);
+}
+.bt-row.lost {
   color: var(--muted);
   font-weight: 600;
 }
-button.tour-bracket-slot {
-  cursor: pointer;
-  min-height: 36px;
+.bt-row.you {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-button.tour-bracket-slot:disabled {
+button.bt-row {
+  min-height: 36px;
+  cursor: pointer;
+}
+button.bt-row:disabled {
   cursor: default;
   opacity: 0.6;
 }
-button.tour-bracket-slot.on {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
+button.bt-row.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
-.tour-bracket-meet {
-  font-size: 11px;
+.bt-seed {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--line);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bt-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-score {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+/* as linhas: de cada partida até o meio do vão, e dali até a partida seguinte */
+.bt-cell::before,
+.bt-cell::after {
+  position: absolute;
+  box-sizing: border-box;
+  width: calc(var(--bt-gap) / 2);
+  border: 0 solid var(--bt-line);
+}
+.bt-cell.in::before {
+  content: '';
+  right: 100%;
+  top: calc(50% - 1px);
+  border-top-width: 2px;
+}
+.bt-cell.out-flat::after {
+  content: '';
+  left: 100%;
+  top: calc(50% - 1px);
+  border-top-width: 2px;
+}
+.bt-cell.out-top::after {
+  content: '';
+  left: 100%;
+  top: calc(50% - 1px);
+  height: calc(50% + 2px);
+  border-top-width: 2px;
+  border-right-width: 2px;
+  border-top-right-radius: 6px;
+}
+.bt-cell.out-bottom::after {
+  content: '';
+  left: 100%;
+  bottom: calc(50% - 1px);
+  height: calc(50% + 2px);
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+  border-bottom-right-radius: 6px;
+}
+/* lado direito da final: tudo espelhado */
+.bt-half.right .bt-cell.in::before {
+  right: auto;
+  left: 100%;
+}
+.bt-half.right .bt-cell::after {
+  left: auto;
+  right: 100%;
+}
+.bt-half.right .bt-cell.out-top::after {
+  border-right-width: 0;
+  border-left-width: 2px;
+  border-top-right-radius: 0;
+  border-top-left-radius: 6px;
+}
+.bt-half.right .bt-cell.out-bottom::after {
+  border-right-width: 0;
+  border-left-width: 2px;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 6px;
+}
+.bt-final.in-right::after {
+  content: '';
+  left: 100%;
+  top: calc(50% - 1px);
+  border-top-width: 2px;
+}
+/* o centro: campeão em cima, a final no meio (na linha das semifinais) e a disputa de 3º lugar embaixo */
+.bt-center-body {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+}
+.bt-final {
+  flex: none;
+}
+.bt-final .bt-match {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.bt-champion {
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding-bottom: 4px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.bt-trophy {
+  font-size: 22px;
+  line-height: 1.1;
+}
+.bt-third {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 12px;
+}
+/* a chave grande (16 vagas ou mais) aberta para os dois lados pede uma página mais larga */
+.coverage-body:has(.bt.mirrored.big) {
+  max-width: 1280px;
+}
+.tour-tree {
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.tour-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tour-tree-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.tour-bracket-sides {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.tour-bracket-sides input {
+  flex: none;
+  margin: 2px 0 0;
+}
+.tour-third-tag {
+  color: var(--text);
 }
 .tour-bracket-warn {
   color: var(--danger);

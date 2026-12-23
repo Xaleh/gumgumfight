@@ -140,15 +140,15 @@ const how = (m: TournamentMatch): RecapRound['how'] => {
 
 /**
  * Quem começou cada jogo gravado nas estatísticas e quem venceu o dado, por conta (`user:<id>`).
- * O dado sai do replay: com quem começa já definido pela sala (jogos 2+ da série) não houve
- * sorteio; senão, quem venceu responde primeiro "jogar primeiro ou segundo?" (a primeira ação) e,
+ * O dado sai do replay: com quem começa (jogos 2+ da série) ou quem escolhe (o cabeça de chave mais
+ * alto) já definido pela sala não houve sorteio; senão, quem venceu responde primeiro "jogar primeiro ou segundo?" (a primeira ação) e,
  * sem essa resposta (desistência antes dela, ou salas antigas sem a escolha), o sorteado começou.
  */
 function seatFacts(db: DB, statsMatchId: number, userId: string): Pick<RecapGame, 'first' | 'wonRoll'> {
   const r = db
     .prepare(
       `SELECT s.seat, s.went_first, m.first_player,
-              json_extract(m.replay, '$.firstPlayer') AS fixed_first,
+              COALESCE(json_extract(m.replay, '$.firstPlayer'), json_extract(m.replay, '$.firstChooser')) AS fixed_first,
               json_extract(m.replay, '$.actions[0].type') AS first_action,
               json_extract(m.replay, '$.actions[0].player') AS first_actor
        FROM match_seats s JOIN players p ON p.id = s.player_id JOIN matches m ON m.id = s.match_id
@@ -230,7 +230,8 @@ export function buildRecap(db: DB, t: Tournament, { present, cardImages, sponsor
           return {
             round: m.round,
             stage: m.stage,
-            size: matches.filter((x) => x.round === m.round).length * 2,
+            // A disputa de 3º lugar fica na rodada da final e não é mesa da fase.
+            size: matches.filter((x) => x.round === m.round && !x.third).length * 2,
             bestOf: m.bestOf,
             opponent: opp ? { name: opp.name, leader: card(opp.deck.leader) } : null,
             outcome,

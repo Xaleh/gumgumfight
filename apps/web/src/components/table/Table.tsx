@@ -230,12 +230,14 @@ export function Table({
   const nextAction = replayCues ? replay?.next : undefined;
   const cue = useMemo(() => (nextAction ? describeReplayAction(state, nextAction, locale) : null), [state, nextAction, locale]);
   // Sorteio com dados no começo da partida: só quando há sorteio (quem começa não foi
-  // escolhido no menu), e não no replay nem ao voltar para uma partida em andamento.
+  // escolhido no menu, nem quem escolhe já veio definido: no torneio, o cabeça de chave
+  // mais alto), e não no replay nem ao voltar para uma partida em andamento.
   const [intro, setIntro] = useState(
     () =>
       animate &&
       kind !== 'replay' &&
       state.rollWinner !== undefined &&
+      !state.noRoll &&
       state.phase === 'mulligan' &&
       state.players.every((p) => !p.mulliganDone),
   );
