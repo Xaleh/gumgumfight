@@ -773,7 +773,8 @@ export function parseCondition(text: string): Condition | null {
     // "[Gecko Moria] with 10000 power or more on your field" (OP15-080): o Líder com o nome também vale.
     return { ownMatching: { count: 1, spec: { side: 'own', kinds: ['leader', 'character'], upTo: 99, name: m[1], minPower: Number(m[2]) } } };
   }
-  if ((m = t.match(/^you have no other \[([^\]]+)\] with a base cost of (\d+)$/i))) {
+  // "you do not have another [Lim] Character with a base cost of 5" (EB06-018, redação do site de spoilers).
+  if ((m = t.match(/^you (?:have no other|do not have another) \[([^\]]+)\](?: Characters?)? with a base cost of (\d+)$/i))) {
     return { noOtherNamed: m[1], noOtherNamedBaseCost: Number(m[2]) };
   }
   if ((m = t.match(/^there are no other \[([^\]]+)\] cards$/i))) {
@@ -2384,6 +2385,15 @@ export function parseBody(body: string): EffectStep[] | null {
     const rest = first && parseBody(capitalizeFirst(thenModal[2]));
     return first && rest ? [...first, ...rest] : null;
   }
+  // "Give up to 3 rested DON!! cards to 1 of your [Krieg] cards. Then, choose one: • A • B" (EB06-020): a escolha vem
+  // depois das frases anteriores, tenham feito algo ou não. Com um "If" antes, ela dependeria da condição
+  // (CR 4-10-2): fica de fora até uma carta pedir.
+  const afterModal = body.match(/^([^•]+?\.)\s+Then, (choose one:\s*•.+)$/i);
+  if (afterModal && !/(?:^|\.\s+(?:Then, )?)If /i.test(afterModal[1])) {
+    const first = parseBody(afterModal[1]);
+    const rest = first && parseBody(capitalizeFirst(afterModal[2]));
+    return first && rest ? [...first, ...rest] : null;
+  }
   // "Choose one: • A • B" / "Your opponent chooses one: • A • B"
   const modal = body.match(/^(Your opponent chooses|Choose) one:\s*•\s*(.+)$/i);
   if (modal) {
@@ -3279,6 +3289,10 @@ function parseStatic(h: Header, body: string): Ability[] | null {
   // o poder base passa a ser o valor, para mais ou para menos (Q&A OP17: o Five Elders de 12000 fica com 7000).
   if ((m = s.match(/^set the base power of all of your \{([^}]+)\} type Characters to (\d+)$/i))) {
     return [{ ...base, aura: { kinds: ['character'], power: 0, hasAnyType: [m[1]], basePower: Number(m[2]) } }];
+  }
+  // "The base power of all of your {Straw Hat Crew} type Characters with 1000 base power becomes 6000" (EB06-051).
+  if ((m = s.match(/^The base power of all of your \{([^}]+)\} type Characters with (\d+) base power becomes (\d+)$/i))) {
+    return [{ ...base, aura: { kinds: ['character'], power: 0, hasAnyType: [m[1]], minPower: Number(m[2]), maxPower: Number(m[2]), basePower: Number(m[3]) } }];
   }
   if ((m = s.match(/^All of your \[([^\]]+)\] cards and this Character gain \[(Rush|Blocker|Double Attack|Banish|Unblockable)\]$/i))) {
     const kw = KEYWORDS[m[2].toLowerCase()];
