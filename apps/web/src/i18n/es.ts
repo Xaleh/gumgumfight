@@ -141,7 +141,7 @@ export default {
   'settings.notifyMatches': 'Partidas online',
   'settings.notifyMatchesHint': 'Cuando el rival entra en la sala y cuando llega tu turno.',
   'settings.notifyQueue': 'Gente en la cola',
-  'settings.notifyQueueHint': 'Cuando alguien entra en la cola clasificatoria o de partida rápida y busca oponente. Como máximo un aviso por hora.',
+  'settings.notifyQueueHint': 'Cuando alguien entra en la cola clasificatoria o de partida rápida y busca oponente. Como máximo un aviso por hora, y ninguno de 22:00 a 8:00.',
   'settings.notifyTournaments': 'Torneos',
   'settings.notifyTournamentsHint': 'Check-in abierto, ronda nueva y rival esperándote en la sala.',
   'settings.install': 'Instalar la app',

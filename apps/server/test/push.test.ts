@@ -8,7 +8,7 @@ import { type DB, openDb } from '../src/db';
 import { type Lobby, QUEUE_CALL_MS } from '../src/online/lobby';
 import { type Connection, TURN_NOTICE_MS } from '../src/online/room';
 import type { PushPayload } from '../src/push/routes';
-import { QUEUE_NOTICE_GAP_MS } from '../src/push/store';
+import { isQuietHour, QUEUE_NOTICE_GAP_MS } from '../src/push/store';
 import { allowedEndpoint, encryptPayload, generateVapidKeys, vapidAuthorization } from '../src/push/webpush';
 import { seed } from '../src/seed';
 import type { TickResult } from '../src/tournaments/clock';
@@ -345,6 +345,34 @@ describe('Web Push: gente na fila', () => {
     advance(QUEUE_CALL_MS);
     expect((await poll(app, a)).status).toBe('matched');
     expect(to(sent, 'carol').filter((p) => p.tag === 'queue')).toHaveLength(2);
+  });
+
+  it('horário de silêncio: ninguém recebe das 22h às 8h na hora local do aparelho', async () => {
+    const { app, sent, clock, advance } = setup();
+    const who = (name: string) => ({ 'x-deck-owner': `${name}-0123456789abcdef0` });
+    await subscribe(app, who('brasil'), 'brasil', { tz: 'America/Sao_Paulo' });
+    await subscribe(app, who('japao'), 'japao', { tz: 'Asia/Tokyo' });
+    // Sem fuso (app antigo) ou com um que não existe: vale o horário de Brasília.
+    await subscribe(app, who('antigo'), 'antigo');
+    await subscribe(app, who('errado'), 'errado', { tz: 'Lua/Base' });
+    const callAt = async (iso: string) => {
+      sent.length = 0;
+      clock(iso);
+      const ticket = await enqueue(app, ALICE, { deckId: 'st01-luffy', queue: 'casual' });
+      advance(QUEUE_CALL_MS);
+      await poll(app, ticket);
+      await app.inject({ method: 'DELETE', url: `/api/online/queue/${ticket}` });
+      return sent.map((s) => s.endpoint.split('/').pop()).sort();
+    };
+    // 23h em Brasília, 11h em Tóquio.
+    expect(await callAt('2026-10-11T02:00:00Z')).toEqual(['japao']);
+    // 12h em Brasília, meia-noite em Tóquio. O silêncio não gastou o aviso de ninguém.
+    expect(await callAt('2026-10-11T15:00:00Z')).toEqual(['antigo', 'brasil', 'errado']);
+  });
+
+  it('o silêncio começa às 22h00 e termina às 8h00', () => {
+    const sp = (hhmm: string) => isQuietHour(Date.parse(`2026-10-10T${hhmm}:00-03:00`), 'America/Sao_Paulo');
+    expect(['21:59', '22:00', '00:00', '07:59', '08:00'].map(sp)).toEqual([false, true, true, true, false]);
   });
 
   it('ranqueada: avisa pelo nome da fila, sem os outros aparelhos da conta que espera nem quem está jogando', async () => {

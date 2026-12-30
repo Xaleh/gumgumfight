@@ -1223,9 +1223,9 @@ export interface LeagueCandidate {
 export const api = {
   config: () => get<AppConfig>('/api/config'),
   push: {
-    /** Grava a inscrição deste navegador nas notificações, com o idioma e os avisos escolhidos. */
+    /** Grava a inscrição deste navegador nas notificações, com o idioma, os avisos escolhidos e o fuso (horário de silêncio da fila). */
     save: (subscription: PushSubscriptionJSON, prefs: { locale: string; matches: boolean; tournaments: boolean; queue: boolean; friends: boolean; league: boolean }) =>
-      send<void>('PUT', '/api/push/subscription', { subscription, ...prefs }),
+      send<void>('PUT', '/api/push/subscription', { subscription, ...prefs, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
     remove: (endpoint: string) => send<void>('DELETE', '/api/push/subscription', { endpoint }),
   },
   /** Amigos (só com login): código de amigo, pedidos, status online e convites para partida. */

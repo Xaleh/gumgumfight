@@ -141,7 +141,7 @@ export default {
   'settings.notifyMatches': 'オンライン対戦',
   'settings.notifyMatchesHint': '対戦相手がルームに入ったときと、あなたの番になったとき。',
   'settings.notifyQueue': '対戦相手の募集',
-  'settings.notifyQueueHint': 'ランクマッチやクイック対戦で対戦相手を待っている人がいるとき。通知は1時間に1回までです。',
+  'settings.notifyQueueHint': 'ランクマッチやクイック対戦で対戦相手を待っている人がいるとき。通知は1時間に1回まで、22時から8時の間は届きません。',
   'settings.notifyTournaments': 'トーナメント',
   'settings.notifyTournamentsHint': 'チェックイン開始、新しいラウンド、ルームで対戦相手が待っているとき。',
   'settings.install': 'アプリをインストール',

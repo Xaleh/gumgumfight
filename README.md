@@ -2337,7 +2337,7 @@ O site é um PWA: dá para instalar na tela de início e ele abre em tela cheia,
     (no máximo um aviso a cada 30 s). O app conta ao servidor quando sai da tela; com ele na tela, nada é enviado.
   - **Gente na fila** (ligado por padrão): alguém entrou na fila ranqueada ou de partida rápida e está esperando
     oponente há 10 s. Vai para todos, com o modo e o formato e sem dizer quem é, menos para quem está na fila, jogando
-    ou com o app aberto. No máximo um aviso por hora em cada aparelho.
+    ou com o app aberto. No máximo um aviso por hora em cada aparelho, e nenhum das 22h às 8h no horário local dele.
   - **Torneios:** check-in aberto (para quem ainda não confirmou), rodada nova (com o oponente e o prazo de
     tolerância, ou o aviso de bye) e oponente esperando você na sala.
   - **Amigos:** pedido de amizade, amizade aceita, convite para partida (veja

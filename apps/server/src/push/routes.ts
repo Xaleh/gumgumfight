@@ -11,7 +11,7 @@ import type { User } from '../auth/store';
 import type { DB } from '../db';
 import { fail } from '../errors';
 import { pushLocale } from './messages';
-import { deletePushSubscription, type PushCategory, type PushSubscriptionRow, pushSubscriptionsFor, savePushSubscription, takeQueueNoticeTargets } from './store';
+import { deletePushSubscription, type PushCategory, type PushSubscriptionRow, pushSubscriptionsFor, savePushSubscription, takeQueueNoticeTargets, validTimeZone } from './store';
 import { allowedEndpoint, type PushOptions, type PushTarget, sendPush, validKeys, type VapidKeys } from './webpush';
 
 /** O que o service worker recebe (ver apps/web/src/service-worker.js). */
@@ -41,7 +41,7 @@ export interface Notifier {
    * (só com categoria). Nunca falha: erros só vão para o log.
    */
   notify(who: { ownerHash?: string | null; userIds?: Array<string | null | undefined>; everyone?: boolean }, note: PushNote): Promise<void>;
-  /** Chama para a fila todos que querem o aviso, no máximo um por hora em cada aparelho; `skip`: quem não recebe. */
+  /** Chama para a fila todos que querem o aviso, no máximo um por hora em cada aparelho e nunca das 22h às 8h de lá; `skip`: quem não recebe. */
   callToQueue(now: number, skip: (s: PushSubscriptionRow) => boolean, note: PushNote): Promise<void>;
 }
 
@@ -72,6 +72,7 @@ type SubscriptionBody = {
   friends?: unknown;
   league?: unknown;
   queue?: unknown;
+  tz?: unknown;
 };
 
 export function registerPushRoutes(app: FastifyInstance, { db, browserHash, user, keys, subject, send, log = () => undefined }: Deps): Notifier {
@@ -96,6 +97,7 @@ export function registerPushRoutes(app: FastifyInstance, { db, browserHash, user
       friends: req.body?.friends !== false,
       league: req.body?.league !== false,
       queue: req.body?.queue !== false,
+      tz: validTimeZone(req.body?.tz),
     });
     return reply.code(204).send();
   });

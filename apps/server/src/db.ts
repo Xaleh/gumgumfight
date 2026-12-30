@@ -1277,6 +1277,8 @@ function migratePush(db: DB) {
   // último aviso (ms), para o limite de um por hora.
   if (!pushCols.includes('queue')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN queue INTEGER NOT NULL DEFAULT 1');
   if (!pushCols.includes('queue_sent_at')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN queue_sent_at INTEGER NOT NULL DEFAULT 0');
+  // Fuso do aparelho (nome IANA), para o horário de silêncio do aviso da fila. Null: inscrição de antes desta coluna.
+  if (!pushCols.includes('tz')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN tz TEXT');
   // Notificações ligadas por padrão (dezembro de 2026): uma vez só, todo tipo de aviso volta a valer em todas as
   // inscrições já gravadas. A marca fica em `server_keys` para não desfazer as escolhas feitas depois.
   if (!db.prepare("SELECT 1 FROM server_keys WHERE name = 'push_defaults_v1'").get()) {
