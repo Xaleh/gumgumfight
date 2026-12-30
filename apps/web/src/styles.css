@@ -8973,6 +8973,13 @@ tr.clickable:hover td {
   flex-wrap: wrap;
   margin-top: 16px;
 }
+.queue-train {
+  margin-top: 16px;
+  text-align: center;
+}
+.queue-train p {
+  margin: 8px 0 0;
+}
 .queue-hint {
   margin: 14px 0 2px;
 }

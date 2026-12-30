@@ -6,9 +6,10 @@ describe('fila e telas: quando a busca por oponente continua', () => {
     for (const screen of ['menu', 'stats', 'profile', 'learn', 'tournaments', 'watch-list', 'watch', 'cards']) expect(queuePolicy(screen)).toBe('keep');
   });
 
-  it('replay mantém a fila; partida contra o bot pede para sair', () => {
-    expect(queuePolicy('game', true)).toBe('keep');
-    expect(queuePolicy('game', false)).toBe('ask');
+  it('replay e treino contra o bot mantêm a fila; a mesa do Sandbox pede para sair', () => {
+    expect(queuePolicy('game', 'replay')).toBe('keep');
+    expect(queuePolicy('game', 'bot')).toBe('keep');
+    expect(queuePolicy('game', 'sandbox')).toBe('ask');
     expect(queuePolicy('game')).toBe('ask');
   });
 

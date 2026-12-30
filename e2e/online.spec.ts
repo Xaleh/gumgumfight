@@ -67,11 +67,13 @@ test.describe('fila online', () => {
     await expect(hand.locator('.ht-hand .card')).toHaveCount(6);
     await hand.getByRole('button', { name: label('common.close'), exact: true }).click();
 
-    // Minimizada, a busca segue na tela inicial, com os outros modos desligados.
+    // Minimizada, a busca segue na tela inicial, com os outros modos desligados (menos o treino contra o bot).
     await wait.getByRole('button', { name: label('wait.minimize'), exact: true }).click();
     const pill = page.getByRole('button', { name: new RegExp(`^${label('wait.pill')}`) });
     await expect(pill).toBeVisible();
-    await expect(page.getByRole('button', { name: label('menu.battle'), exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: label('menu.battle'), exact: true })).toBeEnabled();
+    const privateCard = page.getByRole('article', { name: label('menu.private'), exact: true });
+    await expect(privateCard.getByRole('button', { name: label('menu.privateAction'), exact: true })).toBeDisabled();
 
     // Uma tela onde se edita algo pergunta antes; "Continuar na fila" fica onde estava.
     await page.getByRole('button', { name: label('menu.navDecks'), exact: true }).first().click();
@@ -90,6 +92,45 @@ test.describe('fila online', () => {
     await joinQueue(other, 'casual');
     const [first, second] = await playToFirstTurn(page, other);
     await expect(pill).toBeHidden();
+    await concede(second);
+    await expectResult(second, 'defeat');
+    await expectResult(first, 'victory');
+  });
+
+  test('contra o bot enquanto espera: a busca continua e o oponente que chega abre a partida online @iphone', async ({ page, newPlayer }) => {
+    const other = await newPlayer();
+    await openHome(page);
+    await joinQueue(page, 'casual');
+    const wait = page.getByRole('dialog', { name: label('menu.onlineSearching') });
+    await wait.getByRole('button', { name: label('wait.playBot'), exact: true }).click();
+
+    // A mesa do treino, com a busca minimizada no canto; reaberta, ela já não oferece outro treino.
+    await expect(page.locator('.hand.bottom')).toBeVisible();
+    const chip = page.locator('.queue-chip');
+    await expect(chip).toBeVisible();
+    // A mesa abre com a animação do sorteio por cima: pula antes de tocar na etiqueta.
+    const skip = page.getByRole('button', { name: label('dice.skip'), exact: true });
+    if (await skip.isVisible()) await skip.click();
+    await expect(async () => {
+      for (const key of ['dice.playFirst', 'game.playFirst'] as const) {
+        const b = page.getByRole('button', { name: label(key), exact: true });
+        if (await b.isVisible()) await b.click({ timeout: 2_000 }).catch(() => {});
+      }
+      await chip.click({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(wait).toBeVisible();
+    await expect(wait.getByRole('button', { name: label('wait.playBot'), exact: true })).toBeHidden();
+    await wait.getByRole('button', { name: label('wait.minimize'), exact: true }).click();
+    // O servidor ainda conta quem treina como na fila.
+    const queued = async () => ((await (await page.request.get('/api/online/stats')).json()) as { queue: { casual: Record<string, number> } }).queue.casual.standard;
+    expect(await queued()).toBe(1);
+
+    // O oponente chega: a partida online toma o lugar do treino.
+    await openHome(other);
+    await joinQueue(other, 'casual');
+    const [first, second] = await playToFirstTurn(page, other);
+    await expect(chip).toBeHidden();
+    await expectHiddenOpponentHand(page);
     await concede(second);
     await expectResult(second, 'defeat');
     await expectResult(first, 'victory');

@@ -1273,6 +1273,10 @@ function migratePush(db: DB) {
   if (!pushCols.includes('friends')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN friends INTEGER NOT NULL DEFAULT 1');
   // Liga por pontos (roadmap E5): começo, última semana, ultrapassagens e o resultado final.
   if (!pushCols.includes('league')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN league INTEGER NOT NULL DEFAULT 1');
+  // Gente na fila (ranqueada ou partida rápida) à espera de oponente. `queue_sent_at`: quando este aparelho recebeu o
+  // último aviso (ms), para o limite de um por hora.
+  if (!pushCols.includes('queue')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN queue INTEGER NOT NULL DEFAULT 1');
+  if (!pushCols.includes('queue_sent_at')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN queue_sent_at INTEGER NOT NULL DEFAULT 0');
   // Notificações ligadas por padrão (dezembro de 2026): uma vez só, todo tipo de aviso volta a valer em todas as
   // inscrições já gravadas. A marca fica em `server_keys` para não desfazer as escolhas feitas depois.
   if (!db.prepare("SELECT 1 FROM server_keys WHERE name = 'push_defaults_v1'").get()) {

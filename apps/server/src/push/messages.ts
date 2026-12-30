@@ -10,6 +10,9 @@ export const pushLocale = (v: unknown): PushLocale => (PUSH_LOCALES.includes(v a
 const pt = {
   matchStartTitle: 'Partida encontrada!',
   matchStartBody: '{opponent} entrou. Toque para jogar.',
+  queueCasualTitle: 'Partida rápida ({format})',
+  queueRankedTitle: 'Ranqueada ({format})',
+  queueBody: 'Há pessoas na fila aguardando alguém pra jogar. Aceita o desafio?',
   turnTitle: 'Sua vez!',
   turnBody: '{opponent} está esperando a sua jogada.',
   roundBody: '{round}: sua partida contra {opponent} está pronta.',
@@ -85,6 +88,9 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
   en: {
     matchStartTitle: 'Match found!',
     matchStartBody: '{opponent} joined. Tap to play.',
+    queueCasualTitle: 'Quick match ({format})',
+    queueRankedTitle: 'Ranked ({format})',
+    queueBody: 'There are players in the queue waiting for someone to play. Do you accept the challenge?',
     turnTitle: 'Your turn!',
     turnBody: '{opponent} is waiting for your move.',
     roundBody: '{round}: your match against {opponent} is ready.',
@@ -155,6 +161,9 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
   es: {
     matchStartTitle: '¡Partida encontrada!',
     matchStartBody: '{opponent} se unió. Toca para jugar.',
+    queueCasualTitle: 'Partida rápida ({format})',
+    queueRankedTitle: 'Clasificatoria ({format})',
+    queueBody: 'Hay gente en la cola esperando a alguien para jugar. ¿Aceptas el desafío?',
     turnTitle: '¡Tu turno!',
     turnBody: '{opponent} está esperando tu jugada.',
     roundBody: '{round}: tu partida contra {opponent} está lista.',
@@ -225,6 +234,9 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
   ja: {
     matchStartTitle: '対戦相手が見つかりました！',
     matchStartBody: '{opponent}さんが入室しました。タップして対戦しましょう。',
+    queueCasualTitle: 'クイック対戦（{format}）',
+    queueRankedTitle: 'ランクマッチ（{format}）',
+    queueBody: '対戦相手を待っている人がいます。挑戦を受けますか？',
     turnTitle: 'あなたの番です！',
     turnBody: '{opponent}さんがあなたの操作を待っています。',
     roundBody: '{round}：{opponent}さんとの対戦の準備ができました。',
@@ -295,6 +307,9 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
   fr: {
     matchStartTitle: 'Partie trouvée !',
     matchStartBody: '{opponent} vous a rejoint. Touchez pour jouer.',
+    queueCasualTitle: 'Partie rapide ({format})',
+    queueRankedTitle: 'Classée ({format})',
+    queueBody: 'Des joueurs attendent un adversaire dans la file. Relevez-vous le défi ?',
     turnTitle: 'À vous de jouer !',
     turnBody: '{opponent} attend votre action.',
     roundBody: '{round} : votre match contre {opponent} est prêt.',
@@ -365,6 +380,9 @@ const MESSAGES: Record<PushLocale, Record<PushKey, string>> = {
   de: {
     matchStartTitle: 'Match gefunden!',
     matchStartBody: '{opponent} ist beigetreten. Tippe, um zu spielen.',
+    queueCasualTitle: 'Schnelle Partie ({format})',
+    queueRankedTitle: 'Ranked ({format})',
+    queueBody: 'In der Warteschlange wartet jemand auf einen Gegner. Nimmst du die Herausforderung an?',
     turnTitle: 'Du bist dran!',
     turnBody: '{opponent} wartet auf deinen Zug.',
     roundBody: '{round}: Dein Match gegen {opponent} ist bereit.',

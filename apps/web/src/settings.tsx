@@ -83,6 +83,8 @@ export interface Settings {
   /** Avisos de partidas online (oponente entrou, sua vez) e de torneios (check-in, rodada, oponente na sala). */
   notifyMatches: boolean;
   notifyTournaments: boolean;
+  /** Alguém entrou na fila (ranqueada ou partida rápida) e procura oponente. */
+  notifyQueue: boolean;
   /** Avisos dos amigos: pedido de amizade, aceite e convite para partida. */
   notifyFriends: boolean;
   /** Avisos da liga por pontos: começo, última semana, ultrapassagens e o resultado final. */
@@ -116,6 +118,7 @@ const EDITABLE: Editable[] = [
   'notify',
   'notifyMatches',
   'notifyTournaments',
+  'notifyQueue',
   'notifyFriends',
   'notifyLeague',
 ];
@@ -153,6 +156,7 @@ const DEFAULTS: Settings = {
   notify: true,
   notifyMatches: true,
   notifyTournaments: true,
+  notifyQueue: true,
   notifyFriends: true,
   notifyLeague: true,
   pushKey: null,
@@ -219,6 +223,7 @@ const PLAYER_DEFAULTS_PATCH = {
   notify: true,
   notifyMatches: true,
   notifyTournaments: true,
+  notifyQueue: true,
   notifyFriends: true,
   notifyLeague: true,
 } satisfies Partial<Settings>;
@@ -743,7 +748,7 @@ function NotificationRows({ spotlight }: { spotlight?: boolean }) {
     setProblem(null);
     try {
       if ((await Notification.requestPermission()) !== 'granted') return setProblem('settings.notificationsDenied');
-      await syncPush(s.pushKey!, { locale: s.locale, matches: s.notifyMatches, tournaments: s.notifyTournaments, friends: s.notifyFriends, league: s.notifyLeague });
+      await syncPush(s.pushKey!, { locale: s.locale, matches: s.notifyMatches, tournaments: s.notifyTournaments, queue: s.notifyQueue, friends: s.notifyFriends, league: s.notifyLeague });
       s.update({ notify: true });
     } catch {
       setProblem('settings.notificationsError');
@@ -766,6 +771,9 @@ function NotificationRows({ spotlight }: { spotlight?: boolean }) {
         <>
           <OptionRow title={t('settings.notifyMatches')} hint={t('settings.notifyMatchesHint')}>
             <Switch on={s.notifyMatches} label={t('settings.notifyMatches')} onChange={(v) => s.update({ notifyMatches: v })} />
+          </OptionRow>
+          <OptionRow title={t('settings.notifyQueue')} hint={t('settings.notifyQueueHint')}>
+            <Switch on={s.notifyQueue} label={t('settings.notifyQueue')} onChange={(v) => s.update({ notifyQueue: v })} />
           </OptionRow>
           <OptionRow title={t('settings.notifyTournaments')} hint={t('settings.notifyTournamentsHint')}>
             <Switch on={s.notifyTournaments} label={t('settings.notifyTournaments')} onChange={(v) => s.update({ notifyTournaments: v })} />

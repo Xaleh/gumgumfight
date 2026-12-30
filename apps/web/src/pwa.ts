@@ -173,6 +173,8 @@ export interface PushPrefs {
   locale: string;
   matches: boolean;
   tournaments: boolean;
+  /** Alguém na fila à espera de oponente. */
+  queue: boolean;
   friends: boolean;
   /** Liga por pontos: começo, última semana, ultrapassagens e o resultado final. */
   league: boolean;
@@ -287,5 +289,5 @@ export function usePushSync(opts: { serverKey: string | null; enabled: boolean; 
     document.addEventListener('click', ask, true);
     return () => document.removeEventListener('click', ask, true);
     // `prefs` e `onRevoked` mudam de identidade a cada render: valem os campos.
-  }, [serverKey, enabled, prefs.locale, prefs.matches, prefs.tournaments, prefs.friends, prefs.league, userId, canAsk]);
+  }, [serverKey, enabled, prefs.locale, prefs.matches, prefs.tournaments, prefs.queue, prefs.friends, prefs.league, userId, canAsk]);
 }

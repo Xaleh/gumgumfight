@@ -1224,7 +1224,7 @@ export const api = {
   config: () => get<AppConfig>('/api/config'),
   push: {
     /** Grava a inscrição deste navegador nas notificações, com o idioma e os avisos escolhidos. */
-    save: (subscription: PushSubscriptionJSON, prefs: { locale: string; matches: boolean; tournaments: boolean; friends: boolean; league: boolean }) =>
+    save: (subscription: PushSubscriptionJSON, prefs: { locale: string; matches: boolean; tournaments: boolean; queue: boolean; friends: boolean; league: boolean }) =>
       send<void>('PUT', '/api/push/subscription', { subscription, ...prefs }),
     remove: (endpoint: string) => send<void>('DELETE', '/api/push/subscription', { endpoint }),
   },

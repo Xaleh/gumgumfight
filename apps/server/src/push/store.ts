@@ -4,7 +4,7 @@ import type { DB } from '../db';
 import { generateVapidKeys, type PushTarget, type VapidKeys } from './webpush';
 
 /** Tipos de aviso que a pessoa pode ligar ou desligar. */
-export type PushCategory = 'matches' | 'tournaments' | 'friends' | 'league';
+export type PushCategory = 'matches' | 'tournaments' | 'friends' | 'league' | 'queue';
 
 export interface PushSubscriptionRow extends PushTarget {
   ownerHash: string;
@@ -16,6 +16,8 @@ export interface PushSubscriptionRow extends PushTarget {
   friends: boolean;
   /** Liga por pontos: começo, última semana, ultrapassagens e o resultado final. */
   league: boolean;
+  /** Alguém entrou na fila e procura oponente. */
+  queue: boolean;
 }
 
 type Row = {
@@ -29,6 +31,7 @@ type Row = {
   tournaments: number;
   friends: number;
   league: number;
+  queue: number;
 };
 
 const toSub = (r: Row): PushSubscriptionRow => ({
@@ -42,17 +45,18 @@ const toSub = (r: Row): PushSubscriptionRow => ({
   tournaments: Boolean(r.tournaments),
   friends: Boolean(r.friends),
   league: Boolean(r.league),
+  queue: Boolean(r.queue),
 });
 
 /** Grava (ou atualiza) a inscrição de um navegador: dono, conta, idioma e avisos escolhidos. */
 export function savePushSubscription(db: DB, s: PushSubscriptionRow) {
   db.prepare(
-    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, owner_hash, user_id, locale, matches, tournaments, friends, league)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, owner_hash, user_id, locale, matches, tournaments, friends, league, queue)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, owner_hash = excluded.owner_hash,
        user_id = excluded.user_id, locale = excluded.locale, matches = excluded.matches, tournaments = excluded.tournaments, friends = excluded.friends,
-       league = excluded.league, updated_at = datetime('now')`,
-  ).run(s.endpoint, s.p256dh, s.auth, s.ownerHash, s.userId, s.locale, s.matches ? 1 : 0, s.tournaments ? 1 : 0, s.friends ? 1 : 0, s.league ? 1 : 0);
+       league = excluded.league, queue = excluded.queue, updated_at = datetime('now')`,
+  ).run(s.endpoint, s.p256dh, s.auth, s.ownerHash, s.userId, s.locale, s.matches ? 1 : 0, s.tournaments ? 1 : 0, s.friends ? 1 : 0, s.league ? 1 : 0, s.queue ? 1 : 0);
 }
 
 export function deletePushSubscription(db: DB, endpoint: string) {
@@ -80,6 +84,21 @@ export function pushSubscriptionsFor(
   return (
     db.prepare(`SELECT * FROM push_subscriptions WHERE (${where.join(' OR ')})${category ? ` AND ${category} = 1` : ''}`).all(...params) as Row[]
   ).map(toSub);
+}
+
+/** Intervalo mínimo entre dois avisos de gente na fila no mesmo aparelho. */
+export const QUEUE_NOTICE_GAP_MS = 60 * 60_000;
+
+/**
+ * Quem recebe agora o aviso de gente na fila: as inscrições que querem esse aviso e não receberam outro na última
+ * hora, menos as que `skip` tira (quem entrou na fila, quem já joga). As escolhidas já saem marcadas com a hora.
+ */
+export function takeQueueNoticeTargets(db: DB, now: number, skip: (s: PushSubscriptionRow) => boolean): PushSubscriptionRow[] {
+  const rows = db.prepare('SELECT * FROM push_subscriptions WHERE queue = 1 AND queue_sent_at <= ?').all(now - QUEUE_NOTICE_GAP_MS) as Row[];
+  const picked = rows.map(toSub).filter((s) => !skip(s));
+  const mark = db.prepare('UPDATE push_subscriptions SET queue_sent_at = ? WHERE endpoint = ?');
+  for (const s of picked) mark.run(now, s.endpoint);
+  return picked;
 }
 
 /** Par de chaves VAPID: o das variáveis de ambiente ou, sem elas, um gerado na primeira vez e guardado no banco. */

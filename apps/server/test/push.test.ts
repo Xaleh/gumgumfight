@@ -5,9 +5,10 @@ import { buildApp } from '../src/app';
 import { createSession, type Role, setUserRole, upsertGoogleUser } from '../src/auth/store';
 import type { ServerOptions } from '../src/config';
 import { type DB, openDb } from '../src/db';
-import type { Lobby } from '../src/online/lobby';
+import { type Lobby, QUEUE_CALL_MS } from '../src/online/lobby';
 import { type Connection, TURN_NOTICE_MS } from '../src/online/room';
 import type { PushPayload } from '../src/push/routes';
+import { QUEUE_NOTICE_GAP_MS } from '../src/push/store';
 import { allowedEndpoint, encryptPayload, generateVapidKeys, vapidAuthorization } from '../src/push/webpush';
 import { seed } from '../src/seed';
 import type { TickResult } from '../src/tournaments/clock';
@@ -290,6 +291,81 @@ function login(db: DB, role: Role = 'player') {
 const req = (app: App, method: 'GET' | 'POST' | 'PUT', url: string, who: { headers: Record<string, string> }, payload?: object) =>
   app.inject({ method, url, headers: who.headers, payload });
 const tick = (app: App) => (app as unknown as { tournamentTick: () => TickResult | null }).tournamentTick();
+
+describe('Web Push: gente na fila', () => {
+  const enqueue = async (app: App, headers: Record<string, string>, payload: object) =>
+    (await app.inject({ method: 'POST', url: '/api/online/queue', headers, payload: { format: 'egb', ...payload } })).json().ticket as string;
+  const poll = async (app: App, ticket: string) => (await app.inject(`/api/online/queue/${ticket}`)).json();
+
+  it('avisa todos que querem o aviso, no idioma de cada um, e não quem está na fila', async () => {
+    const { app, sent, advance } = setup();
+    await subscribe(app, ALICE, 'alice');
+    await subscribe(app, BOB, 'bob');
+    await subscribe(app, { 'x-deck-owner': 'carol-0123456789abcdef' }, 'carol', { locale: 'en' });
+    await subscribe(app, { 'x-deck-owner': 'dave-0123456789abcdef0' }, 'dave', { queue: false });
+    const ticket = await enqueue(app, ALICE, { deckId: 'st01-luffy', queue: 'casual' });
+    // Acabou de entrar: ainda não chama ninguém.
+    await poll(app, ticket);
+    expect(sent).toEqual([]);
+    advance(QUEUE_CALL_MS);
+    expect((await poll(app, ticket)).status).toBe('waiting');
+    expect(to(sent, 'bob')).toEqual([{ title: 'Partida rápida (Extra Grand Battle)', body: 'Há pessoas na fila aguardando alguém pra jogar. Aceita o desafio?', tag: 'queue', url: '/' }]);
+    expect(to(sent, 'carol')[0].title).toBe('Quick match (Extra Grand Battle)');
+    expect(to(sent, 'alice')).toEqual([]);
+    expect(to(sent, 'dave')).toEqual([]);
+    // Uma vez por entrada na fila.
+    advance(5_000);
+    await poll(app, ticket);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('no máximo um aviso por hora em cada aparelho, e nenhum para quem achou par na hora', async () => {
+    const { app, sent, advance } = setup();
+    const CAROL = { 'x-deck-owner': 'carol-0123456789abcdef' };
+    await subscribe(app, CAROL, 'carol');
+    const call = async () => {
+      const ticket = await enqueue(app, ALICE, { deckId: 'st01-luffy', queue: 'casual' });
+      advance(QUEUE_CALL_MS);
+      await poll(app, ticket);
+      await app.inject({ method: 'DELETE', url: `/api/online/queue/${ticket}` });
+    };
+    await call();
+    await call();
+    expect(to(sent, 'carol')).toHaveLength(1);
+    // Mudar as escolhas (a inscrição é gravada de novo) não zera o limite.
+    await app.inject({ method: 'PUT', url: '/api/push/subscription', headers: CAROL, payload: { subscription: subscription('carol'), locale: 'es' } });
+    await call();
+    expect(to(sent, 'carol')).toHaveLength(1);
+    advance(QUEUE_NOTICE_GAP_MS);
+    await call();
+    expect(to(sent, 'carol')).toHaveLength(2);
+    advance(QUEUE_NOTICE_GAP_MS);
+    const a = await enqueue(app, ALICE, { deckId: 'st01-luffy', queue: 'casual' });
+    await enqueue(app, BOB, { deckId: 'st02-kid', queue: 'casual' });
+    advance(QUEUE_CALL_MS);
+    expect((await poll(app, a)).status).toBe('matched');
+    expect(to(sent, 'carol').filter((p) => p.tag === 'queue')).toHaveLength(2);
+  });
+
+  it('ranqueada: avisa pelo nome da fila, sem os outros aparelhos da conta que espera nem quem está jogando', async () => {
+    const { app, db, sent, advance } = setup();
+    const nami = login(db);
+    const zoro = login(db);
+    await subscribe(app, nami.headers, 'nami');
+    await subscribe(app, { ...nami.headers, 'x-deck-owner': 'nami-celular-0123456789' }, 'nami-celular');
+    await subscribe(app, zoro.headers, 'zoro');
+    await subscribe(app, BOB, 'bob');
+    const deck = (await app.inject({ method: 'POST', url: '/api/online/bot', headers: zoro.headers, payload: { deckId: 'st01-luffy', format: 'egb' } })).json();
+    expect(deck.roomId).toBeTruthy();
+    sent.length = 0;
+    const ticket = await enqueue(app, nami.headers, { deckId: 'st01-luffy', queue: 'ranked' });
+    advance(QUEUE_CALL_MS);
+    await poll(app, ticket);
+    const calls = sent.filter((s) => s.payload.tag === 'queue');
+    expect(calls.map((s) => s.endpoint.split('/').pop())).toEqual(['bob']);
+    expect(calls[0].payload.title).toBe('Ranqueada (Extra Grand Battle)');
+  });
+});
 
 describe('Web Push: torneios', () => {
   it('check-in aberto (uma vez), rodada nova com o oponente e o prazo, oponente esperando na sala', async () => {

@@ -130,7 +130,7 @@ function MainApp() {
     const next = typeof action === 'function' ? action(from) : action;
     if (next === from) return;
     if (queued) {
-      const policy = queuePolicy(next.name, next.name === 'game' && next.setup.mode === 'replay');
+      const policy = queuePolicy(next.name, next.name === 'game' ? next.setup.mode : undefined);
       if (policy === 'ask') return setPending(next);
       if (policy === 'leave') leaveQueue();
     }
@@ -225,7 +225,7 @@ function MainApp() {
         return;
       }
       // Com a fila aberta, a tela que pede para sair dela pergunta antes; a resposta abre a tela como um clique.
-      if (queued && queuePolicy(target.name, target.name === 'game' && target.setup.mode === 'replay') === 'ask') {
+      if (queued && queuePolicy(target.name, target.name === 'game' ? target.setup.mode : undefined) === 'ask') {
         stay();
         return setPending(target);
       }
@@ -255,7 +255,14 @@ function MainApp() {
       }}
     >
       <Pages screen={screen} setScreen={setScreen} />
-      {queue && <QueueDock queue={queue} screen={screen.name} onCancel={cancel} />}
+      {queue && (
+        <QueueDock
+          queue={queue}
+          screen={screen.name}
+          onCancel={cancel}
+          onTrain={screen.name === 'game' && screen.setup.mode === 'bot' ? undefined : (setup) => setScreen({ name: 'game', setup, key: Date.now() })}
+        />
+      )}
       {/* Na tela inicial o erro aparece junto dos modos (`Menu`). */}
       {!queue && queueError !== null && screen.name !== 'menu' && (
         <QueueStopped reason={queueError instanceof Error ? queueError.message : String(queueError)} onClose={() => setQueueError(null)} />
@@ -303,7 +310,7 @@ const Pages = memo(function Pages({ screen, setScreen }: { screen: Screen; setSc
   usePushSync({
     serverKey: settings.pushKey,
     enabled: settings.notify,
-    prefs: { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, friends: settings.notifyFriends, league: settings.notifyLeague },
+    prefs: { locale: settings.locale, matches: settings.notifyMatches, tournaments: settings.notifyTournaments, queue: settings.notifyQueue, friends: settings.notifyFriends, league: settings.notifyLeague },
     userId: user?.id ?? null,
     // O pedido de permissão do navegador não aparece no meio de uma partida.
     canAsk: !inMatch,

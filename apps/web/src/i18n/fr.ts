@@ -140,6 +140,8 @@ export default {
   'pushIntro.open': 'Choisir les alertes',
   'settings.notifyMatches': 'Parties en ligne',
   'settings.notifyMatchesHint': 'Quand l’adversaire rejoint la salle et quand c’est à vous de jouer.',
+  'settings.notifyQueue': 'Joueurs en file d’attente',
+  'settings.notifyQueueHint': 'Quand quelqu’un rejoint la file classée ou de partie rapide et cherche un adversaire. Une notification par heure au maximum.',
   'settings.notifyTournaments': 'Tournois',
   'settings.notifyTournamentsHint': 'Check-in ouvert, nouvelle ronde et adversaire qui vous attend dans la salle.',
   'settings.install': 'Installer l’app',

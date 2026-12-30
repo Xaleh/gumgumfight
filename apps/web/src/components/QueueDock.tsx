@@ -6,8 +6,10 @@
 // O estado da fila mora na raiz do app (`MainApp`, com `useQueue`) e chega aos componentes pelo contexto daqui:
 // assim a busca não acaba quando o jogador sai da tela inicial. Quais telas mantêm a fila: `queueScreens.ts`.
 
-import { createContext, useCallback, useContext, useEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { FormatId, QueueKind, QueueLeader } from '../api';
+import { queueTraining } from '../game/botTraining';
+import type { GameSetup } from '../game/useGame';
 import { useT } from '../i18n';
 import { queueChipInTable } from '../queueScreens';
 import { useSettings } from '../settings';
@@ -68,15 +70,39 @@ export function QueueChip() {
 /**
  * A busca na tela. Abre como janela; "Minimizar" (ou Esc, ou tocar fora) deixa só a pílula com o tempo, e o
  * jogador segue navegando. `screen`: a tela aberta (trocar de tela minimiza; nas telas de mesa quem mostra a busca
- * minimizada é a etiqueta da mesa, `QueueChip`).
+ * minimizada é a etiqueta da mesa, `QueueChip`). `onTrain`: abre a partida contra o bot para passar o tempo (ausente:
+ * já está numa).
  */
-export function QueueDock({ queue, screen, onCancel }: { queue: QueueState; screen: string; onCancel: () => void }) {
+export function QueueDock({ queue, screen, onCancel, onTrain }: { queue: QueueState; screen: string; onCancel: () => void; onTrain?: (setup: GameSetup) => void }) {
   const t = useT();
   const { animations } = useSettings();
   const { view, setView } = useAppQueue();
   const deck = useWaitDeck(queue.deckId);
   const minimize = useCallback(() => setView('pill'), [setView]);
   const openWait = useCallback(() => setView('wait'), [setView]);
+
+  const [training, setTraining] = useState(false);
+  const [trainError, setTrainError] = useState<string | null>(null);
+  // A partida pode chegar (ou a busca ser cancelada) enquanto o treino carrega: aí ele não abre mais.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const train = async () => {
+    setTraining(true);
+    setTrainError(null);
+    try {
+      const setup = await queueTraining(queue.deckId, queue.format);
+      if (alive.current) onTrain?.(setup);
+    } catch (e) {
+      if (alive.current) setTrainError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (alive.current) setTraining(false);
+    }
+  };
 
   const last = useRef(screen);
   useEffect(() => {
@@ -140,11 +166,20 @@ export function QueueDock({ queue, screen, onCancel }: { queue: QueueState; scre
         )}
         <p className="muted small">{queue.players > 1 ? t('menu.onlineQueuePlayers', { n: queue.players }) : t('menu.onlineQueueAlone')}</p>
         <WaitTips leader={deck.data?.deck.leader} />
+        {onTrain && (
+          <div className="queue-train">
+            <button className="btn primary" onClick={() => void train()} disabled={training}>
+              {training ? t('common.loading') : t('wait.playBot')}
+            </button>
+            <p className="muted small">{t('wait.botHint')}</p>
+            {trainError && <p className="error small">{trainError}</p>}
+          </div>
+        )}
         <div className="btn-row center queue-actions">
           <button className="btn" onClick={() => setView('hand')}>
             {t('wait.handTest')}
           </button>
-          <button className="btn primary" onClick={minimize}>
+          <button className={onTrain ? 'btn' : 'btn primary'} onClick={minimize}>
             {t('wait.minimize')}
           </button>
           <button className="btn" onClick={onCancel}>

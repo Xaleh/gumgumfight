@@ -1,4 +1,4 @@
-import { type BotLevel, type BotPersonality, cardLegality, FORMATS, hasRanked, isFormat, PLAY_FORMATS, type PlayerId, playMode, type PlayMode, spoilerRule } from '@gumgum/engine';
+import { type BotPersonality, cardLegality, FORMATS, hasRanked, isFormat, PLAY_FORMATS, type PlayerId, playMode, type PlayMode, spoilerRule } from '@gumgum/engine';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type ActiveRoom,
@@ -20,7 +20,8 @@ import {
 import { useDeckSync } from '../deckSync';
 import jollyRoger from '../assets/jolly-roger.svg';
 import { useAuth } from '../auth';
-import { buildSetup, setupFromReplayText } from '../game/setup';
+import { buildBotTraining, type HomeBotLevel, randomBotDeck, saveBotChoice, savedBotLevel, savedBotPersonality } from '../game/botTraining';
+import { setupFromReplayText } from '../game/setup';
 import type { GameSetup } from '../game/useGame';
 import { type MessageKey, useT } from '../i18n';
 import { NICKNAME_EVENT, SettingsModal, useSettings } from '../settings';
@@ -52,8 +53,6 @@ const randomSeed = () => Math.floor(Math.random() * 1_000_000);
 
 const LAST_DECKS = 'gumgum.lastDecks';
 const LAST_FORMAT = 'gumgum.format';
-const LAST_BOT_LEVEL = 'gumgum.botLevel';
-const LAST_BOT_PERSONALITY = 'gumgum.botPersonality';
 const LAST_PRIVATE_RULES = 'gumgum.privateRules';
 const LAST_BOT_RULES = 'gumgum.botRules';
 
@@ -86,19 +85,6 @@ function saveRules(key: string, rules: Rules) {
   }
 }
 
-/** Os níveis do treino da tela inicial (o Bot do Time, nível `team`, joga na seção "Sala do Tempo"). */
-type HomeBotLevel = Exclude<BotLevel, 'team'>;
-
-function savedBotLevel(): HomeBotLevel {
-  try {
-    const v = localStorage.getItem(LAST_BOT_LEVEL);
-    // O nível Time saiu daqui: o Bot do Time mora na seção "Sala do Tempo".
-    return v === 'easy' || v === 'normal' ? v : 'hard';
-  } catch {
-    return 'hard';
-  }
-}
-
 /** As opções do estilo do bot: o valor, o rótulo e a explicação (aparece junto, na folha de opções do bot). */
 const BOT_STYLE_OPTIONS = [
   ['balanced', 'menu.botBalanced', 'menu.botBalancedTitle'],
@@ -106,15 +92,6 @@ const BOT_STYLE_OPTIONS = [
   ['control', 'menu.botControl', 'menu.botControlTitle'],
   ['cautious', 'menu.botCautious', 'menu.botCautiousTitle'],
 ] as const satisfies ReadonlyArray<readonly [BotPersonality, MessageKey, MessageKey]>;
-
-function savedBotPersonality(): BotPersonality {
-  try {
-    const v = localStorage.getItem(LAST_BOT_PERSONALITY);
-    return v === 'aggressive' || v === 'control' || v === 'cautious' ? v : 'balanced';
-  } catch {
-    return 'balanced';
-  }
-}
 
 function savedFormat(): FormatId {
   try {
@@ -539,7 +516,10 @@ export function Menu({
   const [broadcast, setBroadcast] = useState(false);
   /** Sala privada: liberar as mãos dos jogadores para quem transmite (streamer). */
   const [shareHands, setShareHands] = useState(false);
-  const broadcasting = botRooms && broadcast && Boolean(user);
+  // A fila mora na raiz do app (acompanha o jogador pelas telas).
+  const { queue, enqueue, error: queueError, clearError: clearQueueError } = useAppQueue();
+  // Na fila, o treino roda no navegador: uma sala no servidor tiraria o jogador dela.
+  const broadcasting = botRooms && broadcast && Boolean(user) && !queue;
   /** Partidas online (ou treino contra o bot do servidor) ainda abertas: atalho para voltar. */
   const [active, setActive] = useState<ActiveRoom[]>([]);
   /** Seção "Modos de jogo": destino do "Jogar agora". */
@@ -642,8 +622,7 @@ export function Menu({
     },
     [refreshActive],
   );
-  // A fila mora na raiz do app (acompanha o jogador pelas telas); a recusa do servidor aparece aqui, junto dos modos.
-  const { queue, enqueue, error: queueError, clearError: clearQueueError } = useAppQueue();
+  // A recusa do servidor que encerra a fila aparece aqui, junto dos modos.
   useEffect(() => {
     if (queueError === null) return;
     fail(queueError);
@@ -666,12 +645,7 @@ export function Menu({
     setLoading(true);
     setActionError(null);
     try {
-      // Sem apelido: um nome que funcione nas frases do log, que são em terceira pessoa ("You kept their hand" não).
-      const names: [string, string] = [nickname ?? t('menu.youName'), t('menu.botName')];
-      const builtin = decks.filter((d) => playsIn(d, botMode) && d.kind === 'builtin' && (botMode.format === 'allblue' || !d.allBlue));
-      const pool = builtin;
-      if (deck1 === RANDOM && !pool.length) throw new Error(t('menu.noBuiltinDeck', { format: modeLabel(botMode) }));
-      const opp = deck1 === RANDOM ? pool[Math.floor(Math.random() * pool.length)].id : deck1;
+      const opp = deck1 === RANDOM ? randomBotDeck(decks, botMode) : deck1;
       const firstPlayer = first === 'random' ? undefined : (Number(first) as PlayerId);
       let notice: string | undefined;
       if (broadcasting) {
@@ -684,25 +658,9 @@ export function Menu({
           notice = t('menu.broadcastFull');
         }
       }
-      try {
-        localStorage.setItem(LAST_BOT_LEVEL, botLevel);
-        localStorage.setItem(LAST_BOT_PERSONALITY, botPersonality);
-      } catch {
-        /* sem armazenamento local */
-      }
-      const setup = await buildSetup('bot', [mine, opp], names, seed, botMode.format, firstPlayer);
-      // O deck provável do Líder de quem joga (o que o meta joga com ele, sem as partidas da própria pessoa): o bot
-      // deduz a mão do oponente por aqui. Sem rede ou sem deck provável, o bot joga com o modelo fixo.
-      const myLeader = decks.find((d) => d.id === mine)?.leader;
-      const botHandGuess = botLevel !== 'easy' && myLeader ? ((await api.bot.handGuess(myLeader).catch(() => null))?.guess ?? undefined) : undefined;
-      onStart({
-        ...setup,
-        spoilers: botMode.spoilers,
-        botLevel,
-        ...(personality ? { botPersonality: personality } : {}),
-        ...(botHandGuess ? { botHandGuess } : {}),
-        ...(notice ? { notice } : {}),
-      });
+      saveBotChoice(botLevel, botPersonality);
+      const setup = await buildBotTraining({ decks, mine, opponent: opp, nickname, mode: botMode, level: botLevel, personality: botPersonality, seed, firstPlayer });
+      onStart({ ...setup, ...(notice ? { notice } : {}) });
     } catch (e) {
       fail(e);
       setLoading(false);
@@ -745,6 +703,8 @@ export function Menu({
   const onlineBlocked = !onlineDeck || busy || Boolean(playing) || Boolean(queue);
   /** Na fila, os outros modos ficam desligados: a partida que chega tiraria o jogador do meio de outra. */
   const queueNote = queue ? t('wait.inQueueNote') : null;
+  /** O treino contra o bot é o único modo aberto na fila. */
+  const botQueueNote = queue ? t('wait.botHint') : null;
   const onlineNote = !d0 ? t('menu.pickDeck') : !onlineDeck ? t('menu.deckNotValidIn', { format: fmt }) : playing ? t('menu.finishCurrent') : queueNote;
   const privateNote = !d0
     ? t('menu.pickDeck')
@@ -1199,9 +1159,9 @@ export function Menu({
               desc={t('menu.botDesc')}
               details={`${botSummary} · ${t('menu.opponent', { name: botOpponent })}`}
               live={broadcasting && stats ? <Live>{t('menu.botLive', { n: stats.playing.bot })}</Live> : <Live off>{t('menu.botLocal')}</Live>}
-              note={queueNote}
+              note={botQueueNote}
               action={loading ? t('common.loading') : t('menu.battle')}
-              disabled={loading || Boolean(queue)}
+              disabled={loading}
               opensSheet
               onAction={() => setSheet('bot')}
             />
@@ -1427,16 +1387,16 @@ export function Menu({
               ))}
             </div>
           </div>
-          {botRooms && (
+          {botRooms && !queue && (
             <label className={['check', user ? '' : 'disabled'].join(' ')} title={user ? t('menu.broadcastTitle') : undefined}>
               <input type="checkbox" checked={broadcasting} disabled={!user} onChange={(e) => setBroadcast(e.target.checked)} />
               {user ? t('menu.broadcast') : t('menu.broadcastNeedsLogin')}
             </label>
           )}
-          {(!d0 || botReady ? queueNote : t('menu.bothDecksValid', { format: modeLabel(botMode) })) && (
-            <p className="mode-note">{!d0 || botReady ? queueNote : t('menu.bothDecksValid', { format: modeLabel(botMode) })}</p>
+          {(!d0 || botReady ? botQueueNote : t('menu.bothDecksValid', { format: modeLabel(botMode) })) && (
+            <p className="mode-note">{!d0 || botReady ? botQueueNote : t('menu.bothDecksValid', { format: modeLabel(botMode) })}</p>
           )}
-          <button type="button" className="btn primary mode-sheet-go" disabled={!botReady || loading || Boolean(queue)} onClick={() => go('bot')}>
+          <button type="button" className="btn primary mode-sheet-go" disabled={!botReady || loading} onClick={() => go('bot')}>
             {loading ? t('common.loading') : t('menu.battle')}
           </button>
           <button type="button" className="text-link mode-sheet-learn" onClick={onLearn}>
