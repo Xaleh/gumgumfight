@@ -29,6 +29,16 @@ interface Entry {
   matched: { roomId: string; token: string } | null;
   /** Quando o par foi formado (a entrada fica na fila até MATCHED_TTL_MS depois, para repetir a resposta). */
   matchedAt: number;
+  /** Já avisou os outros jogadores de que há alguém esperando (`onQueueWaiting`). */
+  called: boolean;
+}
+
+/** Quem espera na fila, para o aviso aos outros jogadores. */
+export interface QueueWaiting {
+  ownerHash: string;
+  userId: string | null;
+  queue: QueueKind;
+  format: FormatId;
 }
 
 /**
@@ -69,6 +79,8 @@ export interface LobbyDeps {
   inactiveMs?: number | null;
   /** Partida começou / vez de um jogador (notificações). */
   onRoomEvent?: (room: Room, event: RoomEvent) => void;
+  /** Alguém está na fila há QUEUE_CALL_MS sem par (uma vez por entrada). */
+  onQueueWaiting?: (who: QueueWaiting) => void;
   /** Bot do Time: o perfil do deck do bot, pelo id do deck. */
   botProfile?: (deckId: string | null, leader: string | null) => DeckProfile | undefined;
   /** O deck provável do Líder do oponente do bot (`stats/handguess.ts`), sem as partidas dele. */
@@ -144,6 +156,8 @@ export const TOURNAMENT_FINISHED_TTL_MS = 60 * 60_000;
  * (o navegador cancela a fila no `pagehide`).
  */
 const QUEUE_STALE_MS = 2 * 60_000;
+/** Espera na fila antes de chamar os outros jogadores: quem acha par na hora, ou entra e sai, não gera aviso. */
+export const QUEUE_CALL_MS = 10_000;
 /** Por quanto tempo a fila repete o par formado (a resposta pode se perder na rede do celular). */
 const MATCHED_TTL_MS = 2 * 60_000;
 /** Faixa de recompensa aceita na ranqueada: começa em BASE e abre PER_SECOND a cada segundo de espera. */
@@ -626,6 +640,7 @@ export class Lobby {
       lastSeen: now,
       matched: null,
       matchedAt: 0,
+      called: false,
     };
     this.queue.push(entry);
     this.match();
@@ -640,6 +655,10 @@ export class Lobby {
     this.match();
     // Fica na fila até MATCHED_TTL_MS: se a resposta se perder, a próxima consulta recebe o mesmo par.
     if (entry.matched) return { status: 'matched' as const, ...entry.matched };
+    if (!entry.called && now - entry.since >= QUEUE_CALL_MS) {
+      entry.called = true;
+      this.deps.onQueueWaiting?.({ ownerHash: entry.seat.ownerHash, userId: entry.seat.userId, queue: entry.queue, format: entry.format });
+    }
     return {
       status: 'waiting' as const,
       waited: now - entry.since,

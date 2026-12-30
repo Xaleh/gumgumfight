@@ -717,10 +717,14 @@ está na fila e os espectadores também contam.
   continua nas telas de navegar: tela inicial, estatísticas, perfis, a lista de lições, torneios e as partidas para
   assistir (ao vivo e replays). Tocar na pílula reabre a janela. Na mesa (assistindo ou num replay) a pílula vira uma
   etiqueta com o tempo no canto da mesa, junto das outras, para não cobrir nada da partida.
+- **Jogar contra o bot** enquanto espera: o botão da janela abre na hora um treino com o deck e o formato da fila, contra
+  um deck pronto sorteado, no último nível e estilo de bot escolhidos. O card do bot na tela inicial também funciona na
+  fila, com as opções de sempre. O treino roda no navegador (na fila não dá para transmitir) e não tira o jogador dela:
+  quando o oponente chega, a partida contra ele abre no lugar do treino.
 - **Partida encontrada** em qualquer uma dessas telas leva direto para a mesa, com um toque e, no celular, uma vibração.
 - **Telas onde se joga ou se edita algo** (construtor de decks, lição, desafio do dia, Sandbox, Selado, Draft, Yonko,
   Administração) perguntam antes: "Sair da fila e abrir" ou "Continuar na fila". Na fila, os outros modos da tela
-  inicial ficam desligados. Assim a partida que chega nunca tira o jogador do meio de outra coisa nem apaga um deck
+  inicial, menos o treino contra o bot, ficam desligados. Assim a partida que chega nunca tira o jogador do meio de outra coisa nem apaga um deck
   que ele estava editando.
 - **Cartão de dicas**: gira a cada 9 s (ou pelo botão) entre dicas de regra, os Líderes mais jogados da semana e o
   histórico do jogador com o Líder do deck (vitórias contra outras pessoas, o melhor e o pior confronto, quando há
@@ -2331,6 +2335,9 @@ O site é um PWA: dá para instalar na tela de início e ele abre em tela cheia,
   do navegador): avisos no celular com o app em segundo plano ou fechado. Dá para escolher os tipos:
   - **Partidas online:** o oponente entrou na sala que você criou (ou a fila encontrou uma partida) e chegou a sua vez
     (no máximo um aviso a cada 30 s). O app conta ao servidor quando sai da tela; com ele na tela, nada é enviado.
+  - **Gente na fila** (ligado por padrão): alguém entrou na fila ranqueada ou de partida rápida e está esperando
+    oponente há 10 s. Vai para todos, com o modo e o formato e sem dizer quem é, menos para quem está na fila, jogando
+    ou com o app aberto. No máximo um aviso por hora em cada aparelho, e nenhum das 22h às 8h no horário local dele.
   - **Torneios:** check-in aberto (para quem ainda não confirmou), rodada nova (com o oponente e o prazo de
     tolerância, ou o aviso de bye) e oponente esperando você na sala.
   - **Amigos:** pedido de amizade, amizade aceita, convite para partida (veja

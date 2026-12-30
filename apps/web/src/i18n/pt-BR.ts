@@ -140,6 +140,8 @@ const ptBR = {
   'pushIntro.open': 'Escolher avisos',
   'settings.notifyMatches': 'Partidas online',
   'settings.notifyMatchesHint': 'Quando o oponente entra na sala e quando chega a sua vez.',
+  'settings.notifyQueue': 'Gente na fila',
+  'settings.notifyQueueHint': 'Quando alguém entra na fila ranqueada ou de partida rápida e procura oponente. No máximo um aviso por hora, e nenhum das 22h às 8h.',
   'settings.notifyTournaments': 'Torneios',
   'settings.notifyTournamentsHint': 'Check-in aberto, rodada nova e oponente esperando você na sala.',
   'settings.install': 'Instalar o app',

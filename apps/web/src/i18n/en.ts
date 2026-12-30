@@ -140,6 +140,8 @@ export default {
   'pushIntro.open': 'Choose alerts',
   'settings.notifyMatches': 'Online matches',
   'settings.notifyMatchesHint': 'When your opponent joins the room and when it’s your turn.',
+  'settings.notifyQueue': 'Players in queue',
+  'settings.notifyQueueHint': 'When someone joins the ranked or quick match queue and is looking for an opponent. At most one notification per hour, and none from 10 pm to 8 am.',
   'settings.notifyTournaments': 'Tournaments',
   'settings.notifyTournamentsHint': 'Check-in open, new round and opponent waiting for you in the room.',
   'settings.install': 'Install the app',

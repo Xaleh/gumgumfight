@@ -52,7 +52,7 @@ import { actsAsJudge, getMatch, getTournament, listJudges, seesTournament } from
 import { pushText } from '../push/messages';
 import { noNotifier, type Notifier } from '../push/routes';
 import { getHandsDelayS, handsDelayFor, parseHandsDelayS, setHandsDelayS } from './hands-delay';
-import { Lobby, type LobbyError, type LobbyLimits, type SeatRequest } from './lobby';
+import { Lobby, type LobbyError, type LobbyLimits, type QueueWaiting, type SeatRequest } from './lobby';
 import {
   type ActResult,
   type Connection,
@@ -95,6 +95,26 @@ interface Deps {
   botProfile?: (deckId: string | null, leader: string | null) => DeckProfile | undefined;
   /** O deck provável do Líder do oponente do bot (`stats/handguess.ts`). */
   botHandGuess?: (leader: string | null, ownerHash: string | null) => DeckGuess | null;
+}
+
+/**
+ * Gente na fila: chama todos que querem o aviso, menos quem está na fila (em qualquer aparelho da conta) e quem já
+ * está jogando ou com o app aberto. Não diz quem espera. O aviso vence rápido: chegar tarde não ajuda ninguém.
+ */
+export function queueNotice(notifier: Notifier, lobby: Lobby, who: QueueWaiting, now: number) {
+  const title = who.queue === 'ranked' ? 'queueRankedTitle' : 'queueCasualTitle';
+  void notifier.callToQueue(
+    now,
+    (s) => s.ownerHash === who.ownerHash || (who.userId !== null && s.userId === who.userId) || lobby.presenceOf(s.userId ? accountOwnerKey(s.userId) : s.ownerHash) !== 'offline',
+    {
+      category: 'queue',
+      text: (locale) => ({ title: pushText(locale, title, { format: formatLabel(who.format) }), body: pushText(locale, 'queueBody') }),
+      tag: 'queue',
+      url: '/',
+      ttl: 180,
+      urgency: 'high',
+    },
+  );
 }
 
 /**
@@ -316,6 +336,7 @@ export function registerOnlineRoutes(app: FastifyInstance, deps: Deps) {
       app.log.info(`torneio ${room.data.tournament?.id}: partida ${room.data.tournament?.matchId}: ${room.data.seats[event.seats[0]]?.userId} ausente por inatividade`);
       idleNotice(db, deps.notifier ?? noNotifier, room, event.seats[0]);
     },
+    onQueueWaiting: (who) => queueNotice(deps.notifier ?? noNotifier, lobby, who, (deps.now ?? Date.now)()),
     botProfile: deps.botProfile,
     botHandGuess: deps.botHandGuess,
     crewOf: (userId) => crewBadgeOf(db, userId),

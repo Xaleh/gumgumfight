@@ -15,14 +15,17 @@ const KEEP = new Set(['menu', 'stats', 'profile', 'learn', 'tournaments', 'watch
 /** Telas de uma partida ou sala do servidor. */
 const LEAVE = new Set(['online', 'yonko-online']);
 
-/** `replay`: a tela `game` está só mostrando um replay (não é uma partida contra o bot). */
-export function queuePolicy(screen: string, replay = false): QueuePolicy {
-  if (KEEP.has(screen) || (screen === 'game' && replay)) return 'keep';
+/**
+ * `mode`: o que a tela `game` mostra (`setup.mode`). Um replay e o treino contra o bot acompanham a fila: o treino
+ * roda no navegador e é o passatempo da espera, então a partida que chega pode interrompê-lo. O Sandbox, não.
+ */
+export function queuePolicy(screen: string, mode?: string): QueuePolicy {
+  if (KEEP.has(screen) || (screen === 'game' && (mode === 'replay' || mode === 'bot'))) return 'keep';
   return LEAVE.has(screen) ? 'leave' : 'ask';
 }
 
 /**
- * Telas de mesa (assistir e replay): as bordas são todas da partida, e uma pílula solta encostaria nos controles.
+ * Telas de mesa (assistir, replay e treino contra o bot): as bordas são todas da partida, e uma pílula solta encostaria nos controles.
  * Nelas a busca minimizada é uma etiqueta no canto da própria mesa, junto das outras (`QueueChip`).
  */
 export const queueChipInTable = (screen: string) => screen === 'watch' || screen === 'game';

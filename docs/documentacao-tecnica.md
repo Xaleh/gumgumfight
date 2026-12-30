@@ -899,16 +899,23 @@ O estado da fila mora na raiz do app, não na tela inicial: `MainApp` (`App.tsx`
 - **`QueueDock`** desenha a busca por cima de qualquer tela, em três formas: a janela "Procurando oponente" (com o
   cartão de dicas, "Mão de teste", "Minimizar" e "Cancelar"), a pílula minimizada (presa embaixo; com ela aberta, o
   `#root` ganha um espaço no fim para o último conteúdo da página rolar por cima dela) e a folha da mão de teste.
-  Trocar de tela minimiza. Nas telas de mesa (`queueChipInTable`: assistir e replay) não há pílula solta, que
+  Trocar de tela minimiza. Nas telas de mesa (`queueChipInTable`: assistir, replay e treino) não há pílula solta, que
   encostaria nos controles da partida: a busca minimizada é a etiqueta `QueueChip`, dentro do canto da própria mesa
   (na barra do espectador, onde a etiqueta "Assistindo · N" encolhe para "👁 N", ou sob o botão do menu no replay).
   Como a mesa também é usada fora do app principal (replay embutido), a etiqueta lê o contexto sem
   exigir o provedor. A forma da busca (`view`) mora no `MainApp` e vai no mesmo contexto.
 - **Quais telas mantêm a fila** (`queueScreens.ts`, `queuePolicy`): `keep` nas telas de navegar (`menu`, `stats`,
-  `profile`, `learn`, `tournaments`, `watch-list`, `watch` e `game` em modo replay); `leave` em `online` e
+  `profile`, `learn`, `tournaments`, `watch-list`, `watch` e `game` em modo replay ou contra o bot); `leave` em `online` e
   `yonko-online` (o jogador já tem um lugar numa sala, e o servidor tirou o bilhete: `lobby.leaveQueue`); `ask` em todas
   as outras, inclusive uma tela nova ainda sem regra. O `setScreen` que as telas recebem passa por essa política: em
   `ask`, a tela pedida fica guardada até o "Sair da fila e abrir" (`QueueLeaveConfirm`).
+- **Contra o bot na espera** (`game/botTraining.ts`): `queueTraining` monta o treino com o deck e o formato da busca, e
+  a tela inicial usa as mesmas funções. A partida é local, sem sala no servidor: `createBotRoom` tiraria o bilhete da
+  fila, então, com a busca aberta, a transmissão do treino fica desligada.
+- **Aviso aos outros jogadores**: na primeira consulta com 10 s de espera (`QUEUE_CALL_MS`), o `Lobby` chama
+  `onQueueWaiting` uma vez por bilhete, e `queueNotice` (`online/routes.ts`) manda o aviso `queue` por
+  `notifier.callToQueue`. `takeQueueNoticeTargets` (`push/store.ts`) escolhe as inscrições
+  (uma por hora, nenhuma das 22h às 8h no fuso do aparelho, `isQuietHour`) e marca `queue_sent_at`.
 - **Partida encontrada**: o `onEnter` do `useQueue` toca o efeito `turn`, vibra (`navigator.vibrate`, onde existe) e
   abre a tela `online`. A recusa do servidor que encerra a busca aparece junto dos modos na tela inicial e, nas outras
   telas, num aviso (`QueueStopped`).
@@ -998,7 +1005,7 @@ resultado, escritas em MIDI por `scripts/audio/compose.py` e renderizadas com Fl
   `watch` com `keepAwake` ligado; pedida de novo no `visibilitychange` (o navegador solta a trava em segundo plano).
 - **Notificações** (desligadas por padrão). Ligar em Configurações pede `Notification.requestPermission()` (num toque),
   inscreve com `pushManager.subscribe` usando a chave VAPID de `/api/config` e manda a inscrição com o idioma e os
-  tipos escolhidos (partidas, torneios e amigos; `PUT /api/push/subscription`). `usePushSync` (em `App.tsx`) reenvia quando muda o idioma, a conta
+  tipos escolhidos (partidas, gente na fila, torneios, amigos e liga; `PUT /api/push/subscription`). `usePushSync` (em `App.tsx`) reenvia quando muda o idioma, a conta
   ou os tipos; desligar (ou a permissão revogada no navegador) cancela a inscrição aqui e no servidor. No `push`, o
   service worker não mostra o aviso se o app estiver visível (no Safari mostra sempre: o WebKit cancela inscrições que
   recebem push sem notificação, e o servidor já evita esses envios); no clique, foca a janela aberta e manda
@@ -1055,7 +1062,7 @@ baixadas quando tocam) + `public/`.
 | `match_cards` | `(match_id, seat, card_id)` `WITHOUT ROWID` | `copies`, `opening`, `drawn`, `played` por carta do deck. Índice `match_cards_card`. | gravação de partida |
 | `live_matches` | `id` (sala) | **`data` (JSON `RoomData`)**: tudo para refazer uma sala online após reinício (inclui `engineTexts`, os textos para o motor do começo da partida, para refazer e derivar as estatísticas com as mesmas regras) | lobby (a cada ação) |
 | `yonko_tables` | `id` (mesa) | **`data` (JSON `YonkoTableData`)**: regras, lugares (com os decks), seed de 128 bits e ações de uma mesa do Yonko aberta ou em andamento, para refazê-la após reinício | `YonkoTables` (a cada mudança; apagada quando a mesa fecha) |
-| `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends`, `league` (avisos escolhidos). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
+| `push_subscriptions` | `endpoint` | `p256dh`, `auth` (chaves do navegador), `owner_hash` (navegador), `user_id` (conta, se logado), `locale`, `matches`, `tournaments`, `friends`, `league`, `queue` (avisos escolhidos), `queue_sent_at` (ms do último aviso de gente na fila, para o limite de um por hora), `tz` (fuso do aparelho, nome IANA; null = conta como `America/Sao_Paulo`). Índices por dono e por conta. | `PUT/DELETE /api/push/subscription`; apagada quando o serviço de push responde 404/410 |
 | `friend_codes` | `user_id` | `code` (único: 8 letras do alfabeto das salas, sem 0/O e 1/I), `created_at`. Nasce na primeira vez que a conta abre a lista de amigos | `GET /api/friends` |
 | `friendships` | `(user_low, user_high)` (`user_low < user_high`) | Um par de contas: `requested_by` (quem pediu), `status` (`pending`/`accepted`), `created_at`, `accepted_at`. Recusar, cancelar ou desfazer apaga a linha. Índice por `user_high` | `/api/friends/*` |
 | `crews` | `id` (`c-` + 10 hex) | Bandos (os times dos jogadores): `name`, `name_key` (sem acentos e em minúsculas; índice único só entre os ativos), `description`, `emblem` (símbolo da lista `CREW_EMBLEMS`), `color` (da paleta `CREW_COLORS`), `logo` (BLOB) + `logo_type` + `logo_at` (logo enviada; a versão em ms entra no endereço), `open` (1 = entra pela lista; 0 = só com convite), `code` (único: convite de 8 letras), `captain_id`, `created_at`, `disbanded_at` (NULL = ativo), `verified` (selo de bando de loja ou clube, dado pelo admin) e `store_id` (a loja parceira do bando verificado) | `/api/crews/*` |
@@ -2685,7 +2692,7 @@ Quem chama, na coluna da direita:
 | POST | `/api/dev/engine-texts/preview` | `{ cardId, text, trigger }`: o que o leitor faria, sem gravar | Dev |
 | PUT · DELETE | `/api/dev/engine-texts/:id` | Grava (`{ text, trigger }`) / apaga o texto para o motor (recusa carta com script e texto igual ao oficial) | Dev |
 | GET | `/card-img/:origin/*` | Imagens das cartas pelo mesmo domínio (em produção o Nginx atende antes) | Pública |
-| PUT · DELETE | `/api/push/subscription` | Liga (`{ subscription, locale, matches, tournaments, friends, league }`) / desliga (`{ endpoint }`) as notificações do navegador | Navegador |
+| PUT · DELETE | `/api/push/subscription` | Liga (`{ subscription, locale, matches, tournaments, friends, league, queue, tz }`) / desliga (`{ endpoint }`) as notificações do navegador | Navegador |
 | GET | `/api/auth/me` | Usuário logado (`{ user }` com `role`; `null` sem sessão). Com token: só `{ id, role: 'player' }` e o perfil público | Pública; Token (`profile`) |
 | POST | `/api/auth/google` | Login: `{ credential }` (ID token do Google); abre a sessão em cookie | Pública |
 | POST | `/api/auth/logout` | Sai (apaga a sessão) | Sessão |

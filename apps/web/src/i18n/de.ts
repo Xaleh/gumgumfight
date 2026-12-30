@@ -140,6 +140,8 @@ export default {
   'pushIntro.open': 'Hinweise wählen',
   'settings.notifyMatches': 'Online-Matches',
   'settings.notifyMatchesHint': 'Wenn dein Gegner den Raum betritt und wenn du dran bist.',
+  'settings.notifyQueue': 'Spieler in der Warteschlange',
+  'settings.notifyQueueHint': 'Wenn jemand in der Warteschlange für Ranked oder Schnelle Partie auf einen Gegner wartet. Höchstens eine Benachrichtigung pro Stunde, und keine von 22 bis 8 Uhr.',
   'settings.notifyTournaments': 'Turniere',
   'settings.notifyTournamentsHint': 'Check-in geöffnet, neue Runde und Gegner, der im Raum auf dich wartet.',
   'settings.install': 'App installieren',
