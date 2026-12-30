@@ -1,0 +1,40 @@
+{
+  "leader": "OP09-081",
+  "name": "Marshall.D.Teach Preto (OP09)",
+  "round": "2026-12-28",
+  "pack": "2026-12-28",
+  "questions": [
+    {
+      "id": "quem-comeca",
+      "text": "Na amostra, 3-9 começando e 3-1 em segundo (16 jogos; os jogadores escolheram começar 3 vezes em 6). O guia manda ir em segundo, começar, ou depende do oponente?"
+    },
+    {
+      "id": "mulligan-custo-baixo",
+      "text": "As mãos mantidas tinham mais carta de custo 2 ou menos (1,75 contra 1,14) e menos de custo 5 ou mais. A regra é manter a mão com Laffitte, Fullalead ou My Era...Begins!! e trocar a que só tem Kuzan e Teach de 10?"
+    },
+    {
+      "id": "lider-descarte",
+      "text": "O Líder foi ativado 69 vezes em 75 turnos a partir do turno 5, às vezes duas no mesmo turno, e descartou mais Burgess, Fullalead, Kuzan de 5 e Van Augur. Qual é a regra: ativar todo turno? Descartar o que o Kuzan traz de volta (Burgess, Van Augur)? E quando não ativar?"
+    },
+    {
+      "id": "lista-devon",
+      "text": "A média tem 2 Catarina Devon OP09-084 (a melhor lista, 1), mas na amostra a Devon OP18-082 (Counter +2000) foi Counter 5 vezes e ficou logo fora da média (1,0). Qual Devon (e quantas) é a lista de referência? E o Black Vortex (OP09-097) tem vaga?"
+    },
+    {
+      "id": "curva-teach-alvo",
+      "text": "O Teach de 10 foi baixado e ativado 23 vezes, quase sempre travando o Líder do oponente e um Personagem (Jabra 7, Xebec de 10 4). Em quem travar primeiro? Vale segurar o Teach de 10 na mão para baixar depois de o oponente gastar a mão?"
+    },
+    {
+      "id": "ataque-personagem",
+      "text": "Com 4 e 3 de Vida do oponente, 44 dos 105 ataques foram em Personagem (Kalifa, Don Marlon, Sweet 3 Generals). O rascunho leu que o deck limpa a mesa no meio do jogo e corre para a Vida no fim. É isso, ou é só o confronto com o Spandam?"
+    },
+    {
+      "id": "counter-vida-alta",
+      "text": "Com 5 de Vida, Counter em 1 de 13 ataques em que podia; com 2, em 14 de 15; com 0, 26 bloqueios em 35 ataques (Teach de 10). A regra é tomar o dano cedo e guardar mão e Blocker para o fim?"
+    },
+    {
+      "id": "matchups-xebec",
+      "text": "O Xebec é o pior confronto (21% em 325 jogos no global) e o Líder mais jogado; a amostra deu 1-2. Como jogar contra ele: em quem usar o Teach de 10 e o Black Hole, e se a habilidade do Líder rende contra os [On Play] dele?"
+    }
+  ]
+}

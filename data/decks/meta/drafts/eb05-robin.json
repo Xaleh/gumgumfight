@@ -1,0 +1,36 @@
+{
+  "leader": "EB05-010",
+  "name": "Nico Robin Verde/Amarelo (EB05)",
+  "round": "2026-12-28",
+  "pack": "2026-12-28",
+  "questions": [
+    {
+      "id": "lista-law",
+      "text": "A média nova voltou a ter 2 Trafalgar Law (média 1,41; a melhor lista não tem), 3 Nico Robin de 6 e 3 You'll Frighten Me... ♡, contra a lista do deck (sem Law, 4 e 4, revisão de 16/12). Na amostra o Law saiu 14 vezes e bloqueou 8 ataques. A lista do deck continua sem o Law?"
+    },
+    {
+      "id": "lista-melhor-lista",
+      "text": "A melhor lista agora é outra (Grande Frota #10, 3-2): sem Borsalino, sem You'll Frighten Me... ♡ e sem Linlin, com 4 Megalo, 4 Atlas, 4 Nojiko e 2 Sweet 3 Generals. Alguma dessas escolhas entra na lista do deck (por exemplo, trocar Borsalino por Megalo)?"
+    },
+    {
+      "id": "matchups-franky",
+      "text": "O Franky foi de 53% (100 jogos) para 47% (623) no global, e a amostra é 0-2. Ele bate só no Líder com 7000 ou mais e não mata os seus Personagens (não dá Vida). Contra ele, o 'deixar descer a 2 de Vida' continua, ou passa a defender mais cedo? Muda mais alguma coisa no plano?"
+    },
+    {
+      "id": "matchups-buggy-gunko",
+      "text": "No global, o Buggy caiu de 57% para 51% (734 jogos) e a Saint Gunko subiu de 45% para 51% (570), com 1-1 e 0-2 na amostra. O 'comece contra o Buggy' e o plano contra a Gunko (fechar rápido, sem Sweet 3 Generals no turno de 8) continuam?"
+    },
+    {
+      "id": "matchups-teach",
+      "text": "Confronto novo no global: Marshall.D.Teach OP09-081, 66% em 154 jogos (0-1 na amostra). Há algum cuidado contra ele que o guia deva dizer?"
+    },
+    {
+      "id": "counter-tres-de-vida",
+      "text": "Com 3 de Vida os jogadores usaram Counter em 57 de 136 ataques (42%), quase tanto quanto com 2 (47%). A regra de 16/12 é 'deixar descer a 2 e começar a defender ali': com 3 de Vida, ainda se defende o ataque que pede só 1000?"
+    },
+    {
+      "id": "quem-comeca",
+      "text": "Nesta amostra o deck foi 4-13 começando e 12-12 em segundo. O guia pode dizer 'vá em segundo sempre que puder' com mais força, e há algum confronto além do Buggy em que se começa?"
+    }
+  ]
+}

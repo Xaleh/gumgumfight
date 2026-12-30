@@ -1,0 +1,32 @@
+{
+  "leader": "OP14-001",
+  "name": "Trafalgar Law Vermelho (OP14)",
+  "round": "2026-12-28",
+  "pack": "2026-12-28",
+  "questions": [
+    {
+      "id": "matchups-franky",
+      "text": "O Franky mudou de lado no global: 38% em 581 jogos (era 55% em 150), e 0-3 nesta amostra (0-5 somando a de 14/12). O plano da revisão de 16/12 (ir nos Personagens dele, não apertar a Vida) continua, ou muda alguma coisa: quem começa, o Newgate de 10, a troca defensiva do Law de 9 contra o Franky OP18-034?"
+    },
+    {
+      "id": "lista-vivi-kid",
+      "text": "A média do pacote é a mesma de 14/12 e ainda tem 3 Kid; a lista publicada tem 3 Vivi no lugar, pela revisão de 16/12. Nesta amostra a Vivi bloqueou 20 vezes e o Kid 5, mas o Kid foi a jogada de 4 DON!! (5 de 12 turnos) e a Vivi nunca saiu nesse turno. Fica a Vivi?"
+    },
+    {
+      "id": "matchups-buggy-luffy",
+      "text": "O Buggy caiu de 57% para 51% (724 jogos), o Luffy OP13-001 de 58% para 49% (218) e o Luffy & Ace de 64% para 50% (100): os três ficaram equilibrados. Algum deles pede mudança no plano (o do Buggy é tirar o campo e jogo longo)?"
+    },
+    {
+      "id": "matchups-teach",
+      "text": "O Marshall.D.Teach OP09-081 entrou na tabela: 49% em 135 jogos, 2-0 nesta amostra. O Líder dele anula os [On Play] (Bonney de 5, Luffy de 1, Lucky.Roux, Rakuyo). Como jogar: esperar o turno em que o efeito acaba para baixar a Bonney, buscar com o I Have a Plan, outra coisa?"
+    },
+    {
+      "id": "counter-vida-4",
+      "text": "Com 4 de Vida, os jogadores usaram Counter em 28 de 64 ataques (44%; eram 11 de 31 em 14/12). A regra da revisão diz 'com 4, use pouco'. Continua, ou 4 de Vida passa a ser 'defenda o que custa 1000 ou 2000'?"
+    },
+    {
+      "id": "counter-urouge",
+      "text": "A fonte de fora diz que o Urouge vale muito ficar no campo, mas nesta amostra ele foi protegido em 2 dos 26 ataques que levou. Proteger o Urouge com Counter vira regra do guia ou fica como está (em aberto)?"
+    }
+  ]
+}
